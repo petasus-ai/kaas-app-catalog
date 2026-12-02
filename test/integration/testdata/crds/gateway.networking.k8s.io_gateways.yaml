@@ -1,0 +1,25 @@
+# A stand-in for Gateway API's Gateway: the kind and its name, as sync-templates reads them
+# (an annotation and spec.listeners[].name); the real CRD's schema is not the catalog's to test.
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: gateways.gateway.networking.k8s.io
+  annotations:
+    # As Gateway API's own CRDs have it: *.k8s.io is a protected group.
+    api-approved.kubernetes.io: https://github.com/kubernetes-sigs/gateway-api/pull/3328
+spec:
+  group: gateway.networking.k8s.io
+  names:
+    kind: Gateway
+    listKind: GatewayList
+    plural: gateways
+    singular: gateway
+  scope: Namespaced
+  versions:
+  - name: v1
+    served: true
+    storage: true
+    schema:
+      openAPIV3Schema:
+        type: object
+        x-kubernetes-preserve-unknown-fields: true

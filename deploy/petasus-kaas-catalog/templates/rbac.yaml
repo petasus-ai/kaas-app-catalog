@@ -1,0 +1,82 @@
+{{- /*
+Two service accounts, each with what its commands call and nothing more (the integration test,
+test/integration, runs both as these accounts against a real API server):
+
+- kaas-catalog-import, the hook job's: the import writes the App Store's apps, versions and
+  categories, and reads the system-workspace; then sync-templates.
+- kaas-catalog-templates, the CronJob's: sync-templates alone, which reads the App Store and
+  makes stack templates.
+
+sync-templates reads one Gateway, kubelb/kubelb, by its name. The rule is in a ClusterRole as
+the namespace kubelb may come after the catalog (when the cluster binds to a Service Hub), and a
+Role cannot be made before its namespace.
+*/ -}}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: kaas-catalog-import
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "kaas-catalog.labels" . | nindent 4 }}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: kaas-catalog-templates
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "kaas-catalog.labels" . | nindent 4 }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: kaas-catalog-import
+  labels:
+    {{- include "kaas-catalog.labels" . | nindent 4 }}
+rules:
+- apiGroups: [application.kubesphere.io]
+  resources: [helmapplications]
+  verbs: [get, list, create, patch]
+- apiGroups: [application.kubesphere.io]
+  resources: [helmapplicationversions]
+  verbs: [get, list, create]
+- apiGroups: [application.kubesphere.io]
+  resources: [helmapplicationversions/status]
+  verbs: [update]
+- apiGroups: [application.kubesphere.io]
+  resources: [helmcategories]
+  verbs: [list, create]
+- apiGroups: [tenant.kubesphere.io]
+  resources: [workspaces]
+  resourceNames: [system-workspace]
+  verbs: [get]
+{{- include "kaas-catalog.syncRules" . }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: kaas-catalog-templates
+  labels:
+    {{- include "kaas-catalog.labels" . | nindent 4 }}
+rules:
+- apiGroups: [application.kubesphere.io]
+  resources: [helmapplications, helmapplicationversions]
+  verbs: [list]
+{{- include "kaas-catalog.syncRules" . }}
+{{- range $name := list "kaas-catalog-import" "kaas-catalog-templates" }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "kaas-catalog.labels" $ | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ $name }}
+subjects:
+- kind: ServiceAccount
+  name: {{ $name }}
+  namespace: {{ $.Release.Namespace }}
+{{- end }}

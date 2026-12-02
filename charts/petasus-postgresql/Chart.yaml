@@ -1,0 +1,26 @@
+apiVersion: v2
+name: petasus-postgresql
+description: >-
+  PostgreSQL with one replica, from the official image. Its data and password stay when the
+  app is deleted, so installing it again with the same name in the same project picks them up.
+  The ConfigMap <release>-connection holds how to connect, for the next task of a stack.
+type: application
+# The catalog's own version of the chart; the PostgreSQL major version is appVersion. A
+# change, of the chart or the image, is a new version: a released stack template names
+# this one for good.
+version: 1.0.0
+appVersion: "18"
+kubeVersion: ">=1.30.0-0"
+home: https://www.postgresql.org
+sources:
+- https://github.com/petasus-ai/kaas-app-catalog
+keywords:
+- postgresql
+- database
+- sql
+maintainers:
+- name: Petasus
+  url: https://github.com/petasus-ai/kaas-app-catalog
+# A database cylinder drawn for the catalog: a data URI, as a closed site's browser may
+# reach no address outside it.
+icon: data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTIiIGZpbGw9IiMzMzY3OTEiLz48ZyBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iMy41Ij48ZWxsaXBzZSBjeD0iMzIiIGN5PSIxOCIgcng9IjE2IiByeT0iNiIvPjxwYXRoIGQ9Ik0xNiAxOHYyOGMwIDMuMyA3LjIgNiAxNiA2czE2LTIuNyAxNi02VjE4Ii8+PHBhdGggZD0iTTE2IDMyYzAgMy4zIDcuMiA2IDE2IDZzMTYtMi43IDE2LTYiLz48L2c+PC9zdmc+

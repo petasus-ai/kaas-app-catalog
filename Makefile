@@ -1,0 +1,51 @@
+# The catalog's tasks. CI (.github/workflows/ci.yml) runs check.
+
+ENVTEST_K8S_VERSION ?= 1.36.2
+ENVTEST_VERSION ?= v0.25.3
+CONTROLLER_GEN_VERSION ?= v0.20.1
+IMAGE ?= quay.io/edgestack/kaas-app-catalog:dev
+
+.PHONY: all build fmt vet generate test test-integration images check-images package image check
+
+all: check
+
+build:
+	CGO_ENABLED=0 go build -trimpath -o bin/kaas-catalog ./cmd/kaas-catalog
+
+fmt:
+	gofmt -l -w cmd internal hack test
+
+vet:
+	go vet ./...
+	go vet -tags integration ./test/integration/
+
+# The deepcopy functions of the App Store's kinds (internal/apis).
+generate:
+	go run sigs.k8s.io/controller-tools/cmd/controller-gen@$(CONTROLLER_GEN_VERSION) \
+		object:headerFile=hack/boilerplate.go.txt paths=./internal/apis/...
+
+# Unit tests and the catalog's checks (test/catalog): charts, templates, the image list.
+test:
+	go test ./...
+
+# The hook job's and the CronJob's commands against a real API server, with the console's CRDs
+# and the chart's RBAC (test/integration).
+test-integration:
+	KUBEBUILDER_ASSETS="$$(go run sigs.k8s.io/controller-runtime/tools/setup-envtest@$(ENVTEST_VERSION) use $(ENVTEST_K8S_VERSION) -p path)" \
+		go test -tags integration -count=1 ./test/integration/
+
+# release/catalog-images.yaml, from the charts' renders.
+images:
+	go run ./hack/images
+
+check-images: images
+	git diff --exit-code release/catalog-images.yaml
+
+# The charts as the image carries them, into dist/charts.
+package:
+	go run ./hack/package-charts charts dist/charts
+
+image:
+	docker build -t $(IMAGE) --build-arg VERSION=dev .
+
+check: vet test test-integration check-images

@@ -1,0 +1,24 @@
+apiVersion: v2
+name: petasus-kaas-catalog
+description: The App Catalog of a Petasus KaaS cluster (built-in apps and stack templates)
+type: application
+
+# Published by this repository's pipeline (.github/workflows/chart.yml) with the catalog's
+# own version, not the console's: chart X.Y.Z and appVersion vX.Y.Z from the tag vX.Y.Z on
+# release-X.Y, 0.0.0-dev and appVersion dev from main. appVersion is the tag of the image
+# quay.io/edgestack/kaas-app-catalog, which holds the catalog: its charts, its stack templates
+# and the tool that puts them in.
+#
+# petasus-resource-manager installs it with a HelmChartProxy, as the release "kaas-catalog" in
+# petasus-system, the namespace of the App Store's ConfigMap and Secret the import reads, on a
+# KaaS cluster with the console. After every install and upgrade the hook job
+# (templates/import.yaml) waits for the App Store, imports the charts as built-in apps
+# of the system-workspace, and makes the stack templates the cluster can take; the CronJob
+# kaas-catalog-templates (templates/templates-cronjob.yaml) makes the others when the cluster
+# can take them, such as a template with a route once the cluster has its shared Gateway.
+#
+# Nothing it put in is taken away: not by an upgrade, as a released template cannot change and
+# a stack may run an older app version, nor when the release goes.
+version: 0.1.0
+appVersion: "v0.1.0"
+kubeVersion: ">=1.30.0-0"

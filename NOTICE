@@ -1,0 +1,23 @@
+kaas-app-catalog
+The App Catalog of Petasus KaaS clusters.
+
+This repository is licensed under the Apache License, Version 2.0 (LICENSE).
+
+It includes code from openpitrix-jobs (https://github.com/kubesphere/openpitrix-jobs, as kept at
+https://github.com/petasus-ai/openpitrix-jobs, commit ad585b8), Copyright 2020 The KubeSphere
+Authors, licensed under the Apache License, Version 2.0, and changed here as each file says:
+
+- internal/apis/application/v1alpha1 (pkg/apis/application/v1alpha1)
+- internal/constants (pkg/constants)
+- internal/idutils (pkg/idutils)
+- internal/importer (cmd/import-app/import.go)
+
+The CRDs in test/integration/testdata/crds come from KubeSphere
+(https://github.com/kubesphere/kubesphere, as kept by Petasus), Copyright The KubeSphere
+Authors, licensed under the Apache License, Version 2.0.
+
+The catalog redistributes these charts, each under its own license:
+
+- charts/petasus-gitea/charts/gitea: Gitea's official Helm chart 12.7.0
+  (https://gitea.com/gitea/helm-gitea), Copyright (c) 2020 The Gitea Authors, MIT License
+  (charts/petasus-gitea/charts/gitea/LICENSE), without the Bitnami charts it bundles.

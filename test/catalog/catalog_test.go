@@ -1,0 +1,294 @@
+// Package catalog checks the catalog as the image will carry it: every chart lints, packages
+// without Bitnami's charts and names each image's registry, which the import's prefix goes
+// before; every stack template's tasks install on paper (each Helm task's chart renders with
+// the values the task passes, each output reads a field the task makes, each route has its
+// Service); and release/catalog-images.yaml is the charts' images.
+package catalog
+
+import (
+	"bytes"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"helm.sh/helm/v3/pkg/chart"
+	"helm.sh/helm/v3/pkg/chart/loader"
+	"helm.sh/helm/v3/pkg/lint"
+	"helm.sh/helm/v3/pkg/lint/support"
+
+	"github.com/petasus-ai/kaas-app-catalog/internal/catalog"
+	"github.com/petasus-ai/kaas-app-catalog/internal/charts"
+	"github.com/petasus-ai/kaas-app-catalog/internal/registry"
+	"github.com/petasus-ai/kaas-app-catalog/internal/requires"
+	"github.com/petasus-ai/kaas-app-catalog/internal/templates"
+)
+
+const root = "../.."
+
+// mirror is a site's prefix for the catalog's images.
+const mirror = "harbor.example:32443/kaas-catalog/"
+
+func load(t *testing.T) *catalog.Catalog {
+	t.Helper()
+	c, err := catalog.Load(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c
+}
+
+func TestChartsLint(t *testing.T) {
+	for name := range load(t).Charts {
+		t.Run(name, func(t *testing.T) {
+			res := lint.All(filepath.Join(root, "charts", name), nil, "default", false)
+			for _, m := range res.Messages {
+				if m.Severity >= support.WarningSev {
+					t.Errorf("%s", m)
+				}
+			}
+		})
+	}
+}
+
+func TestChartsPackageWithoutBitnami(t *testing.T) {
+	dir := t.TempDir()
+	for name, ch := range load(t).Charts {
+		t.Run(name, func(t *testing.T) {
+			file, err := charts.Package(ch, dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			// The package, as the import reads it.
+			packaged, err := loader.Load(file)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if found := charts.Bitnami(packaged); len(found) > 0 {
+				t.Fatalf("the package holds Bitnami's: %s", strings.Join(found, "; "))
+			}
+			if !strings.HasPrefix(packaged.Metadata.Icon, "data:image/") {
+				t.Errorf("the icon is not a data URI: a closed site's browser may not reach %q", packaged.Metadata.Icon)
+			}
+			if packaged.Metadata.Annotations[requires.Annotation] != "" {
+				if missing := requires.Parse(packaged.Metadata.Annotations[requires.Annotation]).Missing(requires.Set{requires.GPU: true}); len(missing) > 0 {
+					t.Errorf("a chart may require only gpu, not %v", missing)
+				}
+			}
+		})
+	}
+}
+
+// Each image names its registry, which a site's prefix goes before: docker.io/library/x, not x.
+func TestChartImagesNameTheirRegistry(t *testing.T) {
+	list, err := load(t).ImageList("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for key, images := range list.Images {
+		for _, img := range images {
+			host, _, ok := strings.Cut(img, "/")
+			if !ok || (!strings.ContainsAny(host, ".:") && host != "localhost") {
+				t.Errorf("%s: %s does not name its registry", key, img)
+			}
+		}
+	}
+}
+
+// The import's prefix reaches every image and changes nothing else: the charts packaged as the
+// image carries them, with the prefix put in as the import does, render the image list's
+// images, each behind the prefix, with their own values and with the templates'.
+func TestTheImportsPrefixReachesEveryImage(t *testing.T) {
+	c := load(t)
+	plain, err := c.ImageList("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	prefixed := *c
+	prefixed.Charts = map[string]*chart.Chart{}
+	dir := t.TempDir()
+	for name, ch := range c.Charts {
+		file, err := charts.Package(ch, dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		data, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		pkg, _, err := registry.Package(data, mirror)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if prefixed.Charts[name], err = loader.LoadArchive(bytes.NewReader(pkg)); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+	}
+	got, err := prefixed.ImageList(mirror)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for key, images := range plain.Images {
+		want := make([]string, len(images))
+		for i, img := range images {
+			want[i] = mirror + img
+		}
+		if strings.Join(got.Images[key], " ") != strings.Join(want, " ") {
+			t.Errorf("%s: %v with the prefix, want %v", key, got.Images[key], want)
+		}
+	}
+}
+
+func TestTheImageListIsUpToDate(t *testing.T) {
+	list, err := load(t).ImageList("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := list.Marshal()
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile(filepath.Join(root, "release", "catalog-images.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(got, want) {
+		t.Fatalf("release/catalog-images.yaml is not the charts' images: run make images\n%s", want)
+	}
+}
+
+// Each template installs on paper, on a cluster with a domain and HTTPS and on one without a
+// domain, where the user gives the host.
+func TestTemplatesInstallOnPaper(t *testing.T) {
+	c := load(t)
+	clusters := map[string]struct {
+		values  templates.Values
+		samples map[string]interface{}
+	}{
+		"with a domain":    {catalog.SampleValues, nil},
+		"without a domain": {templates.Values{RouteScheme: "http"}, map[string]interface{}{"host": "git.given.example"}},
+	}
+	for _, tpl := range c.Templates {
+		for name, cl := range clusters {
+			t.Run(tpl.Name()+"/"+name, func(t *testing.T) {
+				rendered, err := c.RenderTemplate(tpl, cl.values, cl.samples)
+				if err != nil {
+					t.Fatal(err)
+				}
+				checkRoutes(t, rendered)
+				for _, r := range rendered {
+					for _, o := range r.Objects {
+						if ns := o.Namespace(); ns != "" && ns != r.Project {
+							t.Errorf("task %s: %s %s is in %s, not the task's project %s", r.Task.Name, o.Kind(), o.Name(), ns, r.Project)
+						}
+					}
+				}
+			})
+		}
+	}
+}
+
+// checkRoutes checks that each HTTPRoute's backends are Services the tasks make, with the port.
+func checkRoutes(t *testing.T, rendered []catalog.TaskRender) {
+	t.Helper()
+	services := map[string][]interface{}{}
+	for _, r := range rendered {
+		for _, o := range r.Objects {
+			if o.Kind() == "Service" {
+				spec, _ := o["spec"].(map[string]interface{})
+				ports, _ := spec["ports"].([]interface{})
+				services[o.Namespace()+"/"+o.Name()] = ports
+			}
+		}
+	}
+	for _, r := range rendered {
+		for _, o := range r.Objects {
+			if o.Kind() != "HTTPRoute" {
+				continue
+			}
+			spec, _ := o["spec"].(map[string]interface{})
+			if hosts, _ := spec["hostnames"].([]interface{}); len(hosts) == 0 {
+				t.Errorf("the route %s has no hostname: the cluster's route policy refuses it", o.Name())
+			}
+			parents, _ := spec["parentRefs"].([]interface{})
+			for _, p := range parents {
+				pm, _ := p.(map[string]interface{})
+				if pm["name"] != templates.GatewayName || pm["namespace"] != templates.GatewayNamespace {
+					t.Errorf("the route %s's parent is %v, not the shared Gateway", o.Name(), pm)
+				}
+			}
+			rules, _ := spec["rules"].([]interface{})
+			for _, rule := range rules {
+				rm, _ := rule.(map[string]interface{})
+				refs, _ := rm["backendRefs"].([]interface{})
+				for _, ref := range refs {
+					bm, _ := ref.(map[string]interface{})
+					key := o.Namespace() + "/" + bm["name"].(string)
+					ports, ok := services[key]
+					if !ok {
+						t.Errorf("the route %s sends to %s, which no task makes", o.Name(), key)
+						continue
+					}
+					found := false
+					for _, p := range ports {
+						if pm, _ := p.(map[string]interface{}); pm["port"] == bm["port"] {
+							found = true
+						}
+					}
+					if !found {
+						t.Errorf("the route %s sends to %s:%v, a port the Service does not have", o.Name(), key, bm["port"])
+					}
+				}
+			}
+		}
+	}
+}
+
+func TestTemplatesNameAppsTheCatalogHas(t *testing.T) {
+	c := load(t)
+	for _, tpl := range c.Templates {
+		for _, a := range tpl.Apps {
+			ch, err := c.ChartFor(a.App, a.Version)
+			if err != nil {
+				t.Errorf("%s: %v", tpl.Name(), err)
+				continue
+			}
+			// A GPU template may install GPU charts; any other may not, or the import
+			// leaves the chart out while the template is made.
+			chartNeeds := requires.Parse(ch.Metadata.Annotations[requires.Annotation])
+			if missing := chartNeeds.Missing(tpl.Requires); len(missing) > 0 {
+				t.Errorf("%s installs %s, which requires %v that the template does not", tpl.Name(), ch.Name(), missing)
+			}
+		}
+	}
+}
+
+// hack/vendor-gitea.sh's version is the vendored chart's, which petasus-gitea depends on: a
+// Renovate PR that moves the script's fails here until the chart is vendored again.
+func TestTheVendoredGiteaIsTheScriptsVersion(t *testing.T) {
+	script, err := os.ReadFile(filepath.Join(root, "hack", "vendor-gitea.sh"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var version string
+	for _, line := range strings.Split(string(script), "\n") {
+		if v, ok := strings.CutPrefix(line, "VERSION="); ok {
+			version = v
+		}
+	}
+	parent := load(t).Charts["petasus-gitea"]
+	var vendored, wanted string
+	for _, d := range parent.Dependencies() {
+		if d.Name() == "gitea" {
+			vendored = d.Metadata.Version
+		}
+	}
+	for _, d := range parent.Metadata.Dependencies {
+		if d.Name == "gitea" {
+			wanted = d.Version
+		}
+	}
+	if version == "" || vendored != version || wanted != version {
+		t.Fatalf("hack/vendor-gitea.sh has %q, charts/petasus-gitea/charts/gitea is %q, Chart.yaml wants %q: run hack/vendor-gitea.sh", version, vendored, wanted)
+	}
+}

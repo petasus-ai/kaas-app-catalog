@@ -1,0 +1,163 @@
+package registry
+
+import (
+	"archive/tar"
+	"bytes"
+	"compress/gzip"
+	"io"
+	"strings"
+	"testing"
+)
+
+const harbor = "harbor.example:32443/kaas-catalog/"
+
+func TestNormalize(t *testing.T) {
+	for in, want := range map[string]string{
+		"":                                  "",
+		"  ":                                "",
+		"harbor.example:32443/kaas-catalog": harbor,
+		harbor:                              harbor,
+		"localhost:5000/":                   "localhost:5000/",
+		"registry.example/":                 "registry.example/",
+	} {
+		got, err := Normalize(in)
+		if err != nil || got != want {
+			t.Errorf("Normalize(%q) = %q, %v; want %q", in, got, err, want)
+		}
+	}
+	for _, in := range []string{"https://harbor.example/", "harbor example/", "harbor.example/a b/", "harbor.example/#x/", "/kaas-catalog/", "harbor.example//"} {
+		if got, err := Normalize(in); err == nil {
+			t.Errorf("Normalize(%q) = %q, want an error", in, got)
+		}
+	}
+}
+
+const values = `# The app.
+image:
+  registry: quay.io # the official image
+  repository: edgestack/postgres
+  tag: 18-alpine
+sidecar:
+  image: {registry: "docker.io", repository: library/busybox, tag: "1.37"}
+gitea:
+  image:
+    registry: 'docker.gitea.com'
+    repository: gitea
+# Not an image: no repository.
+backup:
+  registry: s3.example
+# Not an image: an image as one string.
+other:
+  image: quay.io/x/y:1
+`
+
+func TestValues(t *testing.T) {
+	out, n, err := Values([]byte(values), "harbor.example:32443/kaas-catalog")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := strings.NewReplacer(
+		"registry: quay.io #", "registry: "+harbor+"quay.io #",
+		`registry: "docker.io"`, `registry: "`+harbor+`docker.io"`,
+		"registry: 'docker.gitea.com'", "registry: '"+harbor+"docker.gitea.com'",
+	).Replace(values)
+	if n != 3 || string(out) != want {
+		t.Fatalf("%d registries\n%s\nwant\n%s", n, out, want)
+	}
+}
+
+func TestValuesWithoutPrefixStayAsTheyAre(t *testing.T) {
+	out, n, err := Values([]byte("image: {registry: '', repository: x}\n"), "")
+	if err != nil || n != 0 || string(out) != "image: {registry: '', repository: x}\n" {
+		t.Fatalf("%q, %d, %v", out, n, err)
+	}
+}
+
+func TestValuesRefuse(t *testing.T) {
+	for name, in := range map[string]string{
+		"no registry":  "image: {registry: '', repository: x}\n",
+		"a block":      "image:\n  registry: |\n    quay.io\n  repository: x\n",
+		"not a string": "image: {registry: 5000, repository: x}\n",
+		"not YAML":     "image: [\n",
+	} {
+		if out, _, err := Values([]byte(in), harbor); err == nil {
+			t.Errorf("%s: %q, want an error", name, out)
+		}
+	}
+}
+
+func pack(t *testing.T, files map[string]string) []byte {
+	t.Helper()
+	var buf bytes.Buffer
+	zw := gzip.NewWriter(&buf)
+	tw := tar.NewWriter(zw)
+	for _, name := range []string{"app/Chart.yaml", "app/values.yaml", "app/charts/sub/values.yaml"} {
+		body, ok := files[name]
+		if !ok {
+			continue
+		}
+		if err := tw.WriteHeader(&tar.Header{Name: name, Mode: 0o644, Size: int64(len(body))}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := tw.Write([]byte(body)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := tw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return buf.Bytes()
+}
+
+func unpack(t *testing.T, pkg []byte) map[string]string {
+	t.Helper()
+	zr, err := gzip.NewReader(bytes.NewReader(pkg))
+	if err != nil {
+		t.Fatal(err)
+	}
+	tr := tar.NewReader(zr)
+	out := map[string]string{}
+	for {
+		h, err := tr.Next()
+		if err == io.EOF {
+			return out
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, err := io.ReadAll(tr)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out[h.Name] = string(body)
+	}
+}
+
+func TestPackage(t *testing.T) {
+	sub := "image: {registry: docker.io, repository: x}\n"
+	in := map[string]string{
+		"app/Chart.yaml":             "name: app\n",
+		"app/values.yaml":            "image: {registry: quay.io, repository: x}\n",
+		"app/charts/sub/values.yaml": sub,
+	}
+	pkg, n, err := Package(pack(t, in), harbor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := unpack(t, pkg)
+	if n != 1 || got["app/values.yaml"] != "image: {registry: "+harbor+"quay.io, repository: x}\n" ||
+		got["app/charts/sub/values.yaml"] != sub || got["app/Chart.yaml"] != in["app/Chart.yaml"] {
+		t.Fatalf("%d registries, %v", n, got)
+	}
+
+	same, n, err := Package(pack(t, in), "")
+	if err != nil || n != 0 || !bytes.Equal(same, pack(t, in)) {
+		t.Fatalf("without a prefix: %d, %v", n, err)
+	}
+	if _, _, err := Package(pack(t, map[string]string{"app/Chart.yaml": "name: app\n"}), harbor); err == nil {
+		t.Fatal("a package without values.yaml: no error")
+	}
+}

@@ -1,0 +1,427 @@
+package templates
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/runtime/schema"
+	dynamicfake "k8s.io/client-go/dynamic/fake"
+	k8stesting "k8s.io/client-go/testing"
+	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/client/fake"
+
+	"github.com/petasus-ai/kaas-app-catalog/internal/apis/application/v1alpha1"
+	"github.com/petasus-ai/kaas-app-catalog/internal/constants"
+	"github.com/petasus-ai/kaas-app-catalog/internal/requires"
+)
+
+const gitServer = `apiVersion: stacks.petasus.io/v1alpha1
+kind: StackTemplate
+metadata:
+  name: petasus-git-server-1.0.0
+  annotations:
+    catalog.petasus.io/requires: shared-gateway
+spec:
+  name: petasus-git-server
+  version: 1.0.0
+  state: Released
+  displayName: Git Server (Gitea)
+  parameters:
+  - name: host
+    type: string
+    required: true
+    default: git-server.${ROUTE_DOMAIN}
+  - name: scheme
+    type: string
+    required: true
+    default: ${ROUTE_SCHEME}
+  tasks:
+  - name: db
+    helm: {app: petasus-postgresql, version: 1.0.0, project: git-server, releaseName: git-db}
+  - name: gitea
+    dependsOn: [db]
+    helm: {app: petasus-gitea, version: 1.0.0, project: git-server, releaseName: gitea}
+  - name: route
+    dependsOn: [gitea]
+    manifest:
+      project: git-server
+      manifest: |
+        apiVersion: gateway.networking.k8s.io/v1
+        kind: HTTPRoute
+        metadata: {name: gitea}
+        spec:
+          hostnames: ["{{ .Values.host }}"]
+`
+
+const llm = `apiVersion: stacks.petasus.io/v1alpha1
+kind: StackTemplate
+metadata:
+  name: petasus-llm-1.0.0
+  annotations:
+    catalog.petasus.io/requires: gpu
+spec:
+  name: petasus-llm
+  version: 1.0.0
+  state: Released
+  tasks:
+  - name: model
+    manifest:
+      project: llm
+      manifest: |
+        apiVersion: batch/v1
+        kind: Job
+        metadata: {name: fetch}
+        spec:
+          template:
+            spec:
+              containers:
+              - name: fetch
+                image: ${IMAGE_REGISTRY}docker.io/library/busybox:1.37
+                command: [sh, -c, 'echo ${HOME}']
+`
+
+func writeTemplates(t *testing.T, docs ...string) []*Template {
+	t.Helper()
+	dir := t.TempDir()
+	for i, doc := range docs {
+		if err := os.WriteFile(filepath.Join(dir, string(rune('a'+i))+".yaml"), []byte(doc), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	list, err := Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return list
+}
+
+// storeApp is an app the App Store copied into the store, with its version of the chart, in a
+// state.
+func storeApp(id, name, version, state string) []client.Object {
+	return []client.Object{
+		&v1alpha1.HelmApplication{ObjectMeta: metav1.ObjectMeta{Name: id + "-store"}, Spec: v1alpha1.HelmApplicationSpec{Name: name}},
+		&v1alpha1.HelmApplicationVersion{
+			ObjectMeta: metav1.ObjectMeta{Name: "appv-" + id, Labels: map[string]string{constants.ChartApplicationIdLabelKey: id}},
+			Spec:       v1alpha1.HelmApplicationVersionSpec{Metadata: &v1alpha1.Metadata{Name: name, Version: version}},
+			Status:     v1alpha1.HelmApplicationVersionStatus{State: state},
+		},
+	}
+}
+
+func appsClient(t *testing.T, objs ...client.Object) client.Client {
+	s := runtime.NewScheme()
+	if err := v1alpha1.AddToScheme(s); err != nil {
+		t.Fatal(err)
+	}
+	return fake.NewClientBuilder().WithScheme(s).WithObjects(objs...).Build()
+}
+
+func gateway(domains string, https bool) *unstructured.Unstructured {
+	listeners := []interface{}{map[string]interface{}{"name": "cluster-http", "port": int64(80), "protocol": "HTTP"}}
+	if https {
+		listeners = append(listeners, map[string]interface{}{"name": HTTPSListener, "port": int64(443), "protocol": "HTTPS"})
+	}
+	gw := &unstructured.Unstructured{Object: map[string]interface{}{
+		"apiVersion": "gateway.networking.k8s.io/v1", "kind": "Gateway",
+		"metadata": map[string]interface{}{"name": GatewayName, "namespace": GatewayNamespace},
+		"spec":     map[string]interface{}{"gatewayClassName": "kubelb", "listeners": listeners},
+	}}
+	if domains != "" {
+		gw.SetAnnotations(map[string]string{ProjectDomainAnnotation: domains})
+	}
+	return gw
+}
+
+// dynamicClient is a fake with the Gateways given. They are made through the client: the
+// fake's tracker would file a Gateway it is handed under "gatewaies".
+func dynamicClient(gateways ...*unstructured.Unstructured) *dynamicfake.FakeDynamicClient {
+	d := dynamicfake.NewSimpleDynamicClientWithCustomListKinds(runtime.NewScheme(), map[schema.GroupVersionResource]string{
+		StackTemplates: "StackTemplateList",
+		Gateways:       "GatewayList",
+	})
+	for _, gw := range gateways {
+		if _, err := d.Resource(Gateways).Namespace(gw.GetNamespace()).Create(context.Background(), gw, metav1.CreateOptions{}); err != nil {
+			panic(err)
+		}
+	}
+	return d
+}
+
+func getTemplate(t *testing.T, d *dynamicfake.FakeDynamicClient, name string) *unstructured.Unstructured {
+	t.Helper()
+	obj, err := d.Resource(StackTemplates).Get(context.Background(), name, metav1.GetOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return obj
+}
+
+func parameterDefaults(obj *unstructured.Unstructured) map[string]interface{} {
+	out := map[string]interface{}{}
+	params, _, _ := unstructured.NestedSlice(obj.Object, "spec", "parameters")
+	for _, p := range params {
+		m := p.(map[string]interface{})
+		if d, ok := m["default"]; ok {
+			out[m["name"].(string)] = d
+		}
+	}
+	return out
+}
+
+var bothApps = append(storeApp("app-pg", "petasus-postgresql", "1.0.0", v1alpha1.StateActive),
+	storeApp("app-gitea", "petasus-gitea", "1.0.0", v1alpha1.StateActive)...)
+
+func TestSyncMakesTheTemplateOnceTheGatewayComes(t *testing.T) {
+	ctx := context.Background()
+	list := writeTemplates(t, gitServer)
+	d := dynamicClient()
+	s := &Syncer{Apps: appsClient(t, bothApps...), Dynamic: d, CatalogVersion: "1.2.3"}
+
+	res, err := s.Sync(ctx, list)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Made) != 0 || !strings.Contains(res.Skipped["petasus-git-server-1.0.0"], "shared Gateway") {
+		t.Fatalf("without the Gateway: %+v", res)
+	}
+
+	// petasus-resource-manager makes the Gateway when the cluster binds to a hub.
+	if _, err := d.Resource(Gateways).Namespace(GatewayNamespace).Create(ctx, gateway("c1.example.org, c1.other.org", true), metav1.CreateOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	res, err = s.Sync(ctx, list)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Made) != 1 {
+		t.Fatalf("with the Gateway: %+v", res)
+	}
+	obj := getTemplate(t, d, "petasus-git-server-1.0.0")
+	defaults := parameterDefaults(obj)
+	if defaults["host"] != "git-server.c1.example.org" || defaults["scheme"] != "https" {
+		t.Fatalf("defaults %v", defaults)
+	}
+	if l := obj.GetLabels(); l[LabelBuiltin] != "true" || l[LabelCatalogVersion] != "1.2.3" {
+		t.Fatalf("labels %v", l)
+	}
+	// The route's {{ .Values.host }} is the stack's business, not the job's.
+	tasks, _, _ := unstructured.NestedSlice(obj.Object, "spec", "tasks")
+	manifest, _, _ := unstructured.NestedString(tasks[2].(map[string]interface{}), "manifest", "manifest")
+	if !strings.Contains(manifest, `"{{ .Values.host }}"`) {
+		t.Fatalf("manifest %q", manifest)
+	}
+
+	// The next run leaves it as it is.
+	res, err = s.Sync(ctx, list)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Made) != 0 || res.Skipped["petasus-git-server-1.0.0"] != "it is there" {
+		t.Fatalf("the next run: %+v", res)
+	}
+}
+
+func TestSyncWithAGatewayWithoutDomainLeavesTheHostToTheUser(t *testing.T) {
+	ctx := context.Background()
+	d := dynamicClient(gateway("", false))
+	s := &Syncer{Apps: appsClient(t, bothApps...), Dynamic: d}
+	if _, err := s.Sync(ctx, writeTemplates(t, gitServer)); err != nil {
+		t.Fatal(err)
+	}
+	defaults := parameterDefaults(getTemplate(t, d, "petasus-git-server-1.0.0"))
+	if _, ok := defaults["host"]; ok || defaults["scheme"] != "http" {
+		t.Fatalf("defaults %v", defaults)
+	}
+}
+
+func TestSyncWaitsForTheStoreCopies(t *testing.T) {
+	ctx := context.Background()
+	list := writeTemplates(t, gitServer)
+	apps := appsClient(t, storeApp("app-pg", "petasus-postgresql", "1.0.0", v1alpha1.StateActive)...)
+	d := dynamicClient(gateway("c1.example.org", false))
+	s := &Syncer{Apps: apps, Dynamic: d}
+
+	// Without --wait (the CronJob): skipped at once.
+	res, err := s.Sync(ctx, list)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if why := res.Skipped["petasus-git-server-1.0.0"]; !strings.Contains(why, "petasus-gitea 1.0.0") {
+		t.Fatalf("skipped for %q", why)
+	}
+
+	// With --wait (the hook job): made once the App Store copies the app into the store.
+	s.Wait, s.Poll = 5*time.Second, 10*time.Millisecond
+	go func() {
+		time.Sleep(50 * time.Millisecond)
+		for _, o := range storeApp("app-gitea", "petasus-gitea", "1.0.0", v1alpha1.StateActive) {
+			_ = apps.Create(ctx, o)
+		}
+	}()
+	res, err = s.Sync(ctx, list)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Made) != 1 {
+		t.Fatalf("after waiting: %+v", res)
+	}
+}
+
+func TestSyncSkipsAVersionThatIsNotActive(t *testing.T) {
+	ctx := context.Background()
+	apps := append(storeApp("app-pg", "petasus-postgresql", "1.0.0", v1alpha1.StateActive),
+		storeApp("app-gitea", "petasus-gitea", "1.0.0", v1alpha1.StateSuspended)...)
+	// The original app (not a store copy) does not count either.
+	apps = append(apps, &v1alpha1.HelmApplication{ObjectMeta: metav1.ObjectMeta{Name: "app-other"}, Spec: v1alpha1.HelmApplicationSpec{Name: "petasus-gitea"}})
+	s := &Syncer{Apps: appsClient(t, apps...), Dynamic: dynamicClient(gateway("c1.example.org", false)), Wait: 30 * time.Millisecond, Poll: 10 * time.Millisecond}
+	res, err := s.Sync(ctx, writeTemplates(t, gitServer))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Made) != 0 {
+		t.Fatalf("made a template whose app version is suspended")
+	}
+}
+
+func TestSyncLeavesTheGPUTemplatesToTheSwitch(t *testing.T) {
+	ctx := context.Background()
+	list := writeTemplates(t, llm)
+	d := dynamicClient()
+	s := &Syncer{Apps: appsClient(t), Dynamic: d}
+	res, err := s.Sync(ctx, list)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Skipped["petasus-llm-1.0.0"] != "it requires gpu, which is off" {
+		t.Fatalf("%+v", res)
+	}
+
+	// On, its image comes from the site's mirror of the catalog's images; a shell's ${HOME}
+	// stays.
+	s.Switches = requires.Set{requires.GPU: true}
+	s.ImageRegistry = "harbor.example:32443/kaas-catalog/"
+	if _, err := s.Sync(ctx, list); err != nil {
+		t.Fatal(err)
+	}
+	tasks, _, _ := unstructured.NestedSlice(getTemplate(t, d, "petasus-llm-1.0.0").Object, "spec", "tasks")
+	manifest, _, _ := unstructured.NestedString(tasks[0].(map[string]interface{}), "manifest", "manifest")
+	if !strings.Contains(manifest, "image: harbor.example:32443/kaas-catalog/docker.io/library/busybox:1.37") || !strings.Contains(manifest, "${HOME}") {
+		t.Fatalf("manifest %q", manifest)
+	}
+}
+
+// Without a registry, the images come from their own.
+func TestSyncWithoutARegistry(t *testing.T) {
+	d := dynamicClient()
+	s := &Syncer{Apps: appsClient(t), Dynamic: d, Switches: requires.Set{requires.GPU: true}}
+	if _, err := s.Sync(context.Background(), writeTemplates(t, llm)); err != nil {
+		t.Fatal(err)
+	}
+	tasks, _, _ := unstructured.NestedSlice(getTemplate(t, d, "petasus-llm-1.0.0").Object, "spec", "tasks")
+	manifest, _, _ := unstructured.NestedString(tasks[0].(map[string]interface{}), "manifest", "manifest")
+	if !strings.Contains(manifest, "image: docker.io/library/busybox:1.37") {
+		t.Fatalf("manifest %q", manifest)
+	}
+}
+
+const routeOutsideADefault = `apiVersion: stacks.petasus.io/v1alpha1
+kind: StackTemplate
+metadata:
+  name: petasus-route-1.0.0
+spec:
+  name: petasus-route
+  version: 1.0.0
+  state: Released
+  tasks:
+  - name: route
+    manifest:
+      project: route
+      manifest: |
+        apiVersion: gateway.networking.k8s.io/v1
+        kind: HTTPRoute
+        metadata: {name: web}
+        spec:
+          hostnames: ["web.${ROUTE_DOMAIN}"]
+`
+
+func TestSyncFailsOnAPlaceholderWithoutValueOutsideADefault(t *testing.T) {
+	s := &Syncer{Apps: appsClient(t), Dynamic: dynamicClient()}
+	if _, err := s.Sync(context.Background(), writeTemplates(t, routeOutsideADefault)); err == nil || !strings.Contains(err.Error(), "${ROUTE_DOMAIN}") {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestSyncTakesAlreadyExistsForSuccess(t *testing.T) {
+	ctx := context.Background()
+	d := dynamicClient(gateway("c1.example.org", false))
+	// Another run makes it between this run's Get and Create.
+	d.PrependReactor("create", "stacktemplates", func(k8stesting.Action) (bool, runtime.Object, error) {
+		return true, nil, apierrors.NewAlreadyExists(StackTemplates.GroupResource(), "petasus-git-server-1.0.0")
+	})
+	s := &Syncer{Apps: appsClient(t, bothApps...), Dynamic: d}
+	res, err := s.Sync(ctx, writeTemplates(t, gitServer))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Skipped["petasus-git-server-1.0.0"] != "another run made it a moment ago" {
+		t.Fatalf("%+v", res)
+	}
+}
+
+func TestSyncWithoutTheStackTemplateAPI(t *testing.T) {
+	d := dynamicClient()
+	d.PrependReactor("list", "stacktemplates", func(k8stesting.Action) (bool, runtime.Object, error) {
+		return true, nil, apierrors.NewNotFound(StackTemplates.GroupResource(), "")
+	})
+	s := &Syncer{Apps: appsClient(t, bothApps...), Dynamic: d}
+	res, err := s.Sync(context.Background(), writeTemplates(t, gitServer))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Skipped["petasus-git-server-1.0.0"] != "no StackTemplate API" {
+		t.Fatalf("%+v", res)
+	}
+}
+
+func TestLoadRefusesWhatItCannotMake(t *testing.T) {
+	cases := map[string]string{
+		"a name that is not <name>-<version>": strings.Replace(gitServer, "name: petasus-git-server-1.0.0", "name: git-server", 1),
+		"an unknown requirement":              strings.Replace(gitServer, "requires: shared-gateway", "requires: shared-gateways", 1),
+		"another kind":                        strings.Replace(gitServer, "kind: StackTemplate", "kind: Stack", 1),
+	}
+	for name, doc := range cases {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			if err := os.WriteFile(filepath.Join(dir, "a.yaml"), []byte(doc), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := Load(dir); err == nil {
+				t.Fatal("loaded")
+			}
+		})
+	}
+}
+
+func TestFillDropsOnlyTheDefaultsWithoutValue(t *testing.T) {
+	list := writeTemplates(t, gitServer)
+	out, err := Fill(list[0].Object, Values{RouteScheme: "http"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defaults := parameterDefaults(out)
+	if _, ok := defaults["host"]; ok || defaults["scheme"] != "http" {
+		t.Fatalf("defaults %v", defaults)
+	}
+	// The template it was read from is left as it was.
+	if parameterDefaults(list[0].Object)["host"] != "git-server.${ROUTE_DOMAIN}" {
+		t.Fatal("Fill changed its input")
+	}
+}

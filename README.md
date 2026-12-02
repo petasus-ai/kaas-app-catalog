@@ -1,0 +1,159 @@
+# kaas-app-catalog
+
+The App Catalog of Petasus Kubernetes: example stack templates, and the Helm apps they install,
+which a cluster's App Store has from the start. A user installs a template as it is, or copies
+it and changes the copy: writing a stack template from nothing is hard, and an example that
+works on the cluster is the place to start.
+
+The catalog is an add-on of its own, apart from the console (the release `ks-core`): its own
+repository, version and upgrades. petasus-resource-manager installs it on a Petasus Kubernetes
+cluster when the site turns it on.
+
+## What it holds
+
+| Template | Apps | What it shows |
+|---|---|---|
+| `petasus-git-server-1.0.0` | `petasus-postgresql` 1.0.0, `petasus-gitea` 1.0.0 | Tasks in order, one task's outputs as the next one's values, a manifest task (a route). A Git server inside the cluster for Git-based apps and the Git tasks of stacks. |
+
+The apps are in the App Store as built-in apps of the `system-workspace`
+(`application.kubesphere.io/builtin-app: "true"`), the templates as released, built-in
+templates (`stacks.petasus.io/builtin: "true"`, `catalog.petasus.io/version`).
+
+## How it gets into a cluster
+
+```
+this repository ─build→ quay.io/edgestack/kaas-app-catalog   (charts, templates, the tool)
+                └publish→ the chart petasus-kaas-catalog      (petasus-ai/edgestack-helm)
+edgespray ─mirror→ the site Harbor
+                     library/       the chart and the image above (an add-on)
+                     kaas-catalog/  the apps' images, each under its own name
+                                    (release/catalog-images.yaml)
+petasus-resource-manager ─HelmChartProxy→ the release kaas-catalog in petasus-system,
+  │                                        with imageRegistry: <Harbor>/kaas-catalog/
+  ├ the hook job kaas-catalog-import, after every install and upgrade
+  │   import          waits for the App Store, imports the charts with imageRegistry before
+  │                   their images (what is there stays)
+  │   sync-templates  waits for the App Store to copy the apps into the store (<app ID>-store),
+  │                   then makes the templates the cluster can take
+  └ the CronJob kaas-catalog-templates, every 10 minutes
+      sync-templates  makes the templates the cluster could not take before
+```
+
+`sync-templates` looks at each template in this order, and skips it in that run, with a line
+of the log saying why, at the first of these that holds:
+
+1. the cluster has a StackTemplate of its name;
+2. it requires a switch that is off (`catalog.petasus.io/requires: gpu`, the chart value
+   `gpu.enabled`);
+3. the App Store has no active store copy of an app version a Helm task installs;
+4. it requires the cluster's shared Gateway (`catalog.petasus.io/requires: shared-gateway`),
+   `kubelb/kubelb`, and the cluster has none yet.
+
+A template it makes has its placeholders filled:
+
+| Placeholder | Value | For |
+|---|---|---|
+| `${IMAGE_REGISTRY}` | the chart value `imageRegistry`; empty for the image's own registry | an image a manifest task names |
+| `${ROUTE_DOMAIN}` | the shared Gateway's first domain (`routes.kubesphere.io/project-domain`) | a parameter's default |
+| `${ROUTE_SCHEME}` | `https` when the Gateway has the listener `cluster-https`, else `http` | a parameter's default |
+
+A parameter's default whose placeholder has no value on the cluster is left out, and the user
+fills the parameter in. A released template never changes, so the values stay those of the run
+that made it.
+
+## Where the images come from
+
+The charts name each image at its own registry, such as `quay.io/edgestack/postgres` and
+`docker.gitea.com/gitea`: nothing in this repository names a site. A site that keeps the images
+itself mirrors each under one prefix, as `<prefix><image>`, and gives the prefix to the add-on
+once, as its value `imageRegistry`. edgespray mirrors them into its Harbor's project
+`kaas-catalog`, and petasus-resource-manager gives `<Harbor>/kaas-catalog/`.
+
+- The import puts the prefix before the `registry` of each image in a chart's `values.yaml`, in
+  the package the App Store keeps: `registry: quay.io` becomes
+  `registry: <Harbor>/kaas-catalog/quay.io`. The app pulls from the mirror whether a user
+  installs it from the App Store or a stack does, and the values the console shows say so.
+- `sync-templates` gives it to `${IMAGE_REGISTRY}`, for an image a manifest task names.
+- Empty, each image comes from its own registry, as on a cluster that reaches the Internet.
+
+So a chart gives each image as a map of `registry`, `repository` and `tag` in its own
+`values.yaml`, a subchart's image included (petasus-gitea sets Gitea's there). The import
+changes nothing else in the file, and `test/catalog` fails when an image would not get the
+prefix. A version keeps the prefix it was imported with: the App Store's versions never change.
+
+## What the catalog expects
+
+These belong to other components. When they change, the catalog changes with them.
+
+| What | Whose |
+|---|---|
+| The CRDs `helmapplications`, `helmapplicationversions`, `helmcategories` (`application.kubesphere.io/v1alpha1`) | the console (`ks-core`) |
+| The CRD `stacktemplates.stacks.petasus.io`; without it `sync-templates` makes nothing and succeeds | the console |
+| The ConfigMap `petasus-system/kubesphere-config`, `kubesphere.yaml`, `openpitrix.s3` (the App Store's S3 address and bucket) | the console |
+| The Secret `petasus-system/kubesphere-secret-config`, its item `openpitrix.yaml` alone (the S3 keys); its `kubesphere.yaml`, with the JWT secret, is never mounted | the console |
+| The workspace `system-workspace` | the console |
+| A store copy, `<app ID>-store`, of each active app | the console |
+| The Gateway `kubelb/kubelb`, its annotation `routes.kubesphere.io/project-domain` and its listener `cluster-https`, which a cluster without a Service Hub does not have | petasus-resource-manager |
+| The images of `release/catalog-images.yaml`, each as `<prefix><image>` in the site Harbor's public project `kaas-catalog` | edgespray |
+| The value `imageRegistry`, that prefix (`<Harbor>/kaas-catalog/`) | petasus-resource-manager |
+
+The release must be in `petasus-system`, the namespace of the App Store's ConfigMap and Secret.
+
+## What stays
+
+- **Removing the add-on** takes the CronJob, and nothing the catalog put in: the apps, their
+  versions and the templates stay, as stacks may run them. Delete them in the console when
+  nothing uses them.
+- **A cluster released from its Service Hub** loses its shared Gateway; a template made before
+  stays, and installing it fails at its route. Suspend it in the console.
+- **Deleting a Git server stack** leaves its data: the database's and Gitea's volumes and their
+  password Secrets stay in the project `git-server`, and installing the template again picks
+  them up. Delete the PVCs and Secrets there to free the space.
+
+## Licenses
+
+| | License |
+|---|---|
+| This repository | Apache-2.0 (`LICENSE`); code from openpitrix-jobs, see `NOTICE` |
+| `petasus-postgresql`: the chart is ours; the image `quay.io/edgestack/postgres`, PostgreSQL's official image | PostgreSQL License |
+| `petasus-gitea`: the chart is ours, over Gitea's official chart (vendored) and image | MIT |
+
+The catalog carries no Bitnami chart: Broadcom's 2026 terms forbid their free use outside
+one's organization. Gitea's chart bundles four (`postgresql`, `postgresql-ha`, `valkey`,
+`valkey-cluster`); `hack/vendor-gitea.sh` takes them out, with the dependencies that name them,
+and the build and the tests refuse a chart that holds one.
+
+## Changing the catalog
+
+- **A chart or an image** is a new chart version (the catalog's own SemVer; the upstream
+  version is `appVersion`), and a new version of every template that installs it. A chart gives
+  each image as `registry`, `repository` and `tag` in its `values.yaml` (see "Where the images
+  come from").
+- **A template** is a new file, `catalog/templates/<name>-<version>.yaml`; the file of the
+  version before goes, as its app versions leave `charts/`. Clusters keep the versions they
+  have. Write the display name, the description and the outputs' descriptions in English, and
+  each parameter's label and description in the five languages of the console, in the terms of
+  ks-console's glossaries.
+- **Gitea's chart:** set `VERSION` and `SHA256` (the digest of the chart index,
+  `https://dl.gitea.com/charts/index.yaml`) in `hack/vendor-gitea.sh` and run it.
+- Then `make images` (`release/catalog-images.yaml`, the images a site mirrors) and `make check`.
+
+## Development
+
+```sh
+make test              # unit tests and the catalog's checks
+make test-integration  # the commands against a real API server (envtest)
+make images            # release/catalog-images.yaml
+make build             # bin/kaas-catalog
+```
+
+`test/catalog` lints and packages each chart, refuses Bitnami's, installs each template on
+paper (each Helm task's chart rendered with the values the task passes, each output read from
+the object the task makes, each route's Service), checks the image list, and checks that the
+import's prefix reaches every image. `test/integration` runs the hook job's and the CronJob's
+commands against kube-apiserver with the console's CRDs and the chart's RBAC, as the two service
+accounts.
+
+Publishing needs, in this repository: the secret `QUAY_CI_BOT_SECRET` (quay.io's `edgestack`
+robot, with write access to `edgestack/kaas-app-catalog`) for the image, and `MY_TOKEN` (push to
+`petasus-ai/edgestack-helm`) for the chart.

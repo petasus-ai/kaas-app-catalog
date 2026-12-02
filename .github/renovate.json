@@ -1,0 +1,28 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "The Actions, the base images, the Go modules, Gitea's chart and the apps' images. A new chart or image version is a new version of the catalog's chart and of the templates that install it: the PR fails the catalog's checks until they are made (README, \"Changing the catalog\").",
+  "extends": ["github>petasus-ai/.github//renovate/default"],
+  "enabledManagers": ["github-actions", "dockerfile", "gomod", "custom.regex"],
+  "postUpdateOptions": ["gomodTidy"],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Gitea's official chart, vendored by hack/vendor-gitea.sh (its SHA256 is set by hand)",
+      "managerFilePatterns": ["/^hack/vendor-gitea\\.sh$/"],
+      "matchStrings": ["VERSION=(?<currentValue>\\S+)"],
+      "depNameTemplate": "gitea",
+      "datasourceTemplate": "helm",
+      "registryUrlTemplate": "https://dl.gitea.com/charts/"
+    },
+    {
+      "customType": "regex",
+      "description": "An app's image in a chart's values, as registry, repository and tag (README, \"Where the images come from\")",
+      "managerFilePatterns": ["/^charts/[^/]+/values\\.yaml$/"],
+      "matchStrings": [
+        "registry: (?<registry>\\S+)\\n\\s+repository: (?<repository>\\S+)\\n\\s+tag: \"?(?<currentValue>[^\"\\s]+)\"?"
+      ],
+      "depNameTemplate": "{{{registry}}}/{{{repository}}}",
+      "datasourceTemplate": "docker"
+    }
+  ]
+}

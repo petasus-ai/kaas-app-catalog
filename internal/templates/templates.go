@@ -1,0 +1,388 @@
+// Package templates makes the catalog's stack templates in the cluster (sync-templates). The
+// chart's hook job runs it after the import, and its CronJob every few minutes after that:
+// a template is made in the first run in which the cluster can take it, and never changed
+// after, as a released version cannot change.
+//
+// For each template, in this order, the first of these that holds skips it in this run, and
+// none fails the run:
+//
+//  1. a StackTemplate of its name is there (made before, by this job or another);
+//  2. it requires a switch that is off (requires.GPU);
+//  3. an app version one of its Helm tasks installs is not active in the App Store yet (no
+//     store copy, <app ID>-store, with it);
+//  4. it requires the shared Gateway kubelb/kubelb, and the cluster has none yet.
+//
+// A template that is made has its placeholders filled (Fill), the label
+// stacks.petasus.io/builtin, and the catalog's version as a label.
+package templates
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"time"
+
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"k8s.io/apimachinery/pkg/runtime/schema"
+	"k8s.io/apimachinery/pkg/util/wait"
+	"k8s.io/client-go/dynamic"
+	"k8s.io/klog/v2"
+	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/yaml"
+
+	"github.com/petasus-ai/kaas-app-catalog/internal/apis/application/v1alpha1"
+	"github.com/petasus-ai/kaas-app-catalog/internal/constants"
+	"github.com/petasus-ai/kaas-app-catalog/internal/requires"
+)
+
+// The objects sync-templates reads and writes, as unstructured objects: the catalog does not
+// depend on the console's or Gateway API's Go modules.
+var (
+	StackTemplates = schema.GroupVersionResource{Group: "stacks.petasus.io", Version: "v1alpha1", Resource: "stacktemplates"}
+	Gateways       = schema.GroupVersionResource{Group: "gateway.networking.k8s.io", Version: "v1", Resource: "gateways"}
+)
+
+const (
+	// LabelBuiltin marks a template the catalog made (the console's stacksv1alpha1.LabelBuiltin).
+	LabelBuiltin = "stacks.petasus.io/builtin"
+	// LabelCatalogVersion is the version of the catalog that made the template.
+	LabelCatalogVersion = "catalog.petasus.io/version"
+
+	// The shared Gateway petasus-resource-manager makes on a cluster bound to a Service Hub
+	// (internal/controller/kubelb_shared_gateway.go), its annotation of the project domains
+	// (D[,D2]: a project P's routes may use P.D and the names under it), and its HTTPS
+	// listener, for *.D, which it has when the hub issues certificates.
+	GatewayNamespace        = "kubelb"
+	GatewayName             = "kubelb"
+	ProjectDomainAnnotation = "routes.kubesphere.io/project-domain"
+	HTTPSListener           = "cluster-https"
+)
+
+// Template is a stack template of the catalog, as its file has it.
+type Template struct {
+	File   string
+	Object *unstructured.Unstructured
+	// Requires is what the cluster must have (requires.Annotation).
+	Requires requires.Set
+	// Apps are the app versions its Helm tasks install.
+	Apps []AppVersion
+}
+
+// AppVersion is an app of the App Store, by name, and a version of its chart.
+type AppVersion struct {
+	App     string
+	Version string
+}
+
+func (a AppVersion) String() string { return a.App + " " + a.Version }
+
+// Name is the template's object name, <spec.name>-<spec.version>.
+func (t *Template) Name() string { return t.Object.GetName() }
+
+// known are the requirements a template may have.
+var known = requires.Set{requires.GPU: true, requires.SharedGateway: true}
+
+// Load reads every template file (*.yaml) of dir, in the order of their names.
+func Load(dir string) ([]*Template, error) {
+	files, err := filepath.Glob(filepath.Join(dir, "*.yaml"))
+	if err != nil {
+		return nil, err
+	}
+	sort.Strings(files)
+	var out []*Template
+	names := map[string]string{}
+	for _, file := range files {
+		t, err := LoadFile(file)
+		if err != nil {
+			return nil, err
+		}
+		if other, ok := names[t.Name()]; ok {
+			return nil, fmt.Errorf("%s and %s both make %s", other, file, t.Name())
+		}
+		names[t.Name()] = file
+		out = append(out, t)
+	}
+	return out, nil
+}
+
+// LoadFile reads one template file.
+func LoadFile(file string) (*Template, error) {
+	data, err := os.ReadFile(file)
+	if err != nil {
+		return nil, err
+	}
+	obj := map[string]interface{}{}
+	if err := yaml.Unmarshal(data, &obj); err != nil {
+		return nil, fmt.Errorf("%s: %w", file, err)
+	}
+	u := &unstructured.Unstructured{Object: obj}
+	if gvk := u.GroupVersionKind(); gvk.GroupVersion() != StackTemplates.GroupVersion() || gvk.Kind != "StackTemplate" {
+		return nil, fmt.Errorf("%s: a %s, not a %s StackTemplate", file, gvk, StackTemplates.GroupVersion())
+	}
+	name, _, _ := unstructured.NestedString(obj, "spec", "name")
+	version, _, _ := unstructured.NestedString(obj, "spec", "version")
+	if u.GetName() != name+"-"+version {
+		return nil, fmt.Errorf("%s: the name %s is not <spec.name>-<spec.version> (%s-%s)", file, u.GetName(), name, version)
+	}
+	t := &Template{File: file, Object: u, Requires: requires.Parse(u.GetAnnotations()[requires.Annotation])}
+	if unknown := t.Requires.Missing(known); len(unknown) > 0 {
+		return nil, fmt.Errorf("%s: %s requires %s, which the catalog does not know", file, t.Name(), strings.Join(unknown, ", "))
+	}
+	tasks, _, _ := unstructured.NestedSlice(obj, "spec", "tasks")
+	for _, task := range tasks {
+		m, _ := task.(map[string]interface{})
+		app, _, _ := unstructured.NestedString(m, "helm", "app")
+		ver, _, _ := unstructured.NestedString(m, "helm", "version")
+		if app != "" {
+			t.Apps = append(t.Apps, AppVersion{App: app, Version: ver})
+		}
+	}
+	return t, nil
+}
+
+// Syncer makes the templates.
+type Syncer struct {
+	// Apps reads the App Store's apps and versions.
+	Apps client.Reader
+	// Dynamic reads and makes the templates, and reads the Gateway.
+	Dynamic dynamic.Interface
+	// Switches are the switches that are on (requires.GPU).
+	Switches requires.Set
+	// ImageRegistry is ${IMAGE_REGISTRY}.
+	ImageRegistry string
+	// CatalogVersion is the version label of the templates it makes.
+	CatalogVersion string
+	// Wait is how long to wait for the App Store to have the apps the templates install,
+	// before the templates that still lack one are skipped; 0 does not wait.
+	Wait time.Duration
+	// Poll is how often it looks while it waits; 0 is 5s.
+	Poll time.Duration
+}
+
+// Result says what a run did with each template.
+type Result struct {
+	Made    []string
+	Skipped map[string]string
+}
+
+// Sync makes the templates the cluster can take and does not have yet.
+func (s *Syncer) Sync(ctx context.Context, templates []*Template) (*Result, error) {
+	res := &Result{Skipped: map[string]string{}}
+	st := s.Dynamic.Resource(StackTemplates)
+	if _, err := st.List(ctx, metav1.ListOptions{Limit: 1}); err != nil {
+		if apierrors.IsNotFound(err) {
+			klog.Infof("the cluster has no StackTemplate API (a console without stacks): no templates")
+			for _, t := range templates {
+				res.Skipped[t.Name()] = "no StackTemplate API"
+			}
+			return res, nil
+		}
+		return nil, fmt.Errorf("list the stack templates: %w", err)
+	}
+
+	// 1 and 2: what is there already, and what a switch leaves out.
+	var pending []*Template
+	for _, t := range templates {
+		_, err := st.Get(ctx, t.Name(), metav1.GetOptions{})
+		switch {
+		case err == nil:
+			res.skip(t, "it is there")
+			continue
+		case !apierrors.IsNotFound(err):
+			return nil, fmt.Errorf("get the stack template %s: %w", t.Name(), err)
+		}
+		if missing := t.Requires.Missing(s.Switches); contains(missing, requires.GPU) {
+			res.skip(t, "it requires gpu, which is off")
+			continue
+		}
+		pending = append(pending, t)
+	}
+
+	// 3: the App Store's apps, after waiting for them when asked.
+	missing, err := s.missingApps(ctx, pending)
+	if err != nil {
+		return nil, err
+	}
+	if len(missing) > 0 && s.Wait > 0 {
+		klog.Infof("waiting up to %s for the App Store to have %s", s.Wait, strings.Join(sortedKeys(missing), ", "))
+		poll := s.Poll
+		if poll == 0 {
+			poll = 5 * time.Second
+		}
+		err := wait.PollUntilContextTimeout(ctx, poll, s.Wait, false, func(ctx context.Context) (bool, error) {
+			missing, err = s.missingApps(ctx, pending)
+			return len(missing) == 0, err
+		})
+		if err != nil && !wait.Interrupted(err) {
+			return nil, err
+		}
+	}
+
+	// 4: the shared Gateway, read once for every template.
+	gw, err := s.gateway(ctx)
+	if err != nil {
+		return nil, err
+	}
+	values := Values{ImageRegistry: s.ImageRegistry}
+	if gw.Present {
+		values.RouteDomain = gw.Domain
+		values.RouteScheme = "http"
+		if gw.HTTPS {
+			values.RouteScheme = "https"
+		}
+	}
+
+	for _, t := range pending {
+		if apps := t.lacking(missing); len(apps) > 0 {
+			res.skip(t, "the App Store has no active "+strings.Join(apps, ", ")+" yet")
+			continue
+		}
+		if t.Requires.Has(requires.SharedGateway) && !gw.Present {
+			res.skip(t, fmt.Sprintf("the cluster has no shared Gateway %s/%s yet", GatewayNamespace, GatewayName))
+			continue
+		}
+		obj, err := Fill(t.Object, values)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", t.Name(), err)
+		}
+		labels := obj.GetLabels()
+		if labels == nil {
+			labels = map[string]string{}
+		}
+		labels[LabelBuiltin] = "true"
+		if s.CatalogVersion != "" {
+			labels[LabelCatalogVersion] = s.CatalogVersion
+		}
+		obj.SetLabels(labels)
+		if _, err := st.Create(ctx, obj, metav1.CreateOptions{FieldManager: "kaas-catalog"}); err != nil {
+			if apierrors.IsAlreadyExists(err) {
+				res.skip(t, "another run made it a moment ago")
+				continue
+			}
+			return nil, fmt.Errorf("create the stack template %s: %w", t.Name(), err)
+		}
+		klog.Infof("made the stack template %s", t.Name())
+		res.Made = append(res.Made, t.Name())
+	}
+	return res, nil
+}
+
+func (r *Result) skip(t *Template, why string) {
+	klog.Infof("skip the stack template %s: %s", t.Name(), why)
+	r.Skipped[t.Name()] = why
+}
+
+// lacking lists the template's app versions that missing holds.
+func (t *Template) lacking(missing map[string]bool) []string {
+	var out []string
+	for _, a := range t.Apps {
+		if missing[a.String()] {
+			out = append(out, a.String())
+		}
+	}
+	return out
+}
+
+// missingApps is the set of the templates' app versions that the App Store has no active
+// store copy of, as a stack's Helm task looks for them (the stack controller's resolveApp): a
+// store copy (<app ID>-store) of the app's name, and its version of the chart version, active.
+func (s *Syncer) missingApps(ctx context.Context, templates []*Template) (map[string]bool, error) {
+	wanted := map[AppVersion]bool{}
+	for _, t := range templates {
+		for _, a := range t.Apps {
+			wanted[a] = true
+		}
+	}
+	if len(wanted) == 0 {
+		return nil, nil
+	}
+	apps := &v1alpha1.HelmApplicationList{}
+	if err := s.Apps.List(ctx, apps); err != nil {
+		return nil, fmt.Errorf("list the apps: %w", err)
+	}
+	copies := map[string][]string{}
+	for _, app := range apps.Items {
+		if strings.HasSuffix(app.Name, v1alpha1.HelmApplicationAppStoreSuffix) && app.DeletionTimestamp.IsZero() {
+			copies[app.Spec.Name] = append(copies[app.Spec.Name], app.GetHelmApplicationId())
+		}
+	}
+	missing := map[string]bool{}
+	for a := range wanted {
+		ids := copies[a.App]
+		if len(ids) > 1 {
+			klog.Warningf("the App Store has %d apps named %s (%s): a stack's task that installs it stops until one is renamed",
+				len(ids), a.App, strings.Join(ids, ", "))
+		}
+		found := false
+		for _, id := range ids {
+			versions := &v1alpha1.HelmApplicationVersionList{}
+			if err := s.Apps.List(ctx, versions, client.MatchingLabels{constants.ChartApplicationIdLabelKey: id}); err != nil {
+				return nil, fmt.Errorf("list the versions of %s: %w", id, err)
+			}
+			for _, v := range versions.Items {
+				if v.Spec.Metadata != nil && v.GetChartVersion() == a.Version && v.State() == v1alpha1.StateActive && v.DeletionTimestamp.IsZero() {
+					found = true
+				}
+			}
+		}
+		if !found {
+			missing[a.String()] = true
+		}
+	}
+	return missing, nil
+}
+
+// gatewayInfo is what the shared Gateway tells.
+type gatewayInfo struct {
+	Present bool
+	Domain  string
+	HTTPS   bool
+}
+
+func (s *Syncer) gateway(ctx context.Context) (gatewayInfo, error) {
+	gw, err := s.Dynamic.Resource(Gateways).Namespace(GatewayNamespace).Get(ctx, GatewayName, metav1.GetOptions{})
+	if err != nil {
+		// Not found: no Gateway, or no Gateway API.
+		if apierrors.IsNotFound(err) {
+			return gatewayInfo{}, nil
+		}
+		return gatewayInfo{}, fmt.Errorf("get the Gateway %s/%s: %w", GatewayNamespace, GatewayName, err)
+	}
+	info := gatewayInfo{Present: true}
+	for _, d := range strings.Split(gw.GetAnnotations()[ProjectDomainAnnotation], ",") {
+		if d = strings.TrimSpace(d); d != "" {
+			info.Domain = d
+			break
+		}
+	}
+	listeners, _, _ := unstructured.NestedSlice(gw.Object, "spec", "listeners")
+	for _, l := range listeners {
+		if m, ok := l.(map[string]interface{}); ok && m["name"] == HTTPSListener {
+			info.HTTPS = true
+		}
+	}
+	return info, nil
+}
+
+func contains(list []string, s string) bool {
+	for _, item := range list {
+		if item == s {
+			return true
+		}
+	}
+	return false
+}
+
+func sortedKeys(m map[string]bool) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	sort.Strings(out)
+	return out
+}

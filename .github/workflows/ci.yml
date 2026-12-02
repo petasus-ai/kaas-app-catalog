@@ -1,0 +1,49 @@
+name: CI
+
+# The catalog's checks on every pull request and push to main: vet, the unit tests and the
+# catalog's checks (charts lint and package without Bitnami's, templates install on paper,
+# the image list is up to date, the import's prefix reaches every image), and the commands
+# against a real API server with the console's CRDs and the chart's RBAC.
+on:
+  pull_request: {}
+  push:
+    branches: [main]
+  workflow_dispatch: {}
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Format
+        run: |
+          unformatted=$(gofmt -l cmd internal hack test)
+          if [ -n "$unformatted" ]; then
+            echo "Not gofmt'd: $unformatted"
+            exit 1
+          fi
+      - name: Generated code
+        run: |
+          make generate
+          git diff --exit-code
+      - run: make vet
+      - run: make test
+      - run: make test-integration
+      - run: make check-images
+      - name: The Job chart lints and renders
+        run: |
+          curl -fsSL https://get.helm.sh/helm-v3.18.4-linux-amd64.tar.gz | tar -xz linux-amd64/helm
+          linux-amd64/helm lint --strict deploy/petasus-kaas-catalog
+          linux-amd64/helm template kaas-catalog deploy/petasus-kaas-catalog -n petasus-system >/dev/null
+          linux-amd64/helm template kaas-catalog deploy/petasus-kaas-catalog -n petasus-system --set gpu.enabled=true,image.tag=dev >/dev/null

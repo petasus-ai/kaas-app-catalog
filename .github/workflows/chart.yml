@@ -1,0 +1,47 @@
+name: Chart
+
+# Publishes the Job chart petasus-kaas-catalog to petasus-ai/edgestack-helm with the shared
+# actions of petasus-ai/.github: a push to main that changes it replaces 0.0.0-dev on the dev
+# channel (appVersion dev, the image's moving tag), and a tag vX.Y.Z on release-X.Y publishes
+# X.Y.Z on the stable channel, with appVersion vX.Y.Z for the image of the same tag. The
+# catalog's charts (charts/) are not published: the image carries them.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'deploy/petasus-kaas-catalog/**'
+    tags: ["v*"]
+  workflow_dispatch: {}
+
+concurrency:
+  group: chart-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  dev:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Publish 0.0.0-dev to the dev channel
+        uses: petasus-ai/.github/actions/publish-chart@1635454a4fc43d16be6bdaae33feb3204ef8c922
+        with:
+          chart: deploy/petasus-kaas-catalog
+          channel: dev
+          token: ${{ secrets.MY_TOKEN }}
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+      - uses: petasus-ai/.github/actions/guard-release-tag@30599a61231e382146695a0bbcaff37555bdb533
+      - name: Publish the release to the stable channel
+        uses: petasus-ai/.github/actions/publish-chart@1635454a4fc43d16be6bdaae33feb3204ef8c922
+        with:
+          chart: deploy/petasus-kaas-catalog
+          channel: stable
+          version: ${{ github.ref_name }}
+          token: ${{ secrets.MY_TOKEN }}

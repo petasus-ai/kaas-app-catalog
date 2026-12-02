@@ -1,0 +1,682 @@
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.21.0
+  name: stacktemplates.stacks.petasus.io
+spec:
+  group: stacks.petasus.io
+  names:
+    kind: StackTemplate
+    listKind: StackTemplateList
+    plural: stacktemplates
+    shortNames:
+    - stkt
+    singular: stacktemplate
+  scope: Cluster
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .spec.name
+      name: Template
+      type: string
+    - jsonPath: .spec.version
+      name: Version
+      type: string
+    - jsonPath: .spec.state
+      name: State
+      type: string
+    - jsonPath: .metadata.creationTimestamp
+      name: Age
+      type: date
+    name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        description: |-
+          StackTemplate is one version of a stack template, named <spec.name>-<spec.version>, such as
+          nvidia-dynamo-inference-1.1.0. The versions of one template share spec.name; a field selector
+          on spec.name lists them.
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: |-
+              StackTemplateSpec is a template version's content.
+
+              Once released, only state, displayName and description may change: a stack installed from
+              a version must keep meaning what it meant.
+            properties:
+              description:
+                description: Description says what a stack of this template installs.
+                maxLength: 1024
+                type: string
+              displayName:
+                description: DisplayName is the name the catalog shows.
+                maxLength: 128
+                type: string
+              name:
+                description: Name is the template's name in the catalog, shared by
+                  its versions.
+                maxLength: 63
+                minLength: 1
+                pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                type: string
+              outputs:
+                description: Outputs are the values a stack shows its users, such
+                  as an endpoint (published outputs).
+                items:
+                  description: PublishedOutput is a value the stack shows its users.
+                  properties:
+                    description:
+                      maxLength: 1024
+                      type: string
+                    name:
+                      maxLength: 63
+                      pattern: ^[A-Za-z][A-Za-z0-9]*$
+                      type: string
+                    value:
+                      description: Value is a template over .Values and .Outputs,
+                        such as "http://{{ .Values.routeHost }}/v1".
+                      maxLength: 4096
+                      minLength: 1
+                      type: string
+                  required:
+                  - name
+                  - value
+                  type: object
+                maxItems: 10
+                type: array
+                x-kubernetes-list-map-keys:
+                - name
+                x-kubernetes-list-type: map
+              parameters:
+                description: Parameters are what an install fills in; templates read
+                  them as .Values.<name>.
+                items:
+                  description: |-
+                    Parameter is a value an install fills in. There is no password type: a stack's spec is
+                    exported to Git, so a secret is passed by the name of the Secret that holds it (a picker),
+                    and the chart reads it from there.
+                  properties:
+                    default:
+                      description: Default is a JSON value of Type, used when the
+                        stack gives none.
+                      x-kubernetes-preserve-unknown-fields: true
+                    description:
+                      additionalProperties:
+                        type: string
+                      description: Description is the install form's help text for
+                        the parameter.
+                      maxProperties: 5
+                      minProperties: 1
+                      type: object
+                      x-kubernetes-validations:
+                      - message: the languages are en, ko, zh, tc and ja
+                        rule: self.all(lang, lang in ['en', 'ko', 'zh', 'tc', 'ja'])
+                      - message: a text is 1 to 1024 characters
+                        rule: self.all(lang, self[lang].size() >= 1 && self[lang].size()
+                          <= 1024)
+                    enum:
+                      description: Enum, when set, lists the only values allowed.
+                      items:
+                        x-kubernetes-preserve-unknown-fields: true
+                      maxItems: 50
+                      type: array
+                      x-kubernetes-list-type: atomic
+                    label:
+                      additionalProperties:
+                        type: string
+                      description: Label is what the install form calls the parameter;
+                        without one it shows the name.
+                      maxProperties: 5
+                      minProperties: 1
+                      type: object
+                      x-kubernetes-validations:
+                      - message: the languages are en, ko, zh, tc and ja
+                        rule: self.all(lang, lang in ['en', 'ko', 'zh', 'tc', 'ja'])
+                      - message: a text is 1 to 1024 characters
+                        rule: self.all(lang, self[lang].size() >= 1 && self[lang].size()
+                          <= 1024)
+                    maximum:
+                      description: Maximum bounds an integer parameter from above.
+                      format: int64
+                      type: integer
+                    minimum:
+                      description: Minimum bounds an integer parameter from below.
+                      format: int64
+                      type: integer
+                    name:
+                      description: 'Name is the key under .Values: letters and digits,
+                        starting with a letter.'
+                      maxLength: 63
+                      pattern: ^[A-Za-z][A-Za-z0-9]*$
+                      type: string
+                    pattern:
+                      description: Pattern is a regular expression (RE2) a string
+                        parameter must match.
+                      maxLength: 1024
+                      type: string
+                    picker:
+                      description: |-
+                        Picker makes the install form offer the objects of a kind in a project; the value is the
+                        object's name.
+                      properties:
+                        kind:
+                          enum:
+                          - Secret
+                          - ConfigMap
+                          type: string
+                        project:
+                          description: Project is the namespace the objects are in.
+                          maxLength: 63
+                          pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                          type: string
+                      required:
+                      - kind
+                      - project
+                      type: object
+                    required:
+                      description: Required parameters must have a value, from the
+                        stack or the default.
+                      type: boolean
+                    type:
+                      description: ParameterType is the JSON type of a parameter's
+                        value.
+                      enum:
+                      - string
+                      - integer
+                      - number
+                      - boolean
+                      type: string
+                  required:
+                  - name
+                  - type
+                  type: object
+                  x-kubernetes-validations:
+                  - message: minimum and maximum apply to integer parameters
+                    rule: (!has(self.minimum) && !has(self.maximum)) || self.type
+                      == 'integer'
+                  - message: minimum is at most maximum
+                    rule: '!has(self.minimum) || !has(self.maximum) || self.minimum
+                      <= self.maximum'
+                  - message: pattern applies to string parameters
+                    rule: '!has(self.pattern) || self.type == ''string'''
+                  - message: a picker fills a string parameter
+                    rule: '!has(self.picker) || self.type == ''string'''
+                maxItems: 30
+                type: array
+                x-kubernetes-list-map-keys:
+                - name
+                x-kubernetes-list-type: map
+              state:
+                default: Draft
+                description: State is Draft, Released or Suspended. It moves Draft
+                  → Released ⇄ Suspended.
+                enum:
+                - Draft
+                - Released
+                - Suspended
+                type: string
+              tasks:
+                description: Tasks are what a stack installs, each once the tasks
+                  it depends on are Healthy.
+                items:
+                  description: |-
+                    Task is a unit a stack installs: exactly one of helm, manifest and git.
+
+                    Fields that hold templates (Go text/template over .Values and .Outputs) say so. A template is
+                    rendered in each string value of the parsed YAML on its own, never in keys: a value cannot add
+                    a key or an object. A string that is a single reference keeps the referenced value's type
+                    ("{{ .Values.replicas }}" gives 2); any other string stays a string. What a task installs and
+                    where (names, projects, app, repository, path) is never a template, so the checks see the real
+                    target.
+                  properties:
+                    dependsOn:
+                      description: DependsOn lists the tasks that must be Healthy
+                        before this one starts or upgrades.
+                      items:
+                        maxLength: 53
+                        pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                        type: string
+                      maxItems: 20
+                      type: array
+                      x-kubernetes-list-type: set
+                    git:
+                      description: Git delivers a path of a Git repository through
+                        an Argo CD Application.
+                      properties:
+                        directory:
+                          description: GitDirectorySource reads plain YAML.
+                          properties:
+                            exclude:
+                              maxLength: 1024
+                              type: string
+                            include:
+                              maxLength: 1024
+                              type: string
+                            recurse:
+                              type: boolean
+                          type: object
+                        helm:
+                          description: GitHelmSource renders a chart in the repository.
+                          properties:
+                            parameters:
+                              items:
+                                description: GitHelmParameter is a Helm --set parameter.
+                                properties:
+                                  forceString:
+                                    type: boolean
+                                  name:
+                                    maxLength: 1024
+                                    minLength: 1
+                                    type: string
+                                  value:
+                                    description: Value may hold a template.
+                                    maxLength: 4096
+                                    type: string
+                                required:
+                                - name
+                                - value
+                                type: object
+                              maxItems: 50
+                              type: array
+                              x-kubernetes-list-map-keys:
+                              - name
+                              x-kubernetes-list-type: map
+                            releaseName:
+                              maxLength: 53
+                              type: string
+                            valueFiles:
+                              description: ValueFiles are values files in the repository,
+                                relative to the path.
+                              items:
+                                maxLength: 1024
+                                type: string
+                              maxItems: 20
+                              type: array
+                              x-kubernetes-list-type: atomic
+                            values:
+                              description: Values become the Application's helm.valuesObject;
+                                string values may hold templates.
+                              maxLength: 262144
+                              type: string
+                          type: object
+                        kustomize:
+                          description: GitKustomizeSource builds a kustomization in
+                            the repository.
+                          properties:
+                            images:
+                              description: Images override images, such as "registry/app:{{
+                                .Values.tag }}"; each may hold a template.
+                              items:
+                                maxLength: 1024
+                                type: string
+                              maxItems: 50
+                              type: array
+                              x-kubernetes-list-type: atomic
+                            namePrefix:
+                              description: NamePrefix may hold a template.
+                              maxLength: 253
+                              type: string
+                            nameSuffix:
+                              description: NameSuffix may hold a template.
+                              maxLength: 253
+                              type: string
+                          type: object
+                        path:
+                          description: Path is the directory in the repository; "."
+                            is its root.
+                          maxLength: 1024
+                          minLength: 1
+                          type: string
+                        project:
+                          description: Project is the destination project; the Application
+                            lives in it.
+                          maxLength: 63
+                          pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                          type: string
+                        repoURL:
+                          description: |-
+                            RepoURL is a repository registered in the cluster's Git repositories (an Argo CD
+                            repository Secret in gitops-system).
+                          maxLength: 2048
+                          minLength: 1
+                          type: string
+                        revision:
+                          description: Revision is a branch, tag or commit (Argo CD
+                            targetRevision).
+                          maxLength: 255
+                          minLength: 1
+                          type: string
+                        sourceType:
+                          default: Auto
+                          description: SourceType is how Argo CD reads the path.
+                          enum:
+                          - Auto
+                          - Directory
+                          - Helm
+                          - Kustomize
+                          type: string
+                        syncPolicy:
+                          description: SyncPolicy is how Argo CD keeps the project
+                            equal to Git.
+                          properties:
+                            automated:
+                              description: Automated syncs whenever Git or the project
+                                changes.
+                              type: boolean
+                            prune:
+                              description: Prune deletes what Git no longer has.
+                              type: boolean
+                            selfHeal:
+                              description: SelfHeal puts Git's version back over a
+                                change made in the cluster.
+                              type: boolean
+                          type: object
+                          x-kubernetes-validations:
+                          - message: prune and selfHeal belong to automated sync
+                            rule: (has(self.automated) && self.automated) || !((has(self.prune)
+                              && self.prune) || (has(self.selfHeal) && self.selfHeal))
+                      required:
+                      - path
+                      - project
+                      - repoURL
+                      - revision
+                      type: object
+                      x-kubernetes-validations:
+                      - message: directory settings need sourceType Directory
+                        rule: '!has(self.directory) || self.sourceType == ''Directory'''
+                      - message: helm settings need sourceType Helm
+                        rule: '!has(self.helm) || self.sourceType == ''Helm'''
+                      - message: kustomize settings need sourceType Kustomize
+                        rule: '!has(self.kustomize) || self.sourceType == ''Kustomize'''
+                    helm:
+                      description: Helm installs an app store app.
+                      properties:
+                        app:
+                          description: App is the app's name in the app store.
+                          maxLength: 255
+                          minLength: 1
+                          type: string
+                        project:
+                          description: Project is the namespace the release goes into.
+                          maxLength: 63
+                          pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                          type: string
+                        releaseName:
+                          description: |-
+                            ReleaseName is the Helm release name; unset, the task's name. Changing it, or Project, in
+                            an upgrade blocks the task (ReleaseIdentityChanged) rather than installing a second
+                            release.
+                          maxLength: 53
+                          pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                          type: string
+                        values:
+                          description: Values is a values.yaml whose string values
+                            may hold templates.
+                          maxLength: 262144
+                          type: string
+                        version:
+                          description: 'Version is the app version, as the store lists
+                            it: the chart''s version.'
+                          maxLength: 64
+                          minLength: 1
+                          type: string
+                      required:
+                      - app
+                      - project
+                      - version
+                      type: object
+                    manifest:
+                      description: Manifest applies Kubernetes objects.
+                      properties:
+                        manifest:
+                          description: Manifest is multi-document YAML whose string
+                            values may hold templates.
+                          maxLength: 1048576
+                          minLength: 1
+                          type: string
+                        project:
+                          description: Project is the namespace of the namespaced
+                            objects that name none.
+                          maxLength: 63
+                          pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                          type: string
+                      required:
+                      - manifest
+                      type: object
+                    name:
+                      description: 'Name is a DNS label of at most 53 characters:
+                        it is also the default Helm release name.'
+                      maxLength: 53
+                      minLength: 1
+                      pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                      type: string
+                    outputs:
+                      description: |-
+                        Outputs are values the task captures once Healthy, for later tasks (.Outputs) and the
+                        stack's published outputs.
+                      items:
+                        description: |-
+                          TaskOutput is a value a task captures once Healthy: later tasks that reach it through
+                          dependsOn read it as .Outputs.<task>.<name>, or {{ index .Outputs "<task>" "<name>" }} when the
+                          task's name has a '-'.
+
+                          Phase 1 reads a field of an object only. Reading a key of a Secret is left out: the value
+                          would land in plain text in the HelmRelease or Application that takes it. Pass the Secret's
+                          name instead.
+                        properties:
+                          description:
+                            maxLength: 1024
+                            type: string
+                          fromResource:
+                            description: FromResource reads one scalar field of an
+                              object.
+                            properties:
+                              apiVersion:
+                                maxLength: 253
+                                minLength: 1
+                                type: string
+                              jsonPath:
+                                description: JSONPath selects one scalar, written
+                                  as a printer column's path, such as .metadata.name.
+                                maxLength: 1024
+                                pattern: ^\.
+                                type: string
+                              kind:
+                                maxLength: 63
+                                minLength: 1
+                                type: string
+                              name:
+                                description: Name may hold a template.
+                                maxLength: 253
+                                minLength: 1
+                                type: string
+                              namespace:
+                                description: Namespace is empty for a cluster-scoped
+                                  object. It may hold a template.
+                                maxLength: 253
+                                type: string
+                            required:
+                            - apiVersion
+                            - jsonPath
+                            - kind
+                            - name
+                            type: object
+                            x-kubernetes-validations:
+                            - message: 'an output cannot read a Secret: its value
+                                would show in the stack''s status'
+                              rule: '!(self.kind.lowerAscii() == ''secret'' && (!self.apiVersion.contains(''/'')
+                                || self.apiVersion.startsWith(''/'')))'
+                          name:
+                            description: 'Name is the key under .Outputs.<task>: letters
+                              and digits, starting with a letter.'
+                            maxLength: 63
+                            pattern: ^[A-Za-z][A-Za-z0-9]*$
+                            type: string
+                        required:
+                        - fromResource
+                        - name
+                        type: object
+                      maxItems: 10
+                      type: array
+                      x-kubernetes-list-map-keys:
+                      - name
+                      x-kubernetes-list-type: map
+                    timeout:
+                      description: |-
+                        Timeout bounds the time the task may spend Progressing. Unset: the stack's
+                        spec.taskTimeout, else 15m. There is no schema default: a defaulted "15m" would come back
+                        as "15m0s" from Go clients and show as a difference in Git.
+                      type: string
+                      x-kubernetes-validations:
+                      - message: a timeout is a positive duration, such as 15m
+                        rule: duration(self) > duration('0s')
+                  required:
+                  - name
+                  type: object
+                  x-kubernetes-validations:
+                  - message: a task has exactly one of helm, manifest and git
+                    rule: '(has(self.helm) ? 1 : 0) + (has(self.manifest) ? 1 : 0)
+                      + (has(self.git) ? 1 : 0) == 1'
+                  - message: a task cannot depend on itself
+                    rule: '!has(self.dependsOn) || !(self.name in self.dependsOn)'
+                maxItems: 20
+                minItems: 1
+                type: array
+                x-kubernetes-list-map-keys:
+                - name
+                x-kubernetes-list-type: map
+              version:
+                description: |-
+                  Version is a SemVer MAJOR.MINOR.PATCH with an optional pre-release of lower-case letters,
+                  digits, '.' and '-', and no build metadata, so that <name>-<version> is an object name.
+                maxLength: 64
+                pattern: ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9a-z]+([.-][0-9a-z]+)*)?$
+                type: string
+            required:
+            - name
+            - tasks
+            - version
+            type: object
+            x-kubernetes-validations:
+            - message: 'name and version cannot change: the next version is a new
+                StackTemplate'
+              rule: self.name == oldSelf.name && self.version == oldSelf.version
+            - message: 'a released template cannot return to Draft: copy it to the
+                next version''s draft'
+              rule: oldSelf.state == 'Draft' || self.state != 'Draft'
+            - message: a draft is released before it can be suspended
+              rule: oldSelf.state != 'Draft' || self.state != 'Suspended'
+            - message: 'a released template''s parameters, tasks and outputs cannot
+                change: copy it to the next version''s draft'
+              rule: oldSelf.state == 'Draft' || (self.tasks == oldSelf.tasks && has(self.parameters)
+                == has(oldSelf.parameters) && (!has(self.parameters) || self.parameters
+                == oldSelf.parameters) && has(self.outputs) == has(oldSelf.outputs)
+                && (!has(self.outputs) || self.outputs == oldSelf.outputs))
+            - message: dependsOn names a task of this template
+              rule: self.tasks.all(t, !has(t.dependsOn) || t.dependsOn.all(d, self.tasks.exists(u,
+                u.name == d)))
+          status:
+            description: StackTemplateStatus is what the stack controller found of
+              a template version.
+            properties:
+              conditions:
+                description: 'Conditions: Valid.'
+                items:
+                  description: Condition contains details for one aspect of the current
+                    state of this API Resource.
+                  properties:
+                    lastTransitionTime:
+                      description: |-
+                        lastTransitionTime is the last time the condition transitioned from one status to another.
+                        This should be when the underlying condition changed.  If that is not known, then using the time when the API field changed is acceptable.
+                      format: date-time
+                      type: string
+                    message:
+                      description: |-
+                        message is a human readable message indicating details about the transition.
+                        This may be an empty string.
+                      maxLength: 32768
+                      type: string
+                    observedGeneration:
+                      description: |-
+                        observedGeneration represents the .metadata.generation that the condition was set based upon.
+                        For instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date
+                        with respect to the current state of the instance.
+                      format: int64
+                      minimum: 0
+                      type: integer
+                    reason:
+                      description: |-
+                        reason contains a programmatic identifier indicating the reason for the condition's last transition.
+                        Producers of specific condition types may define expected values and meanings for this field,
+                        and whether the values are considered a guaranteed API.
+                        The value should be a CamelCase string.
+                        This field may not be empty.
+                      maxLength: 1024
+                      minLength: 1
+                      pattern: ^[A-Za-z]([A-Za-z0-9_,:]*[A-Za-z0-9_])?$
+                      type: string
+                    status:
+                      description: status of the condition, one of True, False, Unknown.
+                      enum:
+                      - "True"
+                      - "False"
+                      - Unknown
+                      type: string
+                    type:
+                      description: type of condition in CamelCase or in foo.example.com/CamelCase.
+                      maxLength: 316
+                      pattern: ^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*/)?(([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9])$
+                      type: string
+                  required:
+                  - lastTransitionTime
+                  - message
+                  - reason
+                  - status
+                  - type
+                  type: object
+                type: array
+                x-kubernetes-list-map-keys:
+                - type
+                x-kubernetes-list-type: map
+              observedGeneration:
+                description: ObservedGeneration is the generation the conditions were
+                  computed for.
+                format: int64
+                type: integer
+              releasedAt:
+                description: ReleasedAt is when the controller first saw the version
+                  Released.
+                format: date-time
+                type: string
+            type: object
+        required:
+        - spec
+        type: object
+        x-kubernetes-validations:
+        - message: a stack template's name is <spec.name>-<spec.version>
+          rule: self.metadata.name == self.spec.name + '-' + self.spec.version
+    selectableFields:
+    - jsonPath: .spec.name
+    - jsonPath: .spec.state
+    served: true
+    storage: true
+    subresources:
+      status: {}

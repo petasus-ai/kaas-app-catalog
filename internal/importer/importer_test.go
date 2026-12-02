@@ -1,0 +1,343 @@
+package importer
+
+import (
+	"bytes"
+	"context"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+
+	"helm.sh/helm/v3/pkg/chart"
+	"helm.sh/helm/v3/pkg/chart/loader"
+	"helm.sh/helm/v3/pkg/chartutil"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime"
+	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/client/fake"
+
+	"github.com/petasus-ai/kaas-app-catalog/internal/apis/application/v1alpha1"
+	"github.com/petasus-ai/kaas-app-catalog/internal/constants"
+	"github.com/petasus-ai/kaas-app-catalog/internal/requires"
+)
+
+// memStore is an S3 store in memory.
+type memStore struct {
+	mu      sync.Mutex
+	objects map[string][]byte
+}
+
+func (m *memStore) Upload(_ context.Context, key, _ string, body []byte) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.objects == nil {
+		m.objects = map[string][]byte{}
+	}
+	m.objects[key] = append([]byte(nil), body...)
+	return nil
+}
+
+func newScheme(t *testing.T) *runtime.Scheme {
+	t.Helper()
+	s := runtime.NewScheme()
+	if err := v1alpha1.AddToScheme(s); err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+func newClient(t *testing.T, objs ...client.Object) client.Client {
+	return fake.NewClientBuilder().WithScheme(newScheme(t)).
+		WithStatusSubresource(&v1alpha1.HelmApplicationVersion{}, &v1alpha1.HelmApplication{}).
+		WithObjects(objs...).Build()
+}
+
+// writeChart packages a chart of the name and version into dir.
+func writeChart(t *testing.T, dir, name, version string, annotations map[string]string) string {
+	t.Helper()
+	c := &chart.Chart{
+		Metadata: &chart.Metadata{
+			APIVersion: "v2", Name: name, Version: version, AppVersion: "1.0", Description: name + " for tests",
+			Icon: "data:image/svg+xml;base64,PHN2Zy8+", Home: "https://example.org/" + name, Annotations: annotations,
+			Maintainers: []*chart.Maintainer{{Name: "Petasus"}},
+		},
+		Templates: []*chart.File{{Name: "templates/cm.yaml", Data: []byte("apiVersion: v1\nkind: ConfigMap\nmetadata: {name: x}\n")}},
+	}
+	file, err := chartutil.Save(c, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return file
+}
+
+var testConfig = &Config{
+	CategoryIcon: map[string]string{"Database & Cache": "database"},
+	AppCategory:  map[string]string{"petasus-postgresql": "Database & Cache"},
+}
+
+func TestImportDirMakesBuiltinAppsWithActiveVersions(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	pgFile := writeChart(t, dir, "petasus-postgresql", "1.0.0", nil)
+	writeChart(t, dir, "petasus-gitea", "1.0.0", nil)
+	c := newClient(t)
+	store := &memStore{}
+	im := &Importer{Client: c, Store: store, Config: testConfig}
+	if err := im.ImportDir(ctx, dir); err != nil {
+		t.Fatal(err)
+	}
+
+	apps := &v1alpha1.HelmApplicationList{}
+	if err := c.List(ctx, apps); err != nil {
+		t.Fatal(err)
+	}
+	if len(apps.Items) != 2 {
+		t.Fatalf("%d apps, want 2", len(apps.Items))
+	}
+	byName := map[string]v1alpha1.HelmApplication{}
+	for _, a := range apps.Items {
+		byName[a.Spec.Name] = a
+		if a.Labels[BuiltinKey] != "true" || a.Labels[constants.WorkspaceLabelKey] != constants.SystemWorkspace {
+			t.Errorf("%s: labels %v", a.Spec.Name, a.Labels)
+		}
+	}
+	pg := byName["petasus-postgresql"]
+	if pg.Labels[constants.CategoryIdLabelKey] == "" {
+		t.Errorf("petasus-postgresql has no category")
+	}
+	if pg.Spec.Icon == "" || pg.Spec.Description != "petasus-postgresql for tests" {
+		t.Errorf("petasus-postgresql spec %+v", pg.Spec)
+	}
+	if _, ok := byName["petasus-gitea"].Labels[constants.CategoryIdLabelKey]; ok {
+		t.Errorf("petasus-gitea has a category; import-config.yaml gives it none")
+	}
+
+	cats := &v1alpha1.HelmCategoryList{}
+	if err := c.List(ctx, cats); err != nil {
+		t.Fatal(err)
+	}
+	if len(cats.Items) != 1 || cats.Items[0].Spec.Name != "Database & Cache" || cats.Items[0].Spec.Description != "database" {
+		t.Fatalf("categories %+v", cats.Items)
+	}
+
+	versions := &v1alpha1.HelmApplicationVersionList{}
+	if err := c.List(ctx, versions, client.MatchingLabels{constants.ChartApplicationIdLabelKey: pg.Name}); err != nil {
+		t.Fatal(err)
+	}
+	if len(versions.Items) != 1 {
+		t.Fatalf("%d versions of petasus-postgresql", len(versions.Items))
+	}
+	v := versions.Items[0]
+	if v.State() != v1alpha1.StateActive || v.Spec.DataKey != v.Name || v.GetChartVersion() != "1.0.0" {
+		t.Fatalf("version state %s, dataKey %s, chart version %s", v.State(), v.Spec.DataKey, v.GetChartVersion())
+	}
+	if len(v.OwnerReferences) != 1 || v.OwnerReferences[0].Name != pg.Name {
+		t.Fatalf("owner references %+v", v.OwnerReferences)
+	}
+	want, _ := os.ReadFile(pgFile)
+	if got := store.objects[constants.SystemWorkspace+"/"+v.Name]; !bytes.Equal(got, want) {
+		t.Fatalf("the store has %d bytes at %s/%s, want the package's %d", len(got), constants.SystemWorkspace, v.Name, len(want))
+	}
+}
+
+func TestImportDirAgainChangesNothing(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	writeChart(t, dir, "petasus-postgresql", "1.0.0", nil)
+	c := newClient(t)
+	store := &memStore{}
+	im := &Importer{Client: c, Store: store, Config: testConfig}
+	if err := im.ImportDir(ctx, dir); err != nil {
+		t.Fatal(err)
+	}
+	// The App Store copies the active app into the store, labels and all.
+	apps := &v1alpha1.HelmApplicationList{}
+	_ = c.List(ctx, apps)
+	orig := apps.Items[0]
+	copied := orig.DeepCopy()
+	copied.ObjectMeta = metav1.ObjectMeta{Name: orig.Name + "-store", Labels: orig.Labels}
+	if err := c.Create(ctx, copied); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := im.ImportDir(ctx, dir); err != nil {
+		t.Fatal(err)
+	}
+	_ = c.List(ctx, apps)
+	if len(apps.Items) != 2 {
+		t.Fatalf("%d apps after the second run, want the app and its store copy", len(apps.Items))
+	}
+	versions := &v1alpha1.HelmApplicationVersionList{}
+	_ = c.List(ctx, versions)
+	if len(versions.Items) != 1 {
+		t.Fatalf("%d versions after the second run", len(versions.Items))
+	}
+	if len(store.objects) != 1 {
+		t.Fatalf("%d packages uploaded", len(store.objects))
+	}
+
+	// A new chart version is a new version of the same app.
+	writeChart(t, dir, "petasus-postgresql", "1.0.1", nil)
+	if err := im.ImportDir(ctx, dir); err != nil {
+		t.Fatal(err)
+	}
+	_ = c.List(ctx, versions)
+	if len(versions.Items) != 2 {
+		t.Fatalf("%d versions after a new chart version", len(versions.Items))
+	}
+}
+
+func TestImportActivatesAVersionLeftInactive(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	writeChart(t, dir, "petasus-postgresql", "1.0.0", nil)
+	app := &v1alpha1.HelmApplication{
+		ObjectMeta: metav1.ObjectMeta{Name: "app-1", Labels: map[string]string{BuiltinKey: "true", constants.WorkspaceLabelKey: constants.SystemWorkspace}},
+		Spec:       v1alpha1.HelmApplicationSpec{Name: "petasus-postgresql"},
+	}
+	ver := &v1alpha1.HelmApplicationVersion{
+		ObjectMeta: metav1.ObjectMeta{Name: "appv-1", Labels: map[string]string{constants.ChartApplicationIdLabelKey: "app-1"}},
+		Spec:       v1alpha1.HelmApplicationVersionSpec{Metadata: &v1alpha1.Metadata{Name: "petasus-postgresql", Version: "1.0.0"}, DataKey: "appv-1"},
+	}
+	c := newClient(t, app, ver)
+	store := &memStore{}
+	im := &Importer{Client: c, Store: store, Config: testConfig}
+	if err := im.ImportDir(ctx, dir); err != nil {
+		t.Fatal(err)
+	}
+	got := &v1alpha1.HelmApplicationVersion{}
+	_ = c.Get(ctx, client.ObjectKey{Name: "appv-1"}, got)
+	if got.State() != v1alpha1.StateActive {
+		t.Fatalf("state %s", got.State())
+	}
+	if len(store.objects) != 0 {
+		t.Fatalf("uploaded %d packages for a version that has one", len(store.objects))
+	}
+}
+
+func TestImportRenamesAnAppAndItsStoreCopy(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	writeChart(t, dir, "petasus-postgresql", "1.0.0", nil)
+	labels := map[string]string{BuiltinKey: "true"}
+	app := &v1alpha1.HelmApplication{ObjectMeta: metav1.ObjectMeta{Name: "app-1", Labels: labels}, Spec: v1alpha1.HelmApplicationSpec{Name: "petasus-postgresql"}}
+	copied := &v1alpha1.HelmApplication{ObjectMeta: metav1.ObjectMeta{Name: "app-1-store", Labels: labels}, Spec: v1alpha1.HelmApplicationSpec{Name: "petasus-postgresql"}}
+	c := newClient(t, app, copied)
+	cfg := &Config{AppNameReplace: map[string]string{"petasus-postgresql": "Petasus PostgreSQL"}}
+	im := &Importer{Client: c, Store: &memStore{}, Config: cfg}
+	if err := im.ImportDir(ctx, dir); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"app-1", "app-1-store"} {
+		got := &v1alpha1.HelmApplication{}
+		_ = c.Get(ctx, client.ObjectKey{Name: name}, got)
+		if got.Spec.Name != "Petasus PostgreSQL" {
+			t.Errorf("%s is named %q", name, got.Spec.Name)
+		}
+	}
+	apps := &v1alpha1.HelmApplicationList{}
+	_ = c.List(ctx, apps)
+	if len(apps.Items) != 2 {
+		t.Fatalf("%d apps: the store copy was taken for the app", len(apps.Items))
+	}
+}
+
+func TestImportLeavesOutWhatASwitchTurnsOff(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	writeChart(t, dir, "petasus-vllm", "1.0.0", map[string]string{requires.Annotation: requires.GPU})
+	c := newClient(t)
+	im := &Importer{Client: c, Store: &memStore{}, Config: testConfig}
+	if err := im.ImportDir(ctx, dir); err != nil {
+		t.Fatal(err)
+	}
+	apps := &v1alpha1.HelmApplicationList{}
+	_ = c.List(ctx, apps)
+	if len(apps.Items) != 0 {
+		t.Fatalf("imported a GPU chart with gpu off")
+	}
+	im.Switches = requires.Set{requires.GPU: true}
+	if err := im.ImportDir(ctx, dir); err != nil {
+		t.Fatal(err)
+	}
+	_ = c.List(ctx, apps)
+	if len(apps.Items) != 1 {
+		t.Fatalf("did not import the GPU chart with gpu on")
+	}
+}
+
+func TestImportDirFailsAfterTryingEveryChart(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "a-broken.tgz"), []byte("not a chart"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	writeChart(t, dir, "petasus-postgresql", "1.0.0", nil)
+	c := newClient(t)
+	im := &Importer{Client: c, Store: &memStore{}, Config: testConfig}
+	if err := im.ImportDir(ctx, dir); err == nil {
+		t.Fatal("no error for a broken package")
+	}
+	apps := &v1alpha1.HelmApplicationList{}
+	_ = c.List(ctx, apps)
+	if len(apps.Items) != 1 {
+		t.Fatalf("the chart after the broken one was not imported")
+	}
+	if err := im.ImportDir(ctx, t.TempDir()); err == nil {
+		t.Fatal("no error for an empty directory")
+	}
+}
+
+func TestLoadConfigRefusesUnknownKeys(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "import-config.yaml")
+	if err := os.WriteFile(path, []byte("appCategories: {}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := LoadConfig(path); err == nil {
+		t.Fatal("a misspelt key passed")
+	}
+}
+
+// The registry goes into the package the App Store keeps, before the image's own registry.
+func TestImportPutsTheRegistryBeforeTheImages(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	values := "# The image.\nimage:\n  registry: quay.io\n  repository: edgestack/postgres\n  tag: 18-alpine\n"
+	c := &chart.Chart{
+		Metadata: &chart.Metadata{APIVersion: "v2", Name: "petasus-postgresql", Version: "1.0.0", AppVersion: "18"},
+		Raw:      []*chart.File{{Name: chartutil.ValuesfileName, Data: []byte(values)}},
+		Templates: []*chart.File{{Name: "templates/pod.yaml",
+			Data: []byte("apiVersion: v1\nkind: Pod\nmetadata: {name: x}\nspec: {containers: [{name: x, image: '{{ .Values.image.registry }}/{{ .Values.image.repository }}:{{ .Values.image.tag }}'}]}\n")}},
+	}
+	if _, err := chartutil.Save(c, dir); err != nil {
+		t.Fatal(err)
+	}
+	store := &memStore{}
+	im := &Importer{Client: newClient(t), Store: store, Config: testConfig, ImageRegistry: "harbor.example:32443/kaas-catalog"}
+	if err := im.ImportDir(ctx, dir); err != nil {
+		t.Fatal(err)
+	}
+	if len(store.objects) != 1 {
+		t.Fatalf("%d packages", len(store.objects))
+	}
+	for key, pkg := range store.objects {
+		got, err := loader.LoadArchive(bytes.NewReader(pkg))
+		if err != nil {
+			t.Fatalf("%s: %v", key, err)
+		}
+		var raw string
+		for _, f := range got.Raw {
+			if f.Name == chartutil.ValuesfileName {
+				raw = string(f.Data)
+			}
+		}
+		if want := strings.Replace(values, "quay.io", "harbor.example:32443/kaas-catalog/quay.io", 1); raw != want {
+			t.Fatalf("values.yaml\n%s\nwant\n%s", raw, want)
+		}
+		if reg := got.Values["image"].(map[string]interface{})["registry"]; reg != "harbor.example:32443/kaas-catalog/quay.io" {
+			t.Fatalf("the values' registry is %v", reg)
+		}
+	}
+}

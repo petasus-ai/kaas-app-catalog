@@ -1,0 +1,88 @@
+# Gitea of the Petasus KaaS App Catalog: Gitea's official chart (charts/gitea), set for one
+# replica with an external PostgreSQL, such as petasus-postgresql.
+
+# The administrator: the Secret gitea-admin (keys username and password), made at the first
+# install with a random password and kept after (keep), like the repositories' volume. Gitea
+# makes the account from it at its first start, and does not change the password after
+# (passwordMode initialOnlyNoReset below): a password changed in Gitea's UI stays.
+admin:
+  username: gitea_admin
+
+# Gitea's official chart. A stack or a user sets at least the database, which the chart cannot
+# compute from other values:
+#   gitea:
+#     gitea:
+#       config:
+#         database: {DB_TYPE: postgres, HOST: <host>:<port>, NAME: <database>, USER: <user>}
+#       additionalConfigFromEnvs:
+#       - name: GITEA__DATABASE__PASSWD
+#         valueFrom: {secretKeyRef: {name: <Secret>, key: password}}
+#     # and how users reach it:
+#       config:
+#         server: {DOMAIN: <host>, ROOT_URL: <scheme>://<host>/}
+gitea:
+  # The rootless image (gitea:<tag>-rootless). A site that mirrors the catalog's images has
+  # its mirror put before the registry when the catalog puts the chart in the App Store.
+  image:
+    registry: docker.gitea.com
+    repository: gitea
+    tag: "1.27.0"
+    rootless: true
+
+  # One replica: without Valkey, the cache and the sessions are in memory and the queues on
+  # the data volume. Recreate, as the volume is ReadWriteOnce and the queues' files are not
+  # for two pods.
+  replicaCount: 1
+  strategy:
+    type: Recreate
+
+  # A Service with a cluster IP, which a route of the cluster's shared gateway takes;
+  # the official chart's is headless.
+  service:
+    http:
+      clusterIP: ""
+
+  # The restricted Pod Security profile; the rootless image runs as git (1000).
+  podSecurityContext:
+    fsGroup: 1000
+    runAsNonRoot: true
+    seccompProfile:
+      type: RuntimeDefault
+  containerSecurityContext:
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop: [ALL]
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+
+  # The repositories, kept when the release goes (the official chart's keep annotation).
+  persistence:
+    size: 10Gi
+
+  gitea:
+    admin:
+      existingSecret: gitea-admin
+      password: ""
+      passwordMode: initialOnlyNoReset
+    config:
+      server:
+        # The Service's target port reads it from the values; unset, it is left empty.
+        HTTP_PORT: 3000
+        # HTTP(S) only: no SSH server, and Git over SSH off in the UI.
+        DISABLE_SSH: true
+        START_SSH_SERVER: false
+
+  # The Bitnami charts the official chart bundles are not in this package (hack/vendor-gitea.sh).
+  postgresql:
+    enabled: false
+  postgresql-ha:
+    enabled: false
+  valkey:
+    enabled: false
+  valkey-cluster:
+    enabled: false
+
+  # helm test's pod pulls busybox:latest from Docker Hub.
+  test:
+    enabled: false

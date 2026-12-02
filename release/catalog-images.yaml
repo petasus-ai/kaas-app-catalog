@@ -1,0 +1,9 @@
+# The images of the catalog's charts, as they are rendered with their defaults and with
+# the values of the stack templates that install them. Made by make images (hack/images);
+# go test checks it. A site mirrors each under one prefix, <prefix><image>, such as
+# edgespray's Harbor project kaas-catalog, and gives the prefix to the add-on (imageRegistry).
+images:
+  petasus-gitea-1.0.0:
+  - docker.gitea.com/gitea:1.27.0-rootless
+  petasus-postgresql-1.0.0:
+  - quay.io/edgestack/postgres:18-alpine

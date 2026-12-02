@@ -1,0 +1,95 @@
+{{- /*
+The hook job, after every install and upgrade, in two steps:
+
+- import (init container): waits for the App Store (its API, its S3 settings and bucket, the
+  system-workspace) for importTimeout, then puts the catalog's charts in it as built-in apps of
+  the system-workspace, each with an active version, imageRegistry before their images; what is
+  there already stays as it is;
+- templates: waits for the App Store to copy those apps into the store (waitTimeout), then
+  makes the stack templates the cluster can take and does not have yet. A template it cannot
+  make yet it leaves to the CronJob, and does not fail for it.
+
+The S3 keys come from the Secret's item openpitrix.yaml alone; its kubesphere.yaml holds the JWT
+secret. The volumes are optional: a pod made before the App Store's ConfigMap and Secret starts,
+and the import waits for them to be filled in (a mounted ConfigMap or Secret is updated in
+place).
+*/ -}}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: kaas-catalog-import
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "kaas-catalog.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/hook: post-install,post-upgrade
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  backoffLimit: 6
+  ttlSecondsAfterFinished: 3600
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: kaas-catalog-import
+        app.kubernetes.io/instance: {{ .Release.Name }}
+    spec:
+      restartPolicy: Never
+      serviceAccountName: kaas-catalog-import
+      enableServiceLinks: false
+      securityContext:
+        {{- include "kaas-catalog.podSecurityContext" . | nindent 8 }}
+      {{- with include "kaas-catalog.podScheduling" . }}{{ . | trim | nindent 6 }}{{- end }}
+      initContainers:
+      - name: import
+        image: {{ include "kaas-catalog.image" . }}
+        imagePullPolicy: {{ include "kaas-catalog.pullPolicy" . }}
+        args:
+        - import
+        {{- include "kaas-catalog.commonArgs" . | nindent 8 }}
+        - --timeout={{ .Values.importTimeout }}
+        resources:
+          {{- toYaml .Values.resources | nindent 10 }}
+        securityContext:
+          {{- include "kaas-catalog.containerSecurityContext" . | nindent 10 }}
+        volumeMounts:
+        - name: app-store-config
+          mountPath: /etc/app-store
+          readOnly: true
+        - name: app-store-keys
+          mountPath: /etc/app-store-keys
+          readOnly: true
+        - name: tmp
+          mountPath: /tmp
+      containers:
+      - name: templates
+        image: {{ include "kaas-catalog.image" . }}
+        imagePullPolicy: {{ include "kaas-catalog.pullPolicy" . }}
+        args:
+        {{- include "kaas-catalog.syncArgs" . | nindent 8 }}
+        - --wait={{ .Values.waitTimeout }}
+        resources:
+          {{- toYaml .Values.resources | nindent 10 }}
+        securityContext:
+          {{- include "kaas-catalog.containerSecurityContext" . | nindent 10 }}
+        volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+      volumes:
+      - name: app-store-config
+        configMap:
+          name: {{ .Values.appStore.configMap }}
+          items:
+          - key: kubesphere.yaml
+            path: kubesphere.yaml
+          optional: true
+      - name: app-store-keys
+        secret:
+          secretName: {{ .Values.appStore.secret }}
+          items:
+          - key: openpitrix.yaml
+            path: openpitrix.yaml
+          optional: true
+      - name: tmp
+        emptyDir:
+          medium: Memory
+          sizeLimit: 16Mi

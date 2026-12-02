@@ -1,0 +1,58 @@
+# The App Catalog of a Petasus KaaS cluster. petasus-resource-manager sets the image in the
+# site's Harbor (library/), imageRegistry and gpu.enabled. There is no namespace value: the
+# release must be in petasus-system, whose App Store ConfigMap and Secret the import mounts.
+
+# The catalog: its charts, its stack templates and the tool. Empty tag: the chart's appVersion,
+# the release it was published with (dev on the dev channel). Empty pullPolicy: Always for the
+# moving tag dev, IfNotPresent for a release.
+image:
+  repository: quay.io/edgestack/kaas-app-catalog
+  tag: ""
+  pullPolicy: ""
+imagePullSecrets: []
+
+# The prefix the site mirrors the catalog's app images under (release/catalog-images.yaml),
+# apart from the platform's add-ons, such as <Harbor>/kaas-catalog/. The import puts it before
+# the registry of each image in each chart's values (quay.io/... becomes <prefix>quay.io/...)
+# when it puts the chart in the App Store, and the stack templates have it as
+# ${IMAGE_REGISTRY}. Empty: each image comes from its own registry. A version already in the
+# App Store keeps the prefix it was imported with.
+imageRegistry: ""
+
+# The GPU examples, their charts and templates, whose images are large: the site switch
+# KAAS_CATALOG_GPU_ENABLED.
+gpu:
+  enabled: false
+
+# How long the hook job's import waits for the App Store (its API, its S3 settings and bucket,
+# the system-workspace) before its pod fails and the job tries again. The cluster's add-on
+# provider may install the catalog beside the console. Keep the job, which tries six times,
+# within reach of the release's timeout (ten minutes from petasus-resource-manager): a release
+# that fails is upgraded again, and its hook job made again.
+importTimeout: 5m
+
+# How long the hook job waits for the App Store to copy the imported apps into the store,
+# before it leaves the templates that install them to the CronJob.
+waitTimeout: 3m
+
+# The CronJob kaas-catalog-templates: the templates that could not be made yet, at most every
+# schedule, in UTC.
+templateSync:
+  schedule: "*/10 * * * *"
+
+# The App Store's settings: the ConfigMap whose item kubesphere.yaml has its S3 address, and
+# the Secret whose item openpitrix.yaml holds its S3 keys alone. The Secret's kubesphere.yaml,
+# with the JWT secret, is not mounted.
+appStore:
+  configMap: kubesphere-config
+  secret: kubesphere-secret-config
+
+resources:
+  requests:
+    cpu: 10m
+    memory: 32Mi
+  limits:
+    memory: 256Mi
+
+nodeSelector: {}
+tolerations: []

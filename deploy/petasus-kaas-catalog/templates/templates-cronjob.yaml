@@ -1,0 +1,58 @@
+{{- /*
+sync-templates every templateSync.schedule, without waiting: it makes each stack template the
+cluster can take by then and does not have, and skips the others with a line of the log saying
+why, such as a template with a route on a cluster without its shared Gateway yet (it comes when
+the cluster binds to a Service Hub). A run that makes nothing succeeds. It reads no S3, and has
+no volume of the App Store's. One for the cluster, whatever the number of templates or stacks.
+
+It goes with the release; the templates it made stay.
+*/ -}}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: kaas-catalog-templates
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "kaas-catalog.labels" . | nindent 4 }}
+spec:
+  schedule: {{ .Values.templateSync.schedule | quote }}
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 300
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 300
+      ttlSecondsAfterFinished: 3600
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: kaas-catalog-templates
+            app.kubernetes.io/instance: {{ .Release.Name }}
+        spec:
+          restartPolicy: Never
+          serviceAccountName: kaas-catalog-templates
+          enableServiceLinks: false
+          securityContext:
+            {{- include "kaas-catalog.podSecurityContext" . | nindent 12 }}
+          {{- with include "kaas-catalog.podScheduling" . }}{{ . | trim | nindent 10 }}{{- end }}
+          containers:
+          - name: templates
+            image: {{ include "kaas-catalog.image" . }}
+            imagePullPolicy: {{ include "kaas-catalog.pullPolicy" . }}
+            args:
+            {{- include "kaas-catalog.syncArgs" . | nindent 12 }}
+            resources:
+              {{- toYaml .Values.resources | nindent 14 }}
+            securityContext:
+              {{- include "kaas-catalog.containerSecurityContext" . | nindent 14 }}
+            volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+          volumes:
+          - name: tmp
+            emptyDir:
+              medium: Memory
+              sizeLimit: 16Mi

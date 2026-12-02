@@ -1,0 +1,36 @@
+apiVersion: v2
+name: petasus-gitea
+description: >-
+  Gitea, a Git server with a web UI, with one replica and an external PostgreSQL. Its
+  repositories and its administrator's password stay when the app is deleted. Set the
+  database under gitea.gitea.config.database, and its password with
+  gitea.gitea.additionalConfigFromEnvs (GITEA__DATABASE__PASSWD).
+type: application
+# The catalog's own version of the chart; Gitea's is appVersion, and the official chart's the
+# dependency's. A change of either is a new version: a released stack template names this one
+# for good.
+version: 1.0.0
+appVersion: "1.27.0"
+kubeVersion: ">=1.30.0-0"
+home: https://about.gitea.com
+sources:
+- https://github.com/petasus-ai/kaas-app-catalog
+- https://gitea.com/gitea/helm-gitea
+- https://github.com/go-gitea/gitea
+keywords:
+- git
+- gitea
+- scm
+maintainers:
+- name: Petasus
+  url: https://github.com/petasus-ai/kaas-app-catalog
+# A Git branch drawn for the catalog: a data URI, as a closed site's browser may reach no
+# address outside it.
+icon: data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTIiIGZpbGw9IiM2MDk5MjYiLz48ZyBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iMy41IiBzdHJva2UtbGluZWNhcD0icm91bmQiPjxjaXJjbGUgY3g9IjIyIiBjeT0iMTYiIHI9IjUiLz48Y2lyY2xlIGN4PSIyMiIgY3k9IjQ4IiByPSI1Ii8+PGNpcmNsZSBjeD0iNDQiIGN5PSIyNiIgcj0iNSIvPjxwYXRoIGQ9Ik0yMiAyMXYyMk00NCAzMWMwIDgtMjIgNi0yMiAxMiIvPjwvZz48L3N2Zz4=
+
+# Gitea's official chart (MIT), vendored unpacked in charts/gitea by hack/vendor-gitea.sh
+# without the Bitnami charts it bundles; the dependency names no repository, so Helm takes it
+# from charts/.
+dependencies:
+- name: gitea
+  version: 12.7.0

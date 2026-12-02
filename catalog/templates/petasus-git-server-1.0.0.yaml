@@ -1,0 +1,149 @@
+# The Git server example: PostgreSQL, then Gitea, then a route on the cluster's shared
+# Gateway. sync-templates (internal/templates) makes it once the cluster has the Gateway, the
+# placeholders filled from it (${ROUTE_DOMAIN}, ${ROUTE_SCHEME}), released and labelled
+# built-in. A released version never changes: a fix is a new file, the next version.
+#
+# The display name, the description and the outputs' descriptions are a single text, in
+# English; the parameters' labels and descriptions are in the console's five languages, in the
+# terms of ks-console's glossaries (docs/localization/glossary-*.md).
+apiVersion: stacks.petasus.io/v1alpha1
+kind: StackTemplate
+metadata:
+  name: petasus-git-server-1.0.0
+  annotations:
+    # A route anywhere but on the shared Gateway is refused.
+    catalog.petasus.io/requires: shared-gateway
+spec:
+  name: petasus-git-server
+  version: 1.0.0
+  state: Released
+  displayName: Git Server (Gitea)
+  description: >-
+    Installs PostgreSQL, then Gitea, then a route on the cluster's shared gateway: a Git
+    server inside the cluster for Git-based apps and the Git tasks of stacks. One per
+    cluster, in the project git-server. Deleting the stack leaves the repositories, the
+    database and their passwords in the project, and installing it again picks them up.
+  parameters:
+  - name: host
+    type: string
+    required: true
+    # Without a domain on the Gateway the default goes, and the user asks for a name.
+    default: git-server.${ROUTE_DOMAIN}
+    pattern: '^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$'
+    label: {en: Hostname, ko: 호스트 이름, zh: 主机名, tc: 主機名稱, ja: ホスト名}
+    description:
+      en: >-
+        Hostname of Gitea's route: git-server.<domain> or a name under it. HTTPS serves
+        git-server.<domain> only. Without a default, the cluster has no domain: ask the
+        cluster administrator for a hostname.
+      ko: >-
+        Gitea 라우트의 호스트 이름입니다. git-server.<도메인>이나 그 아래 이름을 쓸 수 있고,
+        HTTPS로는 git-server.<도메인>만 제공됩니다. 기본값이 없으면 클러스터에 도메인이 없으므로
+        클러스터 관리자에게 호스트 이름을 받으세요.
+      zh: >-
+        Gitea 路由的主机名，可使用 git-server.<域名> 或其下的名称。仅 git-server.<域名> 通过
+        HTTPS 提供服务。没有默认值时，集群没有域名，请向集群管理员申请主机名。
+      tc: >-
+        Gitea 路由的主機名稱，可使用 git-server.<網域> 或其下的名稱。僅 git-server.<網域> 以
+        HTTPS 提供服務。沒有預設值時，表示叢集沒有網域，請向叢集管理員索取主機名稱。
+      ja: >-
+        Giteaのルートのホスト名です。git-server.<ドメイン>またはその下の名前を使用できます。
+        HTTPSで提供されるのはgit-server.<ドメイン>のみです。デフォルト値がない場合はクラスターに
+        ドメインがないため、クラスター管理者にホスト名を依頼してください。
+  - name: scheme
+    type: string
+    required: true
+    default: ${ROUTE_SCHEME}
+    enum: [http, https]
+    label: {en: Protocol, ko: 프로토콜, zh: 协议, tc: 通訊協定, ja: プロトコル}
+    description:
+      en: Protocol of Gitea's URL. The default is https when the shared gateway serves HTTPS.
+      ko: Gitea URL의 프로토콜입니다. 공유 게이트웨이가 HTTPS를 제공하면 기본값은 https입니다.
+      zh: Gitea URL 的协议。共享网关提供 HTTPS 时，默认值为 https。
+      tc: Gitea URL 的通訊協定。共用閘道提供 HTTPS 時，預設值為 https。
+      ja: GiteaのURLのプロトコルです。共有ゲートウェイがHTTPSを提供する場合、デフォルト値はhttpsです。
+  - name: dbStorage
+    type: string
+    default: 10Gi
+    pattern: '^[1-9][0-9]*Gi$'
+    label: {en: Database volume capacity, ko: 데이터베이스 볼륨 용량, zh: 数据库卷容量, tc: 資料庫磁碟區容量, ja: データベースのボリューム容量}
+    description:
+      en: Capacity of PostgreSQL's volume, such as 10Gi.
+      ko: 'PostgreSQL 볼륨의 용량입니다(예: 10Gi).'
+      zh: PostgreSQL 卷的容量，例如 10Gi。
+      tc: PostgreSQL 磁碟區的容量，例如 10Gi。
+      ja: 'PostgreSQLのボリュームの容量です（例: 10Gi）。'
+  - name: repoStorage
+    type: string
+    default: 20Gi
+    pattern: '^[1-9][0-9]*Gi$'
+    label: {en: Repository volume capacity, ko: 저장소 볼륨 용량, zh: 仓库卷容量, tc: 存放庫磁碟區容量, ja: リポジトリのボリューム容量}
+    description:
+      en: Capacity of the volume that holds Gitea's Git repositories, such as 20Gi.
+      ko: 'Gitea의 Git 저장소를 담는 볼륨의 용량입니다(예: 20Gi).'
+      zh: 存放 Gitea Git 仓库的卷的容量，例如 20Gi。
+      tc: 存放 Gitea Git 存放庫的磁碟區容量，例如 20Gi。
+      ja: 'GiteaのGitリポジトリを格納するボリュームの容量です（例: 20Gi）。'
+  tasks:
+  - name: db
+    helm:
+      app: petasus-postgresql
+      version: 1.0.0
+      project: git-server
+      releaseName: git-db
+      values: |
+        auth: {database: gitea, username: gitea}
+        persistence: {size: "{{ .Values.dbStorage }}"}
+    outputs:
+    - {name: host, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: git-server, name: git-db-connection, jsonPath: .data.host}}
+    - {name: port, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: git-server, name: git-db-connection, jsonPath: .data.port}}
+    - {name: database, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: git-server, name: git-db-connection, jsonPath: .data.database}}
+    - {name: username, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: git-server, name: git-db-connection, jsonPath: .data.username}}
+    - {name: passwordSecret, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: git-server, name: git-db-connection, jsonPath: .data.passwordSecret}}
+  - name: gitea
+    dependsOn: [db]
+    helm:
+      app: petasus-gitea
+      version: 1.0.0
+      project: git-server
+      releaseName: gitea
+      values: |
+        gitea:
+          persistence: {size: "{{ .Values.repoStorage }}"}
+          gitea:
+            config:
+              server:
+                DOMAIN: "{{ .Values.host }}"
+                ROOT_URL: "{{ .Values.scheme }}://{{ .Values.host }}/"
+              database:
+                DB_TYPE: postgres
+                HOST: "{{ .Outputs.db.host }}:{{ .Outputs.db.port }}"
+                NAME: "{{ .Outputs.db.database }}"
+                USER: "{{ .Outputs.db.username }}"
+            additionalConfigFromEnvs:
+            - name: GITEA__DATABASE__PASSWD
+              valueFrom:
+                secretKeyRef: {name: "{{ .Outputs.db.passwordSecret }}", key: password}
+  - name: route
+    dependsOn: [gitea]
+    manifest:
+      project: git-server
+      manifest: |
+        apiVersion: gateway.networking.k8s.io/v1
+        kind: HTTPRoute
+        metadata: {name: gitea}
+        spec:
+          parentRefs: [{name: kubelb, namespace: kubelb}]
+          hostnames: ["{{ .Values.host }}"]
+          rules:
+          - backendRefs: [{name: gitea-http, port: 3000}]
+  outputs:
+  - name: url
+    description: Gitea's address.
+    value: "{{ .Values.scheme }}://{{ .Values.host }}/"
+  - name: clusterURL
+    description: Gitea's address inside the cluster, to register its repositories with.
+    value: http://gitea-http.git-server.svc:3000/
+  - name: adminSecret
+    description: The Secret that holds the administrator's username and password.
+    value: git-server/gitea-admin
