@@ -1,0 +1,27 @@
+{{- /*
+The import reaches the App Store's S3 store, SeaweedFS in this namespace, which the console's
+chart closes to all but its own API server and controller manager (its NetworkPolicy
+seaweedfs-all-in-one). NetworkPolicies add up: this one lets the hook job's pod in as well,
+on the S3 port alone, and goes with the release. The CronJob reads no S3 and stays out.
+*/ -}}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: kaas-catalog-import-app-store
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "kaas-catalog.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- toYaml .Values.appStore.s3.podLabels | nindent 6 }}
+  policyTypes:
+  - Ingress
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          {{- include "kaas-catalog.importPodLabels" . | nindent 10 }}
+    ports:
+    - port: {{ .Values.appStore.s3.port }}
+      protocol: TCP

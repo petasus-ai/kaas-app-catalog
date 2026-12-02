@@ -6,6 +6,15 @@ app.kubernetes.io/version: {{ .Chart.AppVersion | quote }}
 app.kubernetes.io/managed-by: {{ .Release.Service }}
 {{- end }}
 
+{{- /*
+The hook job's pod, which the NetworkPolicy kaas-catalog-import-app-store lets into the App
+Store's S3 store.
+*/ -}}
+{{- define "kaas-catalog.importPodLabels" -}}
+app.kubernetes.io/name: kaas-catalog-import
+app.kubernetes.io/instance: {{ .Release.Name }}
+{{- end }}
+
 {{- define "kaas-catalog.image" -}}
 {{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}
 {{- end }}

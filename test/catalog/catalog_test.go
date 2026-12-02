@@ -292,3 +292,60 @@ func TestTheVendoredGiteaIsTheScriptsVersion(t *testing.T) {
 		t.Fatalf("hack/vendor-gitea.sh has %q, charts/petasus-gitea/charts/gitea is %q, Chart.yaml wants %q: run hack/vendor-gitea.sh", version, vendored, wanted)
 	}
 }
+
+// The console's NetworkPolicy closes the App Store's S3 store to its own pods; the chart's
+// policy lets the hook job's pod in, on the S3 port, and no other pod of the chart.
+func TestTheImportMayReachTheAppStore(t *testing.T) {
+	job, err := loader.LoadDir(filepath.Join(root, "deploy", "petasus-kaas-catalog"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	objs, err := charts.Render(job, "kaas-catalog", "petasus-system", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	podLabels := map[string]map[string]interface{}{}
+	var policy charts.Object
+	for _, o := range objs {
+		spec, _ := o["spec"].(map[string]interface{})
+		switch o.Kind() {
+		case "NetworkPolicy":
+			policy = o
+		case "CronJob":
+			jt, _ := spec["jobTemplate"].(map[string]interface{})
+			spec, _ = jt["spec"].(map[string]interface{})
+			fallthrough
+		case "Job":
+			tpl, _ := spec["template"].(map[string]interface{})
+			meta, _ := tpl["metadata"].(map[string]interface{})
+			podLabels[o.Name()], _ = meta["labels"].(map[string]interface{})
+		}
+	}
+	if policy == nil {
+		t.Fatal("the chart has no NetworkPolicy for the App Store's S3 store")
+	}
+	spec := policy["spec"].(map[string]interface{})
+	target := spec["podSelector"].(map[string]interface{})["matchLabels"].(map[string]interface{})
+	if target["app"] != "seaweedfs" || target["tier"] != "storage" {
+		t.Errorf("the policy selects %v, not the S3 store's pods", target)
+	}
+	rule := spec["ingress"].([]interface{})[0].(map[string]interface{})
+	from := rule["from"].([]interface{})[0].(map[string]interface{})["podSelector"].(map[string]interface{})["matchLabels"].(map[string]interface{})
+	matches := func(labels map[string]interface{}) bool {
+		for k, v := range from {
+			if labels[k] != v {
+				return false
+			}
+		}
+		return true
+	}
+	if !matches(podLabels["kaas-catalog-import"]) {
+		t.Errorf("the policy lets in %v, which the hook job's pod (%v) is not", from, podLabels["kaas-catalog-import"])
+	}
+	if matches(podLabels["kaas-catalog-templates"]) {
+		t.Errorf("the policy lets the CronJob's pod in too, which reads no S3")
+	}
+	if port := rule["ports"].([]interface{})[0].(map[string]interface{})["port"]; port != float64(8333) {
+		t.Errorf("the policy opens port %v, not the S3 port 8333", port)
+	}
+}

@@ -30,8 +30,7 @@ spec:
   template:
     metadata:
       labels:
-        app.kubernetes.io/name: kaas-catalog-import
-        app.kubernetes.io/instance: {{ .Release.Name }}
+        {{- include "kaas-catalog.importPodLabels" . | nindent 8 }}
     spec:
       restartPolicy: Never
       serviceAccountName: kaas-catalog-import

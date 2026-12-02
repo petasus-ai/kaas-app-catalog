@@ -92,6 +92,7 @@ These belong to other components. When they change, the catalog changes with the
 | The ConfigMap `petasus-system/kubesphere-config`, `kubesphere.yaml`, `openpitrix.s3` (the App Store's S3 address and bucket) | the console |
 | The Secret `petasus-system/kubesphere-secret-config`, its item `openpitrix.yaml` alone (the S3 keys); its `kubesphere.yaml`, with the JWT secret, is never mounted | the console |
 | The workspace `system-workspace` | the console |
+| The S3 store's pods, `app: seaweedfs` and `tier: storage`, on port 8333 (`appStore.s3`), behind the console's NetworkPolicy `seaweedfs-all-in-one`, which lets in the console's own pods alone; the chart's NetworkPolicy `kaas-catalog-import-app-store` lets the import in too | the console |
 | A store copy, `<app ID>-store`, of each active app | the console |
 | The Gateway `kubelb/kubelb`, its annotation `routes.kubesphere.io/project-domain` and its listener `cluster-https`, which a cluster without a Service Hub does not have | petasus-resource-manager |
 | The images of `release/catalog-images.yaml`, each as `<prefix><image>` in the site Harbor's public project `kaas-catalog` | edgespray |

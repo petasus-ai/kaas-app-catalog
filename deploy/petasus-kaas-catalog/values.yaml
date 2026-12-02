@@ -46,6 +46,14 @@ templateSync:
 appStore:
   configMap: kubesphere-config
   secret: kubesphere-secret-config
+  # The S3 store's pods (SeaweedFS) and their S3 port, which the console's NetworkPolicy
+  # closes to its own pods: the chart's NetworkPolicy kaas-catalog-import-app-store lets the
+  # import in.
+  s3:
+    podLabels:
+      app: seaweedfs
+      tier: storage
+    port: 8333
 
 resources:
   requests:
