@@ -1,11 +1,14 @@
 # The CI/CD suite: a Git server, a runner for its workflows, and a server that checks the code. The
-# tasks: PostgreSQL and SonarQube, which has a PostgreSQL of its own, side by side; Gitea, on the first; then
+# tasks: two PostgreSQL databases side by side, SonarQube on the one and Gitea on the other; then
 # the runner, which takes Gitea's address, SonarQube's, and the names of both tokens' Secrets; then
-# one route for the two pages. sync-templates (internal/templates) makes it once the cluster has the
-# Gateway, the placeholders filled from it (${ROUTE_DOMAIN}, ${ROUTE_SCHEME}), released and
+# one route for the two pages. sync-templates (internal/templates) makes it once the cluster has
+# the Gateway, the placeholders filled from it (${ROUTE_DOMAIN}, ${ROUTE_SCHEME}), released and
 # labelled built-in. A released version never changes: a fix is a new file, the next version.
 #
 # It has all of the template git-server, in a project of its own, so a cluster can have both.
+#
+# The operator CloudNativePG, the app cloudnative-pg, runs its PostgreSQL. A cluster has one operator for all
+# its databases, so the template asks for it rather than installs it.
 #
 # The display name, the description and the outputs' descriptions are a single text, in
 # English; the parameters' labels and descriptions are in the console's five languages, in the
@@ -19,7 +22,7 @@ metadata:
     catalog.petasus.io/area: devops
     catalog.petasus.io/icon: data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMDAwIiBzdHJva2Utd2lkdGg9IjEuOSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJNMTIgMTJjLTIuMy0zLjMtNC4yLTQuOS02LjItNC45YTQuOSA0LjkgMCAwIDAgMCA5LjhjMiAwIDMuOS0xLjYgNi4yLTQuOXM0LjItNC45IDYuMi00LjlhNC45IDQuOSAwIDAgMSAwIDkuOGMtMiAwLTMuOS0xLjYtNi4yLTQuOXoiLz48L3N2Zz4K
     # A route anywhere but on the shared Gateway is refused.
-    catalog.petasus.io/requires: shared-gateway
+    catalog.petasus.io/requires: shared-gateway,crd:clusters.postgresql.cnpg.io
 spec:
   name: cicd-suite
   version: 1.0.0
@@ -31,6 +34,7 @@ spec:
     a workflow, and it runs, each job in a pod of its own. One per cluster, in the project
     cicd-suite. Deleting the stack leaves the repositories, the databases and the passwords in the
     project, and installing it again picks them up.
+    The databases run on until you delete them.
   parameters:
   - name: host
     type: string
@@ -78,11 +82,11 @@ spec:
     pattern: '^[1-9][0-9]*Gi$'
     label: {en: Database volume capacity, ko: 데이터베이스 볼륨 용량, zh: 数据库卷容量, tc: 資料庫磁碟區容量, ja: データベースのボリューム容量}
     description:
-      en: Capacity of each of the two PostgreSQL volumes, Gitea's and SonarQube's, such as 10Gi.
-      ko: 'Gitea와 SonarQube가 각각 사용하는 PostgreSQL 볼륨 2개의 개별 용량입니다(예: 10Gi).'
-      zh: Gitea 和 SonarQube 各有一个 PostgreSQL 卷，此为每个卷的容量，例如 10Gi。
-      tc: Gitea 和 SonarQube 各有一個 PostgreSQL 磁碟區，此為每個磁碟區的容量，例如 10Gi。
-      ja: 'GiteaとSonarQubeがそれぞれ使うPostgreSQLのボリューム2つの、各容量です（例: 10Gi）。'
+      en: Capacity of the volume of each PostgreSQL server, Gitea's and SonarQube's, such as 10Gi.
+      ko: 'Gitea와 SonarQube가 사용하는 각 PostgreSQL 서버의 볼륨 용량입니다(예: 10Gi).'
+      zh: Gitea 和 SonarQube 所用的每台 PostgreSQL 服务器的卷容量，例如 10Gi。
+      tc: Gitea 和 SonarQube 所用的每台 PostgreSQL 伺服器的磁碟區容量，例如 10Gi。
+      ja: 'GiteaとSonarQubeが使う各PostgreSQLサーバーのボリュームの容量です（例: 10Gi）。'
   - name: repoStorage
     type: string
     default: 20Gi
@@ -130,15 +134,37 @@ spec:
       zh: 同时运行的工作流任务数，范围为 1 到 20。每个任务在一个容器组中运行，最多使用 4 GiB 内存，其余任务等待。
       tc: 同時執行的工作流程工作數，範圍為 1 到 20。每個工作在一個 Pod 中執行，最多使用 4 GiB 記憶體，其餘工作等候。
       ja: 同時に実行するワークフローのジョブ数です（1～20）。ジョブごとに、メモリを最大4 GiB使うPodが1つ動き、残りのジョブは待機します。
+  - name: dbReplicas
+    type: integer
+    default: 3
+    enum: [1, 3]
+    label: {en: Database replicas, ko: 데이터베이스 복제본, zh: 数据库副本, tc: 資料庫複本, ja: データベースのレプリカ}
+    description:
+      en: >-
+        Number of PostgreSQL servers for each of the two databases, 1 or 3. With 3, each has all the
+        data, and another takes over by itself when the main one fails. You can change it later.
+      ko: >-
+        데이터베이스 2개에 각각 사용할 PostgreSQL 서버의 수입니다(1 또는 3). 3이면 서버마다 모든 데이터가 저장되고, 주 서버에 장애가 발생하면 다른
+        서버가 자동으로 이어받습니다. 나중에 변경할 수 있습니다.
+      zh: >-
+        两个数据库各自的 PostgreSQL 服务器的数量，1 或 3。设为 3 时，每台服务器都保存全部数据，主服务器发生故障时，另一台会自动接管。
+        之后可以更改。
+      tc: >-
+        兩個資料庫各自的 PostgreSQL 伺服器的數量，1 或 3。設為 3 時，每台伺服器都儲存全部資料，主伺服器發生故障時，另一台會自動接管。
+        之後可以變更。
+      ja: >-
+        2つのデータベースそれぞれのPostgreSQLサーバーの数です（1または3）。3の場合、すべてのデータが各サーバーに保存され、メインのサーバーに障害が
+        発生すると、別のサーバーが自動的に引き継ぎます。後から変更できます。
   tasks:
   - name: db
     helm:
-      app: postgresql
+      app: postgresql-cluster
       version: 1.0.0
       project: cicd-suite
       releaseName: gitea-db
       values: |
         auth: {database: gitea, username: gitea}
+        instances: "{{ .Values.dbReplicas }}"
         persistence: {size: "{{ .Values.dbStorage }}"}
     outputs:
     - {name: host, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: cicd-suite, name: gitea-db-connection, jsonPath: .data.host}}
@@ -146,7 +172,24 @@ spec:
     - {name: database, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: cicd-suite, name: gitea-db-connection, jsonPath: .data.database}}
     - {name: username, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: cicd-suite, name: gitea-db-connection, jsonPath: .data.username}}
     - {name: passwordSecret, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: cicd-suite, name: gitea-db-connection, jsonPath: .data.passwordSecret}}
+  - name: checksdb
+    helm:
+      app: postgresql-cluster
+      version: 1.0.0
+      project: cicd-suite
+      releaseName: sonarqube-db
+      values: |
+        auth: {database: sonarqube, username: sonarqube}
+        instances: "{{ .Values.dbReplicas }}"
+        persistence: {size: "{{ .Values.dbStorage }}"}
+    outputs:
+    - {name: host, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: cicd-suite, name: sonarqube-db-connection, jsonPath: .data.host}}
+    - {name: port, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: cicd-suite, name: sonarqube-db-connection, jsonPath: .data.port}}
+    - {name: database, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: cicd-suite, name: sonarqube-db-connection, jsonPath: .data.database}}
+    - {name: username, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: cicd-suite, name: sonarqube-db-connection, jsonPath: .data.username}}
+    - {name: passwordSecret, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: cicd-suite, name: sonarqube-db-connection, jsonPath: .data.passwordSecret}}
   - name: sonarqube
+    dependsOn: [checksdb]
     helm:
       app: sonarqube
       version: 1.0.0
@@ -156,8 +199,13 @@ spec:
         # It shares Gitea's hostname.
         webContext: /sonarqube
         url: "{{ .Values.scheme }}://{{ .Values.host }}/sonarqube"
-        postgresql:
-          persistence: {size: "{{ .Values.dbStorage }}"}
+        postgresql: {enabled: false}
+        database:
+          host: "{{ .Outputs.checksdb.host }}"
+          port: "{{ .Outputs.checksdb.port }}"
+          name: "{{ .Outputs.checksdb.database }}"
+          username: "{{ .Outputs.checksdb.username }}"
+          passwordSecret: {name: "{{ .Outputs.checksdb.passwordSecret }}"}
     outputs:
     - {name: url, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: cicd-suite, name: sonarqube-connection, jsonPath: .data.url}}
     - {name: passwordSecret, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: cicd-suite, name: sonarqube-connection, jsonPath: .data.passwordSecret}}
