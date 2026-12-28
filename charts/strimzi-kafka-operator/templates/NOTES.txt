@@ -1,0 +1,3 @@
+Strimzi watches every project for Kafka resources. For a Kafka cluster, make a KafkaNodePool and a
+Kafka resource in a project, or install the stack template streaming-analytics. Examples:
+https://github.com/strimzi/strimzi-kafka-operator/tree/{{ .Chart.AppVersion }}/examples/kafka
