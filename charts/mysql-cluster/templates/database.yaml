@@ -1,0 +1,84 @@
+{{- /*
+The database and its user, which the operator has no resource for. The Job waits for the first node,
+which can take some minutes. A Job cannot change, so each revision of the release has its own, and Helm
+deletes the one before.
+*/ -}}
+{{- $name := .Release.Name }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ $name }}-database-{{ .Release.Revision }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "mysql-cluster.labels" . | nindent 4 }}
+spec:
+  backoffLimit: 6
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: {{ .Chart.Name }}-database
+        app.kubernetes.io/instance: {{ $name }}
+    spec:
+      restartPolicy: OnFailure
+      terminationGracePeriodSeconds: 5
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        # The image's mysql user.
+        runAsNonRoot: true
+        runAsUser: 27
+        runAsGroup: 27
+        {{- include "mysql-cluster.podSecurityContext" . | nindent 8 }}
+      containers:
+      - name: database
+        image: {{ .Values.image.registry }}/{{ .Values.image.repository }}:{{ .Values.image.tag }}
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        # The password comes from a pipe that looks like a file, as a command line can be seen.
+        command:
+        - bash
+        - -euc
+        - |
+          root() {
+            mysql --defaults-extra-file=<(printf '[client]\nuser=root\npassword=%s\n' "$ROOT_PASSWORD") \
+              --host="$HOST" --connect-timeout=5 "$@"
+          }
+          until root --execute='SELECT 1' >/dev/null 2>&1; do echo "Waiting for MySQL"; sleep 5; done
+          root <<SQL
+          CREATE DATABASE IF NOT EXISTS \`$DATABASE\`;
+          CREATE USER IF NOT EXISTS '$USERNAME'@'%' IDENTIFIED BY '$PASSWORD';
+          ALTER USER '$USERNAME'@'%' IDENTIFIED BY '$PASSWORD';
+          GRANT ALL PRIVILEGES ON \`${DATABASE//_/\\_}\`.* TO '$USERNAME'@'%';
+          SQL
+          echo "The database and its user are there"
+        env:
+        - name: HOST
+          value: {{ printf "%s.%s.svc" $name .Release.Namespace | quote }}
+        - name: DATABASE
+          value: {{ .Values.auth.database | quote }}
+        - name: USERNAME
+          value: {{ .Values.auth.username | quote }}
+        - name: PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ $name }}
+              key: password
+        - name: ROOT_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ $name }}
+              key: rootPassword
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: [ALL]
+        resources:
+          requests:
+            cpu: 10m
+            memory: 32Mi
+          limits:
+            memory: 128Mi

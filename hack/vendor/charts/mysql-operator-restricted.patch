@@ -1,0 +1,31 @@
+Two changes of upstream's chart: the pod gets the seccomp profile that the restricted Pod Security
+level asks for, which no value sets; and the chart may go into the namespace default. Upstream refuses
+it only to have users choose one, and the console always names the project.
+
+diff --git a/templates/_helpers.tpl b/templates/_helpers.tpl
+index 72adff0..45100a8 100644
+--- a/templates/_helpers.tpl
++++ b/templates/_helpers.tpl
+@@ -727,9 +727,6 @@ false
+ {{- end -}}
+ 
+ {{- define "mysql-operator.checkNotDefaultNamespace" -}}
+-{{- if and (.Release.IsInstall) (eq .Release.Namespace "default") -}}
+-  {{- fail "Please provide a namespace with -n/--namespace . The operator cannot be installed in the 'default' namespace" -}}
+-{{- end -}}
+ {{- end -}}
+ 
+ {{- define "mysql-operator.deployment.standalone" -}}
+diff --git a/templates/deployment.yaml b/templates/deployment.yaml
+index ed71f83..414e304 100644
+--- a/templates/deployment.yaml
++++ b/templates/deployment.yaml
+@@ -41,6 +41,8 @@ spec:
+     spec:
+       securityContext:
+         runAsNonRoot: true
++        seccompProfile:
++          type: RuntimeDefault
+       {{- if .Values.image.pullSecrets.enabled }}
+       imagePullSecrets:
+       - name: {{ .Values.image.pullSecrets.secretName }}
