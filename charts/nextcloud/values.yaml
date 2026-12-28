@@ -1,0 +1,148 @@
+# Nextcloud of the Petasus KaaS App Catalog.
+
+# The official image: Nextcloud with PHP-FPM, run as www-data (33). A site that mirrors the
+# catalog's images has its mirror put before the registry when the catalog puts the chart in the
+# App Store. The image's Nextcloud is copied to the volume at the first start, and a newer image
+# upgrades it there: one major version at a time, and never back.
+image:
+  registry: docker.io
+  repository: library/nextcloud
+  tag: 35.0.4-fpm
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# The web server before PHP, in the same pod: the official image.
+nginx:
+  image:
+    registry: docker.io
+    repository: library/nginx
+    tag: 1.30.9-alpine
+    pullPolicy: IfNotPresent
+  resources:
+    requests:
+      cpu: 10m
+      memory: 16Mi
+    limits:
+      memory: 256Mi
+
+# The address people open, such as https://files.example.com, without a slash at the end. Nextcloud
+# answers under this name, its Service's names and localhost, and no other. Empty: only those two,
+# as with kubectl port-forward.
+url: ""
+# More names to answer under, without the protocol. A * stands for any characters.
+trustedDomains: []
+# Whose word on a visitor's address and protocol (X-Forwarded-For, X-Forwarded-Proto) Nextcloud takes: the
+# gateway before it, which has a private address. It slows down whoever fails to sign in, by address:
+# without this, everybody would have the gateway's.
+trustedProxies: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10]
+
+# The first administrator, made at the first install, with a random password in the Secret
+# <release>-admin. Change the password in Nextcloud after.
+admin:
+  username: admin
+
+# The database: a PostgreSQL of its own, the chart of the app postgresql, named <release>-db. For another
+# one, turn it off and fill in database below.
+postgresql:
+  enabled: true
+  nameSuffix: -db
+  image:
+    registry: quay.io
+    repository: edgestack/postgres
+    tag: 18-alpine
+  auth:
+    database: nextcloud
+    username: nextcloud
+  persistence:
+    size: 8Gi
+database:
+  # What the ConfigMap <release>-connection of the app postgresql says.
+  host: ""
+  port: 5432
+  name: nextcloud
+  username: nextcloud
+  # The Secret, in the release's project, that holds the password.
+  passwordSecret:
+    name: ""
+    key: password
+
+# The cache, the sessions and the locks of files: a Valkey of its own, the chart of the app valkey,
+# named <release>-cache. For another one, turn it off and fill in cache below; without any, the
+# locks are in the database, which is slower.
+valkey:
+  enabled: true
+  nameSuffix: -cache
+  image:
+    registry: docker.io
+    repository: valkey/valkey
+    tag: 9.2.2-alpine
+  maxmemoryPolicy: allkeys-lru
+  # In memory alone: a restart signs everybody out, and loses nothing else.
+  persistence:
+    enabled: false
+cache:
+  host: ""
+  port: 6379
+  passwordSecret:
+    name: ""
+    key: password
+
+# Where the files of all users are. By default, on the volume below. With a bucket, in S3 (Nextcloud's
+# primary object storage): an object for each file, named by a number, whose name and folder are in
+# the database alone. Choose at the install: Nextcloud cannot move the files from one to the other, and
+# the chart refuses a change.
+objectStorage:
+  # The bucket, which has to be there and be Nextcloud's alone. The rest is what the ConfigMap
+  # <release>-connection of the app seaweedfs says.
+  bucket: ""
+  endpoint: ""
+  region: us-east-1
+  # The Secret, in the release's project, with the keys accessKey and secretKey.
+  accessKeySecret: ""
+
+# Office documents in the browser, with Collabora Online, such as the app collabora-online. It has to
+# name this Nextcloud in its wopiHosts, as http://<release>.<project>.svc:80.
+office:
+  # The address Nextcloud reaches Collabora at, such as http://collabora.file-sharing.svc:9980. Empty: no
+  # office. Browsers use the address that Collabora has as its url.
+  url: ""
+  # Nextcloud's app for it, richdocuments, is not in the image: it is downloaded once, to the volume, at
+  # the first start. If that fails, Nextcloud runs without it, and tries again every 5 minutes. On
+  # a cluster without the Internet, put the file on a web server the cluster reaches, and give its
+  # address here. The version goes with Nextcloud's.
+  app:
+    version: 12.0.4
+    url: https://github.com/nextcloud-releases/richdocuments/releases/download/v12.0.4/richdocuments-v12.0.4.tar.gz
+    sha256: 27375cd3d7a46c249fd01fc73a2dd1690414809cba4a29ff5767fdd50d607275
+
+# For a cluster without the Internet: no app store, and nothing that waits for an answer from
+# outside. Nextcloud never looks for a newer version of itself, as that comes with this chart.
+offline: false
+
+# More settings of Nextcloud's config.php, such as default_phone_region: KR. They win over the chart's
+# and over what is set in Nextcloud. No passwords here.
+config: {}
+
+# The largest file in one piece, as curl sends it, and PHP's memory for a request. The web page and the
+# desktop and phone apps send large files in small pieces, which have no limit but the storage's.
+maxUploadSize: 1G
+phpMemoryLimit: 512M
+# How many requests PHP answers at once; the ones above it wait. Each may take up to phpMemoryLimit,
+# most take 50 to 100 MB: with more workers, raise the memory below too.
+phpWorkers: 10
+
+# The volume of Nextcloud itself, its apps, and, without a bucket, everybody's files.
+persistence:
+  size: 20Gi
+  # Empty: the cluster's default storage class.
+  storageClass: ""
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    memory: 2Gi
+
+nodeSelector: {}
+tolerations: []

@@ -1,0 +1,211 @@
+{{- /*
+Collabora Online, one replica: everyone who edits a document must reach the same one. It keeps no
+documents, only the key it signs its requests with (the Secret <release>-proof), which stays when
+the release goes, as the server that checks the signatures remembers it.
+
+It runs each document's process apart from the others. The image does that with capabilities the
+restricted Pod Security level does not allow, or else with Landlock, a feature of the node's
+kernel (5.13 or later, on in Ubuntu, Debian and RHEL 9.6). Here it is Landlock, and without it Collabora
+does not start.
+*/ -}}
+{{- $name := .Release.Name }}
+{{- $proof := printf "%s-proof" $name }}
+{{- $admin := printf "%s-admin" $name }}
+{{- $url := trimSuffix "/" .Values.url }}
+{{- $at := urlParse $url }}
+{{- if and $url (not (and (has $at.scheme (list "http" "https")) $at.host (not $at.path))) }}
+{{- fail (printf "url: %q is not an address such as https://files.example.com" $url) }}
+{{- end }}
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $proof }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "collabora-online.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  proof_key: |
+    {{- include "collabora-online.keep" (list . $proof "proof_key" (genPrivateKey "rsa")) | trim | nindent 4 }}
+{{- if .Values.adminConsole.enabled }}
+---
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $admin }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "collabora-online.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  username: {{ .Values.adminConsole.username | quote }}
+  password: {{ include "collabora-online.keep" (list . $admin "password" (randAlphaNum 24)) | quote }}
+{{- end }}
+---
+# How to connect: what a stack's next task reads as outputs.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-connection
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "collabora-online.labels" . | nindent 4 }}
+data:
+  host: {{ printf "%s.%s.svc" $name .Release.Namespace | quote }}
+  port: "9980"
+  # The address inside the cluster, and the browsers'.
+  url: {{ printf "http://%s.%s.svc:9980" $name .Release.Namespace | quote }}
+  publicURL: {{ $url | quote }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "collabora-online.labels" . | nindent 4 }}
+spec:
+  selector:
+    {{- include "collabora-online.selectorLabels" . | nindent 4 }}
+  ports:
+  - name: http
+    port: 9980
+    targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "collabora-online.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  # Two at once would each have a copy of one document.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "collabora-online.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "collabora-online.selectorLabels" . | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      # The image's user.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1001
+        runAsGroup: 1001
+        fsGroup: 1001
+        seccompProfile:
+          type: RuntimeDefault
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      # At its end it saves the open documents to their server.
+      terminationGracePeriodSeconds: 120
+      containers:
+      - name: collabora
+        image: {{ .Values.image.registry }}/{{ .Values.image.repository }}:{{ .Values.image.tag }}
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        # After the image's own (--use-env-vars and its paths).
+        args:
+        - --o:ssl.enable=false
+        - --o:ssl.termination={{ eq $at.scheme "https" }}
+        - --o:mount_jail_tree=false
+        - --o:admin_console.enable={{ .Values.adminConsole.enabled }}
+        # Nothing asks the Internet for a newer version.
+        - --o:fetch_update_check=0
+        - --o:allow_update_popup=false
+        # The tour of the screen stays in the Help menu.
+        - --o:welcome.onboarding.enable=false
+        {{- range .Values.extraArgs }}
+        - {{ . | quote }}
+        {{- end }}
+        env:
+        {{- with $at.host }}
+        - name: server_name
+          value: {{ . | quote }}
+        {{- end }}
+        {{- range $i, $host := .Values.wopiHosts }}
+        - name: aliasgroup{{ add1 $i }}
+          value: {{ $host | quote }}
+        {{- end }}
+        {{- if .Values.adminConsole.enabled }}
+        - name: username
+          valueFrom:
+            secretKeyRef:
+              name: {{ $admin }}
+              key: username
+        - name: password
+          valueFrom:
+            secretKeyRef:
+              name: {{ $admin }}
+              key: password
+        {{- end }}
+        ports:
+        - name: http
+          containerPort: 9980
+        startupProbe:
+          httpGet:
+            path: /
+            port: http
+          periodSeconds: 3
+          failureThreshold: 100
+        readinessProbe:
+          httpGet:
+            path: /
+            port: http
+          periodSeconds: 10
+          timeoutSeconds: 10
+        livenessProbe:
+          httpGet:
+            path: /
+            port: http
+          periodSeconds: 20
+          timeoutSeconds: 15
+          failureThreshold: 6
+        resources:
+          {{- toYaml .Values.resources | nindent 10 }}
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: [ALL]
+        volumeMounts:
+        - name: jails
+          mountPath: /opt/cool/child-roots
+        - name: cache
+          mountPath: /opt/cool/cache
+        - name: tmp
+          mountPath: /tmp
+        - name: proof
+          mountPath: /etc/coolwsd/proof_key
+          subPath: proof_key
+          readOnly: true
+      volumes:
+      - name: jails
+        emptyDir: {}
+      - name: cache
+        emptyDir: {}
+      - name: tmp
+        emptyDir: {}
+      - name: proof
+        secret:
+          secretName: {{ $proof }}
