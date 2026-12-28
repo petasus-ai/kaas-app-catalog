@@ -1,0 +1,8 @@
+# KEDA's official chart, with its CRDs. The digest is the one the chart index gives:
+# https://kedacore.github.io/charts/index.yaml.
+# renovate: registryUrl=https://kedacore.github.io/charts
+- name: keda
+  version: 2.21.2
+  url: https://kedacore.github.io/charts/keda-2.21.2.tgz
+  sha256: 29e054e2e65804f60c2dc988c0f0f3963217f36785051d558ef7933b806cb622
+  remove: [README.md]
