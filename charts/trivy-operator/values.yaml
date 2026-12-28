@@ -1,0 +1,127 @@
+# Trivy Operator of the Petasus KaaS App Catalog: the official chart (charts/trivy-operator), set for
+# a small cluster. One per cluster: it watches all projects.
+#
+# See what it found: kubectl get vulnerabilityreports,configauditreports -A
+#
+# It needs two things from outside:
+# - The vulnerability database, new every few hours: mirror.gcr.io/aquasec/trivy-db:2, and
+#   mirror.gcr.io/aquasec/trivy-java-db:1 for Java. A closed site copies both, as OCI artifacts, to its
+#   own registry (oras cp, or skopeo copy) every day, and sets trivy.dbRegistry, trivy.dbRepository,
+#   trivy.javaDbRegistry and trivy.javaDbRepository below. They are not among the images the catalog
+#   lists for a mirror, as a copy made once would be out of date the next day.
+# - The images it scans, which it pulls again from where the pods got them, with the pods' pull Secrets.
+#   A registry with a certificate of the site's own goes in trivy.insecureRegistries, and one
+#   without TLS in trivy.nonSslRegistries: {<any name>: <host>:<port>}.
+trivy-operator:
+  # Namespaces to leave out, comma-separated, such as "kube-system,dev-*".
+  excludeNamespaces: ""
+
+  operator:
+    # How many images it scans at a time. A scan takes up to the memory of trivy.resources below.
+    scanJobsConcurrentLimit: 2
+    # Each image is scanned again after this time, against the newest database.
+    scannerReportTTL: 24h
+    # One server keeps the database and the scans ask it, rather than each scan downloading it.
+    builtInTrivyServer: true
+    # Lists of all packages in each image, large resources in the cluster's etcd.
+    sbomGenerationEnabled: false
+    # Checks the nodes' own settings, with jobs that mount the nodes' /etc/kubernetes and more and see
+    # the nodes' processes. The project of the app must then allow privileged pods.
+    infraAssessmentScannerEnabled: false
+
+  # A site that mirrors the catalog's images has its mirror put before each registry when the
+  # catalog puts the chart in the App Store.
+  image:
+    registry: mirror.gcr.io
+    repository: aquasec/trivy-operator
+    tag: 0.37.0
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      memory: 512Mi
+  # The restricted Pod Security profile, with the official chart's container settings.
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 10000
+    runAsGroup: 10000
+    fsGroup: 10000
+    seccompProfile:
+      type: RuntimeDefault
+
+  # The scan jobs, which run in the project of the app.
+  trivyOperator:
+    scanJobPodTemplatePodSecurityContext:
+      runAsNonRoot: true
+      runAsUser: 10000
+      runAsGroup: 10000
+      fsGroup: 10000
+      seccompProfile:
+        type: RuntimeDefault
+
+  trivy:
+    image:
+      registry: mirror.gcr.io
+      repository: aquasec/trivy
+      tag: 0.77.0
+    # Where the databases come from: see the top.
+    dbRegistry: mirror.gcr.io
+    dbRepository: aquasec/trivy-db
+    javaDbRegistry: mirror.gcr.io
+    javaDbRepository: aquasec/trivy-java-db
+    # Ask no site such as Maven's about a package that the databases do not know.
+    offlineScan: true
+    insecureRegistries: {}
+    nonSslRegistries: {}
+    # Of a scan.
+    resources:
+      requests:
+        cpu: 50m
+        memory: 128Mi
+      limits:
+        cpu: "1"
+        memory: 1Gi
+    # The database's volume. It holds nothing that is not downloaded again.
+    storageSize: 5Gi
+    storageClassName: ""
+    server:
+      resources:
+        requests:
+          cpu: 50m
+          memory: 256Mi
+        limits:
+          memory: 1Gi
+      podSecurityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        fsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop: [ALL]
+
+  # What the whole cluster is measured against: kubectl get clustercompliancereports. The CIS benchmark,
+  # k8s-cis-1.23, is not among them, as most of it is about the nodes (infraAssessmentScannerEnabled).
+  compliance:
+    specs:
+    - k8s-nsa-1.0
+    - k8s-pss-baseline-0.1
+    - k8s-pss-restricted-0.1
+
+  # The checks of settings are in the operator's image; this is the newer set, which it downloads only
+  # when trivy.useBuiltinRegoPolicies is "true" and trivy.useEmbeddedRegoPolicies "false".
+  policiesBundle:
+    registry: mirror.gcr.io
+    repository: aquasec/trivy-checks
+    tag: 1
+
+  # The image of infraAssessmentScannerEnabled.
+  nodeCollector:
+    registry: ghcr.io
+    repository: aquasecurity/node-collector
+    tag: 0.3.1

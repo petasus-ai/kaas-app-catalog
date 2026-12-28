@@ -1,0 +1,6 @@
+# The official chart of Trivy Operator, with its CRDs.
+# renovate: registryUrl=https://aquasecurity.github.io/helm-charts
+- name: trivy-operator
+  version: 0.39.0
+  url: https://github.com/aquasecurity/helm-charts/releases/download/trivy-operator-0.39.0/trivy-operator-0.39.0.tgz
+  sha256: 4a0ba2c97dd546fad3d4cd13ebe8139b007876a30904ad50e92b779017bd8aca
