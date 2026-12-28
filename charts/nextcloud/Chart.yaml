@@ -1,0 +1,44 @@
+apiVersion: v2
+name: nextcloud
+description: >-
+  Nextcloud, a place for a team's files, calendars and contacts, in the browser, on phones and as a
+  folder of the desktop, run by nginx and PHP-FPM with a PostgreSQL and a Valkey of its own or
+  others. It keeps the files on a volume or in an S3 bucket, and edits office documents with the
+  app collabora-online. The Secret <release>-admin has the administrator's name and password. The
+  files, the databases and the passwords stay when the app is deleted, so installing it again with
+  the same name in the same project picks them up.
+type: application
+# The catalog's own version of the chart; Nextcloud's is appVersion. A change, of the chart or an
+# image, is a new version: a released stack template names this one for good.
+version: 1.0.0
+appVersion: "35.0.4"
+kubeVersion: ">=1.30.0-0"
+home: https://nextcloud.com
+sources:
+- https://github.com/petasus-ai/kaas-app-catalog
+- https://github.com/nextcloud/server
+- https://github.com/nextcloud/docker
+- https://github.com/nextcloud/richdocuments
+- https://github.com/nginx/docker-nginx
+keywords:
+- nextcloud
+- files
+- sharing
+- webdav
+annotations:
+  # The licenses of what it installs, for docs/apps.md.
+  catalog.petasus.io/license: "Nextcloud and its app richdocuments AGPL-3.0-or-later, PHP License; nginx BSD-2-Clause; PostgreSQL License; Valkey BSD-3-Clause"
+maintainers:
+- name: Petasus
+  url: https://github.com/petasus-ai/kaas-app-catalog
+# Nextcloud's logo, from catalog/icons (make icons).
+icon: data:image/webp;base64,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
+
+# The catalog's own charts, copied (hack/vendor/charts/nextcloud.yaml).
+dependencies:
+- name: postgresql
+  version: 1.0.0
+  condition: postgresql.enabled
+- name: valkey
+  version: 1.0.0
+  condition: valkey.enabled

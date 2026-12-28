@@ -1,0 +1,3 @@
+# The database and the cache Nextcloud has unless it is given others: the catalog's own charts.
+- local: postgresql
+- local: valkey
