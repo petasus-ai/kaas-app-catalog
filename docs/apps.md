@@ -48,7 +48,11 @@ uses an operator needs the operator there first, and the `admin` role in its pro
 
 | App | What it is | Level | Chart | App version | License |
 |---|---|---|---|---|---|
+| `coder` | Coder, a server that gives developers workspaces in the cluster, made from Terraform templates, with a PostgreSQL of its own or one you have. | `standard` | 1.0.0 | 2.40.4 | AGPL-3.0, but for the image's enterprise directory, under the Coder Enterprise License, and Terraform, under the Business Source License 1.1; PostgreSQL License |
 | `gitea` | Gitea, a Git server with a web UI, with one replica and an external PostgreSQL. | `minimal` | 1.0.0 | 1.27.0 | MIT |
+| `gitea-actions` | Gitea's Actions runner, which runs the workflows of a Gitea server's repositories, each job in a pod of its own. | `standard` | 1.0.0 | 6.2.1 | MIT |
+| `jenkins` | Jenkins, an automation server that builds, tests and deploys software. | `standard` | 1.0.0 | 2.580.3 | MIT |
+| `sonarqube` | SonarQube Community Build, a server that checks source code for bugs, weak spots and bad style, with a PostgreSQL of its own or one you have. | `standard` | 1.0.0 | 26.12.0.136340 | LGPL-3.0, but for the image's code analyzers, under the Sonar Source-Available License v1.0, and Elasticsearch, under the Elastic License 2.0; PostgreSQL License |
 
 ## CMS
 

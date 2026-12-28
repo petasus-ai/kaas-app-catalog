@@ -19,6 +19,9 @@ images:
   - quay.io/argoproj/workflow-controller:v4.1.8
   clickhouse-1.0.0:
   - docker.io/clickhouse/clickhouse-server:26.8.79.8-alpine
+  coder-1.0.0:
+  - ghcr.io/coder/coder:v2.40.4
+  - quay.io/edgestack/postgres:18-alpine
   collabora-online-1.0.0:
   - docker.io/collabora/code:26.04.7.1.1
   dify-1.0.0:
@@ -42,12 +45,19 @@ images:
   - ghcr.io/apache/flink-kubernetes-operator:1.16.1
   gitea-1.0.0:
   - docker.gitea.com/gitea:1.27.0-rootless
+  gitea-actions-1.0.0:
+  - docker.gitea.com/runner-images:ubuntu-24.04-v26.12.28
+  - docker.gitea.com/runner:6.2.1
+  - docker.io/sonarsource/sonar-scanner-cli:12.5.0.4351_8.5.0
   grafana-1.0.0:
   - docker.io/grafana/grafana:13.4.1-distroless
   grove-1.0.0:
   - ghcr.io/ai-dynamo/grove/grove-initc:v0.2.1-beta1
   - ghcr.io/ai-dynamo/grove/grove-install-crds:v0.2.1-beta1
   - ghcr.io/ai-dynamo/grove/grove-operator:v0.2.1-beta1
+  jenkins-1.0.0:
+  - docker.io/jenkins/inbound-agent:3398.v6017b_7079644-2-jdk25
+  - docker.io/jenkins/jenkins:2.580.3-jdk25
   jupyterhub-1.0.0:
   - ghcr.io/mlflow/mlflow:v3.19.0-full
   - quay.io/jupyter/scipy-notebook:2026-09-01
@@ -162,6 +172,9 @@ images:
   slurm-operator-1.0.0:
   - ghcr.io/slinkyproject/slurm-operator-webhook:1.3.1
   - ghcr.io/slinkyproject/slurm-operator:1.3.1
+  sonarqube-1.0.0:
+  - docker.io/library/sonarqube:26.12.0.136340-community
+  - quay.io/edgestack/postgres:18-alpine
   spark-operator-1.0.0:
   - ghcr.io/kubeflow/spark-operator/controller:2.6.1
   - ghcr.io/kubeflow/spark-operator/kubectl:2.6.1
@@ -208,14 +221,17 @@ levels:
   argo-events-1.0.0: standard
   argo-workflows-1.0.0: standard
   clickhouse-1.0.0: standard
+  coder-1.0.0: standard
   collabora-online-1.0.0: standard
   dify-1.0.0: standard
   dynamo-1.0.0: standard
   external-secrets-1.0.0: standard
   flink-operator-1.0.0: standard
   gitea-1.0.0: minimal
+  gitea-actions-1.0.0: standard
   grafana-1.0.0: standard
   grove-1.0.0: standard
+  jenkins-1.0.0: standard
   jupyterhub-1.0.0: standard
   kafka-ui-1.0.0: standard
   kai-scheduler-1.0.0: standard
@@ -250,6 +266,7 @@ levels:
   seaweedfs-1.0.0: standard
   slurm-1.0.0: standard
   slurm-operator-1.0.0: standard
+  sonarqube-1.0.0: standard
   spark-operator-1.0.0: standard
   streaming-analytics-1.0.0: standard
   strimzi-kafka-operator-1.0.0: standard
