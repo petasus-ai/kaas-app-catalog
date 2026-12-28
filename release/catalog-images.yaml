@@ -17,10 +17,10 @@ images:
   - quay.io/argoproj/argocli:v4.1.8
   - quay.io/argoproj/argoexec:v4.1.8-nonroot
   - quay.io/argoproj/workflow-controller:v4.1.8
+  clickhouse-1.0.0:
+  - docker.io/clickhouse/clickhouse-server:26.8.79.8-alpine
   collabora-online-1.0.0:
   - docker.io/collabora/code:26.04.7.1.1
-  distributed-inference-1.0.0:
-  - nvcr.io/nvidia/ai-dynamo/vllm-runtime:1.8.0
   dynamo-1.0.0:
   - docker.io/alpine/kubectl:1.37.4
   - docker.io/library/python:3.12.16-slim
@@ -28,6 +28,8 @@ images:
   - nvcr.io/nvidia/ai-dynamo/kubernetes-operator:1.8.0
   external-secrets-1.0.0:
   - ghcr.io/external-secrets/external-secrets:v3.0.0
+  flink-operator-1.0.0:
+  - ghcr.io/apache/flink-kubernetes-operator:1.16.1
   gitea-1.0.0:
   - docker.gitea.com/gitea:1.27.0-rootless
   grafana-1.0.0:
@@ -41,6 +43,8 @@ images:
   - quay.io/jupyter/scipy-notebook:2026-09-01
   - quay.io/jupyterhub/configurable-http-proxy:5.4.0
   - quay.io/jupyterhub/k8s-hub:4.5.0
+  kafka-ui-1.0.0:
+  - ghcr.io/kafbat/kafka-ui:v1.5.1
   kai-scheduler-1.0.0:
   - ghcr.io/kai-scheduler/kai-scheduler/admission:v0.19.1
   - ghcr.io/kai-scheduler/kai-scheduler/binder:v0.19.1
@@ -134,6 +138,20 @@ images:
   spark-operator-1.0.0:
   - ghcr.io/kubeflow/spark-operator/controller:2.6.1
   - ghcr.io/kubeflow/spark-operator/kubectl:2.6.1
+  streaming-analytics-1.0.0:
+  - docker.io/clickhouse/clickhouse-server:26.8.79.8-alpine
+  - docker.io/library/flink:2.1.3-java17
+  - quay.io/streamshub/flink-sql-runner:0.4.0
+  - quay.io/strimzi/kafka:1.4.0-kafka-4.4.0
+  strimzi-kafka-operator-1.0.0:
+  - quay.io/strimzi/buildah:1.4.0
+  - quay.io/strimzi/kafka-bridge:1.3.0
+  - quay.io/strimzi/kafka:1.4.0-kafka-4.3.0
+  - quay.io/strimzi/kafka:1.4.0-kafka-4.3.1
+  - quay.io/strimzi/kafka:1.4.0-kafka-4.3.2
+  - quay.io/strimzi/kafka:1.4.0-kafka-4.4.0
+  - quay.io/strimzi/maven-builder:1.4.0
+  - quay.io/strimzi/operator:1.4.0
   tempo-1.0.0:
   - docker.io/grafana/tempo:3.1.2
   training-platform-1.0.0:
@@ -162,14 +180,16 @@ levels:
   airflow-1.0.0: standard
   argo-events-1.0.0: standard
   argo-workflows-1.0.0: standard
+  clickhouse-1.0.0: standard
   collabora-online-1.0.0: standard
-  distributed-inference-1.0.0: standard
   dynamo-1.0.0: standard
   external-secrets-1.0.0: standard
+  flink-operator-1.0.0: standard
   gitea-1.0.0: minimal
   grafana-1.0.0: standard
   grove-1.0.0: standard
   jupyterhub-1.0.0: standard
+  kafka-ui-1.0.0: standard
   kai-scheduler-1.0.0: standard
   keda-1.0.0: standard
   kubeflow-trainer-1.0.0: standard
@@ -198,6 +218,8 @@ levels:
   ray-cluster-1.0.0: standard
   seaweedfs-1.0.0: standard
   spark-operator-1.0.0: standard
+  streaming-analytics-1.0.0: standard
+  strimzi-kafka-operator-1.0.0: standard
   tempo-1.0.0: standard
   training-platform-1.0.0: standard
   trino-1.0.0: standard
