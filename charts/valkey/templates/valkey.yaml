@@ -7,7 +7,7 @@ A StatefulSet's claim template cannot change, so an upgrade keeps the size the S
 whatever persistence.size says: a larger volume is the claim's to grow, where its storage class
 allows it (kubectl edit pvc data-<release>-0).
 */ -}}
-{{- $name := .Release.Name }}
+{{- $name := printf "%s%s" .Release.Name .Values.nameSuffix }}
 {{- $size := .Values.persistence.size }}
 {{- $existing := lookup "apps/v1" "StatefulSet" .Release.Namespace $name }}
 {{- if $existing }}
