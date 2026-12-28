@@ -1,0 +1,57 @@
+# A Ray cluster of the Petasus KaaS App Catalog.
+
+# The official image, of the head and of the workers without GPUs. A site that mirrors the catalog's
+# images has its mirror put before the registry when the catalog puts the chart in the App Store. A
+# client needs the same versions of Ray and Python: 2.61.0 and 3.12.
+image:
+  registry: docker.io
+  repository: rayproject/ray
+  tag: 2.61.0-py312
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# The Ray version of the image. Change the two together.
+rayVersion: 2.61.0
+
+head:
+  # CPUs of the head that tasks may use. 0 keeps the tasks on the workers, and the head for the
+  # cluster's own work.
+  numCpus: 0
+  resources:
+    requests:
+      cpu: 500m
+      memory: 2Gi
+    limits:
+      cpu: "2"
+      memory: 4Gi
+
+workers:
+  replicas: 1
+  # On, Ray starts workers as its tasks ask for them, from minReplicas to maxReplicas, and stops them
+  # when idle; replicas is what it starts with.
+  autoscaling: false
+  minReplicas: 0
+  maxReplicas: 3
+  # A worker has as many CPUs for tasks as its limit, and its limit's memory.
+  resources:
+    requests:
+      cpu: 500m
+      memory: 2Gi
+    limits:
+      cpu: "2"
+      memory: 4Gi
+  gpu:
+    # GPUs of each worker. More than 0 also takes the image below, which has CUDA.
+    count: 0
+    resourceName: nvidia.com/gpu
+    image:
+      registry: docker.io
+      repository: rayproject/ray
+      tag: 2.61.0-py312-gpu
+  # Shared memory (/dev/shm), where Ray keeps its objects: part of the memory limit.
+  sharedMemory: 1Gi
+
+nodeSelector: {}
+tolerations: []
+# A Kueue queue of the project, which then holds the cluster until there is quota for it. Empty: none.
+queueName: ""

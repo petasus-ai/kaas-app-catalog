@@ -1,0 +1,232 @@
+{{- /*
+The training runtimes, made by a pod after each install and upgrade: they are of a kind whose
+CustomResourceDefinition this same release brings, and Helm refuses a release with both. The pod
+runs in the project, so its image comes from where the others do, and downloads nothing.
+
+A TrainJob's pods meet the restricted Pod Security level, as the runtimes set their user: 1000.
+*/ -}}
+{{- $name := printf "%s-runtimes" (.Release.Name | trunc 54 | trimSuffix "-") }}
+{{- $labels := include "kubeflow-trainer.labels" . }}
+{{- $rt := .Values.runtimes }}
+{{- if or $rt.torch.enabled $rt.deepspeed.enabled $rt.xgboost.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- $labels | nindent 4 }}
+data:
+  {{- if $rt.torch.enabled }}
+  torch-distributed.yaml: |
+    apiVersion: trainer.kubeflow.org/v1alpha1
+    kind: ClusterTrainingRuntime
+    metadata:
+      name: torch-distributed
+      labels:
+        trainer.kubeflow.org/framework: torch
+        {{- $labels | nindent 8 }}
+    spec:
+      mlPolicy:
+        numNodes: 1
+        torch: {}
+      template:
+        spec:
+          replicatedJobs:
+          - name: node
+            template:
+              metadata:
+                labels:
+                  trainer.kubeflow.org/trainjob-ancestor-step: trainer
+              spec:
+                template:
+                  spec:
+                    {{- include "kubeflow-trainer.runtimePod" . | nindent 20 }}
+                    containers:
+                    - name: node
+                      image: {{ include "kubeflow-trainer.image" $rt.torch.image }}
+                      # The user has no home in the image.
+                      env:
+                      - {name: HOME, value: /tmp}
+                      securityContext:
+                        {{- include "kubeflow-trainer.containerSecurityContext" . | nindent 24 }}
+  {{- end }}
+  {{- if $rt.deepspeed.enabled }}
+  deepspeed-distributed.yaml: |
+    apiVersion: trainer.kubeflow.org/v1alpha1
+    kind: ClusterTrainingRuntime
+    metadata:
+      name: deepspeed-distributed
+      labels:
+        trainer.kubeflow.org/framework: deepspeed
+        {{- $labels | nindent 8 }}
+    spec:
+      mlPolicy:
+        numNodes: 1
+        mpi:
+          numProcPerNode: 1
+          mpiImplementation: OpenMPI
+          sshAuthMountPath: /home/mpiuser/.ssh
+          runLauncherAsNode: true
+      template:
+        spec:
+          network:
+            publishNotReadyAddresses: true
+          successPolicy:
+            operator: All
+            targetReplicatedJobs: [launcher]
+          replicatedJobs:
+          - name: node
+            template:
+              spec:
+                template:
+                  spec:
+                    {{- include "kubeflow-trainer.runtimePod" . | nindent 20 }}
+                    containers:
+                    - name: node
+                      image: {{ include "kubeflow-trainer.image" $rt.deepspeed.image }}
+                      command: [/usr/sbin/sshd]
+                      args: [-De, -f, /home/mpiuser/.sshd_config]
+                      readinessProbe:
+                        tcpSocket:
+                          port: 2222
+                        initialDelaySeconds: 5
+                      securityContext:
+                        {{- include "kubeflow-trainer.containerSecurityContext" . | nindent 24 }}
+          - name: launcher
+            dependsOn:
+            - {name: node, status: Ready}
+            template:
+              metadata:
+                labels:
+                  trainer.kubeflow.org/trainjob-ancestor-step: trainer
+              spec:
+                template:
+                  spec:
+                    {{- include "kubeflow-trainer.runtimePod" . | nindent 20 }}
+                    containers:
+                    - name: node
+                      image: {{ include "kubeflow-trainer.image" $rt.deepspeed.image }}
+                      securityContext:
+                        {{- include "kubeflow-trainer.containerSecurityContext" . | nindent 24 }}
+  {{- end }}
+  {{- if $rt.xgboost.enabled }}
+  xgboost-distributed.yaml: |
+    apiVersion: trainer.kubeflow.org/v1alpha1
+    kind: ClusterTrainingRuntime
+    metadata:
+      name: xgboost-distributed
+      labels:
+        trainer.kubeflow.org/framework: xgboost
+        {{- $labels | nindent 8 }}
+    spec:
+      mlPolicy:
+        numNodes: 1
+        xgboost: {}
+      template:
+        spec:
+          replicatedJobs:
+          - name: node
+            template:
+              metadata:
+                labels:
+                  trainer.kubeflow.org/trainjob-ancestor-step: trainer
+              spec:
+                template:
+                  spec:
+                    {{- include "kubeflow-trainer.runtimePod" . | nindent 20 }}
+                    containers:
+                    - name: node
+                      image: {{ include "kubeflow-trainer.image" $rt.xgboost.image }}
+                      env:
+                      - {name: HOME, value: /tmp}
+                      securityContext:
+                        {{- include "kubeflow-trainer.containerSecurityContext" . | nindent 24 }}
+  {{- end }}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- $labels | nindent 4 }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- $labels | nindent 4 }}
+rules:
+- apiGroups: [trainer.kubeflow.org]
+  resources: [clustertrainingruntimes]
+  verbs: [get, create, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- $labels | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ $name }}
+subjects:
+- kind: ServiceAccount
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+---
+# A pod, not a Job: Kueue queues the Jobs of a project with a queue, and with the quota used up an
+# upgrade would wait for it.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- $labels | nindent 4 }}
+  annotations:
+    helm.sh/hook: post-install,post-upgrade
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  # Enough time for the webhooks to answer on a slow cluster: it tries again until then.
+  activeDeadlineSeconds: 600
+  restartPolicy: OnFailure
+  serviceAccountName: {{ $name }}
+  enableServiceLinks: false
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 65532
+    runAsGroup: 65532
+    seccompProfile:
+      type: RuntimeDefault
+  {{- with .Values.installer.imagePullSecrets }}
+  imagePullSecrets:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  containers:
+  - name: apply
+    image: {{ include "kubeflow-trainer.image" .Values.installer.image }}
+    imagePullPolicy: {{ .Values.installer.image.pullPolicy }}
+    command: [kubectl, apply, --server-side, --force-conflicts, --field-manager=kubeflow-trainer-app, -f, /runtimes]
+    env:
+    - {name: HOME, value: /tmp}
+    resources:
+      {{- toYaml .Values.installer.resources | nindent 6 }}
+    securityContext:
+      {{- include "kubeflow-trainer.containerSecurityContext" . | nindent 6 }}
+      readOnlyRootFilesystem: true
+    volumeMounts:
+    - name: runtimes
+      mountPath: /runtimes
+    - name: tmp
+      mountPath: /tmp
+  volumes:
+  - name: runtimes
+    configMap:
+      name: {{ $name }}
+  - name: tmp
+    emptyDir: {}
+{{- end }}
