@@ -1,0 +1,200 @@
+{{- /*
+Uptime Kuma, one replica, as it keeps its monitors and its SQLite database to itself. Its data is
+on the StatefulSet's claim data-<release>-0, which stays when the release goes, and so does the
+password Secret (keep, read back by every upgrade), as the catalog's postgresql does.
+
+A StatefulSet's claim template cannot change, so an upgrade keeps the size the StatefulSet has,
+whatever persistence.size says: a larger volume is the claim's to grow, where its storage class
+allows it (kubectl edit pvc data-<release>-0).
+*/ -}}
+{{- $name := .Release.Name }}
+{{- $size := .Values.persistence.size }}
+{{- $existing := lookup "apps/v1" "StatefulSet" .Release.Namespace $name }}
+{{- if $existing }}
+{{- range $existing.spec.volumeClaimTemplates }}
+{{- if eq .metadata.name "data" }}
+{{- $size = .spec.resources.requests.storage }}
+{{- end }}
+{{- end }}
+{{- end }}
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "uptime-kuma.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  username: {{ .Values.admin.username | quote }}
+  password: {{ include "uptime-kuma.password" . | quote }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "uptime-kuma.labels" . | nindent 4 }}
+spec:
+  selector:
+    {{- include "uptime-kuma.selectorLabels" . | nindent 4 }}
+  ports:
+  - name: http
+    port: 3001
+    targetPort: http
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "uptime-kuma.labels" . | nindent 4 }}
+spec:
+  serviceName: {{ $name }}
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "uptime-kuma.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "uptime-kuma.selectorLabels" . | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      # A Service named uptime-kuma would set UPTIME_KUMA_PORT, which the app reads.
+      enableServiceLinks: false
+      # The image's node user.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      # The image's ping has a capability the pod may not have, and so may not start. A copy has
+      # none, and pings where the container runtime lets a user do so, as containerd 2 does.
+      initContainers:
+      - name: ping
+        image: {{ .Values.image.registry }}/{{ .Values.image.repository }}:{{ .Values.image.tag }}
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        command: [cp, /usr/bin/ping, /ping/ping]
+        resources:
+          {{- toYaml .Values.resources | nindent 10 }}
+        securityContext:
+          {{- include "uptime-kuma.containerSecurityContext" . | nindent 10 }}
+        volumeMounts:
+        - name: ping
+          mountPath: /ping
+      containers:
+      - name: uptime-kuma
+        image: {{ .Values.image.registry }}/{{ .Values.image.repository }}:{{ .Values.image.tag }}
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        env:
+        # Else the first visitor is asked for the kind of database.
+        - name: UPTIME_KUMA_DB_TYPE
+          value: sqlite
+        - name: ADMIN_USERNAME
+          valueFrom:
+            secretKeyRef:
+              name: {{ $name }}
+              key: username
+        - name: ADMIN_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ $name }}
+              key: password
+        # On a new database, makes the administrator, whom Uptime Kuma takes from no setting, and
+        # turns off the check for new versions, which asks a server on the Internet. The pod is not
+        # ready until it ends, and starts again when it fails.
+        lifecycle:
+          postStart:
+            exec:
+              command:
+              - node
+              - -e
+              - |
+                const fail = (why) => { console.error(why); process.exit(1); };
+                setTimeout(() => fail("no answer in 10 minutes"), 600000);
+                const socket = require("socket.io-client")("http://127.0.0.1:3001", { transports: ["websocket"] });
+                const must = async (...args) => {
+                  const answer = await socket.emitWithAck(...args);
+                  return answer.ok ? answer : fail(args[0] + ": " + answer.msg);
+                };
+                // The server does not hear what comes right after the connection: ask until it answers.
+                const needSetup = () => socket.timeout(1000).emitWithAck("needSetup").catch(needSetup);
+                socket.once("connect", async () => {
+                  const { ADMIN_USERNAME: username, ADMIN_PASSWORD: password } = process.env;
+                  if (await needSetup()) {
+                    await must("setup", username, password);
+                    await must("login", { username, password });
+                    const { data } = await must("getSettings");
+                    await must("setSettings", { ...data, checkUpdate: false }, "");
+                  }
+                  process.exit(0);
+                });
+        ports:
+        - name: http
+          containerPort: 3001
+        # A new version may change a large database first, for minutes.
+        startupProbe:
+          httpGet:
+            path: /
+            port: http
+          periodSeconds: 3
+          failureThreshold: 200
+        readinessProbe:
+          httpGet:
+            path: /
+            port: http
+          periodSeconds: 10
+          timeoutSeconds: 5
+        livenessProbe:
+          httpGet:
+            path: /
+            port: http
+          periodSeconds: 30
+          timeoutSeconds: 10
+          failureThreshold: 6
+        resources:
+          {{- toYaml .Values.resources | nindent 10 }}
+        securityContext:
+          {{- include "uptime-kuma.containerSecurityContext" . | nindent 10 }}
+        volumeMounts:
+        - name: data
+          mountPath: /app/data
+        - name: ping
+          mountPath: /usr/bin/ping
+          subPath: ping
+          readOnly: true
+      volumes:
+      - name: ping
+        emptyDir: {}
+  volumeClaimTemplates:
+  - metadata:
+      name: data
+      labels:
+        {{- include "uptime-kuma.selectorLabels" . | nindent 8 }}
+    spec:
+      accessModes: [ReadWriteOnce]
+      {{- with .Values.persistence.storageClass }}
+      storageClassName: {{ . }}
+      {{- end }}
+      resources:
+        requests:
+          storage: {{ $size }}
