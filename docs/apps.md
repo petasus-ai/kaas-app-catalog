@@ -22,6 +22,7 @@ uses an operator needs the operator there first, and the `admin` role in its pro
 | `kuberay-operator` | KubeRay, the operator that runs Ray clusters, jobs and services (RayCluster, RayJob, RayService). | `standard` | 1.0.0 | 1.8.0 | Apache-2.0 |
 | `kueue` | Kueue, a queue for jobs: it starts a job once the cluster has the quota for it, and holds it back until then. | `standard` | 1.0.0 | 0.21.2 | Apache-2.0 |
 | `label-studio` | Label Studio, where people label images, text, audio, video and model answers for training and evaluation. | `standard` | 1.0.0 | 1.23.2 | Apache-2.0; PostgreSQL License |
+| `langfuse` | Langfuse, which records and measures what LLM applications do: traces, costs, prompts and evaluations. | `standard` | 1.0.0 | 4.106.0 | MIT, but for the images' enterprise directories, under a license of their own; ClickHouse and SeaweedFS Apache-2.0, PostgreSQL License, Valkey BSD-3-Clause |
 | `litellm` | LiteLLM, a gateway that puts language models behind one OpenAI-compatible API with keys, limits and usage records. | `minimal` | 1.0.0 | 1.115.1 | MIT, but for the image's enterprise directory, under a license of its own |
 | `mlflow` | MLflow, a tracking server for machine learning and LLM work: runs, metrics, traces, models and their files. | `standard` | 1.0.0 | 3.19.0 | Apache-2.0 |
 | `ollama` | Ollama, which runs language and embedding models inside the cluster, on processors alone or on GPUs. | `standard` | 1.0.0 | 0.40.26 | MIT; the image holds NVIDIA's CUDA libraries, under NVIDIA's terms |
@@ -75,6 +76,7 @@ uses an operator needs the operator there first, and the `admin` role in its pro
 | App | What it is | Level | Chart | App version | License |
 |---|---|---|---|---|---|
 | `clickhouse` | ClickHouse, a column database for fast queries over many rows, with one replica, from the official image. | `standard` | 1.0.0 | 26.8.79.8 | Apache-2.0 |
+| `clickhouse-operator` | Altinity's operator for ClickHouse clusters with shards and replicas, for the whole cluster: it makes them from ClickHouseInstallation resources. | `standard` | 1.0.0 | 0.28.1 | Apache-2.0 |
 | `mariadb` | MariaDB, a database that speaks MySQL's protocol, with one replica, from the official image. | `minimal` | 1.1.0 | 11.8.10 | GPL-2.0 |
 | `milvus-operator` | The operator of Milvus, a vector database for very large collections: it runs a Milvus for each Milvus resource, in any project. | `standard` | 1.0.0 | 1.3.15 | Apache-2.0 |
 | `mongodb-cluster` | MongoDB, a document database, as a replica set of three members that takes over by itself when one fails: Percona Server for MongoDB, run by the app mongodb-operator, which has to be there first. | `standard` | 1.0.0 | 8.3.17 | SSPL-1.0, Apache-2.0 |
