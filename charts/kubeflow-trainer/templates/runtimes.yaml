@@ -1,6 +1,6 @@
 {{- /*
-The training runtimes, made by a job after each install and upgrade: they are of a kind whose
-CustomResourceDefinition this same release brings, and Helm refuses a release with both. The job
+The training runtimes, made by a pod after each install and upgrade: they are of a kind whose
+CustomResourceDefinition this same release brings, and Helm refuses a release with both. The pod
 runs in the project, so its image comes from where the others do, and downloads nothing.
 
 A TrainJob's pods meet the restricted Pod Security level, as the runtimes set their user: 1000.
@@ -178,8 +178,10 @@ subjects:
   name: {{ $name }}
   namespace: {{ .Release.Namespace }}
 ---
-apiVersion: batch/v1
-kind: Job
+# A pod, not a Job: Kueue queues the Jobs of a project with a queue, and with the quota used up an
+# upgrade would wait for it.
+apiVersion: v1
+kind: Pod
 metadata:
   name: {{ $name }}
   namespace: {{ .Release.Namespace }}
@@ -189,47 +191,42 @@ metadata:
     helm.sh/hook: post-install,post-upgrade
     helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
 spec:
-  # Enough tries for the webhooks to answer on a slow cluster.
-  backoffLimit: 6
-  template:
-    metadata:
-      labels:
-        {{- $labels | nindent 8 }}
-    spec:
-      restartPolicy: OnFailure
-      serviceAccountName: {{ $name }}
-      enableServiceLinks: false
-      securityContext:
-        runAsNonRoot: true
-        runAsUser: 65532
-        runAsGroup: 65532
-        seccompProfile:
-          type: RuntimeDefault
-      {{- with .Values.installer.imagePullSecrets }}
-      imagePullSecrets:
-        {{- toYaml . | nindent 8 }}
-      {{- end }}
-      containers:
-      - name: apply
-        image: {{ include "kubeflow-trainer.image" .Values.installer.image }}
-        imagePullPolicy: {{ .Values.installer.image.pullPolicy }}
-        command: [kubectl, apply, --server-side, --force-conflicts, --field-manager=kubeflow-trainer-app, -f, /runtimes]
-        env:
-        - {name: HOME, value: /tmp}
-        resources:
-          {{- toYaml .Values.installer.resources | nindent 10 }}
-        securityContext:
-          {{- include "kubeflow-trainer.containerSecurityContext" . | nindent 10 }}
-          readOnlyRootFilesystem: true
-        volumeMounts:
-        - name: runtimes
-          mountPath: /runtimes
-        - name: tmp
-          mountPath: /tmp
-      volumes:
-      - name: runtimes
-        configMap:
-          name: {{ $name }}
-      - name: tmp
-        emptyDir: {}
+  # Enough time for the webhooks to answer on a slow cluster: it tries again until then.
+  activeDeadlineSeconds: 600
+  restartPolicy: OnFailure
+  serviceAccountName: {{ $name }}
+  enableServiceLinks: false
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 65532
+    runAsGroup: 65532
+    seccompProfile:
+      type: RuntimeDefault
+  {{- with .Values.installer.imagePullSecrets }}
+  imagePullSecrets:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  containers:
+  - name: apply
+    image: {{ include "kubeflow-trainer.image" .Values.installer.image }}
+    imagePullPolicy: {{ .Values.installer.image.pullPolicy }}
+    command: [kubectl, apply, --server-side, --force-conflicts, --field-manager=kubeflow-trainer-app, -f, /runtimes]
+    env:
+    - {name: HOME, value: /tmp}
+    resources:
+      {{- toYaml .Values.installer.resources | nindent 6 }}
+    securityContext:
+      {{- include "kubeflow-trainer.containerSecurityContext" . | nindent 6 }}
+      readOnlyRootFilesystem: true
+    volumeMounts:
+    - name: runtimes
+      mountPath: /runtimes
+    - name: tmp
+      mountPath: /tmp
+  volumes:
+  - name: runtimes
+    configMap:
+      name: {{ $name }}
+  - name: tmp
+    emptyDir: {}
 {{- end }}

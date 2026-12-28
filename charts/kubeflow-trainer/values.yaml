@@ -32,7 +32,7 @@ runtimes:
       repository: kubeflow/trainer/xgboost-runtime
       tag: v2.4.0
 
-# The job that makes the runtimes, after each install and upgrade, with the official kubectl image.
+# The pod that makes the runtimes, after each install and upgrade, with the official kubectl image.
 installer:
   image:
     registry: registry.k8s.io
