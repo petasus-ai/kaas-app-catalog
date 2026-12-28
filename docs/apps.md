@@ -27,6 +27,8 @@ uses an operator needs the operator there first, and the `admin` role in its pro
 | `ollama` | Ollama, which runs language and embedding models inside the cluster, on processors alone or on GPUs. | `standard` | 1.0.0 | 0.40.26 | MIT; the image holds NVIDIA's CUDA libraries, under NVIDIA's terms |
 | `open-webui` | Open WebUI, a chat page for language models behind an OpenAI-compatible API, with users, history and documents. | `minimal` | 1.0.0 | 0.14.3 | Open WebUI License: its name and logo may not be changed where more than 50 people use it in 30 days |
 | `ray-cluster` | A Ray cluster, for distributed Python and AI work, with a head and a group of workers. | `standard` | 1.0.0 | 2.61.0 | Apache-2.0, NVIDIA CUDA EULA |
+| `slurm` | Slurm, the workload manager of HPC clusters: a controller, a REST API, a login node and compute nodes, run by Slinky's operator. | `standard` | 1.0.0 | 26.05.6 | GPL-2.0-or-later, Apache-2.0 |
+| `slurm-operator` | Slinky's operator, which runs Slurm clusters on Kubernetes. | `standard` | 1.0.0 | 1.3.1 | Apache-2.0 |
 | `vllm` | vLLM serving one language model on GPUs, behind an OpenAI-compatible API inside the cluster. Needs a GPU. | `minimal` | 1.0.0 | 0.36.0 | Apache-2.0; the image holds NVIDIA's CUDA libraries, under NVIDIA's terms |
 
 ## Big Data
