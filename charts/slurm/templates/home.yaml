@@ -1,0 +1,33 @@
+{{- /*
+The volume of /home. It stays when the release goes (keep), as the users' files are on it, and
+installed again in the same project, the cluster picks it up. An upgrade keeps the claim as it is,
+whatever the values say: a larger volume is the claim's to grow, where its storage class allows it.
+*/ -}}
+{{- $size := .Values.home.size }}
+{{- $existing := lookup "v1" "PersistentVolumeClaim" .Release.Namespace "slurm-home" }}
+{{- $mode := .Values.home.accessMode }}
+{{- $class := .Values.home.storageClass }}
+{{- if $existing }}
+{{- if not (has $mode $existing.spec.accessModes) }}
+{{- fail (printf "the PVC slurm-home is there and is not %s, and its access mode cannot change: save what is on it, delete it, and try again" $mode) }}
+{{- end }}
+{{- $class = $existing.spec.storageClassName }}
+{{- $size = $existing.spec.resources.requests.storage }}
+{{- end }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: slurm-home
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "catalog.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  accessModes: [{{ $mode }}]
+  {{- with $class }}
+  storageClassName: {{ . }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ $size }}

@@ -1,0 +1,15 @@
+# How to reach the cluster, without its keys: what a stack's next task reads as outputs (an output
+# cannot read a Secret).
+{{- $name := include "catalog.fullname" . }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-connection
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "catalog.labels" . | nindent 4 }}
+data:
+  # Slurm's REST API. A request needs a token, which scontrol token gives a user.
+  host: {{ printf "%s-restapi.%s.svc" $name .Release.Namespace | quote }}
+  port: "6820"
+  url: {{ printf "http://%s-restapi.%s.svc:6820" $name .Release.Namespace | quote }}
