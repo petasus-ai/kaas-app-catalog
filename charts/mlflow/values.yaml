@@ -1,0 +1,85 @@
+# MLflow of the Petasus KaaS App Catalog.
+
+# The official image, the full one: the plain one has no PostgreSQL driver, S3 client or sign-in. A
+# site that mirrors the catalog's images has its mirror put before the registry when the catalog
+# puts the chart in the App Store.
+image:
+  registry: ghcr.io
+  repository: mlflow/mlflow
+  tag: v3.19.0-full
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# The address people open outside the cluster, with its path if it has one, such as
+# https://ml.example.com/mlflow. MLflow refuses a request for a hostname it does not know, and a
+# change that comes from a page of another address; with a path, it serves everything under it.
+# Empty: only the addresses inside the cluster and localhost (kubectl port-forward).
+url: ""
+
+# More hostnames to answer to, each with its port where it is not 80 or 443, such as
+# mlflow.example.com:8443.
+allowedHosts: []
+
+# Sign-in with a name and a password. Off, whoever reaches the server may read and change
+# everything: turn it on before the server gets a route.
+auth:
+  enabled: false
+  # The administrator, who adds the users. The Secret <release>-admin has the password.
+  admin:
+    username: admin
+  # An account for programs, such as notebooks and training jobs, which is no administrator. The
+  # Secret <release>-client has its username and password; a program gives them as
+  # MLFLOW_TRACKING_USERNAME and MLFLOW_TRACKING_PASSWORD.
+  client:
+    username: client
+  # What a user may do with what others made: READ, USE, EDIT, MANAGE or NO_PERMISSIONS. Whoever
+  # makes an experiment or a model manages it.
+  defaultPermission: READ
+
+# A PostgreSQL database for runs, metrics, models and users. Without a host they are in SQLite, on
+# the volume, which is enough for a small team.
+database:
+  host: ""
+  port: 5432
+  name: mlflow
+  username: mlflow
+  # The Secret, in the release's project, that holds the password.
+  passwordSecret:
+    name: ""
+    key: password
+
+# An S3 bucket, which has to be there, for models and files. Without one they are on the volume.
+# Changing it later leaves the files where they are, and MLflow then does not find them.
+s3:
+  # Such as http://seaweedfs.my-project.svc:8333. Empty: Amazon S3.
+  endpoint: ""
+  region: us-east-1
+  bucket: ""
+  # The Secret, in the release's project, with the keys accessKey and secretKey.
+  secret: ""
+
+# How many processes answer requests. Each takes about 300 MiB of memory.
+workers: 2
+
+# The work the server does by itself: judging new traces with a language model, looking for
+# issues in them, and archiving them. It takes 2 GiB of memory more, whether used or not: raise the
+# resources below too.
+backgroundJobs: false
+
+extraEnv: []
+
+# The volume: the SQLite database and the files. There is none with both a PostgreSQL and a bucket.
+persistence:
+  size: 20Gi
+  # Empty: the cluster's default storage class.
+  storageClass: ""
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 800Mi
+  limits:
+    memory: 2Gi
+
+nodeSelector: {}
+tolerations: []
