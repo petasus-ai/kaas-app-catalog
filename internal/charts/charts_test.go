@@ -53,6 +53,19 @@ func TestImagesReadsEveryPodTemplate(t *testing.T) {
 	}
 }
 
+func TestRenderPutsObjectsInTheReleasesProject(t *testing.T) {
+	c := &chart.Chart{Metadata: &chart.Metadata{Name: "app", Version: "1.0.0", APIVersion: "v2"}, Templates: []*chart.File{
+		{Name: "templates/a.yaml", Data: []byte("kind: Service\nmetadata: {name: a}\n---\nkind: Service\nmetadata: {name: b, namespace: other}\n")},
+	}}
+	objs, err := Render(c, "app", "p", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(objs) != 2 || objs[0].Namespace() != "p" || objs[1].Namespace() != "other" {
+		t.Fatalf("got %v", objs)
+	}
+}
+
 func TestParseManifestPutsObjectsInTheProject(t *testing.T) {
 	objs, err := ParseManifest("apiVersion: v1\nkind: ConfigMap\nmetadata: {name: a}\n---\napiVersion: v1\nkind: ConfigMap\nmetadata: {name: b, namespace: other}\n", "p")
 	if err != nil {
