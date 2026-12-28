@@ -1,0 +1,74 @@
+# An OpenSearch cluster of the Petasus KaaS App Catalog, run by the app opensearch-operator.
+#
+# The administrator is admin, with the password in the Secret <release>-admin: a new one written there
+# is taken over. Make other users and roles with the operator's resources (OpensearchUser,
+# OpensearchRole, OpensearchUserRoleBinding) in the same project, so that they are there again when the
+# app is installed again: those made in Dashboards are lost then.
+
+# The official image. A site that mirrors the catalog's images has its mirror put before the
+# registry when the catalog puts the chart in the App Store. The tag is OpenSearch's version, which
+# the operator reads too. Its user, opensearch, is uid 1000.
+image:
+  registry: docker.io
+  repository: opensearchproject/opensearch
+  tag: 3.10.1
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# The nodes, each a cluster manager with data. Three go on when one fails, and an index with a
+# replica, as new ones are, loses nothing.
+replicas: 3
+
+# The volume of each node. The size is set at the install.
+persistence:
+  size: 20Gi
+  # Empty: the cluster's default storage class.
+  storageClass: ""
+
+# Of each node. Half of the memory request is Java's heap; the limit has to hold as much again.
+resources:
+  requests:
+    cpu: 200m
+    memory: 1Gi
+  limits:
+    memory: 2Gi
+
+# How OpenSearch reads its index files. Off, it reads them as files, which works on every node. On,
+# it maps them into memory, which is faster with large indexes, and needs vm.max_map_count at 262144
+# or more on every node that runs it, or OpenSearch does not start. An administrator sets that on the
+# nodes (sysctl -w vm.max_map_count=262144, and a file in /etc/sysctl.d), or turns sysctl.set on too.
+mmap: false
+# Sets vm.max_map_count to 262144 on the node before each start, a higher value too, in a privileged
+# container: the project has to allow those (Pod Security level privileged).
+sysctl:
+  set: false
+  image:
+    registry: docker.io
+    repository: library/busybox
+    tag: 1.38.0
+
+# More settings of opensearch.yml, such as {"action.auto_create_index": "false"}. Text values only.
+config: {}
+
+# The web UI. Its version has the first two numbers of OpenSearch's.
+dashboards:
+  enabled: true
+  image:
+    registry: docker.io
+    repository: opensearchproject/opensearch-dashboards
+    tag: 3.10.0
+    pullPolicy: IfNotPresent
+  # More settings of opensearch_dashboards.yml. Text values only, and only known keys: Dashboards
+  # does not start with an unknown one. This one keeps a user's browser from asking the servers of the
+  # OpenSearch project for the pictures of maps.
+  config:
+    map.includeOpenSearchMapsService: "false"
+  resources:
+    requests:
+      cpu: 50m
+      memory: 256Mi
+    limits:
+      memory: 1Gi
+
+nodeSelector: {}
+tolerations: []
