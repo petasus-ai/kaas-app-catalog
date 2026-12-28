@@ -16,6 +16,10 @@ auth:
   database: app
   username: app
 
+# Further options of the server, for software that asks for them:
+# args: ["--innodb-snapshot-isolation=OFF"]
+args: []
+
 persistence:
   size: 8Gi
   # Empty: the cluster's default storage class.

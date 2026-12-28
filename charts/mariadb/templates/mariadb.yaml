@@ -111,7 +111,11 @@ spec:
         image: {{ .Values.image.registry }}/{{ .Values.image.repository }}:{{ .Values.image.tag }}
         imagePullPolicy: {{ .Values.image.pullPolicy }}
         # A new volume may have the directory lost+found, which is no database.
-        args: [--ignore-db-dir=lost+found]
+        args:
+        - --ignore-db-dir=lost+found
+        {{- with .Values.args }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
         env:
         - name: MARIADB_DATABASE
           value: {{ .Values.auth.database | quote }}
