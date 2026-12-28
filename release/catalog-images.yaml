@@ -54,6 +54,9 @@ images:
   mattermost-1.0.0:
   - docker.io/mattermost/mattermost-team-edition:12.2.1
   - quay.io/edgestack/postgres:18-alpine
+  metabase-1.0.0:
+  - docker.io/metabase/metabase:v0.66.3
+  - quay.io/edgestack/postgres:18-alpine
   mlflow-1.0.0:
   - ghcr.io/mlflow/mlflow:v3.19.0-full
   mongodb-cluster-1.0.0:
@@ -85,6 +88,10 @@ images:
   - ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-k8s:0.167.0
   pgadmin-1.0.0:
   - docker.io/dpage/pgadmin4:9.20
+  polaris-1.0.0:
+  - docker.io/apache/polaris-admin-tool:1.10.0
+  - docker.io/apache/polaris:1.10.0
+  - quay.io/edgestack/postgres:18-alpine
   postgresql-1.0.0:
   - quay.io/edgestack/postgres:18-alpine
   rabbitmq-operator-1.0.0:
@@ -95,10 +102,15 @@ images:
   - docker.io/rayproject/ray:2.61.0-py312
   seaweedfs-1.0.0:
   - docker.io/chrislusf/seaweedfs:4.59
+  spark-operator-1.0.0:
+  - ghcr.io/kubeflow/spark-operator/controller:2.6.1
+  - ghcr.io/kubeflow/spark-operator/kubectl:2.6.1
   tempo-1.0.0:
   - docker.io/grafana/tempo:3.1.2
   training-platform-1.0.0:
   - docker.io/pytorch/pytorch:2.15.0-cuda13.4-cudnn9-runtime
+  trino-1.0.0:
+  - docker.io/trinodb/trino:484
   trivy-operator-1.0.0:
   - ghcr.io/aquasecurity/node-collector:0.3.1
   - mirror.gcr.io/aquasec/trivy-operator:0.37.0
@@ -133,6 +145,7 @@ levels:
   litellm-1.0.0: minimal
   mariadb-1.0.0: minimal
   mattermost-1.0.0: standard
+  metabase-1.0.0: standard
   mlflow-1.0.0: standard
   mongodb-cluster-1.0.0: standard
   mongodb-operator-1.0.0: standard
@@ -144,12 +157,15 @@ levels:
   opensearch-operator-1.0.0: standard
   opentelemetry-collector-1.0.0: standard
   pgadmin-1.0.0: standard
+  polaris-1.0.0: standard
   postgresql-1.0.0: minimal
   rabbitmq-operator-1.0.0: standard
   ray-cluster-1.0.0: standard
   seaweedfs-1.0.0: standard
+  spark-operator-1.0.0: standard
   tempo-1.0.0: standard
   training-platform-1.0.0: standard
+  trino-1.0.0: standard
   trivy-operator-1.0.0: standard
   uptime-kuma-1.0.0: standard
   valkey-1.0.0: minimal
