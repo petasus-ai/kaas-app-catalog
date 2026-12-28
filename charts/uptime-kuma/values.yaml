@@ -1,0 +1,34 @@
+# Uptime Kuma of the Petasus KaaS App Catalog.
+
+# The official image that runs as a user, node, uid 1000. The slim one has no Chromium, which only
+# the monitor type "HTTP(s) - Browser Engine" needs: for that, set the tag 2.5.13-rootless, and more
+# memory. A site that mirrors the catalog's images has its mirror put before the registry when the
+# catalog puts the chart in the App Store.
+image:
+  registry: docker.io
+  repository: louislam/uptime-kuma
+  tag: 2.5.13-slim-rootless
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# The administrator, made at the first start with the password of the Secret <release>. Whoever
+# opens the page of an Uptime Kuma without one may make it. A password changed on the page is not
+# written to the Secret.
+admin:
+  username: admin
+
+# The SQLite database and the uploaded images.
+persistence:
+  size: 4Gi
+  # Empty: the cluster's default storage class.
+  storageClass: ""
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 128Mi
+  limits:
+    memory: 512Mi
+
+nodeSelector: {}
+tolerations: []
