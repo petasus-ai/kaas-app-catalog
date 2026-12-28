@@ -321,7 +321,8 @@ func TestTheJobAndTheCronJobOnAKaaSCluster(t *testing.T) {
 	}
 
 	// ③④ The hook job's sync-templates waits for the store copies, which the App Store makes a
-	// moment later, and then skips every template with a route: the cluster has no shared Gateway yet.
+	// moment later, and then makes WordPress alone, which needs nothing of the cluster, and skips every
+	// template with a route: there is no shared Gateway yet.
 	hook := &templates.Syncer{Apps: importC, Dynamic: importD, Filter: filter, Switches: gpu, ImageRegistry: mirror,
 		CatalogVersion: "0.1.0", Wait: 10 * time.Second, Poll: 100 * time.Millisecond}
 	go func() {
@@ -332,7 +333,7 @@ func TestTheJobAndTheCronJobOnAKaaSCluster(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(res.Made) != 0 || !strings.Contains(res.Skipped[template], "shared Gateway") {
+	if len(res.Made) != 1 || res.Made[0] != "wordpress-1.0.0" || !strings.Contains(res.Skipped[template], "shared Gateway") {
 		t.Fatalf("the hook job without the Gateway: %+v", res)
 	}
 
@@ -349,7 +350,7 @@ func TestTheJobAndTheCronJobOnAKaaSCluster(t *testing.T) {
 	if res, err = cron.Sync(ctx, tpls); err != nil {
 		t.Fatal(err)
 	}
-	if len(res.Made) != len(tpls) {
+	if len(res.Made) != len(tpls)-1 {
 		t.Fatalf("the CronJob with the Gateway: %+v", res)
 	}
 
