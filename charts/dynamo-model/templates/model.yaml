@@ -1,0 +1,140 @@
+{{- /*
+A model on NVIDIA Dynamo: the DynamoGraphDeployment <release>, from which Dynamo's operator makes the
+frontend and the workers, and what they need. The model's files are on the claim <release>-models, or in
+an image volume. The claim stays when the release goes (keep): installed again under the same name in
+the same project, the workers start from the model it has, without a download.
+*/ -}}
+{{- $name := .Release.Name }}
+{{- if lt (int .Values.gpu.count) 1 }}
+{{- fail "gpu.count is 1 or more" }}
+{{- end }}
+# How to connect: what a stack's next task reads as outputs. The API asks for no key.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-connection
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "dynamo-model.labels" . | nindent 4 }}
+data:
+  baseURL: {{ printf "http://%s-frontend.%s.svc:8000/v1" $name .Release.Namespace | quote }}
+  model: {{ .Values.model.id | quote }}
+{{- if not .Values.model.image }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "dynamo-model.claimName" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "dynamo-model.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  {{- with .Values.persistence.sharedStorageClass }}
+  accessModes: [ReadWriteMany]
+  storageClassName: {{ . }}
+  {{- else }}
+  accessModes: [ReadWriteOnce]
+  {{- with .Values.persistence.storageClass }}
+  storageClassName: {{ . }}
+  {{- end }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ include "dynamo-model.volumeSize" . }}
+{{- end }}
+---
+apiVersion: resource.k8s.io/v1
+kind: ResourceClaimTemplate
+metadata:
+  name: {{ include "dynamo-model.claimTemplateName" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "dynamo-model.labels" . | nindent 4 }}
+spec:
+  spec:
+    {{- include "dynamo-model.claimSpec" . | nindent 4 }}
+{{- if .Values.networkPolicy.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "dynamo-model.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      nvidia.com/dynamo-graph-deployment-name: {{ $name }}
+  policyTypes: [Ingress]
+  ingress:
+  - from:
+    - podSelector: {}
+{{- end }}
+{{- if .Values.queue.create }}
+---
+# No limit (-1): the project's quota has one.
+apiVersion: scheduling.run.ai/v2
+kind: Queue
+metadata:
+  name: {{ .Values.queue.name }}
+  labels:
+    {{- include "dynamo-model.labels" . | nindent 4 }}
+spec:
+  parentQueue: {{ .Values.queue.parent }}
+  resources:
+    {{- range list "cpu" "gpu" "memory" }}
+    {{ . }}:
+      quota: -1
+      limit: -1
+      overQuotaWeight: 1
+    {{- end }}
+{{- end }}
+---
+apiVersion: nvidia.com/v1beta1
+kind: DynamoGraphDeployment
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "dynamo-model.labels" . | nindent 4 }}
+  annotations:
+    nvidia.com/kai-scheduler-queue: {{ .Values.queue.name }}
+spec:
+  backendFramework: vllm
+  {{- with .Values.priorityClassName }}
+  priorityClassName: {{ . }}
+  {{- end }}
+  # The model's files are in the pod: nothing is looked up on Hugging Face, and no usage statistics
+  # go to vLLM's makers.
+  env:
+  - name: HF_HUB_OFFLINE
+    value: "1"
+  - name: TRANSFORMERS_OFFLINE
+    value: "1"
+  - name: HF_HUB_DISABLE_TELEMETRY
+    value: "1"
+  - name: VLLM_NO_USAGE_STATS
+    value: "1"
+  components:
+  # It has the model's volume too: it reads the tokenizer from it, at the workers' path.
+  - name: frontend
+    type: frontend
+    replicas: 1
+    podTemplate:
+      spec:
+        {{- include "dynamo-model.podSpec" . | nindent 8 }}
+        containers:
+        - name: main
+          image: {{ include "dynamo-model.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          resources:
+            {{- toYaml .Values.frontend.resources | nindent 12 }}
+          securityContext:
+            {{- include "dynamo-model.containerSecurityContext" . | nindent 12 }}
+          volumeMounts:
+          {{- include "dynamo-model.modelMount" . | nindent 10 }}
+  - {{ include "dynamo-model.worker" (dict "root" . "kind" "prefill" "role" "kv_producer") | nindent 4 | trim }}
+  - {{ include "dynamo-model.worker" (dict "root" . "kind" "decode" "role" "kv_consumer") | nindent 4 | trim }}

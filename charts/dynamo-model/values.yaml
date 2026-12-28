@@ -1,0 +1,124 @@
+# A model on NVIDIA Dynamo, of the Petasus KaaS App Catalog.
+
+# Dynamo's image with vLLM, for the frontend and the workers. A site that mirrors the catalog's images
+# has its mirror put before the registry when the catalog puts the chart in the App Store. It is built
+# with CUDA 13.2, which needs an NVIDIA driver of 580 or later on the nodes.
+image:
+  registry: nvcr.io
+  repository: nvidia/ai-dynamo/vllm-runtime
+  tag: 1.8.0
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+model:
+  # The model, as <owner>/<name> on Hugging Face, and the name the API gives it.
+  id: Qwen/Qwen3-8B
+
+  # From Hugging Face, unless image is set: each worker has an init container that downloads the model
+  # to the volume, once for all of them, and vLLM itself makes no outside call.
+  # A branch, tag or commit.
+  revision: main
+  # Files of the repository to leave out: the same weights again in other formats.
+  exclude: ["original/*", "metal/*", "onnx/*", "*.gguf", "*.pth"]
+  # A mirror of Hugging Face, such as https://hf.example.com. Empty: https://huggingface.co.
+  endpoint: ""
+  # The Secret with the access token, for a model that asks for one. Empty: no token.
+  tokenSecret:
+    name: ""
+    key: token
+
+  # From an image instead, for a closed site: an OCI image that holds the model's files, mounted
+  # read-only as an image volume (Kubernetes 1.35 and containerd 2.1 or later on the nodes). It is
+  # the user's own image, given whole, such as harbor.example.com/models/qwen3-8b:1; the
+  # catalog mirrors none. With one, there is no volume and nothing is downloaded.
+  image: ""
+  # The directory in the image with the model's config.json.
+  imagePath: /models
+
+# The model's volume, one for the frontend and all workers. An upgrade makes it larger where its storage
+# class allows that, and never smaller. A model used before stays on it, so size it for each one you
+# keep.
+persistence:
+  size: 40Gi
+  # Empty: the cluster's default storage class. One node mounts the volume, so all workers run there.
+  storageClass: ""
+  # For workers on several nodes: a storage class whose volumes many nodes mount at once
+  # (ReadWriteMany). It has a volume of its own, <release>-models-<class>: a claim cannot change its
+  # class.
+  sharedStorageClass: ""
+
+# The GPUs of each worker, all on one node, by Dynamic Resource Allocation.
+gpu:
+  # vLLM splits the model over them (--tensor-parallel-size), so the number has to divide the model's
+  # attention heads: 1, 2, 4 or 8 for most.
+  count: 1
+  # gpu.nvidia.com is a whole GPU of any model. Name the model's own class, such as
+  # b200-180gb.gpu.nvidia.com, to choose it, and where a quota limits GPUs by model: such a quota
+  # refuses gpu.nvidia.com. mig.nvidia.com is a MIG device; choose its profile in selectors, and
+  # keep the count at 1, as vLLM cannot split a model over MIG devices.
+  deviceClass: gpu.nvidia.com
+  # CEL expressions the devices have to match, such as
+  # device.attributes["gpu.nvidia.com"].profile == "3g.90gb".
+  selectors: []
+
+# How many workers read the prompts, and how many write the answers.
+prefill:
+  replicas: 1
+decode:
+  replicas: 1
+
+# More arguments of every worker, of vLLM or of Dynamo's own: a list, or one string split at its spaces.
+# These are for Qwen3: they tell Dynamo how the model writes a tool call and its reasoning. Another
+# family of models has its own.
+extraArgs: --dyn-tool-call-parser hermes --dyn-reasoning-parser qwen3
+
+# KAI Scheduler's queue, where the pods wait for GPUs. dynamo is the one the app dynamo makes.
+queue:
+  name: dynamo
+  # Make the queue too, under parent and without a limit. Queues belong to the cluster, so this takes
+  # the rights of a cluster administrator.
+  create: false
+  parent: dynamo-default
+# A priority class of KAI Scheduler: other pods do not push these out.
+priorityClassName: inference
+
+# Let in only the pods of the app's own project: Dynamo's frontend and workers ask for no key.
+networkPolicy:
+  enabled: true
+
+# /dev/shm of a worker, in memory, which vLLM's processes talk through. It counts as the container's
+# memory.
+shmSize: 16Gi
+# Of each worker.
+resources:
+  requests:
+    cpu: "2"
+    memory: 8Gi
+  limits:
+    memory: 48Gi
+# Of the frontend, and of each download.
+frontend:
+  resources:
+    requests:
+      cpu: 500m
+      memory: 1Gi
+    limits:
+      memory: 8Gi
+
+# Two short Jobs run kubectl at a time that Helm does not wait for:
+#   started  after the install, until Dynamo's operator has given the deployment a status. Without one
+#            the platform takes it for ready, and a stack's next task begins before the model runs.
+#   cleanup  before the app is deleted: deletes the deployment and waits until its pods are gone. A
+#            stack goes on to delete Dynamo and Grove, without which the pods and their GPUs stay.
+jobs:
+  image:
+    registry: registry.k8s.io
+    repository: kubectl
+    tag: v1.37.4
+  timeoutSeconds: 300
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      memory: 128Mi
