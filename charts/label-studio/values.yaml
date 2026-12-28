@@ -1,0 +1,92 @@
+# Label Studio of the Petasus KaaS App Catalog.
+
+# The official image, the community edition. A site that mirrors the catalog's images has its mirror
+# put before the registry when the catalog puts the chart in the App Store. Its user is uid 1001.
+image:
+  registry: docker.io
+  repository: heartexlabs/label-studio
+  tag: 1.23.2
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# The address people open outside the cluster, with its path if it has one, such as
+# https://labels.example.com. The links to pages and files use it, and with https a change is only
+# taken from a page of this address. Empty: whatever address was asked for, over http, such as
+# localhost (kubectl port-forward).
+url: ""
+
+# The first administrator, made at the first start. The Secret <release>-admin has the password, made
+# at random. Later, Label Studio's own pages are where to change them.
+admin:
+  email: admin@example.com
+
+# Whether anyone who opens the page may make an account and read everything. Off, a person needs the
+# link that the administrator copies under Organization, Add Members.
+openSignup: false
+
+# The database that comes with it: the catalog's chart postgresql, with one replica. Turn it off to
+# use one of yours, and give that under database.
+postgresql:
+  enabled: true
+  # Its objects are <release>-db.
+  nameSuffix: -db
+  image:
+    registry: quay.io
+    repository: edgestack/postgres
+    tag: 18-alpine
+  auth:
+    database: labelstudio
+    username: labelstudio
+  persistence:
+    size: 8Gi
+    # Empty: the cluster's default storage class.
+    storageClass: ""
+
+# A PostgreSQL of yours, with postgresql.enabled: false. The app postgresql gives these in its
+# ConfigMap <release>-connection.
+database:
+  host: ""
+  port: 5432
+  name: labelstudio
+  username: labelstudio
+  # The Secret, in the release's project, that holds the password.
+  passwordSecret:
+    name: ""
+    key: password
+
+# The volume for uploaded files and exports. Large sets are better in a bucket, which people connect
+# in a project's settings, under Cloud Storage.
+persistence:
+  size: 20Gi
+  # Empty: the cluster's default storage class.
+  storageClass: ""
+
+# The S3 server of the buckets that people connect without giving an endpoint, such as
+# http://seaweedfs.my-project.svc:8333. It may be inside the cluster. A browser cannot open such an
+# address, so turn off "Use pre-signed URLs" in the storage: Label Studio then passes the files on.
+# Empty: Amazon S3.
+s3Endpoint: ""
+
+# Label Studio refuses private addresses, such as those inside the cluster, where a user gives one: a
+# machine learning backend, a webhook, an S3 endpoint, a file to import. Allowing them lets every
+# user make Label Studio call any server it reaches.
+allowPrivateAddresses: false
+
+# How many processes answer requests. Each takes about 250 MiB of memory.
+workers: 2
+
+# More variables, as a container has them: https://labelstud.io/guide/start#Set-environment-variables.
+# Label Studio reports no use and no errors to its makers and looks for no newer version here. One
+# request to the Internet has no switch: the sign-in and project pages show tips that the server gets
+# from raw.githubusercontent.com, and the ones it came with where there is no Internet.
+extraEnv: []
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 700Mi
+  limits:
+    memory: 2Gi
+
+nodeSelector: {}
+tolerations: []
