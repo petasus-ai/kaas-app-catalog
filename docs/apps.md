@@ -47,6 +47,9 @@ uses an operator needs the operator there first, and the `admin` role in its pro
 
 | App | What it is | Level | Chart | App version | License |
 |---|---|---|---|---|---|
+| `grafana` | Grafana, a web UI for dashboards and for exploring metrics, logs and traces, with one replica. | `standard` | 1.0.0 | 13.4.1 | AGPL-3.0-only |
+| `opentelemetry-collector` | The OpenTelemetry Collector as a gateway: it takes traces, metrics and logs over OTLP and passes them on to where its values say, such as the app tempo. | `standard` | 1.0.0 | 0.167.0 | Apache-2.0 |
+| `tempo` | Grafana Tempo, a store for traces that takes them over OTLP and that Grafana searches, as a single binary with one replica. | `standard` | 1.0.0 | 3.1.2 | AGPL-3.0-only |
 | `uptime-kuma` | Uptime Kuma, a monitor that checks websites, ports and other services, tells when one is down, and shows status pages. | `standard` | 1.0.0 | 2.5.13 | MIT |
 
 ## Storage
