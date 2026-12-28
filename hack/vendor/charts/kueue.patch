@@ -1,0 +1,223 @@
+diff --git a/templates/crd/kueue.x-k8s.io_admissionchecks.yaml b/templates/crd/kueue.x-k8s.io_admissionchecks.yaml
+index e77ab2f..57b4e69 100644
+--- a/templates/crd/kueue.x-k8s.io_admissionchecks.yaml
++++ b/templates/crd/kueue.x-k8s.io_admissionchecks.yaml
+@@ -22,6 +22,7 @@ metadata:
+   labels:
+   {{- include "kueue.labels" . | nindent 4 }}
+   annotations:
++    helm.sh/resource-policy: keep
+     {{- if .Values.enableCertManager }}
+     cert-manager.io/inject-ca-from: '{{ .Release.Namespace }}/{{ include "kueue.fullname" . }}-serving-cert'
+     {{- end }}
+diff --git a/templates/crd/kueue.x-k8s.io_capacitybufferconfigs.yaml b/templates/crd/kueue.x-k8s.io_capacitybufferconfigs.yaml
+index 3a42972..7a72e27 100644
+--- a/templates/crd/kueue.x-k8s.io_capacitybufferconfigs.yaml
++++ b/templates/crd/kueue.x-k8s.io_capacitybufferconfigs.yaml
+@@ -23,6 +23,7 @@ metadata:
+   labels:
+   {{- include "kueue.labels" . | nindent 4 }}
+   annotations:
++    helm.sh/resource-policy: keep
+     {{- if .Values.enableCertManager }}
+     cert-manager.io/inject-ca-from: '{{ .Release.Namespace }}/{{ include "kueue.fullname" . }}-serving-cert'
+     {{- end }}
+diff --git a/templates/crd/kueue.x-k8s.io_capacityproviders.yaml b/templates/crd/kueue.x-k8s.io_capacityproviders.yaml
+index 72725a3..2dfc0a4 100644
+--- a/templates/crd/kueue.x-k8s.io_capacityproviders.yaml
++++ b/templates/crd/kueue.x-k8s.io_capacityproviders.yaml
+@@ -23,6 +23,7 @@ metadata:
+   labels:
+   {{- include "kueue.labels" . | nindent 4 }}
+   annotations:
++    helm.sh/resource-policy: keep
+     {{- if .Values.enableCertManager }}
+     cert-manager.io/inject-ca-from: '{{ .Release.Namespace }}/{{ include "kueue.fullname" . }}-serving-cert'
+     {{- end }}
+diff --git a/templates/crd/kueue.x-k8s.io_clusterqueues.yaml b/templates/crd/kueue.x-k8s.io_clusterqueues.yaml
+index 6d0184f..cfd1d1a 100644
+--- a/templates/crd/kueue.x-k8s.io_clusterqueues.yaml
++++ b/templates/crd/kueue.x-k8s.io_clusterqueues.yaml
+@@ -22,6 +22,7 @@ metadata:
+   labels:
+   {{- include "kueue.labels" . | nindent 4 }}
+   annotations:
++    helm.sh/resource-policy: keep
+     {{- if .Values.enableCertManager }}
+     cert-manager.io/inject-ca-from: '{{ .Release.Namespace }}/{{ include "kueue.fullname" . }}-serving-cert'
+     {{- end }}
+diff --git a/templates/crd/kueue.x-k8s.io_cohorts.yaml b/templates/crd/kueue.x-k8s.io_cohorts.yaml
+index 410157b..5953363 100644
+--- a/templates/crd/kueue.x-k8s.io_cohorts.yaml
++++ b/templates/crd/kueue.x-k8s.io_cohorts.yaml
+@@ -22,6 +22,7 @@ metadata:
+   labels:
+   {{- include "kueue.labels" . | nindent 4 }}
+   annotations:
++    helm.sh/resource-policy: keep
+     {{- if .Values.enableCertManager }}
+     cert-manager.io/inject-ca-from: '{{ .Release.Namespace }}/{{ include "kueue.fullname" . }}-serving-cert'
+     {{- end }}
+diff --git a/templates/crd/kueue.x-k8s.io_dynamicquotaorchestrators.yaml b/templates/crd/kueue.x-k8s.io_dynamicquotaorchestrators.yaml
+index 89fdbd1..2205ebc 100644
+--- a/templates/crd/kueue.x-k8s.io_dynamicquotaorchestrators.yaml
++++ b/templates/crd/kueue.x-k8s.io_dynamicquotaorchestrators.yaml
+@@ -23,6 +23,7 @@ metadata:
+   labels:
+   {{- include "kueue.labels" . | nindent 4 }}
+   annotations:
++    helm.sh/resource-policy: keep
+     {{- if .Values.enableCertManager }}
+     cert-manager.io/inject-ca-from: '{{ .Release.Namespace }}/{{ include "kueue.fullname" . }}-serving-cert'
+     {{- end }}
+diff --git a/templates/crd/kueue.x-k8s.io_localqueues.yaml b/templates/crd/kueue.x-k8s.io_localqueues.yaml
+index 8e55b9c..2b39bca 100644
+--- a/templates/crd/kueue.x-k8s.io_localqueues.yaml
++++ b/templates/crd/kueue.x-k8s.io_localqueues.yaml
+@@ -22,6 +22,7 @@ metadata:
+   labels:
+   {{- include "kueue.labels" . | nindent 4 }}
+   annotations:
++    helm.sh/resource-policy: keep
+     {{- if .Values.enableCertManager }}
+     cert-manager.io/inject-ca-from: '{{ .Release.Namespace }}/{{ include "kueue.fullname" . }}-serving-cert'
+     {{- end }}
+diff --git a/templates/crd/kueue.x-k8s.io_multikueuecapacityproviderconfigs.yaml b/templates/crd/kueue.x-k8s.io_multikueuecapacityproviderconfigs.yaml
+index c6c68ca..34429ce 100644
+--- a/templates/crd/kueue.x-k8s.io_multikueuecapacityproviderconfigs.yaml
++++ b/templates/crd/kueue.x-k8s.io_multikueuecapacityproviderconfigs.yaml
+@@ -23,6 +23,7 @@ metadata:
+   labels:
+   {{- include "kueue.labels" . | nindent 4 }}
+   annotations:
++    helm.sh/resource-policy: keep
+     {{- if .Values.enableCertManager }}
+     cert-manager.io/inject-ca-from: '{{ .Release.Namespace }}/{{ include "kueue.fullname" . }}-serving-cert'
+     {{- end }}
+diff --git a/templates/crd/kueue.x-k8s.io_multikueueclusters.yaml b/templates/crd/kueue.x-k8s.io_multikueueclusters.yaml
+index c8649fd..7fbd1e9 100644
+--- a/templates/crd/kueue.x-k8s.io_multikueueclusters.yaml
++++ b/templates/crd/kueue.x-k8s.io_multikueueclusters.yaml
+@@ -22,6 +22,7 @@ metadata:
+   labels:
+   {{- include "kueue.labels" . | nindent 4 }}
+   annotations:
++    helm.sh/resource-policy: keep
+     {{- if .Values.enableCertManager }}
+     cert-manager.io/inject-ca-from: '{{ .Release.Namespace }}/{{ include "kueue.fullname" . }}-serving-cert'
+     {{- end }}
+diff --git a/templates/crd/kueue.x-k8s.io_multikueueconfigs.yaml b/templates/crd/kueue.x-k8s.io_multikueueconfigs.yaml
+index 1656fd8..420cfba 100644
+--- a/templates/crd/kueue.x-k8s.io_multikueueconfigs.yaml
++++ b/templates/crd/kueue.x-k8s.io_multikueueconfigs.yaml
+@@ -22,6 +22,7 @@ metadata:
+   labels:
+   {{- include "kueue.labels" . | nindent 4 }}
+   annotations:
++    helm.sh/resource-policy: keep
+     {{- if .Values.enableCertManager }}
+     cert-manager.io/inject-ca-from: '{{ .Release.Namespace }}/{{ include "kueue.fullname" . }}-serving-cert'
+     {{- end }}
+diff --git a/templates/crd/kueue.x-k8s.io_preemptionconfigs.yaml b/templates/crd/kueue.x-k8s.io_preemptionconfigs.yaml
+index 9779fc7..9787293 100644
+--- a/templates/crd/kueue.x-k8s.io_preemptionconfigs.yaml
++++ b/templates/crd/kueue.x-k8s.io_preemptionconfigs.yaml
+@@ -23,6 +23,7 @@ metadata:
+   labels:
+   {{- include "kueue.labels" . | nindent 4 }}
+   annotations:
++    helm.sh/resource-policy: keep
+     {{- if .Values.enableCertManager }}
+     cert-manager.io/inject-ca-from: '{{ .Release.Namespace }}/{{ include "kueue.fullname" . }}-serving-cert'
+     {{- end }}
+diff --git a/templates/crd/kueue.x-k8s.io_preemptionlimits.yaml b/templates/crd/kueue.x-k8s.io_preemptionlimits.yaml
+index 8f9b489..b03b63e 100644
+--- a/templates/crd/kueue.x-k8s.io_preemptionlimits.yaml
++++ b/templates/crd/kueue.x-k8s.io_preemptionlimits.yaml
+@@ -23,6 +23,7 @@ metadata:
+   labels:
+   {{- include "kueue.labels" . | nindent 4 }}
+   annotations:
++    helm.sh/resource-policy: keep
+     {{- if .Values.enableCertManager }}
+     cert-manager.io/inject-ca-from: '{{ .Release.Namespace }}/{{ include "kueue.fullname" . }}-serving-cert'
+     {{- end }}
+diff --git a/templates/crd/kueue.x-k8s.io_provisioningrequestconfigs.yaml b/templates/crd/kueue.x-k8s.io_provisioningrequestconfigs.yaml
+index 4eed524..667c4c4 100644
+--- a/templates/crd/kueue.x-k8s.io_provisioningrequestconfigs.yaml
++++ b/templates/crd/kueue.x-k8s.io_provisioningrequestconfigs.yaml
+@@ -22,6 +22,7 @@ metadata:
+   labels:
+   {{- include "kueue.labels" . | nindent 4 }}
+   annotations:
++    helm.sh/resource-policy: keep
+     {{- if .Values.enableCertManager }}
+     cert-manager.io/inject-ca-from: '{{ .Release.Namespace }}/{{ include "kueue.fullname" . }}-serving-cert'
+     {{- end }}
+diff --git a/templates/crd/kueue.x-k8s.io_resourceflavors.yaml b/templates/crd/kueue.x-k8s.io_resourceflavors.yaml
+index 3c5a06c..db4c121 100644
+--- a/templates/crd/kueue.x-k8s.io_resourceflavors.yaml
++++ b/templates/crd/kueue.x-k8s.io_resourceflavors.yaml
+@@ -22,6 +22,7 @@ metadata:
+   labels:
+   {{- include "kueue.labels" . | nindent 4 }}
+   annotations:
++    helm.sh/resource-policy: keep
+     {{- if .Values.enableCertManager }}
+     cert-manager.io/inject-ca-from: '{{ .Release.Namespace }}/{{ include "kueue.fullname" . }}-serving-cert'
+     {{- end }}
+diff --git a/templates/crd/kueue.x-k8s.io_topologies.yaml b/templates/crd/kueue.x-k8s.io_topologies.yaml
+index b9ab348..a2cc5ce 100644
+--- a/templates/crd/kueue.x-k8s.io_topologies.yaml
++++ b/templates/crd/kueue.x-k8s.io_topologies.yaml
+@@ -22,6 +22,7 @@ metadata:
+   labels:
+   {{- include "kueue.labels" . | nindent 4 }}
+   annotations:
++    helm.sh/resource-policy: keep
+     {{- if .Values.enableCertManager }}
+     cert-manager.io/inject-ca-from: '{{ .Release.Namespace }}/{{ include "kueue.fullname" . }}-serving-cert'
+     {{- end }}
+diff --git a/templates/crd/kueue.x-k8s.io_workloadpriorityclasses.yaml b/templates/crd/kueue.x-k8s.io_workloadpriorityclasses.yaml
+index eb1bd1e..24262d3 100644
+--- a/templates/crd/kueue.x-k8s.io_workloadpriorityclasses.yaml
++++ b/templates/crd/kueue.x-k8s.io_workloadpriorityclasses.yaml
+@@ -22,6 +22,7 @@ metadata:
+   labels:
+   {{- include "kueue.labels" . | nindent 4 }}
+   annotations:
++    helm.sh/resource-policy: keep
+     {{- if .Values.enableCertManager }}
+     cert-manager.io/inject-ca-from: '{{ .Release.Namespace }}/{{ include "kueue.fullname" . }}-serving-cert'
+     {{- end }}
+diff --git a/templates/crd/kueue.x-k8s.io_workloads.yaml b/templates/crd/kueue.x-k8s.io_workloads.yaml
+index 7fc92e5..b1f6484 100644
+--- a/templates/crd/kueue.x-k8s.io_workloads.yaml
++++ b/templates/crd/kueue.x-k8s.io_workloads.yaml
+@@ -22,6 +22,7 @@ metadata:
+   labels:
+   {{- include "kueue.labels" . | nindent 4 }}
+   annotations:
++    helm.sh/resource-policy: keep
+     {{- if .Values.enableCertManager }}
+     cert-manager.io/inject-ca-from: '{{ .Release.Namespace }}/{{ include "kueue.fullname" . }}-serving-cert'
+     {{- end }}
+diff --git a/templates/manager/_config.tpl b/templates/manager/_config.tpl
+index 237e54a..7ab0a01 100644
+--- a/templates/manager/_config.tpl
++++ b/templates/manager/_config.tpl
+@@ -63,6 +63,14 @@ clientConnection:
+ #  enable: false
+ #  webhookServiceName: ""
+ #  webhookSecretName: ""
++managedJobsNamespaceSelector:
++  matchExpressions:
++  - key: kubernetes.io/metadata.name
++    operator: NotIn
++    values: [kube-system, {{ .Release.Namespace | quote }}]
++  - key: kubesphere.io/workspace
++    operator: NotIn
++    values: [system-workspace]
+ integrations:
+   frameworks:
+   - "batch/job"

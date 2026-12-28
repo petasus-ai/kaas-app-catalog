@@ -1,0 +1,18 @@
+# Kueue's official chart, without its dashboard, which has no sign-in, and its visibility API, an
+# API of the cluster's API server that breaks the discovery of all others while Kueue is down.
+#
+# The patch keeps the CustomResourceDefinitions when the release goes, with the queues, and exempts
+# the platform's own projects from Kueue, as a selector in our values could not name the release's
+# project too, which Kueue must exempt.
+- name: kueue
+  version: 0.21.2
+  url: oci://registry.k8s.io/kueue/charts/kueue
+  sha256: bfb51230c2598812f67bf9d2c6c2c67c9d69600ceb9d12314493c30aee2f7cef
+  remove:
+  - README.md.gotmpl
+  - templates/kueueviz
+  - templates/networkpolicy/kueueviz-backend.yaml
+  - templates/networkpolicy/kueueviz-frontend.yaml
+  - templates/visibility
+  - templates/visibility-apf
+  patches: [kueue.patch]
