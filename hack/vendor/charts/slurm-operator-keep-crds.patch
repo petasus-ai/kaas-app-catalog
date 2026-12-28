@@ -1,0 +1,74 @@
+Slinky's CustomResourceDefinitions with helm.sh/resource-policy: keep.
+
+diff --git a/charts/slurm-operator-crds/templates/slinky.slurm.net_accountings.yaml b/charts/slurm-operator-crds/templates/slinky.slurm.net_accountings.yaml
+index 3aa95d0..9ae8be8 100644
+--- a/charts/slurm-operator-crds/templates/slinky.slurm.net_accountings.yaml
++++ b/charts/slurm-operator-crds/templates/slinky.slurm.net_accountings.yaml
+@@ -4,6 +4,7 @@ kind: CustomResourceDefinition
+ metadata:
+   annotations:
+     controller-gen.kubebuilder.io/version: v0.20.1
++    helm.sh/resource-policy: keep
+   name: accountings.slinky.slurm.net
+ spec:
+   group: slinky.slurm.net
+diff --git a/charts/slurm-operator-crds/templates/slinky.slurm.net_controllers.yaml b/charts/slurm-operator-crds/templates/slinky.slurm.net_controllers.yaml
+index 3726825..2f7bc52 100644
+--- a/charts/slurm-operator-crds/templates/slinky.slurm.net_controllers.yaml
++++ b/charts/slurm-operator-crds/templates/slinky.slurm.net_controllers.yaml
+@@ -4,6 +4,7 @@ kind: CustomResourceDefinition
+ metadata:
+   annotations:
+     controller-gen.kubebuilder.io/version: v0.20.1
++    helm.sh/resource-policy: keep
+   name: controllers.slinky.slurm.net
+ spec:
+   group: slinky.slurm.net
+diff --git a/charts/slurm-operator-crds/templates/slinky.slurm.net_loginsets.yaml b/charts/slurm-operator-crds/templates/slinky.slurm.net_loginsets.yaml
+index 12797b3..400db80 100644
+--- a/charts/slurm-operator-crds/templates/slinky.slurm.net_loginsets.yaml
++++ b/charts/slurm-operator-crds/templates/slinky.slurm.net_loginsets.yaml
+@@ -4,6 +4,7 @@ kind: CustomResourceDefinition
+ metadata:
+   annotations:
+     controller-gen.kubebuilder.io/version: v0.20.1
++    helm.sh/resource-policy: keep
+   name: loginsets.slinky.slurm.net
+ spec:
+   group: slinky.slurm.net
+diff --git a/charts/slurm-operator-crds/templates/slinky.slurm.net_nodesets.yaml b/charts/slurm-operator-crds/templates/slinky.slurm.net_nodesets.yaml
+index 23fe515..9777422 100644
+--- a/charts/slurm-operator-crds/templates/slinky.slurm.net_nodesets.yaml
++++ b/charts/slurm-operator-crds/templates/slinky.slurm.net_nodesets.yaml
+@@ -4,6 +4,7 @@ kind: CustomResourceDefinition
+ metadata:
+   annotations:
+     controller-gen.kubebuilder.io/version: v0.20.1
++    helm.sh/resource-policy: keep
+   name: nodesets.slinky.slurm.net
+ spec:
+   group: slinky.slurm.net
+diff --git a/charts/slurm-operator-crds/templates/slinky.slurm.net_restapis.yaml b/charts/slurm-operator-crds/templates/slinky.slurm.net_restapis.yaml
+index 251e5e3..7de4c09 100644
+--- a/charts/slurm-operator-crds/templates/slinky.slurm.net_restapis.yaml
++++ b/charts/slurm-operator-crds/templates/slinky.slurm.net_restapis.yaml
+@@ -4,6 +4,7 @@ kind: CustomResourceDefinition
+ metadata:
+   annotations:
+     controller-gen.kubebuilder.io/version: v0.20.1
++    helm.sh/resource-policy: keep
+   name: restapis.slinky.slurm.net
+ spec:
+   group: slinky.slurm.net
+diff --git a/charts/slurm-operator-crds/templates/slinky.slurm.net_tokens.yaml b/charts/slurm-operator-crds/templates/slinky.slurm.net_tokens.yaml
+index 9a39add..4339548 100644
+--- a/charts/slurm-operator-crds/templates/slinky.slurm.net_tokens.yaml
++++ b/charts/slurm-operator-crds/templates/slinky.slurm.net_tokens.yaml
+@@ -4,6 +4,7 @@ kind: CustomResourceDefinition
+ metadata:
+   annotations:
+     controller-gen.kubebuilder.io/version: v0.20.1
++    helm.sh/resource-policy: keep
+   name: tokens.slinky.slurm.net
+ spec:
+   group: slinky.slurm.net

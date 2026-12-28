@@ -1,0 +1,73 @@
+{{- /*
+The users of the cluster, and how they come in. Slinky's images take users from LDAP through SSSD;
+without one, the login pod makes those of the value users. The compute nodes need none: Slurm hands
+them the user's name and IDs with each job (auth/slurm, nss_slurm).
+*/ -}}
+{{- $names := dict }}
+{{- $uids := dict }}
+{{- range .Values.users }}
+{{- if not (regexMatch "^[a-z_][a-z0-9_-]{0,31}$" (toString .name)) }}
+{{- fail (printf "users: the name %q has to be lowercase letters, digits, - and _, 32 at most" (toString .name)) }}
+{{- end }}
+{{- if lt (int .uid) 1000 }}
+{{- fail (printf "users: %s needs a uid of 1000 or more; the lower ones are the system's" .name) }}
+{{- end }}
+{{- if or (hasKey $names .name) (hasKey $uids (toString (int .uid))) (has .name (list "root" "slurm" "nobody")) }}
+{{- fail (printf "users: the name or the uid of %s is taken" .name) }}
+{{- end }}
+{{- $_ := set $names .name true }}
+{{- $_ := set $uids (toString (int .uid)) true }}
+{{- end }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: slurm-login
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "catalog.labels" . | nindent 4 }}
+data:
+  # The login pod runs it at its start (/usr/local/entrypoint.d), and it goes on in the background, so
+  # a change of the users needs no restart, which would end everybody's sessions.
+  users.sh: |
+    #!/bin/bash
+    set -u
+    conf=/etc/slurm-login keys=/etc/ssh/authorized_keys
+    # A home on NFS may not take what root makes (root_squash): then the user makes it.
+    make_home() {
+      [ -d "/home/$1" ] && return
+      install -d -m 700 -o "$2" -g "$2" "/home/$1" 2>/dev/null ||
+        setpriv --reuid "$2" --regid "$2" --clear-groups mkdir -m 700 "/home/$1" || return
+      setpriv --reuid "$2" --regid "$2" --clear-groups cp -r /etc/skel/. "/home/$1/"
+    }
+    sync_users() {
+      install -d -m 755 "$keys"
+      while read -r name uid; do
+        [ -n "$name" ] || continue
+        getent group "$name" >/dev/null || groupadd -g "$uid" "$name"
+        id -u "$name" >/dev/null 2>&1 || useradd -M -u "$uid" -g "$uid" -d "/home/$name" -s /bin/bash "$name"
+        make_home "$name" "$uid"
+        cmp -s "$conf/$name.pub" "$keys/$name" || install -m 644 "$conf/$name.pub" "$keys/$name"
+      done <"$conf/users"
+      for f in "$keys"/*; do
+        name=${f##*/}
+        [ -e "$f" ] && ! grep -q "^$name " "$conf/users" && userdel -f "$name" && rm -f "$f"
+      done
+    }
+    chmod 755 /home 2>/dev/null
+    sync_users
+    while sleep 20; do sync_users; done &
+  sshd.conf: |
+    PermitRootLogin no
+    PasswordAuthentication no
+    AuthorizedKeysFile /etc/ssh/authorized_keys/%u .ssh/authorized_keys
+    # A load balancer closes connections it sees nothing on.
+    ClientAliveInterval 60
+    ClientAliveCountMax 3
+  users: |
+    {{- range .Values.users }}
+    {{ .name }} {{ int .uid }}
+    {{- end }}
+  {{- range .Values.users }}
+  {{ .name }}.pub: |
+    {{- join "\n" (.sshKeys | default list) | trim | nindent 4 }}
+  {{- end }}
