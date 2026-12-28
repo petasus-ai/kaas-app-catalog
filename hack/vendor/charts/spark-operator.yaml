@@ -1,0 +1,9 @@
+# The Kubeflow Spark operator's official chart (Apache-2.0).
+# renovate: registryUrl=https://kubeflow.github.io/spark-operator
+- name: spark-operator
+  version: 2.6.1
+  url: https://github.com/kubeflow/spark-operator/releases/download/v2.6.1/spark-operator-2.6.1.tgz
+  sha256: 58b57687e5b0c2f0866bc16a54fb9856354233a27b781c807577abcc4027659b
+  remove: [README.md]
+  # The Job that updates the resource types, under the restricted Pod Security level.
+  patches: [spark-operator-hook.patch]

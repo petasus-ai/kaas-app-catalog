@@ -1,0 +1,10 @@
+# Apache Polaris's official chart (Apache-2.0), whole but for its tests.
+# renovate: registryUrl=https://downloads.apache.org/polaris/helm-chart
+- name: polaris
+  version: 1.10.0
+  # The archive, as downloads.apache.org holds only the newest version.
+  url: https://archive.apache.org/dist/polaris/helm-chart/1.10.0/polaris-1.10.0.tgz
+  sha256: 5a91b0899867d6a5847dfeae456977cc9075bc692b81d99a5d016590790e46cb
+  remove:
+  - templates/tests
+- local: postgresql

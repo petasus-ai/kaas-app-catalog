@@ -1,0 +1,15 @@
+--- a/templates/hook/job.yaml
++++ b/templates/hook/job.yaml
+@@ -39,6 +39,12 @@
+         {{- toYaml . | nindent 8 }}
+       {{- end }}
+     spec:
++      securityContext:
++        runAsNonRoot: true
++        # The image names no user.
++        runAsUser: 65532
++        seccompProfile:
++          type: RuntimeDefault
+       containers:
+       - name: spark-operator-hook
+         image: {{ include "spark-operator.hook.image" . }}
