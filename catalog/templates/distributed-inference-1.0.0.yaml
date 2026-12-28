@@ -1,0 +1,391 @@
+# The distributed inference example: one language model on many GPUs, with NVIDIA Dynamo. Separate
+# workers read the prompts (prefill) and write the answers (decode), Grove runs them as one unit, and
+# KAI Scheduler gives them their GPUs together; LiteLLM stands in front, as Dynamo's frontend has no
+# keys. Then a route on the cluster's shared Gateway. sync-templates (internal/templates) makes it once
+# the cluster has the Gateway and the catalog's GPU switch is on, the placeholders filled from the
+# Gateway (${ROUTE_DOMAIN}, ${ROUTE_SCHEME}) and the import (${IMAGE_REGISTRY}), released and
+# labelled built-in. A released version never changes: a fix is a new file, the next version.
+#
+# The display name, the description and the outputs' descriptions are a single text, in
+# English; the parameters' labels and descriptions are in the console's five languages, in the
+# terms of ks-console's glossaries (docs/localization/glossary-*.md).
+apiVersion: stacks.petasus.io/v1alpha1
+kind: StackTemplate
+metadata:
+  name: distributed-inference-1.0.0
+  annotations:
+    # The color of its frame in the App Store, and its drawing, from catalog/icons (make icons).
+    catalog.petasus.io/area: ai
+    catalog.petasus.io/icon: data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMDAwIiBzdHJva2Utd2lkdGg9IjEuOSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cmVjdCB4PSI4LjUiIHk9IjIuNSIgd2lkdGg9IjciIGhlaWdodD0iNSIgcng9IjEuMiIvPjxwYXRoIGQ9Ik0xMiA3LjV2N000LjkgMTQuNVYxMWgxNC4ydjMuNSIvPjxyZWN0IHg9IjIuNCIgeT0iMTQuNSIgd2lkdGg9IjUiIGhlaWdodD0iNSIgcng9IjAuOSIvPjxjaXJjbGUgY3g9IjQuOSIgY3k9IjE3IiByPSIxIiBmaWxsPSIjMDAwIiBzdHJva2U9Im5vbmUiLz48cmVjdCB4PSI5LjUiIHk9IjE0LjUiIHdpZHRoPSI1IiBoZWlnaHQ9IjUiIHJ4PSIwLjkiLz48Y2lyY2xlIGN4PSIxMi4wIiBjeT0iMTciIHI9IjEiIGZpbGw9IiMwMDAiIHN0cm9rZT0ibm9uZSIvPjxyZWN0IHg9IjE2LjYiIHk9IjE0LjUiIHdpZHRoPSI1IiBoZWlnaHQ9IjUiIHJ4PSIwLjkiLz48Y2lyY2xlIGN4PSIxOS4xIiBjeT0iMTciIHI9IjEiIGZpbGw9IiMwMDAiIHN0cm9rZT0ibm9uZSIvPjwvc3ZnPgo=
+    # The workers need GPUs, and a route anywhere but on the shared Gateway is refused.
+    catalog.petasus.io/requires: gpu,shared-gateway
+spec:
+  name: distributed-inference
+  version: 1.0.0
+  state: Released
+  displayName: Distributed Inference
+  description: >-
+    Serves one language model on two GPUs or more with NVIDIA Dynamo: some workers read the prompts,
+    others write the answers, and each kind grows by itself. Programs reach it through an
+    OpenAI-compatible API with keys (LiteLLM) on the cluster's shared gateway. Installs Dynamo,
+    Grove and KAI Scheduler for the whole cluster. The model, Qwen3-8B unless you choose
+    another, is downloaded from Hugging Face or taken from an image. One per cluster, in the project
+    distributed-inference. Deleting the stack leaves the model, the keys and their database in the
+    project.
+  parameters:
+  - name: host
+    type: string
+    required: true
+    # On a cluster with a domain, the one name the project may use that HTTPS serves too: the
+    # enum locks it. Without a domain, the default and the enum go, and the user gives a name.
+    default: distributed-inference.${ROUTE_DOMAIN}
+    enum: ["distributed-inference.${ROUTE_DOMAIN}"]
+    pattern: '^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$'
+    label: {en: Hostname, ko: 호스트 이름, zh: 主机名, tc: 主機名稱, ja: ホスト名}
+    description:
+      en: >-
+        Hostname of the API's route. On a cluster with a domain it is set to
+        distributed-inference.<domain> and cannot be changed. If it is empty, the cluster has no domain:
+        enter the hostname the cluster administrator assigned to the project distributed-inference.
+      ko: >-
+        API 라우트의 호스트 이름입니다. 클러스터에 도메인이 있으면 distributed-inference.<도메인>으로 자동
+        설정되며 변경할 수 없습니다. 비어 있으면 클러스터에 도메인이 없으므로, 클러스터 관리자가
+        distributed-inference 프로젝트에 지정한 호스트 이름을 입력하세요.
+      zh: >-
+        API 路由的主机名。集群有域名时，自动设置为 distributed-inference.<域名>，且不可更改。如果为空，
+        则集群没有域名，请输入集群管理员分配给项目 distributed-inference 的主机名。
+      tc: >-
+        API 路由的主機名稱。叢集有網域時，會自動設定為 distributed-inference.<網域>，且無法變更。如果為空，
+        表示叢集沒有網域，請輸入叢集管理員指派給專案 distributed-inference 的主機名稱。
+      ja: >-
+        APIのルートのホスト名です。クラスターにドメインがある場合は、distributed-inference.<ドメイン>に
+        自動設定され、変更できません。空の場合はクラスターにドメインがないため、クラスター管理者が
+        プロジェクトdistributed-inferenceに割り当てたホスト名を入力してください。
+  - name: scheme
+    type: string
+    required: true
+    default: ${ROUTE_SCHEME}
+    enum: [http, https]
+    label: {en: Protocol, ko: 프로토콜, zh: 协议, tc: 通訊協定, ja: プロトコル}
+    description:
+      en: Protocol of the API's URL. The default is https when the shared gateway serves HTTPS.
+      ko: API URL의 프로토콜입니다. 공유 게이트웨이가 HTTPS를 제공하면 기본값은 https입니다.
+      zh: API URL 的协议。共享网关提供 HTTPS 时，默认值为 https。
+      tc: API URL 的通訊協定。共用閘道提供 HTTPS 時，預設值為 https。
+      ja: APIのURLのプロトコルです。共有ゲートウェイがHTTPSを提供する場合、デフォルト値はhttpsです。
+  - name: model
+    type: string
+    required: true
+    default: Qwen/Qwen3-8B
+    pattern: '^[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*$'
+    label: {en: Model, ko: 모델, zh: 模型, tc: 模型, ja: モデル}
+    description:
+      en: >-
+        The model, by its name on Hugging Face (<owner>/<name>). Each worker loads all of it: the
+        default, Qwen/Qwen3-8B, needs a GPU with 24 GB of memory or more for each. For another
+        family of models, change the arguments of the workers too.
+      ko: >-
+        Hugging Face에서 쓰는 모델 이름(<소유자>/<이름>)입니다. 워커마다 모델 전체를 로드하므로, 기본값
+        Qwen/Qwen3-8B는 워커마다 메모리가 24GB 이상인 GPU가 필요합니다. 다른 계열의 모델을 쓰려면 워커
+        인수도 변경하세요.
+      zh: >-
+        模型在 Hugging Face 上的名称（<所有者>/<名称>）。每个 worker 都会加载整个模型：默认值 Qwen/Qwen3-8B
+        要求每个 worker 有显存不低于 24 GB 的 GPU。使用其他系列的模型时，请同时更改 worker 参数。
+      tc: >-
+        模型在 Hugging Face 上的名稱（<擁有者>/<名稱>）。每個工作單元都會載入整個模型：預設值 Qwen/Qwen3-8B
+        的每個工作單元需要記憶體 24 GB 以上的 GPU。使用其他系列的模型時，請一併變更工作單元引數。
+      ja: >-
+        Hugging Faceでのモデルの名前（<所有者>/<名前>）です。各ワーカーがモデル全体を読み込むため、デフォルトの
+        Qwen/Qwen3-8Bには、ワーカーごとにメモリが24 GB以上のGPUが必要です。別の系列のモデルを使用する場合は、
+        ワーカーの引数も変更してください。
+  - name: gpuCount
+    type: integer
+    default: 1
+    minimum: 1
+    maximum: 16
+    label: {en: GPUs per worker, ko: 워커당 GPU 개수, zh: 每个 worker 的 GPU 数量, tc: 每個工作單元的 GPU 數量, ja: ワーカーあたりのGPU数}
+    description:
+      en: >-
+        Number of GPUs, all on one node, that each worker splits the model over. Most models take
+        1, 2, 4 or 8.
+      ko: 워커마다 모델을 나누어 실행할 GPU 개수입니다. 모두 한 노드에 있어야 합니다. 대부분의 모델은 1, 2, 4, 8개를 지원합니다.
+      zh: 每个 worker 拆分运行模型所用的 GPU 数量，须全部位于同一节点。大多数模型支持 1、2、4 或 8 个。
+      tc: 每個工作單元拆分執行模型所用的 GPU 數量，須全部位於同一節點。大多數模型支援 1、2、4 或 8 個。
+      ja: 各ワーカーがモデルを分割して実行するGPUの数です。すべて同じノードにある必要があります。ほとんどのモデルは1、2、4、8個に対応します。
+  - name: prefillReplicas
+    type: integer
+    default: 1
+    minimum: 1
+    maximum: 32
+    label: {en: Prefill workers, ko: 프리필 워커, zh: 预填充 worker, tc: 預填工作單元, ja: プリフィルワーカー}
+    description:
+      en: Number of workers that read the prompts. Long prompts need more of them.
+      ko: 프롬프트를 읽는 워커의 수입니다. 프롬프트가 길수록 더 많이 필요합니다.
+      zh: 读取提示词的 worker 数量。提示词越长，需要的数量越多。
+      tc: 讀取提示的工作單元數量。提示越長，需要的數量越多。
+      ja: プロンプトを読み取るワーカーの数です。プロンプトが長いほど、多く必要です。
+  - name: decodeReplicas
+    type: integer
+    default: 1
+    minimum: 1
+    maximum: 32
+    label: {en: Decode workers, ko: 디코드 워커, zh: 解码 worker, tc: 解碼工作單元, ja: デコードワーカー}
+    description:
+      en: Number of workers that write the answers. Long answers, and many at once, need more of them.
+      ko: 답변을 생성하는 워커의 수입니다. 답변이 길거나 동시 요청이 많을수록 더 많이 필요합니다.
+      zh: 生成回答的 worker 数量。回答越长、并发请求越多，需要的数量越多。
+      tc: 產生回答的工作單元數量。回答越長、並行要求越多，需要的數量越多。
+      ja: 回答を生成するワーカーの数です。回答が長いほど、また同時リクエストが多いほど、多く必要です。
+  - name: deviceClass
+    type: string
+    required: true
+    default: gpu.nvidia.com
+    pattern: '^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$'
+    label: {en: Device class, ko: 디바이스클래스, zh: DeviceClass, tc: 裝置類別, ja: デバイスクラス}
+    description:
+      en: >-
+        Device class of the GPUs. gpu.nvidia.com is a whole GPU of any model. If the project's
+        quota limits GPUs by model, enter that model's class, such as b200-180gb.gpu.nvidia.com.
+      ko: >-
+        GPU의 디바이스클래스입니다. gpu.nvidia.com은 모델과 관계없이 GPU 전체를 뜻합니다. 프로젝트 할당량이
+        GPU를 모델별로 제한하면 해당 모델의 클래스를 입력하세요(예: b200-180gb.gpu.nvidia.com).
+      zh: >-
+        GPU 的 DeviceClass。gpu.nvidia.com 表示任意型号的整个 GPU。如果项目配额按型号限制 GPU，请输入该型号的
+        DeviceClass，例如 b200-180gb.gpu.nvidia.com。
+      tc: >-
+        GPU 的裝置類別。gpu.nvidia.com 表示任何型號的整個 GPU。如果專案配額依型號限制 GPU，請輸入該型號的類別，
+        例如 b200-180gb.gpu.nvidia.com。
+      ja: >-
+        GPUのデバイスクラスです。gpu.nvidia.comは、モデルを問わずGPU全体を表します。プロジェクトのクォータがGPUを
+        モデル別に制限している場合は、そのモデルのクラスを入力してください（例: b200-180gb.gpu.nvidia.com）。
+  - name: modelStorage
+    type: string
+    default: 40Gi
+    pattern: '^[1-9][0-9]*Gi$'
+    label: {en: Model volume capacity, ko: 모델 볼륨 용량, zh: 模型卷容量, tc: 模型磁碟區容量, ja: モデルのボリューム容量}
+    description:
+      en: >-
+        Capacity of the volume the model is downloaded to, once for all workers, such as 40Gi.
+        Qwen3-8B takes 16 GB of it.
+      ko: >-
+        모델을 다운로드하는 볼륨의 용량입니다(예: 40Gi). 한 번만 다운로드하여 모든 워커가 함께 사용합니다.
+        Qwen3-8B는 16GB를 사용합니다.
+      zh: 下载模型所用卷的容量，例如 40Gi。模型只下载一次，由所有 worker 共用。Qwen3-8B 占用 16 GB。
+      tc: 下載模型所用磁碟區的容量，例如 40Gi。模型只下載一次，由所有工作單元共用。Qwen3-8B 會占用 16 GB。
+      ja: >-
+        モデルをダウンロードするボリュームの容量です（例: 40Gi）。1回だけダウンロードし、すべてのワーカーが共有します。
+        Qwen3-8Bは16 GBを使用します。
+  - name: sharedStorageClass
+    type: string
+    default: ""
+    pattern: '^([a-z0-9]([-a-z0-9.]*[a-z0-9])?)?$'
+    label: {en: Shared storage class, ko: 공유 스토리지 클래스, zh: 共享存储类, tc: 共用儲存類別, ja: 共有StorageClass}
+    description:
+      en: >-
+        For workers on several nodes: a storage class whose volumes many nodes mount at once
+        (ReadWriteMany). Empty, the volume is of the default storage class, and all workers run on
+        the one node that has it. After a change the model is downloaded again, to a new volume.
+      ko: >-
+        워커를 여러 노드에서 실행할 때 사용합니다. 여러 노드가 동시에 마운트할 수 있는 볼륨(ReadWriteMany)을
+        제공하는 스토리지 클래스를 입력하세요. 비워 두면 기본 스토리지 클래스의 볼륨을 사용하며, 모든 워커가
+        볼륨이 있는 노드 하나에서 실행됩니다. 변경하면 새 볼륨에 모델을 다시 다운로드합니다.
+      zh: >-
+        用于在多个节点上运行 worker：输入其卷可由多个节点同时挂载（ReadWriteMany）的存储类。留空时使用默认存储类的卷，
+        所有 worker 都在该卷所在的节点上运行。更改后，模型会重新下载到新的卷。
+      tc: >-
+        用於在多個節點上執行工作單元：輸入其磁碟區可由多個節點同時掛載（ReadWriteMany）的儲存類別。留空時使用預設儲存類別的
+        磁碟區，所有工作單元都在該磁碟區所在的節點上執行。變更後，模型會重新下載到新的磁碟區。
+      ja: >-
+        ワーカーを複数のノードで実行する場合に使用します。複数のノードから同時にマウントできるボリューム（ReadWriteMany）を
+        提供するStorageClassを入力してください。空の場合はデフォルトのStorageClassのボリュームを使用し、すべてのワーカーが
+        そのボリュームのある1つのノードで実行されます。変更すると、新しいボリュームにモデルを再度ダウンロードします。
+  - name: hfTokenSecret
+    type: string
+    default: ""
+    picker: {kind: Secret, project: distributed-inference}
+    label: {en: Hugging Face token Secret, ko: Hugging Face 토큰 시크릿, zh: Hugging Face 令牌保密字典, tc: Hugging Face 權杖祕密, ja: Hugging Faceトークンのシークレット}
+    description:
+      en: >-
+        For a model that needs an access token: a Secret in the project distributed-inference with the token
+        under the key token. Qwen3-8B needs none.
+      ko: >-
+        액세스 토큰이 필요한 모델에만 사용합니다. distributed-inference 프로젝트에서 token 키에 토큰이 들어 있는 시크릿을
+        선택하세요. Qwen3-8B에는 필요하지 않습니다.
+      zh: 仅用于需要访问令牌的模型：项目 distributed-inference 中的保密字典，其 token 键的值为令牌。Qwen3-8B 不需要。
+      tc: 僅用於需要存取權杖的模型：專案 distributed-inference 中的祕密，其 token 索引鍵的值為權杖。Qwen3-8B 不需要。
+      ja: >-
+        アクセストークンが必要なモデルにのみ使用します。プロジェクトdistributed-inferenceにある、tokenキーにトークンを格納した
+        シークレットを選択してください。Qwen3-8Bには不要です。
+  - name: modelImage
+    type: string
+    default: ""
+    pattern: '^\S*$'
+    label: {en: Model image, ko: 모델 이미지, zh: 模型镜像, tc: 模型映像檔, ja: モデルのイメージ}
+    description:
+      en: >-
+        For a cluster without the Internet: a container image with the model's files in /models,
+        such as harbor.example.com/models/qwen3-8b:1. With one, nothing is downloaded. It needs
+        Kubernetes 1.35 or later.
+      ko: >-
+        인터넷에 연결되지 않은 클러스터에 사용합니다. /models에 모델 파일이 들어 있는 컨테이너 이미지를
+        입력하세요(예: harbor.example.com/models/qwen3-8b:1). 입력하면 아무것도 다운로드하지 않습니다.
+        Kubernetes 1.35 이상이 필요합니다.
+      zh: >-
+        用于无法访问互联网的集群：/models 目录中包含模型文件的容器镜像，例如
+        harbor.example.com/models/qwen3-8b:1。填写后不会下载任何内容。需要 Kubernetes 1.35 或更高版本。
+      tc: >-
+        用於無法存取網際網路的叢集：/models 目錄中包含模型檔案的映像檔，例如
+        harbor.example.com/models/qwen3-8b:1。填寫後不會下載任何內容。需要 Kubernetes 1.35 或更新版本。
+      ja: >-
+        インターネットに接続できないクラスター向けです。/modelsにモデルのファイルを格納したコンテナイメージを入力して
+        ください（例: harbor.example.com/models/qwen3-8b:1）。入力すると、何もダウンロードしません。
+        Kubernetes 1.35以降が必要です。
+  - name: workerArgs
+    type: string
+    default: --dyn-tool-call-parser hermes --dyn-reasoning-parser qwen3
+    label: {en: Worker arguments, ko: 워커 인수, zh: worker 参数, tc: 工作單元引數, ja: ワーカーの引数}
+    description:
+      en: >-
+        More arguments of every worker, of vLLM or of Dynamo's own, separated by spaces. The default
+        is for Qwen3: how it writes tool calls and its reasoning. Another family of models needs
+        its own.
+      ko: >-
+        모든 워커에 추가할 vLLM 또는 Dynamo 인수이며, 공백으로 구분합니다. 기본값은 Qwen3용으로, 도구 호출과
+        추론 내용을 쓰는 방식을 지정합니다. 다른 계열의 모델에는 그에 맞는 인수가 필요합니다.
+      zh: >-
+        所有 worker 的附加参数（vLLM 或 Dynamo 的参数），以空格分隔。默认值适用于 Qwen3，指定其工具调用和推理内容的格式。
+        其他系列的模型需要各自的参数。
+      tc: >-
+        所有工作單元的其他引數（vLLM 或 Dynamo 的引數），以空格分隔。預設值適用於 Qwen3，指定其工具呼叫和推理內容的格式。
+        其他系列的模型需要各自的引數。
+      ja: >-
+        すべてのワーカーに追加する引数（vLLMまたはDynamoの引数）で、スペースで区切ります。デフォルト値はQwen3用で、
+        ツール呼び出しと推論内容の書式を指定します。別の系列のモデルには、それに合った引数が必要です。
+  tasks:
+  # The three operators, for the whole cluster. Each finds the one before it.
+  - name: kai
+    helm:
+      app: kai-scheduler
+      version: 1.0.0
+      project: distributed-inference
+      releaseName: kai-scheduler
+      # Grove restores a group that lost pods; without this KAI Scheduler evicts the rest of it
+      # after a minute.
+      values: |
+        kai-scheduler:
+          scheduler:
+            args: {default-staleness-grace-period: "-1s"}
+  - name: grove
+    dependsOn: [kai]
+    helm:
+      app: grove
+      version: 1.0.0
+      project: distributed-inference
+      releaseName: grove
+  - name: dynamo
+    dependsOn: [kai, grove]
+    helm:
+      app: dynamo
+      version: 1.0.0
+      project: distributed-inference
+      releaseName: dynamo
+      values: |
+        dynamo-platform:
+          global:
+            grove: {enabled: true}
+            kai-scheduler: {enabled: true}
+  - name: gatewaydb
+    helm:
+      app: postgresql
+      version: 1.0.0
+      project: distributed-inference
+      releaseName: litellm-db
+      values: |
+        auth: {database: litellm, username: litellm}
+    outputs:
+    - {name: host, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: distributed-inference, name: litellm-db-connection, jsonPath: .data.host}}
+    - {name: port, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: distributed-inference, name: litellm-db-connection, jsonPath: .data.port}}
+    - {name: database, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: distributed-inference, name: litellm-db-connection, jsonPath: .data.database}}
+    - {name: username, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: distributed-inference, name: litellm-db-connection, jsonPath: .data.username}}
+    - {name: passwordSecret, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: distributed-inference, name: litellm-db-connection, jsonPath: .data.passwordSecret}}
+  - name: model
+    dependsOn: [dynamo]
+    # It pulls an image of 11 GB, downloads the model and loads it.
+    timeout: 2h
+    helm:
+      app: dynamo-model
+      version: 1.0.0
+      project: distributed-inference
+      releaseName: model
+      # A queue belongs to the cluster, so it has the project's name.
+      values: |
+        model:
+          id: "{{ .Values.model }}"
+          tokenSecret: {name: "{{ .Values.hfTokenSecret }}"}
+          image: "{{ .Values.modelImage }}"
+        persistence:
+          size: "{{ .Values.modelStorage }}"
+          sharedStorageClass: "{{ .Values.sharedStorageClass }}"
+        gpu:
+          count: "{{ .Values.gpuCount }}"
+          deviceClass: "{{ .Values.deviceClass }}"
+        prefill: {replicas: "{{ .Values.prefillReplicas }}"}
+        decode: {replicas: "{{ .Values.decodeReplicas }}"}
+        extraArgs: "{{ .Values.workerArgs }}"
+        queue: {name: distributed-inference, create: true}
+    outputs:
+    - {name: baseURL, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: distributed-inference, name: model-connection, jsonPath: .data.baseURL}}
+    - {name: model, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: distributed-inference, name: model-connection, jsonPath: .data.model}}
+  - name: litellm
+    dependsOn: [gatewaydb, model]
+    helm:
+      app: litellm
+      version: 1.0.0
+      project: distributed-inference
+      releaseName: litellm
+      values: |
+        models:
+        - name: "{{ .Outputs.model.model }}"
+          baseURL: "{{ .Outputs.model.baseURL }}"
+        database:
+          host: "{{ .Outputs.gatewaydb.host }}"
+          port: "{{ .Outputs.gatewaydb.port }}"
+          name: "{{ .Outputs.gatewaydb.database }}"
+          user: "{{ .Outputs.gatewaydb.username }}"
+          passwordSecret: {name: "{{ .Outputs.gatewaydb.passwordSecret }}"}
+    outputs:
+    - {name: baseURL, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: distributed-inference, name: litellm-connection, jsonPath: .data.baseURL}}
+    - {name: apiKeySecret, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: distributed-inference, name: litellm-connection, jsonPath: .data.apiKeySecret}}
+  - name: route
+    dependsOn: [litellm]
+    manifest:
+      project: distributed-inference
+      # Only the API, which asks for a key: LiteLLM's admin page stays inside the cluster. An answer
+      # may take minutes, longer than a gateway waits by itself, so the route has no time limit.
+      manifest: |
+        apiVersion: gateway.networking.k8s.io/v1
+        kind: HTTPRoute
+        metadata: {name: litellm}
+        spec:
+          parentRefs: [{name: kubelb, namespace: kubelb}]
+          hostnames: ["{{ .Values.host }}"]
+          rules:
+          - matches: [{path: {type: PathPrefix, value: /v1}}]
+            backendRefs: [{name: litellm, port: 4000}]
+            timeouts: {request: 0s}
+  outputs:
+  - name: url
+    description: The OpenAI-compatible API's address.
+    value: "{{ .Values.scheme }}://{{ .Values.host }}/v1"
+  - name: apiURL
+    description: The same API's address inside the cluster.
+    value: "{{ .Outputs.litellm.baseURL }}"
+  - name: apiKeySecret
+    description: The Secret that holds an API key, under api-key.
+    value: "distributed-inference/{{ .Outputs.litellm.apiKeySecret }}"
+  - name: adminSecret
+    description: The Secret that holds the password of LiteLLM's admin page, under master-key.
+    value: distributed-inference/litellm
+  - name: model
+    description: The model's name in the API.
+    value: "{{ .Values.model }}"
