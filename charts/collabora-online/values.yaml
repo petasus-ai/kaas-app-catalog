@@ -1,0 +1,43 @@
+# Collabora Online Development Edition (CODE) of the Petasus KaaS App Catalog.
+
+# The official image. A site that mirrors the catalog's images has its mirror put before the
+# registry when the catalog puts the chart in the App Store. Its user is uid 1001.
+image:
+  registry: docker.io
+  repository: collabora/code
+  tag: 26.04.7.1.1
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# The address where browsers find Collabora, such as https://files.example.com, without a slash at the
+# end. With https, whatever is before it ends TLS: it speaks HTTP itself. Behind a route, the
+# paths /browser, /hosting and /cool are its own, so it can share a hostname with the server whose
+# files it opens. Empty: the address of each request, over HTTP.
+url: ""
+
+# The servers whose files it opens (WOPI hosts), by the addresses it reaches them at, such as
+# http://nextcloud.file-sharing.svc:80. Any other is refused. Empty: the first server that asks after a
+# start is the only one until the next start.
+wopiHosts: []
+
+# The administrator's page, /browser/dist/admin/admin.html, which shows and closes open documents. On, its
+# name and a random password are in the Secret <release>-admin, and it is open to whoever reaches
+# Collabora, through a route too.
+adminConsole:
+  enabled: false
+  username: admin
+
+# More arguments of coolwsd, a setting of coolwsd.xml each, such as --o:per_document.idle_timeout_secs=1800.
+extraArgs: []
+
+# Each open document takes a process of its own, about 100 to 300 MiB. From 80% of the memory
+# limit, Collabora closes documents nobody is working on.
+resources:
+  requests:
+    cpu: 100m
+    memory: 512Mi
+  limits:
+    memory: 2Gi
+
+nodeSelector: {}
+tolerations: []
