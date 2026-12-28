@@ -1,0 +1,155 @@
+{{- /*
+The application: a Deployment, its Service, and the sample's source. It keeps nothing itself: its
+data is in the database, so replicas come and go.
+
+The pod fits the restricted Pod Security profile, whoever's image it runs.
+*/ -}}
+{{- $name := .Release.Name }}
+{{- $sample := .Values.sample.enabled }}
+{{- $liveness := ternary "/healthz" .Values.probes.liveness.path $sample }}
+{{- $readiness := ternary "/readyz" .Values.probes.readiness.path $sample }}
+{{- /* The image's bun user. */ -}}
+{{- $user := ternary 1000 .Values.runAsUser $sample }}
+{{- $readOnly := or $sample .Values.readOnlyRootFilesystem }}
+{{- if $sample }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-sample
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "web-app.labels" . | nindent 4 }}
+data:
+  server.js: |
+    {{- .Files.Get "files/server.js" | nindent 4 }}
+---
+{{- end }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "web-app.labels" . | nindent 4 }}
+spec:
+  selector:
+    {{- include "web-app.selectorLabels" . | nindent 4 }}
+  ports:
+  - name: http
+    port: {{ .Values.service.port }}
+    targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "web-app.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicas }}
+  selector:
+    matchLabels:
+      {{- include "web-app.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "web-app.selectorLabels" . | nindent 8 }}
+      {{- if $sample }}
+      annotations:
+        # New source, new pods.
+        checksum/sample: {{ .Files.Get "files/server.js" | sha256sum }}
+      {{- end }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        {{- with $user }}
+        runAsUser: {{ int64 . }}
+        {{- end }}
+        seccompProfile:
+          type: RuntimeDefault
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+      - name: web-app
+        image: {{ .Values.image.registry }}/{{ .Values.image.repository }}:{{ .Values.image.tag }}
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        {{- if $sample }}
+        command: [bun, run, /sample/server.js]
+        {{- else }}
+        {{- with .Values.command }}
+        command:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
+        {{- with .Values.args }}
+        args:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
+        {{- end }}
+        env:
+          {{- include "web-app.env" . | nindent 10 }}
+        {{- with .Values.envFrom }}
+        envFrom:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
+        ports:
+        - name: http
+          containerPort: {{ .Values.port }}
+        startupProbe:
+          {{- include "web-app.probe" $liveness | nindent 10 }}
+          periodSeconds: 2
+          timeoutSeconds: 5
+          failureThreshold: {{ max 1 (div (int .Values.probes.startupSeconds) 2) }}
+        readinessProbe:
+          {{- include "web-app.probe" $readiness | nindent 10 }}
+          periodSeconds: 5
+          timeoutSeconds: 5
+        livenessProbe:
+          {{- include "web-app.probe" $liveness | nindent 10 }}
+          periodSeconds: 20
+          timeoutSeconds: 5
+        # Requests still come for a moment after the pod is told to stop, until the Service and
+        # the gateway leave it out.
+        lifecycle:
+          preStop:
+            sleep:
+              seconds: 5
+        resources:
+          {{- toYaml .Values.resources | nindent 10 }}
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: {{ $readOnly }}
+          capabilities:
+            drop: [ALL]
+        {{- if $readOnly }}
+        volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+        {{- if $sample }}
+        - name: sample
+          mountPath: /sample
+          readOnly: true
+        {{- end }}
+        {{- end }}
+      {{- if $readOnly }}
+      volumes:
+      - name: tmp
+        emptyDir: {}
+      {{- if $sample }}
+      - name: sample
+        configMap:
+          name: {{ $name }}-sample
+      {{- end }}
+      {{- end }}

@@ -14,6 +14,8 @@ cluster when the site turns it on.
 | Template | Apps | What it shows |
 |---|---|---|
 | `git-server-1.0.1` | `postgresql` 1.0.0, `gitea` 1.0.0 | Tasks in order, one task's outputs as the next one's values, a manifest task (a route). A Git server inside the cluster for Git-based apps and the Git tasks of stacks. |
+| `three-tier-web-app-1.0.0` | `postgresql`, `valkey`, `web-app`, each 1.0.0 | Two tasks side by side, and a third that takes the outputs of both. The one to copy for your own application: it runs a small sample until the copy sets an image. |
+| `llm-chat-1.0.0` | `postgresql` (twice), `valkey`, `vllm`, `litellm`, `open-webui`, each 1.0.0 | A longer chain with a GPU: a model served by vLLM, LiteLLM as the gateway in front of it, and Open WebUI to chat with it. |
 
 How to use each template: [docs](docs/README.md).
 
@@ -106,6 +108,8 @@ So a chart gives each image as a map of `registry`, `repository` and `tag` in it
 changes nothing else in the file, and `test/catalog` fails when an image would not get the
 prefix. A version keeps the prefix it was imported with: the App Store's versions never change.
 
+`vllm`'s image is over 10 GB: only a site with `gpu.enabled` needs to mirror it.
+
 ## What the catalog expects
 
 These belong to other components. When they change, the catalog changes with them.
@@ -139,7 +143,8 @@ The release must be in `petasus-system`, the namespace of the App Store's Config
   stays, and installing it fails at its route. Suspend it in the console.
 - **Deleting a Git server stack** leaves its data: the database's and Gitea's volumes and their
   password Secrets stay in the project `git-server`, and installing the template again picks
-  them up. Delete the PVCs and Secrets there to free the space.
+  them up. Delete the PVCs and Secrets there to free the space. The other templates do the same in
+  their projects, `web-app` and `llm-chat`; each guide says what stays.
 
 ## Licenses
 
@@ -147,6 +152,11 @@ The release must be in `petasus-system`, the namespace of the App Store's Config
 |---|---|
 | This repository | Apache-2.0 (`LICENSE`); code from openpitrix-jobs, see `NOTICE` |
 | `postgresql`: the chart is ours; the image `quay.io/edgestack/postgres`, PostgreSQL's official image | PostgreSQL License |
+| `valkey`: the chart is ours; the official image `docker.io/valkey/valkey` | BSD-3-Clause |
+| `web-app`: the chart and its sample are ours; the official image `docker.io/oven/bun`, Bun | MIT; Bun links WebKit's JavaScriptCore, LGPL-2.0 |
+| `vllm`: the chart is ours; the official image `docker.io/vllm/vllm-openai` | Apache-2.0; the image holds NVIDIA's CUDA libraries, under NVIDIA's terms |
+| `litellm`: the chart is ours; the official image `ghcr.io/berriai/litellm` | MIT, but for the image's `enterprise` directory, under a license of its own |
+| `open-webui`: the chart is ours; the official image `ghcr.io/open-webui/open-webui` | Open WebUI License: its name and logo may not be changed where more than 50 people use it in 30 days |
 | `gitea`: the chart is ours, over Gitea's official chart (vendored) and image | MIT |
 
 The catalog carries no Bitnami chart: Broadcom's 2026 terms forbid their free use outside

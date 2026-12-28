@@ -1,0 +1,259 @@
+{{- /*
+LiteLLM, one pod, its data in the PostgreSQL database. Three keys, in two Secrets that stay when
+the release goes (keep, read back by every upgrade), as the database they belong to does:
+
+  <release>          master-key: the administrator's, for the admin page (/ui, user admin) and the
+                     whole API. salt-key: what LiteLLM encrypts keys in its database with; with
+                     another one it cannot read them.
+  <release>-api-key  api-key: the clients', which may call the models only. The Job makes it.
+*/ -}}
+{{- $name := .Release.Name }}
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "litellm.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  # LiteLLM takes only keys that start with sk-.
+  master-key: {{ include "litellm.keep" (list . $name "master-key" (printf "sk-%s" (randAlphaNum 40))) | quote }}
+  salt-key: {{ include "litellm.keep" (list . $name "salt-key" (printf "sk-%s" (randAlphaNum 40))) | quote }}
+---
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $name }}-api-key
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "litellm.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  api-key: {{ include "litellm.keep" (list . (printf "%s-api-key" $name) "api-key" (printf "sk-%s" (randAlphaNum 40))) | quote }}
+---
+# How to connect, without the key: what a stack's next task reads as outputs (an output cannot
+# read a Secret), the clients' key's Secret by its name.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-connection
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "litellm.labels" . | nindent 4 }}
+data:
+  baseURL: {{ printf "http://%s.%s.svc:4000/v1" $name .Release.Namespace | quote }}
+  apiKeySecret: {{ printf "%s-api-key" $name | quote }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "litellm.labels" . | nindent 4 }}
+data:
+  config.yaml: |
+    {{- include "litellm.config" . | nindent 4 }}
+  api-key.py: |
+    {{- .Files.Get "files/api-key.py" | nindent 4 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "litellm.labels" . | nindent 4 }}
+spec:
+  selector:
+    {{- include "litellm.selectorLabels" . | nindent 4 }}
+  ports:
+  - name: http
+    port: 4000
+    targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "litellm.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  # One version at a time on the database: the migrations of a new one may change what the old
+  # one reads.
+  strategy:
+    type: Recreate
+  progressDeadlineSeconds: 1800
+  selector:
+    matchLabels:
+      {{- include "litellm.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "litellm.selectorLabels" . | nindent 8 }}
+      annotations:
+        checksum/config: {{ include "litellm.config" . | sha256sum }}
+    spec:
+      {{- include "litellm.podSettings" . | nindent 6 }}
+      initContainers:
+      # The database's schema, before LiteLLM starts, with LiteLLM's own migrations (prisma migrate
+      # deploy, under a lock). Without anything to do it takes some seconds, and it fails and runs
+      # again until the database answers.
+      - name: migrations
+        image: {{ .Values.image.registry }}/{{ .Values.image.repository }}:{{ .Values.image.tag }}
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        args: [migrations]
+        env:
+        {{- include "litellm.databaseEnv" . | nindent 8 }}
+        {{- include "litellm.offlineEnv" . | nindent 8 }}
+        resources:
+          {{- toYaml .Values.resources | nindent 10 }}
+        securityContext:
+          {{- include "litellm.containerSecurityContext" . | nindent 10 }}
+      containers:
+      - name: litellm
+        image: {{ .Values.image.registry }}/{{ .Values.image.repository }}:{{ .Values.image.tag }}
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        args: [proxy, --port, "4000", --config, /etc/litellm/config.yaml]
+        env:
+        - name: LITELLM_MASTER_KEY
+          valueFrom:
+            secretKeyRef:
+              name: {{ $name }}
+              key: master-key
+        - name: LITELLM_SALT_KEY
+          valueFrom:
+            secretKeyRef:
+              name: {{ $name }}
+              key: salt-key
+        {{- include "litellm.databaseEnv" . | nindent 8 }}
+        # The init container has done it.
+        - name: DISABLE_SCHEMA_UPDATE
+          value: "true"
+        {{- include "litellm.offlineEnv" . | nindent 8 }}
+        {{- with .Values.valkey }}
+        {{- if and .host .passwordSecret.name }}
+        - name: VALKEY_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ .passwordSecret.name | quote }}
+              key: {{ .passwordSecret.key | quote }}
+        {{- end }}
+        {{- end }}
+        {{- range $i, $m := .Values.models }}
+        {{- with $m.apiKeySecret }}
+        {{- if .name }}
+        - name: MODEL_{{ $i }}_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: {{ .name | quote }}
+              key: {{ .key | default "api-key" | quote }}
+        {{- end }}
+        {{- end }}
+        {{- end }}
+        {{- with .Values.extraEnv }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+        ports:
+        - name: http
+          containerPort: 4000
+        startupProbe:
+          httpGet:
+            path: /health/readiness
+            port: http
+          periodSeconds: 5
+          timeoutSeconds: 5
+          failureThreshold: 120
+        # Not ready without its database.
+        readinessProbe:
+          httpGet:
+            path: /health/readiness
+            port: http
+          periodSeconds: 10
+          timeoutSeconds: 5
+        livenessProbe:
+          httpGet:
+            path: /health/liveliness
+            port: http
+          periodSeconds: 20
+          timeoutSeconds: 10
+          failureThreshold: 6
+        resources:
+          {{- toYaml .Values.resources | nindent 10 }}
+        securityContext:
+          {{- include "litellm.containerSecurityContext" . | nindent 10 }}
+        volumeMounts:
+        - name: config
+          mountPath: /etc/litellm
+          readOnly: true
+      volumes:
+      - name: config
+        configMap:
+          name: {{ $name }}
+          items:
+          - {key: config.yaml, path: config.yaml}
+---
+# The clients' key, made in LiteLLM once it answers. A Job cannot change, so each revision of the
+# release has its own, and Helm deletes the one before.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ $name }}-api-key-{{ .Release.Revision }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "litellm.labels" . | nindent 4 }}
+spec:
+  backoffLimit: 6
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: {{ .Chart.Name }}-api-key
+        app.kubernetes.io/instance: {{ .Release.Name }}
+    spec:
+      restartPolicy: OnFailure
+      {{- include "litellm.podSettings" . | nindent 6 }}
+      containers:
+      - name: api-key
+        image: {{ .Values.image.registry }}/{{ .Values.image.repository }}:{{ .Values.image.tag }}
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        command: [python, /etc/litellm/api-key.py]
+        env:
+        - name: LITELLM_URL
+          value: {{ printf "http://%s.%s.svc:4000" $name .Release.Namespace | quote }}
+        - name: KEY_ALIAS
+          value: {{ $name | quote }}
+        - name: LITELLM_MASTER_KEY
+          valueFrom:
+            secretKeyRef:
+              name: {{ $name }}
+              key: master-key
+        - name: LITELLM_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: {{ $name }}-api-key
+              key: api-key
+        resources:
+          requests:
+            cpu: 10m
+            memory: 32Mi
+          limits:
+            memory: 128Mi
+        securityContext:
+          {{- include "litellm.containerSecurityContext" . | nindent 10 }}
+        volumeMounts:
+        - name: config
+          mountPath: /etc/litellm
+          readOnly: true
+      volumes:
+      - name: config
+        configMap:
+          name: {{ $name }}
+          items:
+          - {key: api-key.py, path: api-key.py}

@@ -1,0 +1,32 @@
+apiVersion: v2
+name: vllm
+description: >-
+  vLLM serving one language model on GPUs, behind an OpenAI-compatible API inside the cluster.
+  The model comes from Hugging Face, once, to a volume that stays when the app is deleted, or
+  from an OCI image on a closed site. The ConfigMap <release>-connection holds how to connect,
+  for the next task of a stack.
+type: application
+# The catalog's own version of the chart; vLLM's is appVersion. A change, of the chart or the
+# image, is a new version: a released stack template names this one for good.
+version: 1.0.0
+appVersion: "0.36.0"
+# The GPUs are asked for with resource.k8s.io/v1, which Kubernetes serves from 1.34.
+kubeVersion: ">=1.34.0-0"
+home: https://docs.vllm.ai
+sources:
+- https://github.com/petasus-ai/kaas-app-catalog
+- https://github.com/vllm-project/vllm
+keywords:
+- vllm
+- llm
+- inference
+- gpu
+annotations:
+  # The image is over 10 GB, and nothing here runs without a GPU: only a site with GPUs has it.
+  catalog.petasus.io/requires: gpu
+maintainers:
+- name: Petasus
+  url: https://github.com/petasus-ai/kaas-app-catalog
+# A V on a chip drawn for the catalog: a data URI, as a closed site's browser may reach no
+# address outside it.
+icon: data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTIiIGZpbGw9IiMxZjRlOGMiLz48ZyBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iMy41IiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBzdHJva2UtbGluZWNhcD0icm91bmQiPjxyZWN0IHg9IjE3IiB5PSIxNyIgd2lkdGg9IjMwIiBoZWlnaHQ9IjMwIiByeD0iNCIvPjxwYXRoIGQ9Ik0yNSAyNmw3IDEzIDctMTMiLz48cGF0aCBkPSJNMjUgMTd2LTZNMzkgMTd2LTZNMjUgNTN2LTZNMzkgNTN2LTZNMTcgMjVoLTZNMTcgMzloLTZNNTMgMjVoLTZNNTMgMzloLTYiLz48L2c+PC9zdmc+

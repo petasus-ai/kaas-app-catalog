@@ -1,0 +1,86 @@
+# The web application of the Petasus KaaS App Catalog.
+#
+# To run your own application: set sample.enabled to false, and image, port and what else it
+# needs.
+
+# The official image of Bun, a JavaScript runtime with PostgreSQL and Valkey clients built in,
+# which the sample needs. A site that mirrors the catalog's images has its mirror put before the
+# registry when the catalog puts the chart in the App Store: for your own image, set all three.
+image:
+  registry: docker.io
+  repository: oven/bun
+  tag: 1.5.0-alpine
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# The sample: a guest book kept in the database, with its page's visits and its latest messages
+# in the cache (files/server.js). While it is on, command, args, the probes' paths, runAsUser and
+# readOnlyRootFilesystem are the sample's own, whatever is set below.
+sample:
+  enabled: true
+
+# What the container runs. Empty: the image's own entrypoint and command.
+command: []
+args: []
+
+replicas: 1
+
+# The port the application listens on, which it also gets as the variable PORT.
+port: 8080
+
+# The port of the Service, whose name is the release's.
+service:
+  port: 80
+
+# The database the application uses. Without a host, there is none. The container gets DB_HOST,
+# DB_PORT, DB_NAME, DB_USER, DB_PASSWORD, and all of them as DATABASE_URL.
+database:
+  host: ""
+  port: 5432
+  name: app
+  username: app
+  # The Secret, in the release's project, that holds the password. DATABASE_URL takes the password
+  # as it is: one with characters a URL reserves, such as @ or /, works in DB_PASSWORD alone.
+  passwordSecret:
+    name: ""
+    key: password
+
+# The cache the application uses. Without a host, there is none. The container gets CACHE_HOST,
+# CACHE_PORT, CACHE_PASSWORD, and all of them as REDIS_URL.
+cache:
+  host: ""
+  port: 6379
+  passwordSecret:
+    name: ""
+    key: password
+
+# More variables, as a container's env and envFrom have them. A value may name the variables
+# above, such as jdbc:postgresql://$(DB_HOST):$(DB_PORT)/$(DB_NAME).
+env: []
+envFrom: []
+
+# The paths a running application answers on, and one ready for requests. An answer of 400 or
+# above fails the probe. Empty: the probe checks only that the port takes connections.
+probes:
+  liveness:
+    path: ""
+  readiness:
+    path: ""
+  # How long the application may take to start, in seconds.
+  startupSeconds: 300
+
+# The number of the user the container runs as. Empty: the image's own, which must be a number
+# and not 0, as the pod may not run as root.
+runAsUser: null
+# Make the container's file system read-only, but for /tmp.
+readOnlyRootFilesystem: false
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 128Mi
+  limits:
+    memory: 512Mi
+
+nodeSelector: {}
+tolerations: []

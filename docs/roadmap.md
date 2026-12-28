@@ -53,9 +53,9 @@ A cluster gets one level, chosen when it is created. Each level holds the ones b
 | Template | Level | Area | Charts | Install first | Values passed | Notes |
 |---|---|---|---|---|---|---|
 | Git server | `minimal` | DevOps | `postgresql`, `gitea` |  | Database address and Secret name → Gitea | In the catalog. By the rule above it could be a Helm app; it stays as the smallest example of a stack |
-| Three-tier web app | `minimal` | Web | `postgresql`, `valkey`, `web-app` |  | Database and cache addresses, Secret names → web app | The example to copy for your own apps |
-| Private LLM chat | `minimal` | AI | `vllm-stack`, `postgresql`, `valkey`, `litellm-helm`, `open-webui` |  | vLLM URL → LiteLLM; LiteLLM URL and key Secret → Open WebUI; database and cache → both | GPU |
-| LLM gateway with tracing | `standard` | AI | `postgresql`, `valkey`, `seaweedfs`, `clickhouse`, `langfuse`, `litellm-helm` | ClickHouse | Database, cache, S3 and ClickHouse addresses → Langfuse; Langfuse URL and key Secret → LiteLLM |  |
+| Three-tier web app | `minimal` | Web | `postgresql`, `valkey`, `web-app` |  | Database and cache addresses, Secret names → web app | In the catalog. The example to copy for your own apps |
+| Private LLM chat | `minimal` | AI | `vllm`, `postgresql`, `valkey`, `litellm`, `open-webui` |  | vLLM URL → LiteLLM; LiteLLM URL and key Secret → Open WebUI; database and cache → both | In the catalog. GPU |
+| LLM gateway with tracing | `standard` | AI | `postgresql`, `valkey`, `seaweedfs`, `clickhouse`, `langfuse`, `litellm` | ClickHouse | Database, cache, S3 and ClickHouse addresses → Langfuse; Langfuse URL and key Secret → LiteLLM |  |
 | RAG app platform | `standard` | AI | `postgresql`, `valkey`, `qdrant`, `seaweedfs`, `dify` |  | Database, cache, vector store and S3 addresses → Dify | License |
 | ML workbench | `standard` | AI | `postgresql`, `seaweedfs`, `mlflow`, `jupyterhub` |  | Database and S3 → MLflow; MLflow URL → every notebook |  |
 | Training platform | `standard` | AI | `kueue`, `kubeflow-trainer`, `postgresql`, `seaweedfs`, `mlflow` |  | Queue name → training runtimes; MLflow URL and S3 → training jobs | GPU |
@@ -66,7 +66,7 @@ A cluster gets one level, chosen when it is created. Each level holds the ones b
 | Secret management | `standard` | Security | `openbao`, `external-secrets` |  | OpenBao address and role → the cluster secret store (manifest) | OpenBao must be initialized and unsealed |
 | Distributed tracing | `standard` | Observability | `seaweedfs`, `tempo`, `opentelemetry-collector`, `grafana` |  | S3 → Tempo; Tempo address → collector and Grafana |  |
 | File sharing and office | `standard` | Collaboration | `postgresql`, `valkey`, `seaweedfs`, `collabora-online`, `nextcloud` |  | Database, cache and S3 → Nextcloud; Collabora URL → Nextcloud |  |
-| Agent builder | `full` | AI | `postgresql`, `valkey`, `qdrant`, `litellm-helm`, `langflow-ide` |  | Database → LiteLLM and Langflow; LiteLLM URL and Qdrant address → Langflow |  |
+| Agent builder | `full` | AI | `postgresql`, `valkey`, `qdrant`, `litellm`, `langflow-ide` |  | Database → LiteLLM and Langflow; LiteLLM URL and Qdrant address → Langflow |  |
 | Distributed inference | `full` | AI | `kai-scheduler`, `grove-charts`, `dynamo-platform` |  | Queue and scheduler names → Dynamo; the model is a manifest task | GPU. Pin KAI 0.19.1 and Grove 0.2.1-beta1, which Dynamo 1.8.0 names |
 | ML pipelines | `full` | AI | `postgresql`, `seaweedfs`, `mlflow`, `argo-workflows` |  | S3 → artifact store of Argo Workflows and MLflow; MLflow URL → workflows |  |
 | Data pipelines | `full` | Data | `postgresql`, `valkey`, `seaweedfs`, `polaris`, `airflow` | Spark | Database and cache → Airflow; S3 and catalog URL → Airflow and Spark jobs |  |
@@ -86,15 +86,17 @@ Notes:
   reviewed before adding it.
 - **AGPL**, **GPL**: check the duty to offer the source.
 - **New chart**: no usable published chart was found, so we write one.
+- A published chart that gives an image as one string, with no `registry` of its own, cannot take a
+  site's mirror. vLLM, LiteLLM and Open WebUI have small charts of ours for that reason.
 - **Operator**: one per cluster. A chart after it in the same row makes an instance.
 
 ### AI inference
 
 | App | Level | Charts | Version | Notes |
 |---|---|---|---|---|
-| vLLM | `minimal` | `vllm-stack` | 0.1.14 | GPU |
-| LiteLLM gateway | `minimal` | `litellm-helm` | 1.89.2 | Bitnami |
-| Open WebUI | `minimal` | `open-webui` | 19.3.0 | License |
+| vLLM | `minimal` | `vllm` | 1.0.0 | In the catalog. GPU |
+| LiteLLM gateway | `minimal` | `litellm` | 1.0.0 | In the catalog |
+| Open WebUI | `minimal` | `open-webui` | 1.0.0 | In the catalog. Its name and logo may not be changed |
 | Ollama | `standard` | `ollama` | 1.98.0 | GPU |
 | Ray | `standard` | `kuberay-operator`, `ray-cluster` | 1.8.0 | GPU |
 | KServe | `full` | `kserve-crd`, `kserve-resources` | 0.21.0 | Needs cert-manager |
@@ -150,7 +152,7 @@ Notes:
 | App | Level | Charts | Version | Notes |
 |---|---|---|---|---|
 | PostgreSQL | `minimal` | `postgresql` | 1.0.0 | In the catalog |
-| Valkey (Redis-compatible) | `minimal` | `valkey` | 1.1.1 |  |
+| Valkey (Redis-compatible) | `minimal` | `valkey` | 1.0.0 | In the catalog |
 | PostgreSQL HA | `standard` | `cloudnative-pg`, `cluster` | 0.30.0, 0.9.0 | Operator |
 | MySQL HA | `standard` | `mysql-operator`, `mysql-innodbcluster` | 2.3.2 | Operator |
 | MariaDB | `standard` | `mariadb-operator-crds`, `mariadb-operator`, `mariadb-cluster` | 26.10.2 | Operator |
@@ -224,7 +226,7 @@ Notes:
 
 | App | Level | Charts | Version | Notes |
 |---|---|---|---|---|
-| Web app | `minimal` | `web-app` |  | New chart |
+| Web app | `minimal` | `web-app` | 1.0.0 | In the catalog |
 | KEDA | `standard` | `keda` | 2.21.2 |  |
 | OpenBao | `standard` | `openbao` | 0.30.9 |  |
 | External Secrets | `standard` | `external-secrets` | 3.0.0 | Operator |
@@ -279,9 +281,13 @@ Notes:
    made it, the catalog's own `postgresql` too. It should look at where the subchart comes from.
 4. **Vendoring many charts.** Gitea's chart has a script of its own. A list of charts, versions and
    digests, with one script and automatic update requests, keeps this many up to date.
+5. **Long first starts.** The console calls a release failed when its resources are not ready in 15
+   minutes (ks-controller-manager's `readyTimeout`), whatever the task's `timeout` says. The task
+   recovers by itself, but a large model takes longer than that. The release should take its limit
+   from the task.
 
 ## Order of work
 
-1. The rest of `minimal`.
+1. The rest of `minimal`: WordPress.
 2. `standard`: first the Helm apps that templates install, then the templates.
 3. `full`, one area at a time, as users ask for it.

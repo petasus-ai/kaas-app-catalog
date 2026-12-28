@@ -1,0 +1,61 @@
+# LiteLLM of the Petasus KaaS App Catalog.
+
+# The official image, which has the proxy, its admin page and its database migrations, and runs as
+# uid 65532. A site that mirrors the catalog's images has its mirror put before the registry when
+# the catalog puts the chart in the App Store.
+image:
+  registry: ghcr.io
+  repository: berriai/litellm
+  tag: v1.115.1
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# The models it serves:
+#   name          what clients call the model.
+#   model         LiteLLM's name for it, <provider>/<model> (https://docs.litellm.ai/docs/providers).
+#                 Empty: hosted_vllm/<name>, a vLLM server's.
+#   baseURL       the server's address, such as http://vllm.llm-chat.svc:8000/v1.
+#   apiKeySecret  the Secret with the server's key, by name; key is api-key unless given. Without
+#                 one, no key is sent.
+# The administrator can add others on the admin page; those are in the database.
+models: []
+# - name: Qwen/Qwen3-8B
+#   model: ""
+#   baseURL: http://vllm.llm-chat.svc:8000/v1
+#   apiKeySecret: {name: vllm, key: api-key}
+
+# The PostgreSQL database, which nothing else may use: the migrations own its schema. These are
+# the ones of the catalog's app postgresql, installed as postgresql in the same project with
+# auth.database and auth.username litellm.
+database:
+  host: postgresql
+  port: 5432
+  name: litellm
+  user: litellm
+  passwordSecret:
+    name: postgresql
+    key: password
+
+# A Valkey (or Redis) for the counters of limits and spending, which it then keeps through a
+# restart. Without a host they are in the pod's memory. Answers are not cached.
+valkey:
+  host: ""
+  port: 6379
+  passwordSecret:
+    name: ""
+    key: password
+
+# More of LiteLLM's configuration file (https://docs.litellm.ai/docs/proxy/config_settings), put
+# over the chart's own, such as {litellm_settings: {num_retries: 2}}.
+config: {}
+extraEnv: []
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 1Gi
+  limits:
+    memory: 3Gi
+
+nodeSelector: {}
+tolerations: []

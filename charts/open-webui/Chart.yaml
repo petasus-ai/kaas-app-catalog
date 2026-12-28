@@ -1,0 +1,26 @@
+apiVersion: v2
+name: open-webui
+description: >-
+  Open WebUI, a chat page for language models behind an OpenAI-compatible API, with users,
+  history and documents. Its files, its first administrator's password and its keys stay when the
+  app is deleted. It keeps its data in SQLite on its volume, or in a PostgreSQL database.
+type: application
+# The catalog's own version of the chart; Open WebUI's is appVersion. A change, of the chart or
+# the image, is a new version: a released stack template names this one for good.
+version: 1.0.0
+appVersion: "0.14.3"
+kubeVersion: ">=1.30.0-0"
+home: https://openwebui.com
+sources:
+- https://github.com/petasus-ai/kaas-app-catalog
+- https://github.com/open-webui/open-webui
+keywords:
+- open-webui
+- llm
+- chat
+maintainers:
+- name: Petasus
+  url: https://github.com/petasus-ai/kaas-app-catalog
+# A speech bubble drawn for the catalog, not Open WebUI's logo: a data URI, as a closed site's
+# browser may reach no address outside it.
+icon: data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTIiIGZpbGw9IiMzNzQxNTEiLz48ZyBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iMy41IiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBzdHJva2UtbGluZWNhcD0icm91bmQiPjxwYXRoIGQ9Ik0xNCAxNWgzNmEzIDMgMCAwIDEgMyAzdjIyYTMgMyAwIDAgMS0zIDNIMzFsLTEwIDl2LTloLTdhMyAzIDAgMCAxLTMtM1YxOGEzIDMgMCAwIDEgMy0zeiIvPjxwYXRoIGQ9Ik0yMSAyNWgyMk0yMSAzM2gxNCIvPjwvZz48L3N2Zz4=

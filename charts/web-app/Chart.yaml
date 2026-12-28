@@ -1,0 +1,26 @@
+apiVersion: v2
+name: web-app
+description: >-
+  A web application with a database and a cache: a Deployment and a Service that give the
+  application's container how to reach PostgreSQL and Valkey as environment variables. It runs a
+  small sample, a guest book, until you set your own image.
+type: application
+# The catalog's own version of the chart; appVersion is the sample's Bun. A change, of the chart,
+# the sample or the image, is a new version: a released stack template names this one for good.
+version: 1.0.0
+appVersion: "1.5.0"
+kubeVersion: ">=1.30.0-0"
+home: https://github.com/petasus-ai/kaas-app-catalog
+sources:
+- https://github.com/petasus-ai/kaas-app-catalog
+- https://github.com/oven-sh/bun
+keywords:
+- web
+- application
+- sample
+maintainers:
+- name: Petasus
+  url: https://github.com/petasus-ai/kaas-app-catalog
+# A browser window drawn for the catalog: a data URI, as a closed site's browser may reach no
+# address outside it.
+icon: data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTIiIGZpbGw9IiMwZjc2NmUiLz48ZyBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iMy41IiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBzdHJva2UtbGluZWNhcD0icm91bmQiPjxyZWN0IHg9IjEzIiB5PSIxNSIgd2lkdGg9IjM4IiBoZWlnaHQ9IjM0IiByeD0iNCIvPjxwYXRoIGQ9Ik0xMyAyNWgzOE0xOSAyMGguMU0yNSAyMGguMU0yNyAzMmwtNiA1IDYgNU0zNyAzMmw2IDUtNiA1Ii8+PC9nPjwvc3ZnPg==
