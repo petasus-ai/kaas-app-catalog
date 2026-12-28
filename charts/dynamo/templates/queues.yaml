@@ -1,0 +1,38 @@
+{{- /* KAI Scheduler's queue for Dynamo's pods, dynamo, and its parent, dynamo-default: the
+operator refuses to start a model without its queue. They stay when the release goes, as pods and
+other queues may still use them; Helm does not let a release of another name or project have them, so
+one that is there already is left as it is. */}}
+{{- if (index .Values "dynamo-platform" "global" "kai-scheduler").enabled }}
+{{- range $name, $parent := dict "dynamo-default" "" "dynamo" "dynamo-default" }}
+{{- $theirs := false }}
+{{- with lookup "scheduling.run.ai/v2" "Queue" "" $name }}
+{{- $a := .metadata.annotations | default dict }}
+{{- $theirs = or (ne (index $a "meta.helm.sh/release-name" | default "") $.Release.Name) (ne (index $a "meta.helm.sh/release-namespace" | default "") $.Release.Namespace) }}
+{{- end }}
+{{- if not $theirs }}
+---
+apiVersion: scheduling.run.ai/v2
+kind: Queue
+metadata:
+  name: {{ $name }}
+  labels:
+    app.kubernetes.io/name: {{ $.Chart.Name }}
+    app.kubernetes.io/instance: {{ $.Release.Name }}
+    app.kubernetes.io/managed-by: {{ $.Release.Service }}
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  {{- with $parent }}
+  parentQueue: {{ . }}
+  {{- end }}
+  # No limit (-1), and nothing that another queue may take back.
+  resources:
+    {{- range list "cpu" "gpu" "memory" }}
+    {{ . }}:
+      quota: -1
+      limit: -1
+      overQuotaWeight: 1
+    {{- end }}
+{{- end }}
+{{- end }}
+{{- end }}

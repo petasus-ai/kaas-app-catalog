@@ -1,0 +1,68 @@
+# NVIDIA Dynamo of the Petasus KaaS App Catalog: the operator of Dynamo's official chart
+# (charts/dynamo-platform), which watches all projects. It needs no etcd and no NATS: workers and
+# frontends find each other through Kubernetes and talk directly.
+#
+# The CustomResourceDefinitions, which the operator puts in at its start, stay when the release
+# goes, and with them every DynamoGraphDeployment and its pods: they run on, but nothing changes or
+# scales them until Dynamo is installed again.
+dynamo-platform:
+  global:
+    # Set both to true where the cluster has the apps grove and kai-scheduler, as the stack
+    # distributed-inference does: Grove then runs a model's workers as one unit, and KAI Scheduler
+    # gives them their GPUs together. Without them each kind of worker is a Deployment of its own.
+    # With Grove, a Job checks its version before the operator is installed. With KAI Scheduler,
+    # templates/queues.yaml makes the queue dynamo, which Dynamo's pods wait in unless a
+    # DynamoGraphDeployment names another (annotation nvidia.com/kai-scheduler-queue).
+    grove:
+      enabled: false
+    kai-scheduler:
+      enabled: false
+
+  dynamo-operator:
+    controllerManager:
+      manager:
+        # A site that mirrors the catalog's images has its mirror put before each registry when
+        # the catalog puts the chart in the App Store.
+        image:
+          repository: nvcr.io/nvidia/ai-dynamo/kubernetes-operator
+          tag: "1.8.0"
+        # What a DynamoGraphDeploymentRequest profiles a model with, if it names no image.
+        dgdrDefaultImage: nvcr.io/nvidia/ai-dynamo/dynamo-planner:1.8.0
+        # The restricted Pod Security profile; the image runs as 65532.
+        containerSecurityContext:
+          runAsNonRoot: true
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop: [ALL]
+          seccompProfile:
+            type: RuntimeDefault
+        resources:
+          requests:
+            cpu: 50m
+            memory: 256Mi
+          limits:
+            cpu: null
+            memory: 2Gi
+
+    # What copies the results of such a request: any image with kubectl and a shell. The
+    # operator's own default is Bitnami's, which has no versions any more.
+    dgdr:
+      outputCopierImage: docker.io/alpine/kubectl:1.37.4
+
+    # The checks before an installation and an upgrade: Grove's version, and that no minor
+    # version of Dynamo is skipped.
+    grovePreflight:
+      image: docker.io/library/python:3.12.16-slim
+    upgradePreflight:
+      job:
+        image: docker.io/library/python:3.12.16-slim
+
+    # Workers and frontends find each other through Kubernetes, not through etcd.
+    discoveryBackend: kubernetes
+
+    # The Service of the operator's metrics stays; the resources of the Prometheus operator are for
+    # who runs one.
+    dynamo:
+      metrics:
+        podMonitors:
+          enabled: false
