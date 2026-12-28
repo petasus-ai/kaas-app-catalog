@@ -1,0 +1,107 @@
+{{- define "litellm.labels" -}}
+helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version | replace "+" "_" | trunc 63 | trimSuffix "-" }}
+{{ include "litellm.selectorLabels" . }}
+app.kubernetes.io/version: {{ .Chart.AppVersion | quote }}
+app.kubernetes.io/managed-by: {{ .Release.Service }}
+{{- end }}
+
+{{- define "litellm.selectorLabels" -}}
+app.kubernetes.io/name: {{ .Chart.Name }}
+app.kubernetes.io/instance: {{ .Release.Name }}
+{{- end }}
+
+{{- /*
+A key of a Secret, called with (list $ <Secret> <key> <new value>): the Secret's when there is
+one, so an upgrade keeps it, else the new one. Helm's lookup reads with the rights of whoever
+installs; the console's project roles that may install an app may read the project's Secrets.
+*/ -}}
+{{- define "litellm.keep" -}}
+{{- $root := index . 0 -}}
+{{- $existing := lookup "v1" "Secret" $root.Release.Namespace (index . 1) -}}
+{{- if and $existing $existing.data (index $existing.data (index . 2)) -}}
+{{- index $existing.data (index . 2) | b64dec -}}
+{{- else -}}
+{{- index . 3 -}}
+{{- end -}}
+{{- end }}
+
+{{- /*
+LiteLLM's configuration file. Keys and passwords are the names of environment variables, never
+values: MODEL_<n>_API_KEY is the key of the n-th model's server.
+*/ -}}
+{{- define "litellm.config" -}}
+{{- $models := list }}
+{{- range $i, $m := .Values.models }}
+{{- $params := dict "model" ($m.model | default (printf "hosted_vllm/%s" $m.name)) }}
+{{- if $m.baseURL }}{{ $_ := set $params "api_base" $m.baseURL }}{{ end }}
+{{- if ($m.apiKeySecret | default dict).name }}{{ $_ := set $params "api_key" (printf "os.environ/MODEL_%d_API_KEY" $i) }}{{ end }}
+{{- $models = append $models (dict "model_name" $m.name "litellm_params" $params) }}
+{{- end }}
+{{- $general := dict "master_key" "os.environ/LITELLM_MASTER_KEY" "store_model_in_db" true }}
+{{- with .Values.valkey }}
+{{- if .host }}
+{{- $redis := dict "host" .host "port" (int .port) }}
+{{- if .passwordSecret.name }}{{ $_ := set $redis "password" "os.environ/VALKEY_PASSWORD" }}{{ end }}
+{{- $_ := set $general "coordination_redis" $redis }}
+{{- end }}
+{{- end }}
+{{- mergeOverwrite (dict "model_list" $models "general_settings" $general) (deepCopy .Values.config) | toYaml }}
+{{- end }}
+
+{{- define "litellm.databaseEnv" -}}
+- name: DATABASE_HOST
+  value: {{ .Values.database.host | quote }}
+- name: DATABASE_PORT
+  value: {{ .Values.database.port | quote }}
+- name: DATABASE_NAME
+  value: {{ .Values.database.name | quote }}
+- name: DATABASE_USER
+  value: {{ .Values.database.user | quote }}
+- name: DATABASE_PASSWORD
+  valueFrom:
+    secretKeyRef:
+      name: {{ .Values.database.passwordSecret.name | quote }}
+      key: {{ .Values.database.passwordSecret.key | quote }}
+{{- end }}
+
+{{- /*
+No calls outside: LiteLLM takes the lists it would fetch at its start (model prices, news, the
+newest release) from its own package, and sends no telemetry.
+*/ -}}
+{{- define "litellm.offlineEnv" -}}
+- name: LITELLM_OFFLINE_MODE
+  value: "true"
+- name: LITELLM_TELEMETRY_DISABLED
+  value: "true"
+{{- end }}
+
+{{- define "litellm.podSettings" -}}
+automountServiceAccountToken: false
+enableServiceLinks: false
+# The image's user nonroot.
+securityContext:
+  runAsNonRoot: true
+  runAsUser: 65532
+  runAsGroup: 65532
+  seccompProfile:
+    type: RuntimeDefault
+{{- with .Values.imagePullSecrets }}
+imagePullSecrets:
+  {{- toYaml . | nindent 2 }}
+{{- end }}
+{{- with .Values.nodeSelector }}
+nodeSelector:
+  {{- toYaml . | nindent 2 }}
+{{- end }}
+{{- with .Values.tolerations }}
+tolerations:
+  {{- toYaml . | nindent 2 }}
+{{- end }}
+{{- end }}
+
+{{- /* The restricted Pod Security profile, with the pod's runAsNonRoot and seccomp. */ -}}
+{{- define "litellm.containerSecurityContext" -}}
+allowPrivilegeEscalation: false
+capabilities:
+  drop: [ALL]
+{{- end }}

@@ -1,0 +1,275 @@
+{{- /*
+Open WebUI, one pod. Its files are on the claim <release>-data, which stays when the release goes,
+and so do the two Secrets (keep, read back by every upgrade): <release> with the key it signs and
+encrypts with, and <release>-admin with the first administrator's email and password.
+
+A claim cannot shrink, and not every storage class lets one grow, so an upgrade keeps the size it
+has, whatever persistence.size says: a larger volume is the claim's to grow, where its storage
+class allows it (kubectl edit pvc <release>-data).
+*/ -}}
+{{- $name := .Release.Name }}
+{{- $size := .Values.persistence.size }}
+{{- with lookup "v1" "PersistentVolumeClaim" .Release.Namespace (printf "%s-data" $name) }}
+{{- $size = .spec.resources.requests.storage }}
+{{- end }}
+{{- $url := trimSuffix "/" .Values.url }}
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "open-webui.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  secret-key: {{ include "open-webui.keep" (list . $name "secret-key" (randAlphaNum 48)) | quote }}
+---
+# The first administrator, as it was made: a password changed on the page is not written back.
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $name }}-admin
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "open-webui.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  email: {{ include "open-webui.keep" (list . (printf "%s-admin" $name) "email" .Values.admin.email) | quote }}
+  password: {{ include "open-webui.keep" (list . (printf "%s-admin" $name) "password" (randAlphaNum 24)) | quote }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ $name }}-data
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "open-webui.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  accessModes: [ReadWriteOnce]
+  {{- with .Values.persistence.storageClass }}
+  storageClassName: {{ . }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ $size }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "open-webui.labels" . | nindent 4 }}
+spec:
+  selector:
+    {{- include "open-webui.selectorLabels" . | nindent 4 }}
+  ports:
+  - name: http
+    port: 8080
+    targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "open-webui.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  # The volume is one pod's, and so are the migrations of the database, which the server runs as it
+  # starts.
+  strategy:
+    type: Recreate
+  progressDeadlineSeconds: 1800
+  selector:
+    matchLabels:
+      {{- include "open-webui.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "open-webui.selectorLabels" . | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      # The image is made for root, and for any other user in group 0: Open WebUI writes to two
+      # places alone, its data and its static files, which it copies from the page's build at every
+      # start and group 0 may write.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 0
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+      - name: open-webui
+        image: {{ .Values.image.registry }}/{{ .Values.image.repository }}:{{ .Values.image.tag }}
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        env:
+        # Beside /app/backend/data, where the image has its document and speech models: a volume
+        # there would hide them.
+        - name: DATA_DIR
+          value: /data
+        - name: HOME
+          value: /tmp
+        - name: WEBUI_SECRET_KEY
+          valueFrom:
+            secretKeyRef:
+              name: {{ $name }}
+              key: secret-key
+        # Used while there is no user at all.
+        - name: WEBUI_ADMIN_EMAIL
+          valueFrom:
+            secretKeyRef:
+              name: {{ $name }}-admin
+              key: email
+        - name: WEBUI_ADMIN_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ $name }}-admin
+              key: password
+        - name: WEBUI_ADMIN_NAME
+          value: {{ .Values.admin.name | quote }}
+        {{- if $url }}
+        - name: WEBUI_URL
+          value: {{ $url | quote }}
+        - name: CORS_ALLOW_ORIGIN
+          value: {{ $url | quote }}
+        {{- if hasPrefix "https://" $url }}
+        - name: WEBUI_SESSION_COOKIE_SECURE
+          value: "true"
+        {{- end }}
+        {{- end }}
+        - name: ENABLE_OLLAMA_API
+          value: "false"
+        {{- if .Values.openai.baseURL }}
+        - name: OPENAI_API_BASE_URL
+          value: {{ .Values.openai.baseURL | quote }}
+        {{- with .Values.openai.apiKeySecret }}
+        {{- if .name }}
+        - name: OPENAI_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: {{ .name | quote }}
+              key: {{ .key | quote }}
+        {{- end }}
+        {{- end }}
+        {{- else }}
+        # On without an address, it would be api.openai.com.
+        - name: ENABLE_OPENAI_API
+          value: "false"
+        {{- end }}
+        {{- if not .Values.modelAccessControl }}
+        - name: BYPASS_MODEL_ACCESS_CONTROL
+          value: "true"
+        {{- end }}
+        {{- with .Values.database }}
+        {{- if .host }}
+        - name: DATABASE_TYPE
+          value: postgresql
+        - name: DATABASE_HOST
+          value: {{ .host | quote }}
+        - name: DATABASE_PORT
+          value: {{ .port | quote }}
+        - name: DATABASE_NAME
+          value: {{ .name | quote }}
+        - name: DATABASE_USER
+          value: {{ .user | quote }}
+        - name: DATABASE_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ .passwordSecret.name | quote }}
+              key: {{ .passwordSecret.key | quote }}
+        {{- end }}
+        {{- end }}
+        {{- with .Values.valkey }}
+        {{- if .host }}
+        {{- if .passwordSecret.name }}
+        - name: VALKEY_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ .passwordSecret.name | quote }}
+              key: {{ .passwordSecret.key | quote }}
+        {{- end }}
+        - name: REDIS_URL
+          value: {{ printf "redis://%s%s:%v/0" (empty .passwordSecret.name | ternary "" ":$(VALKEY_PASSWORD)@") .host .port | quote }}
+        - name: WEBSOCKET_MANAGER
+          value: redis
+        {{- end }}
+        {{- end }}
+        {{- if .Values.offline }}
+        - name: OFFLINE_MODE
+          value: "true"
+        - name: ENABLE_COMMUNITY_SHARING
+          value: "false"
+        {{- else }}
+        # The image's own copies cannot take another model beside them.
+        - name: HF_HOME
+          value: /data/cache/embedding/models
+        - name: SENTENCE_TRANSFORMERS_HOME
+          value: /data/cache/embedding/models
+        - name: WHISPER_MODEL_DIR
+          value: /data/cache/whisper/models
+        {{- end }}
+        {{- with .Values.extraEnv }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+        ports:
+        - name: http
+          containerPort: 8080
+        # Ready once it has started and reaches its database and Valkey.
+        startupProbe:
+          httpGet:
+            path: /ready
+            port: http
+          periodSeconds: 5
+          timeoutSeconds: 5
+          failureThreshold: 120
+        readinessProbe:
+          httpGet:
+            path: /ready
+            port: http
+          periodSeconds: 10
+          timeoutSeconds: 5
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: http
+          periodSeconds: 20
+          timeoutSeconds: 10
+          failureThreshold: 6
+        resources:
+          {{- toYaml .Values.resources | nindent 10 }}
+        securityContext:
+          {{- include "open-webui.containerSecurityContext" . | nindent 10 }}
+        volumeMounts:
+        - name: data
+          mountPath: /data
+        - name: tmp
+          mountPath: /tmp
+      volumes:
+      - name: data
+        persistentVolumeClaim:
+          claimName: {{ $name }}-data
+      - name: tmp
+        emptyDir: {}

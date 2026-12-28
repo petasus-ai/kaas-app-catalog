@@ -1,0 +1,169 @@
+{{- /*
+Valkey, one replica. With persistence, its data is on the StatefulSet's claim data-<release>-0,
+which stays when the release goes, and so does the password Secret (keep, read back by every
+upgrade), as the catalog's postgresql does.
+
+A StatefulSet's claim template cannot change, so an upgrade keeps the size the StatefulSet has,
+whatever persistence.size says: a larger volume is the claim's to grow, where its storage class
+allows it (kubectl edit pvc data-<release>-0).
+*/ -}}
+{{- $name := .Release.Name }}
+{{- $size := .Values.persistence.size }}
+{{- $existing := lookup "apps/v1" "StatefulSet" .Release.Namespace $name }}
+{{- if $existing }}
+{{- range $existing.spec.volumeClaimTemplates }}
+{{- if eq .metadata.name "data" }}
+{{- $size = .spec.resources.requests.storage }}
+{{- end }}
+{{- end }}
+{{- end }}
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "valkey.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  password: {{ include "valkey.password" . | quote }}
+---
+# How to connect, without the password: what a stack's next task reads as outputs (an output
+# cannot read a Secret), the password Secret by its name.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-connection
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "valkey.labels" . | nindent 4 }}
+data:
+  host: {{ printf "%s.%s.svc" $name .Release.Namespace | quote }}
+  port: "6379"
+  passwordSecret: {{ $name | quote }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "valkey.labels" . | nindent 4 }}
+spec:
+  selector:
+    {{- include "valkey.selectorLabels" . | nindent 4 }}
+  ports:
+  - name: valkey
+    port: 6379
+    targetPort: valkey
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "valkey.labels" . | nindent 4 }}
+spec:
+  serviceName: {{ $name }}
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "valkey.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "valkey.selectorLabels" . | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      # The image's valkey user.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+      - name: valkey
+        image: {{ .Values.image.registry }}/{{ .Values.image.repository }}:{{ .Values.image.tag }}
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        command: [sh, -c]
+        args:
+        - >-
+          exec valkey-server --dir /data --save ""
+          --appendonly {{ ternary "yes" "no" .Values.persistence.enabled }}
+          --maxmemory "$VALKEY_MAXMEMORY" --maxmemory-policy "$VALKEY_MAXMEMORY_POLICY"
+          --requirepass "$VALKEYCLI_AUTH"
+        env:
+        - name: VALKEY_MAXMEMORY
+          value: {{ .Values.maxmemory | quote }}
+        - name: VALKEY_MAXMEMORY_POLICY
+          value: {{ .Values.maxmemoryPolicy | quote }}
+        # The name valkey-cli reads the password from, for the probes.
+        - name: VALKEYCLI_AUTH
+          valueFrom:
+            secretKeyRef:
+              name: {{ $name }}
+              key: password
+        ports:
+        - name: valkey
+          containerPort: 6379
+        startupProbe:
+          exec:
+            command: [sh, -c, 'valkey-cli ping | grep -q PONG']
+          periodSeconds: 2
+          failureThreshold: 150
+        readinessProbe:
+          exec:
+            command: [sh, -c, 'valkey-cli ping | grep -q PONG']
+          periodSeconds: 10
+          timeoutSeconds: 3
+        livenessProbe:
+          exec:
+            command: [sh, -c, 'valkey-cli ping | grep -q PONG']
+          periodSeconds: 20
+          timeoutSeconds: 5
+          failureThreshold: 6
+        resources:
+          {{- toYaml .Values.resources | nindent 10 }}
+        securityContext:
+          {{- include "valkey.containerSecurityContext" . | nindent 10 }}
+        volumeMounts:
+        - name: data
+          mountPath: /data
+      {{- if not .Values.persistence.enabled }}
+      volumes:
+      - name: data
+        emptyDir: {}
+      {{- end }}
+  {{- if .Values.persistence.enabled }}
+  volumeClaimTemplates:
+  - metadata:
+      name: data
+      labels:
+        {{- include "valkey.selectorLabels" . | nindent 8 }}
+    spec:
+      accessModes: [ReadWriteOnce]
+      {{- with .Values.persistence.storageClass }}
+      storageClassName: {{ . }}
+      {{- end }}
+      resources:
+        requests:
+          storage: {{ $size }}
+  {{- end }}

@@ -1,0 +1,28 @@
+apiVersion: v2
+name: litellm
+description: >-
+  LiteLLM, a gateway that puts language models behind one OpenAI-compatible API with keys,
+  limits and usage records. It needs a PostgreSQL database of its own, and takes a Valkey for
+  its counters. Its keys stay when the app is deleted. The ConfigMap <release>-connection holds
+  how to connect, for the next task of a stack.
+type: application
+# The catalog's own version of the chart; LiteLLM's is appVersion. A change, of the chart or the
+# image, is a new version: a released stack template names this one for good.
+version: 1.0.0
+appVersion: "1.115.1"
+kubeVersion: ">=1.30.0-0"
+home: https://docs.litellm.ai
+sources:
+- https://github.com/petasus-ai/kaas-app-catalog
+- https://github.com/BerriAI/litellm
+keywords:
+- litellm
+- llm
+- gateway
+- openai
+maintainers:
+- name: Petasus
+  url: https://github.com/petasus-ai/kaas-app-catalog
+# Three lines joining into one drawn for the catalog: a data URI, as a closed site's browser may
+# reach no address outside it.
+icon: data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTIiIGZpbGw9IiMwZjc2NmUiLz48ZyBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iMy41IiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBzdHJva2UtbGluZWNhcD0icm91bmQiPjxwYXRoIGQ9Ik0xMiAxOGg4bDEwIDE0aDIyTTEyIDQ2aDhsMTAtMTRNMTIgMzJoMTgiLz48cGF0aCBkPSJNNDUgMjVsNyA3LTcgNyIvPjwvZz48L3N2Zz4=

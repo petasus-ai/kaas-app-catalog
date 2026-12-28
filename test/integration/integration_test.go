@@ -47,6 +47,7 @@ import (
 	"github.com/petasus-ai/kaas-app-catalog/internal/contract"
 	"github.com/petasus-ai/kaas-app-catalog/internal/importer"
 	"github.com/petasus-ai/kaas-app-catalog/internal/level"
+	"github.com/petasus-ai/kaas-app-catalog/internal/requires"
 	"github.com/petasus-ai/kaas-app-catalog/internal/templates"
 )
 
@@ -286,13 +287,15 @@ func TestTheJobAndTheCronJobOnAKaaSCluster(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The lowest level has what the catalog holds today.
+	// The lowest level has what the catalog holds today, with the GPU switch on: the API server
+	// checks every template.
+	gpu := requires.Set{requires.GPU: true}
 	levels, err := level.Load(filepath.Join(root, "catalog", "levels.yaml"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	filter := &level.Filter{Level: level.Minimal, Levels: levels}
-	im := &importer.Importer{Client: importC, Store: uploader, Config: cfg, Filter: filter, ImageRegistry: mirror}
+	im := &importer.Importer{Client: importC, Store: uploader, Config: cfg, Filter: filter, Switches: gpu, ImageRegistry: mirror}
 	chartDir := packages(t)
 	if err := im.ImportDir(ctx, chartDir); err != nil {
 		t.Fatal(err)
@@ -301,8 +304,9 @@ func TestTheJobAndTheCronJobOnAKaaSCluster(t *testing.T) {
 	if err := c.admin.List(ctx, versions); err != nil {
 		t.Fatal(err)
 	}
-	if len(versions.Items) != 2 {
-		t.Fatalf("%d versions, want 2", len(versions.Items))
+	all := len(catalogCharts(t, gpu))
+	if len(versions.Items) != all {
+		t.Fatalf("%d versions, want %d", len(versions.Items), all)
 	}
 	for _, v := range versions.Items {
 		if v.State() != v1alpha1.StateActive {
@@ -317,8 +321,8 @@ func TestTheJobAndTheCronJobOnAKaaSCluster(t *testing.T) {
 	}
 
 	// ③④ The hook job's sync-templates waits for the store copies, which the App Store makes a
-	// moment later, and then skips the Git server: the cluster has no shared Gateway yet.
-	hook := &templates.Syncer{Apps: importC, Dynamic: importD, Filter: filter, ImageRegistry: mirror,
+	// moment later, and then skips every template with a route: the cluster has no shared Gateway yet.
+	hook := &templates.Syncer{Apps: importC, Dynamic: importD, Filter: filter, Switches: gpu, ImageRegistry: mirror,
 		CatalogVersion: "0.1.0", Wait: 10 * time.Second, Poll: 100 * time.Millisecond}
 	go func() {
 		time.Sleep(500 * time.Millisecond)
@@ -333,7 +337,7 @@ func TestTheJobAndTheCronJobOnAKaaSCluster(t *testing.T) {
 	}
 
 	// The CronJob, likewise, until the cluster binds to a Service Hub and has the Gateway.
-	cron := &templates.Syncer{Apps: cronC, Dynamic: cronD, Filter: filter, ImageRegistry: hook.ImageRegistry, CatalogVersion: "0.1.0"}
+	cron := &templates.Syncer{Apps: cronC, Dynamic: cronD, Filter: filter, Switches: gpu, ImageRegistry: hook.ImageRegistry, CatalogVersion: "0.1.0"}
 	if res, err = cron.Sync(ctx, tpls); err != nil || len(res.Made) != 0 {
 		t.Fatalf("the CronJob without the Gateway: %+v, %v", res, err)
 	}
@@ -345,7 +349,7 @@ func TestTheJobAndTheCronJobOnAKaaSCluster(t *testing.T) {
 	if res, err = cron.Sync(ctx, tpls); err != nil {
 		t.Fatal(err)
 	}
-	if len(res.Made) != 1 {
+	if len(res.Made) != len(tpls) {
 		t.Fatalf("the CronJob with the Gateway: %+v", res)
 	}
 
@@ -393,13 +397,38 @@ func TestTheJobAndTheCronJobOnAKaaSCluster(t *testing.T) {
 	if err := c.admin.List(ctx, versions); err != nil {
 		t.Fatal(err)
 	}
-	if len(apps.Items) != 4 || len(versions.Items) != 2 {
-		t.Fatalf("after the import again: %d apps (want 2 and their store copies), %d versions", len(apps.Items), len(versions.Items))
+	if len(apps.Items) != 2*all || len(versions.Items) != all {
+		t.Fatalf("after the import again: %d apps and %d versions, want %d apps, their store copies and a version each", len(apps.Items), len(versions.Items), all)
 	}
 	cats := &v1alpha1.HelmCategoryList{}
-	if err := c.admin.List(ctx, cats); err != nil || len(cats.Items) != 2 {
-		t.Fatalf("categories: %d, %v", len(cats.Items), err)
+	if err := c.admin.List(ctx, cats); err != nil || len(cats.Items) != len(categories(cfg)) {
+		t.Fatalf("categories: %d, %v, want %d", len(cats.Items), err, len(categories(cfg)))
 	}
+}
+
+// catalogCharts are the catalog's charts that the switches let in.
+func catalogCharts(t *testing.T, on requires.Set) []string {
+	t.Helper()
+	all, err := charts.LoadAll(filepath.Join(root, "charts"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out []string
+	for name, ch := range all {
+		if len(requires.Parse(ch.Metadata.Annotations[requires.Annotation]).Missing(on)) == 0 {
+			out = append(out, name)
+		}
+	}
+	return out
+}
+
+// categories are the App Store categories import-config.yaml gives the charts.
+func categories(cfg *importer.Config) map[string]bool {
+	out := map[string]bool{}
+	for _, c := range cfg.AppCategory {
+		out[c] = true
+	}
+	return out
 }
 
 // Without the console's stacks, sync-templates makes nothing and succeeds.
@@ -495,8 +524,9 @@ func TestTheCommandsAsTheChartRunsThem(t *testing.T) {
 	if err := c.admin.List(ctx, versions); err != nil {
 		t.Fatal(err)
 	}
-	if len(versions.Items) != 2 {
-		t.Fatalf("%d versions, want 2", len(versions.Items))
+	// The GPU switch is off: the GPU charts are left out.
+	if want := len(catalogCharts(t, nil)); len(versions.Items) != want {
+		t.Fatalf("%d versions, want %d", len(versions.Items), want)
 	}
 	for i := range versions.Items {
 		checkPackage(t, backend, &versions.Items[i])

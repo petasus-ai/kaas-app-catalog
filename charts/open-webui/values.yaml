@@ -1,0 +1,84 @@
+# Open WebUI of the Petasus KaaS App Catalog.
+#
+# Its license forbids changing or hiding the "Open WebUI" name and logo where more than 50 people
+# use it in 30 days, without a license of its makers. So this chart has no value for them: do
+# not add WEBUI_NAME or files of your own over its images.
+
+# The official image. A site that mirrors the catalog's images has its mirror put before the
+# registry when the catalog puts the chart in the App Store. The whole image, not the slim one: it
+# has the models that read documents and speech, which the slim one takes from other services.
+image:
+  registry: ghcr.io
+  repository: open-webui/open-webui
+  tag: v0.14.3
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# The address users open in the browser, such as https://chat.example.com, without a path. A page
+# from any other address may not talk to it. Empty: any may.
+url: ""
+
+# The first administrator, whose password the Secret <release>-admin has. It is there before
+# anyone can open the page, and then nobody can sign up: the administrator adds the users, or
+# turns sign-ups on (Admin Panel > Settings). They are made once: later, the page is where to
+# change them.
+admin:
+  email: admin@example.com
+  name: Admin
+
+# The OpenAI-compatible API that has the models, such as http://litellm.llm-chat.svc:4000/v1, and
+# the Secret with its key. Empty: the administrator adds one on the page. Open WebUI writes these
+# into its database at the first start, and from then on the page is where to change them.
+openai:
+  baseURL: ""
+  apiKeySecret:
+    name: ""
+    key: api-key
+
+# Off, every user sees and uses every model. On, as Open WebUI has it by itself, a user sees only
+# the models the administrator shared with them, and at first those are none.
+modelAccessControl: false
+
+# A PostgreSQL database for users and chats. Without a host they are in SQLite, on the volume.
+database:
+  host: ""
+  port: 5432
+  name: openwebui
+  user: openwebui
+  # The password goes into a URL as it is: letters and digits alone.
+  passwordSecret:
+    name: ""
+    key: password
+
+# A Valkey (or Redis) for the messages between the page and the server (WebSocket). Without a host
+# they are in the pod's memory.
+valkey:
+  host: ""
+  port: 6379
+  # The password goes into a URL as it is: letters and digits alone.
+  passwordSecret:
+    name: ""
+    key: password
+
+# No calls outside: no look for a newer version, no downloads from Hugging Face, and no sharing of
+# chats with the Open WebUI community. Off, Open WebUI downloads its document and speech models to
+# the volume, at its first start, and can take others.
+offline: true
+
+extraEnv: []
+
+# The volume: uploaded files, the documents' index and, without a PostgreSQL, the database.
+persistence:
+  size: 10Gi
+  # Empty: the cluster's default storage class.
+  storageClass: ""
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 1Gi
+  limits:
+    memory: 4Gi
+
+nodeSelector: {}
+tolerations: []
