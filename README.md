@@ -17,24 +17,26 @@ cluster when the site turns it on.
 | `three-tier-web-app-1.0.0` | `postgresql`, `valkey`, `web-app`, each 1.0.0 | Two tasks side by side, and a third that takes the outputs of both. The one to copy for your own application: it runs a small sample until the copy sets an image. |
 | `llm-chat-1.0.0` | `postgresql` (twice), `valkey`, `vllm`, `litellm`, `open-webui`, each 1.0.0 | A longer chain with a GPU: a model served by vLLM, LiteLLM as the gateway in front of it, and Open WebUI to chat with it. |
 | `wordpress-1.0.1` | `mariadb` 1.1.0, `wordpress` 1.0.0 | The one that needs nothing of the cluster but storage, and so the one to try a new cluster with. A WordPress site on nginx and PHP-FPM, at an IP address of its own where a Service Hub gives one, else at a port of the nodes. |
-| `cicd-suite-1.0.0` | `postgresql`, `sonarqube`, `gitea`, `gitea-actions`, each 1.0.0 | A Secret that two apps share and nobody makes by hand, one hostname for two apps, and one app's token handed to another's jobs. A Git server that runs workflows and checks code. |
-| `distributed-inference-1.0.0` | `kai-scheduler`, `grove`, `dynamo`, `dynamo-model`, `postgresql`, `litellm`, each 1.0.0 | Three operators for the whole cluster that work together, and a model on several GPUs: Dynamo splits it into prefill and decode workers, Grove runs them as one unit, KAI Scheduler gives them their GPUs together, and LiteLLM is the gateway in front. |
+| `cicd-suite-1.0.0` | `postgresql-cluster` (twice), `sonarqube`, `gitea`, `gitea-actions`, each 1.0.0 | A Secret that two apps share and nobody makes by hand, one hostname for two apps, and one app's token handed to another's jobs. A Git server that runs workflows and checks code. |
+| `distributed-inference-1.0.0` | `kai-scheduler`, `grove`, `dynamo`, `dynamo-model`, `postgresql-cluster`, `litellm`, each 1.0.0 | Three operators for the whole cluster that work together, and a model on several GPUs: Dynamo splits it into prefill and decode workers, Grove runs them as one unit, KAI Scheduler gives them their GPUs together, and LiteLLM is the gateway in front. |
 | `distributed-tracing-1.0.0` | `seaweedfs`, `tempo`, `opentelemetry-collector`, `grafana`, each 1.0.0 | S3 storage made for one app: Tempo keeps traces in SeaweedFS, the OpenTelemetry Collector takes them from applications over OTLP, and Grafana shows them, with Tempo as its data source from the start. |
-| `file-sharing-1.0.0` | `postgresql`, `valkey`, `seaweedfs`, `collabora-online`, `nextcloud`, each 1.0.0 | Two web apps on one hostname, split by path, that call each other inside the cluster. Nextcloud for a team's files, kept in an S3 bucket, with office documents edited in the browser. |
-| `lakehouse-1.0.0` | `postgresql` (twice), `seaweedfs`, `polaris`, `trino`, `metabase`, each 1.0.0 | Data in open files: Iceberg tables on an S3 store, a catalog of them that other engines can share, SQL over them with Trino, and Metabase for questions and charts. |
-| `llm-gateway-1.0.0` | `postgresql` (twice), `valkey`, `seaweedfs`, `clickhouse`, `langfuse`, `litellm`, each 1.0.0 | Two apps that work together, on one hostname by path: LiteLLM in front of the models of any provider, and Langfuse with a trace of each request. Five databases and stores, side by side. |
-| `ml-workbench-1.0.0` | `postgresql`, `seaweedfs`, `mlflow`, `jupyterhub`, each 1.0.0 | An app that gets another's address and its administrator's Secret by name. A JupyterLab for each person, whose notebooks log to MLflow without any setup. |
-| `rag-platform-1.0.0` | `postgresql`, `valkey`, `qdrant`, `seaweedfs`, `dify`, each 1.0.0 | Four stores side by side, and an application that takes the outputs of all. Dify builds chatbots, agents and workflows that answer from your documents; the models come from elsewhere, such as `llm-chat`. |
+| `file-sharing-1.0.0` | `postgresql-cluster`, `valkey`, `seaweedfs`, `collabora-online`, `nextcloud`, each 1.0.0 | Two web apps on one hostname, split by path, that call each other inside the cluster. Nextcloud for a team's files, kept in an S3 bucket, with office documents edited in the browser. |
+| `lakehouse-1.0.0` | `postgresql-cluster` (twice), `seaweedfs`, `polaris`, `trino`, `metabase`, each 1.0.0 | Data in open files: Iceberg tables on an S3 store, a catalog of them that other engines can share, SQL over them with Trino, and Metabase for questions and charts. |
+| `llm-gateway-1.0.0` | `postgresql-cluster` (twice), `valkey`, `seaweedfs`, `clickhouse`, `langfuse`, `litellm`, each 1.0.0 | Two apps that work together, on one hostname by path: LiteLLM in front of the models of any provider, and Langfuse with a trace of each request. Five databases and stores, side by side. |
+| `ml-workbench-1.0.0` | `postgresql-cluster`, `seaweedfs`, `mlflow`, `jupyterhub`, each 1.0.0 | An app that gets another's address and its administrator's Secret by name. A JupyterLab for each person, whose notebooks log to MLflow without any setup. |
+| `rag-platform-1.0.0` | `postgresql-cluster`, `valkey`, `qdrant`, `seaweedfs`, `dify`, each 1.0.0 | Four stores side by side, and an application that takes the outputs of all. Dify builds chatbots, agents and workflows that answer from your documents; the models come from elsewhere, such as `llm-chat`. |
 | `secret-management-1.0.0` | `openbao`, `external-secrets`, each 1.0.0 | An operator and a custom resource of it in one stack: the store is healthy only once External Secrets has signed in to OpenBao. Secrets kept in one place and copied into the projects you allow. |
 | `slurm-cluster-1.0.0` | `mariadb` 1.1.0, `slurm-operator` 1.0.0, `slurm` 1.0.0 | Slurm for batch jobs: a login node reached by SSH key or the pod's terminal, compute nodes that are pods, with GPUs if asked for, and the records of past jobs in MariaDB. |
 | `streaming-analytics-1.0.0` | `clickhouse`, `kafka-ui`, each 1.0.0; the operators `strimzi-kafka-operator` and `flink-operator` have to be there first | Custom resources of operators in manifest tasks, and Jobs that wait for them. Events from Kafka, counted by Flink each minute, kept in ClickHouse. |
-| `training-platform-1.0.0` | `kueue`, `kubeflow-trainer`, `postgresql`, `seaweedfs`, `mlflow`, each 1.0.0 | Two operators and the objects that make them one platform, in a manifest task: a queue with a quota, and a training runtime that knows MLflow and the S3 storage. Needs a GPU. |
+| `training-platform-1.0.0` | `kueue`, `kubeflow-trainer`, `postgresql-cluster`, `seaweedfs`, `mlflow`, each 1.0.0 | Two operators and the objects that make them one platform, in a manifest task: a queue with a quota, and a training runtime that knows MLflow and the S3 storage. Needs a GPU. |
 
 How to use each template: [docs](docs/README.md). All the Helm apps: [docs/apps.md](docs/apps.md).
 
 The first four are the `minimal` ones, and the others `standard`. All but `wordpress` and
 `slurm-cluster` put a route on the cluster's shared gateway, and a cluster without one does not get
-them. `llm-chat`, `training-platform` and `distributed-inference` need a GPU.
+them. `llm-chat`, `training-platform` and `distributed-inference` need a GPU. The templates with
+`postgresql-cluster` need the operator CloudNativePG, the app `cloudnative-pg`, in the cluster first
+([The database of a stack](docs/postgresql.md)).
 
 A cluster gets as much of the catalog as its level says, the add-on's value `level`:
 
@@ -174,8 +176,8 @@ The release must be in `petasus-system`, the namespace of the App Store's Config
 - **Deleting a Git server stack** leaves its data: the database's and Gitea's volumes and their
   password Secrets stay in the project `git-server`, and installing the template again picks
   them up. Delete the PVCs and Secrets there to free the space. The other templates do the same in
-  their projects, but for `streaming-analytics`, whose Kafka cluster goes with its messages; each
-  guide says what stays.
+  their projects, but for `streaming-analytics`, whose Kafka cluster goes with its messages. A
+  database of `postgresql-cluster` even runs on. Each guide says what stays.
 
 ## Licenses
 

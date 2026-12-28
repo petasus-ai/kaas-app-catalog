@@ -21,8 +21,8 @@ This page is for the user who installs the stack and for the administrator of Di
 
 | What | How much |
 |---|---|
-| CPU and memory | 0.5 CPUs and 3.2 GiB requested. With a few users, the stack takes about 3 GiB. |
-| Storage | 52 GiB by default, from the default storage class: 20 for files, 10 each for the database, the vectors and the plugins, and 2 for the queue. |
+| CPU and memory | 0.8 CPUs and 3.9 GiB requested. |
+| Storage | 72 GiB by default, from the default storage class: 20 for files, 10 for each of the three database servers, 10 each for the vectors and the plugins, and 2 for the queue. |
 | Pod Security | The level `baseline` or `privileged` in the project, if it has one. Under `restricted` the sandbox, which runs the code of workflows, is refused. |
 | Models | An embedding model, which makes the vectors, and a chat model |
 | Internet | `pypi.org`, when a plugin is installed. See [without the Internet](#a-cluster-without-the-internet). |
@@ -32,6 +32,9 @@ This page is for the user who installs the stack and for the administrator of Di
 You need the `cluster-admin` role in the cluster. If the cluster has no domain, the cluster
 administrator first assigns a hostname to the project `rag-platform`, as
 [the Git server's guide](git-server.md#prepare-a-cluster-without-a-domain) says for `git-server`.
+
+The template is in the App Store once the cluster has the app `cloudnative-pg`, the operator that runs the
+stack's PostgreSQL: see [The database of a stack](postgresql.md#before-the-first-of-these-stacks).
 
 1. In the top bar, click **App Store**, then the **Stacks** tab, and open **RAG Platform**.
 2. Click **Install Stack**, and enter a name and a workspace. If the project `rag-platform` does not
@@ -45,6 +48,7 @@ administrator first assigns a hostname to the project `rag-platform`, as
    | `marketplace` | Plugin marketplace | Off by default. On, Dify's console offers the plugins of `marketplace.dify.ai`, which the cluster and the browsers must reach. |
    | `packageIndex` | Python package index | Empty, unless the cluster has no Internet. |
    | `fileStorage` | File volume capacity | `20Gi` by default. It counts at the first install only: a later change does not resize the volume. |
+   | `dbReplicas` | Database replicas | `3` by default, or `1`. You can change it later. See [One server or three](postgresql.md#one-server-or-three). |
 
 4. Click **Next**, check the summary, and click **Install**.
 
@@ -173,11 +177,12 @@ Installed again, the stack has the same accounts, apps, documents and plugins.
 Keep them together, in a backup too: the models' keys in PostgreSQL are encrypted with a key that is in
 SeaweedFS, and the vectors in Qdrant belong to documents in PostgreSQL.
 
-To free the space, delete the PVCs and the Secrets there.
+To free the space, delete the PVCs and the Secrets there, and
+[the database](postgresql.md#after-you-delete-the-stack), which runs on until then.
 
 ## Limits
 
-- **One of each.** Every part has one replica. The stack is down for a minute or two while Dify is
+- **One of each.** Every part but the database has one replica. The stack is down for a minute or two while Dify is
   upgraded.
 - **Dify's license.** It is the Apache License 2.0 with two conditions. Without a written consent of its
   makers, LangGenius, you may not run a service for several tenants with it, and one workspace of Dify is

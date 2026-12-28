@@ -21,8 +21,8 @@ This page is for the user who installs the stack and for those who train models 
 | What | How much |
 |---|---|
 | GPU | NVIDIA GPUs with driver 580 or later for the default image, which is built with CUDA 13.4. |
-| CPU and memory | 0.3 CPUs and 1.5 GiB requested for the platform itself; its memory limits add up to 5 GiB. The jobs come on top. |
-| Storage | 58 GiB by default, from the default storage class: 50 for the S3 storage and 8 for the database. |
+| CPU and memory | 0.6 CPUs and 2.2 GiB requested for the platform itself; its memory limits add up to 7.5 GiB. The jobs come on top. |
+| Storage | 74 GiB by default, from the default storage class: 50 for the S3 storage and 8 for each of the three database servers. |
 | Disk of the GPU nodes | The default PyTorch image is 3.3 GB compressed, and more once unpacked. It is for amd64 nodes. |
 | Kueue and Kubeflow Trainer | A cluster takes one of each. If Kueue is there already, from the App Store or elsewhere, the task `kueue` fails. A Kubeflow Trainer that is there already, such as that of the platform's GPU validation, is used as it is. |
 
@@ -31,6 +31,9 @@ This page is for the user who installs the stack and for those who train models 
 You need the `cluster-admin` role in the cluster. If the cluster has no domain, the cluster
 administrator first assigns a hostname to the project `training-platform`, as
 [the Git server's guide](git-server.md#prepare-a-cluster-without-a-domain) says for `git-server`.
+
+The template is in the App Store once the cluster has the app `cloudnative-pg`, the operator that runs the
+stack's PostgreSQL: see [The database of a stack](postgresql.md#before-the-first-of-these-stacks).
 
 1. In the top bar, click **App Store**, then the **Stacks** tab, and open **Training Platform**.
 2. Click **Install Stack**, and enter a name and a workspace. If the projects `training-platform` and
@@ -45,6 +48,7 @@ administrator first assigns a hostname to the project `training-platform`, as
    | `cpuQuota` | CPU quota | `16` cores by default. |
    | `memoryQuota` | Memory quota | `64Gi` by default. |
    | `artifactStorage` | Artifact volume capacity | `50Gi` by default. It counts at the first install only: a later change does not resize the volume. |
+   | `dbReplicas` | Database replicas | `3` by default, or `1`. You can change it later. See [One server or three](postgresql.md#one-server-or-three). |
 
    You can change the quotas later. They are what the queue lets run at once, not a reservation: other
    applications may take the same GPUs.
@@ -179,9 +183,9 @@ First delete the TrainJobs that wait or run: the stack's deletion waits for them
 kubectl delete trainjobs --all -n training-platform
 ```
 
-These stay in the project `training-platform`, and a new install picks them up: the volumes of the
-database and the S3 storage, and the Secrets with the passwords and keys. Delete the PVCs and the
-Secrets there to free the space. The CustomResourceDefinitions of Kueue, JobSet and Trainer, and the
+These stay in the project `training-platform`, and a new install picks them up: the
+[database](postgresql.md#after-you-delete-the-stack), which runs on, the volume of the S3 storage, and the
+Secrets with the passwords and keys. Delete the database, the PVCs and the Secrets there to free the space. The CustomResourceDefinitions of Kueue, JobSet and Trainer, and the
 cluster's training runtime `torch-distributed`, stay in the cluster.
 
 ## Limits
@@ -193,7 +197,7 @@ cluster's training runtime `torch-distributed`, stay in the cluster.
   InfiniBand device, waits forever. Add the resource to the ClusterQueue in a copy of the template.
 - **All jobs share one account of MLflow and one key of the S3 storage**, which opens MLflow's bucket
   too. Whoever may make pods or read Secrets in the project can use them.
-- **One replica each.** While MLflow, the database or the S3 storage restarts, a job cannot log. Running jobs go
+- **One replica each**, but for the database. While MLflow or the S3 storage restarts, a job cannot log. Running jobs go
   on while Kueue or Trainer restarts.
 
 ## Troubleshooting

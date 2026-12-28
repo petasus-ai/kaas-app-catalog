@@ -20,6 +20,9 @@ You need the `cluster-admin` role in the cluster. If the cluster has no domain, 
 administrator first assigns a hostname to the project `ml-workbench`, as
 [the Git server's guide](git-server.md#prepare-a-cluster-without-a-domain) says for `git-server`.
 
+The template is in the App Store once the cluster has the app `cloudnative-pg`, the operator that runs the
+stack's PostgreSQL: see [The database of a stack](postgresql.md#before-the-first-of-these-stacks).
+
 1. In the top bar, click **App Store**, then the **Stacks** tab, and open **ML Workbench**.
 2. Click **Install Stack**, and enter a name and a workspace. If the project `ml-workbench` does not
    exist, the stack creates it in that workspace.
@@ -32,6 +35,7 @@ administrator first assigns a hostname to the project `ml-workbench`, as
    | `homeStorage` | Home volume capacity | `10Gi` by default, for each user. A later change counts for new users only. |
    | `serverMemory` | Memory limit per user | `4G` by default. A later change counts when a user's server starts again. |
    | `artifactStorage` | Artifact volume capacity | `50Gi` by default. It counts at the first install only: a later change does not resize the volume. |
+   | `dbReplicas` | Database replicas | `3` by default, or `1`. You can change it later. See [One server or three](postgresql.md#one-server-or-three). |
 
 4. Click **Next**, check the summary, and click **Install**.
 
@@ -137,7 +141,8 @@ the stack again picks them up.
 Users' servers keep running when the stack goes. Stop them first, under **Admin** in JupyterHub, or delete
 the pods `jupyter-<username>` afterwards.
 
-To free the space, delete the PVCs and the Secrets in the project `ml-workbench`. PVCs named
+To free the space, delete the PVCs and the Secrets in the project `ml-workbench`, and
+[the database](postgresql.md#after-you-delete-the-stack), which runs on until then. PVCs named
 `claim-<username>` are the users' homes.
 
 ## Limits
@@ -146,7 +151,7 @@ To free the space, delete the PVCs and the Secrets in the project `ml-workbench`
   account stay.
 - **The users should trust each other.** All the notebooks and MLflow are on one hostname, which a browser
   treats as one site.
-- **One replica of each part, and no backup.** While a node is down, what runs on it is not reachable.
+- **One replica of each part but the database, and no backup.** While a node is down, what runs on it is not reachable.
 - **No GPU for notebooks.** It would take another image and a device request, in a copy of the template.
 - **Another notebook image**, in a copy of the template, must have JupyterHub 5, and pandas, pyarrow and
   SQLAlchemy for the MLflow client.

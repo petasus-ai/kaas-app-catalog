@@ -17,10 +17,13 @@ This page is for the user who installs the stack.
 
 ## Install
 
-You need the `cluster-admin` role in the cluster, and nodes with some 5 GiB of memory to spare. Under
-load the parts take up to 11 GiB together, and 3 GiB more for each further worker. If the cluster has
+You need the `cluster-admin` role in the cluster, and nodes with some 6.5 GiB of memory to spare. Under
+load the parts take up to 16 GiB together, and 3 GiB more for each further worker. If the cluster has
 no domain, the cluster administrator first assigns a hostname to the project `lakehouse`, as
 [the Git server's guide](git-server.md#prepare-a-cluster-without-a-domain) says for `git-server`.
+
+The template is in the App Store once the cluster has the app `cloudnative-pg`, the operator that runs the
+stack's PostgreSQL: see [The database of a stack](postgresql.md#before-the-first-of-these-stacks).
 
 1. In the top bar, click **App Store**, then the **Stacks** tab, and open **Lakehouse**.
 2. Click **Install Stack**, and enter a name and a workspace. If the project `lakehouse` does not
@@ -34,6 +37,7 @@ no domain, the cluster administrator first assigns a hostname to the project `la
    | `adminEmail` | Administrator email | You sign in to Metabase with it. No mail is sent to it. The first install only: change it later in Metabase. |
    | `workers` | Trino workers | `1` by default, from 1 to 20. You can change it later. |
    | `tableStorage` | Table volume capacity | `50Gi` by default. The first install only: a later change does not resize the volume. |
+   | `dbReplicas` | Database replicas | `3` by default, or `1`, for each of the two databases. You can change it later. See [One server or three](postgresql.md#one-server-or-three). |
 
 4. Click **Next**, check the summary, and click **Install**.
 
@@ -131,8 +135,9 @@ The stack's outputs hold what a program inside the cluster needs:
   ```
 
 - **`drop table` deletes the table's files too**, with all its versions.
-- **There is one copy of everything.** The store, the databases and Trino's coordinator run as one pod
-  each, and the stack makes no backup. Back up the volumes, or keep the source of the data.
+- **There is one copy of the files.** The store and Trino's coordinator run as one pod each, and the
+  stack makes no backup. Back up the store's volume and [the databases](postgresql.md#backups), or keep
+  the source of the data.
 - **A query that needs more memory than the workers have fails.** It does not slow down instead. Add
   workers for larger queries.
 - **Metabase sends no mail** until you give it a mail server in its settings, so a forgotten password
@@ -147,7 +152,8 @@ installing the template again picks them up. To free the space, delete these the
 
 | What | Names |
 |---|---|
-| PVCs | `data-seaweedfs-0`, `data-polaris-db-0`, `data-metabase-db-0` |
+| Databases, which run on until then ([how](postgresql.md#after-you-delete-the-stack)) | `polaris-db`, `metabase-db` |
+| PVCs | `data-seaweedfs-0` |
 | Secrets | `seaweedfs`, `polaris-db`, `polaris-root`, `polaris-token`, `polaris-catalog-lakehouse`, `metabase-db`, `metabase-admin`, `metabase-key`, `trino-auth`, `trino-tls`, `trino-internal` |
 
 Delete all of them or none. The files in the store are of no use without the catalog, whose database
