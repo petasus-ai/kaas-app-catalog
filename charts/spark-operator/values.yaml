@@ -1,0 +1,68 @@
+# The Spark operator of the Petasus KaaS App Catalog: Kubeflow's official chart (spark-operator,
+# below). A cluster takes one: it watches every project.
+#
+# A job is a SparkApplication, with an image that has Spark, such as docker.io/apache/spark. Its driver
+# makes the executors' pods, for which it needs a service account of the project with the
+# ClusterRole <release>-driver, which this chart makes. For the project shop, once:
+#   kubectl -n shop create serviceaccount spark
+#   kubectl -n shop create rolebinding spark --clusterrole=spark-operator-driver --serviceaccount=shop:spark
+# and in the SparkApplication, spec.driver.serviceAccount: spark.
+#
+# A site that mirrors images also mirrors the jobs' own, which the catalog does not know.
+
+spark-operator:
+  # The official image. A site that mirrors the catalog's images has its mirror put before the
+  # registry when the catalog puts the chart in the App Store.
+  image:
+    registry: ghcr.io
+    repository: kubeflow/spark-operator/controller
+    tag: 2.6.1
+
+  # Helm installs the resource types once and never updates them: before each install and upgrade a
+  # Job does.
+  hook:
+    upgradeCrd: true
+    image:
+      registry: ghcr.io
+      repository: kubeflow/spark-operator/kubectl
+      tag: 2.6.1
+    resources:
+      requests:
+        cpu: 50m
+        memory: 64Mi
+      limits:
+        memory: 256Mi
+
+  controller:
+    # Each submission is a Java process of the controller, of some 200 MiB: as many at once as the
+    # memory below holds.
+    workers: 4
+    resources:
+      requests:
+        cpu: 100m
+        memory: 256Mi
+      limits:
+        memory: 1Gi
+
+  # It checks the jobs, and puts into their pods what Spark itself cannot. It is asked about
+  # the operator's own resources and pods alone.
+  webhook:
+    enable: true
+    resources:
+      requests:
+        cpu: 20m
+        memory: 64Mi
+      limits:
+        memory: 256Mi
+
+  spark:
+    # Every project. The official chart then makes no service account for the jobs: see above.
+    jobNamespaces: [""]
+    serviceAccount:
+      create: false
+    rbac:
+      create: false
+
+  prometheus:
+    podMonitor:
+      create: false
