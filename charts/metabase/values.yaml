@@ -1,0 +1,92 @@
+# Metabase of the Petasus KaaS App Catalog.
+
+# The official image of the open source edition. A site that mirrors the catalog's images has its
+# mirror put before the registry when the catalog puts the chart in the App Store.
+image:
+  registry: docker.io
+  repository: metabase/metabase
+  tag: v0.66.3
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# The database that comes with it, for Metabase's own data: the catalog's chart postgresql, with one
+# replica. Turn it off to use one of yours, and give that under database.
+postgresql:
+  enabled: true
+  # Its objects are <release>-db.
+  nameSuffix: -db
+  image:
+    registry: quay.io
+    repository: edgestack/postgres
+    tag: 18-alpine
+  auth:
+    database: metabase
+    username: metabase
+  persistence:
+    size: 8Gi
+    # Empty: the cluster's default storage class.
+    storageClass: ""
+
+# A PostgreSQL of yours, with postgresql.enabled: false. The app postgresql gives these in its
+# ConfigMap <release>-connection.
+database:
+  host: ""
+  port: 5432
+  name: metabase
+  username: metabase
+  # The Secret, in the release's project, that holds the password.
+  passwordSecret:
+    name: ""
+    key: password
+
+# The address people open, such as https://metabase.example.com. Links in mails use it. Empty: the
+# address of the first request.
+url: ""
+
+# The site's name and its first administrator, made at the first start, before anyone can open the
+# page. The password is made at random, in the Secret <release>-admin. Later, Metabase's own pages
+# are where to change them.
+siteName: Metabase
+admin:
+  email: admin@example.com
+  firstName: Admin
+  lastName: User
+
+# Databases to connect Metabase to. Each time it starts, it adds those that it does not have under
+# their name, as the administrator, for as long as that account has the password of the Secret. It
+# changes and deletes none. engine and details are those of Metabase's API; Trino's engine is
+# starburst, which the image has, as it has the drivers of the other databases it knows.
+#   databases:
+#   - name: Lakehouse
+#     engine: starburst
+#     details:
+#       host: trino.my-project.svc
+#       port: 8443
+#       catalog: lakehouse
+#       user: trino
+#       ssl: true
+#     passwordSecret: {name: trino-auth, key: password}
+databases: []
+
+# Certificates of authorities to trust beside the public ones, each from a ConfigMap in the
+# release's project, such as that of the app trino: {name: trino-ca, key: ca.crt}.
+trustedCAs: []
+
+# Metabase's sample database, to try it with.
+sampleContent: false
+
+# More variables, as a container has them:
+# https://www.metabase.com/docs/latest/configuring-metabase/environment-variables.
+# Metabase reports no use to its makers and looks for no newer version here. The backgrounds of its
+# maps come from openstreetmap.org, to the browser: MB_MAP_TILE_SERVER_URL names another server.
+extraEnv: []
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 1Gi
+  limits:
+    memory: 2Gi
+
+nodeSelector: {}
+tolerations: []

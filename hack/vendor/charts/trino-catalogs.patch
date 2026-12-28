@@ -1,0 +1,29 @@
+--- a/templates/configmap-catalog.yaml
++++ b/templates/configmap-catalog.yaml
+@@ -10,7 +10,9 @@
+ data:
+ {{- $templatedCatalogs := dict }}
+ {{- range $catalogName, $catalogProperties := .Values.catalogs }}
++{{- if $catalogProperties }}
+ {{- $templatedCatalogs = set $templatedCatalogs $catalogName (tpl $catalogProperties $) }}
++{{- end }}
+ {{- end }}
+ {{- $merged := merge $templatedCatalogs .Values.additionalCatalogs }}
+ {{- range $catalogName, $catalogProperties := $merged }}
+--- a/values.yaml
++++ b/values.yaml
+@@ -637,13 +637,7 @@
+ #  - 'custom-property3={{ .Values.global.customValue }}'
+ # ```
+ 
+-catalogs:
+-  tpch: |
+-    connector.name=tpch
+-    tpch.splits-per-node=4
+-  tpcds: |
+-    connector.name=tpcds
+-    tpcds.splits-per-node=4
++catalogs: {}
+ # catalogs -- Configure
+ # [catalogs](https://trino.io/docs/current/installation/deployment.html#catalog-properties).
+ # @raw
