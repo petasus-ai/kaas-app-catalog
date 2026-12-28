@@ -1,14 +1,17 @@
 package templates
 
 import (
+	"bufio"
 	"encoding/json"
 	"fmt"
+	"io"
 	"regexp"
 	"strconv"
 	"strings"
 	"text/template"
 
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	utilyaml "k8s.io/apimachinery/pkg/util/yaml"
 	"sigs.k8s.io/yaml"
 )
 
@@ -16,7 +19,7 @@ import (
 // checks (test/catalog) and image list (hack/images) to render a template's tasks without a
 // cluster: Go templates over .Values (the parameters) and .Outputs (<task>.<output>), with the
 // functions it allows (pkg/utils/stacktemplate/template.go), each string of a Helm task's values
-// on its own, and a string that is one reference alone keeping the referenced value's type.
+// and of a manifest's objects on its own, and a string that is one reference alone keeping the referenced value's type.
 
 // Task is a task of a template, as its spec has it.
 type Task struct {
@@ -212,17 +215,35 @@ func RenderValues(values string, d Data) (map[string]interface{}, error) {
 	return rendered.(map[string]interface{}), nil
 }
 
-// RenderManifest renders a manifest task's text.
+// RenderManifest renders a manifest task's text: its documents are parsed first, and then each
+// string of each on its own, as the stack controller does. So a template stands inside a string: a
+// block ({{ if }}, {{ range }}) around lines of YAML does not parse, there as here, and what a
+// parameter turns on or off is a chart's to do.
 func RenderManifest(manifest string, d Data) (string, error) {
-	tpl, err := template.New("").Option("missingkey=error").Funcs(funcs).Parse(manifest)
-	if err != nil {
-		return "", err
+	var out strings.Builder
+	reader := utilyaml.NewYAMLReader(bufio.NewReader(strings.NewReader(manifest)))
+	for {
+		doc, err := reader.Read()
+		if err == io.EOF {
+			return out.String(), nil
+		}
+		if err != nil {
+			return "", err
+		}
+		obj, err := RenderValues(string(doc), d)
+		if err != nil {
+			return "", err
+		}
+		if len(obj) == 0 {
+			continue
+		}
+		data, err := yaml.Marshal(obj)
+		if err != nil {
+			return "", err
+		}
+		out.WriteString("---\n")
+		out.Write(data)
 	}
-	var b strings.Builder
-	if err := tpl.Execute(&b, d); err != nil {
-		return "", err
-	}
-	return b.String(), nil
 }
 
 func walkAny(node interface{}, f func(string) interface{}) interface{} {
