@@ -15,7 +15,7 @@ cluster when the site turns it on.
 |---|---|---|
 | `git-server-1.0.1` | `postgresql`, `gitea`, each 1.0.0 | Tasks in order, one task's outputs as the next one's values, a manifest task (a route). A Git server inside the cluster for Git-based apps and the Git tasks of stacks. |
 | `three-tier-web-app-1.0.1` | `postgresql` 1.0.0, `valkey` 1.0.1, `web-app` 1.0.1 | Two tasks side by side, and a third that takes the outputs of both. The one to copy for your own application: it runs a small sample until the copy sets an image. |
-| `llm-chat-1.0.1` | `postgresql` (twice) 1.0.0, `valkey` 1.0.1, `vllm` 1.0.0, `litellm` 1.0.0, `open-webui` 1.0.0 | A longer chain with a GPU: a model served by vLLM, LiteLLM as the gateway in front of it, and Open WebUI to chat with it. |
+| `llm-chat-1.0.1` | `postgresql` (twice) 1.0.0, `valkey` 1.0.1, `vllm` 1.0.1, `litellm` 1.0.0, `open-webui` 1.0.0 | A longer chain with a GPU: a model served by vLLM, LiteLLM as the gateway in front of it, and Open WebUI to chat with it. |
 | `wordpress-1.0.2` | `mariadb` 1.1.1, `wordpress` 1.0.1 | The one that needs nothing of the cluster but storage, and so the one to try a new cluster with. A WordPress site on nginx and PHP-FPM, at an IP address of its own where a Service Hub gives one, else at a port of the nodes. |
 | `cicd-suite-1.0.1` | `postgresql-cluster` (twice), `sonarqube`, `gitea`, `gitea-actions`, each 1.0.0 | A Secret that two apps share and nobody makes by hand, one hostname for two apps, and one app's token handed to another's jobs. A Git server that runs workflows and checks code. |
 | `distributed-inference-1.0.1` | `kai-scheduler` 1.0.0, `grove` 1.0.0, `dynamo` 1.0.1, `dynamo-model` 1.0.0, `postgresql-cluster` 1.0.0, `litellm` 1.0.0 | Three operators for the whole cluster that work together, and a model on several GPUs: Dynamo splits it into prefill and decode workers, Grove runs them as one unit, KAI Scheduler gives them their GPUs together, and LiteLLM is the gateway in front. |
@@ -28,7 +28,7 @@ cluster when the site turns it on.
 | `secret-management-1.0.1` | `openbao` 1.0.1, `external-secrets` 1.0.0 | An operator and a custom resource of it in one stack: the store is healthy only once External Secrets has signed in to OpenBao. Secrets kept in one place and copied into the projects you allow. |
 | `slurm-cluster-1.0.1` | `mariadb` 1.1.1, `slurm-operator` 1.0.0, `slurm` 1.0.0 | Slurm for batch jobs: a login node reached by SSH key or the pod's terminal, compute nodes that are pods, with GPUs if asked for, and the records of past jobs in MariaDB. |
 | `streaming-analytics-1.0.1` | `clickhouse` 1.0.1, `kafka-ui` 1.0.0; the operators `strimzi-kafka-operator` and `flink-operator` have to be there first | Custom resources of operators in manifest tasks, and Jobs that wait for them. Events from Kafka, counted by Flink each minute, kept in ClickHouse. |
-| `training-platform-1.0.1` | `kueue` 1.0.0, `kubeflow-trainer` 1.0.0, `postgresql-cluster` 1.0.0, `seaweedfs` 1.0.1, `mlflow` 1.0.0 | Two operators and the objects that make them one platform, in a manifest task: a queue with a quota, and a training runtime that knows MLflow and the S3 storage. Needs a GPU. |
+| `training-platform-1.0.1` | `kueue` 1.0.0, `kubeflow-trainer` 1.0.1, `postgresql-cluster` 1.0.0, `seaweedfs` 1.0.1, `mlflow` 1.0.0 | Two operators and the objects that make them one platform, in a manifest task: a queue with a quota, and a training runtime that knows MLflow and the S3 storage. Needs a GPU. |
 
 How to use each template: [docs](docs/README.md). All the Helm apps: [docs/apps.md](docs/apps.md).
 
@@ -138,8 +138,9 @@ prefix. A version keeps the prefix it was imported with: the App Store's version
 clusters of a site often share one address. So the charts name a copy, `docker.io/valkey/valkey` as
 `quay.io/petasus-ai/catalog/valkey/valkey`, with the same tag, for linux/amd64 and linux/arm64.
 `release/docker-hub-images.yaml` lists each image with its license, where its source is, and whether the
-license lets the catalog keep a public copy. Where it does not, or is not clear, the image stays at
-`docker.io`: a site that uses those apps much mirrors them, or gives its nodes an account of Docker Hub.
+license lets the catalog keep a public copy. Where it does not, the image
+stays at `docker.io`, as Mattermost's does: a site that uses those apps much mirrors them, or gives its
+nodes an account of Docker Hub.
 
 The images of `vllm` and of Dynamo's workers are over 10 GB each: only a site with `gpu.enabled`
 needs to mirror them. PyTorch's, over 3 GB, comes with `kubeflow-trainer`, which every `standard`

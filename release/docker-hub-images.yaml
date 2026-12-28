@@ -85,12 +85,13 @@ images:
   natsio/nats-server-config-reloader: {copy: true, license: Apache-2.0, source: https://github.com/nats-io/nack}
   natsio/prometheus-nats-exporter: {copy: true, license: Apache-2.0, source: https://github.com/nats-io/prometheus-nats-exporter}
   ollama/ollama:
-    copy: false
+    copy: true
     license: MIT, and the NVIDIA CUDA EULA for its libraries
     source: https://github.com/ollama/ollama
     why: &cuda >-
       The image holds NVIDIA's CUDA libraries. Their license lets them be given to others as a part of
-      one's own application, and does not say so of a copy of another's image.
+      one's own application, and does not say so of a copy of another's image. The maintainers decided to
+      keep a copy, as the images are public at Docker Hub too.
   openproject/openproject: {copy: true, license: GPL-3.0-only, source: https://github.com/opf/openproject}
   opensearchproject/opensearch: {copy: true, license: Apache-2.0, source: https://github.com/opensearch-project/OpenSearch}
   opensearchproject/opensearch-dashboards: {copy: true, license: Apache-2.0, source: https://github.com/opensearch-project/OpenSearch-Dashboards}
@@ -109,23 +110,23 @@ images:
   percona/percona-server-mongodb-operator: {copy: true, license: Apache-2.0, source: https://github.com/percona/percona-server-mongodb-operator}
   prom/mysqld-exporter: {copy: true, license: Apache-2.0, source: https://github.com/prometheus/mysqld_exporter}
   pytorch/pytorch:
-    copy: false
+    copy: true
     license: BSD-3-Clause, and the NVIDIA CUDA EULA for its libraries
     source: https://github.com/pytorch/pytorch
     why: *cuda
   qdrant/qdrant: {copy: true, license: Apache-2.0, source: https://github.com/qdrant/qdrant, tags: [v1.21.0]}
-  rayproject/ray: {copy: true, license: Apache-2.0, source: https://github.com/ray-project/ray}
-  rayproject/ray:2.61.0-py312-gpu:
-    copy: false
-    license: Apache-2.0, and the NVIDIA CUDA EULA for its libraries
+  rayproject/ray:
+    copy: true
+    license: Apache-2.0, and in the GPU image the NVIDIA CUDA EULA for its libraries
     source: https://github.com/ray-project/ray
+    tags: [2.61.0-py312-gpu]
     why: *cuda
   sonarsource/sonar-scanner-cli: {copy: true, license: LGPL-3.0-only, source: https://github.com/SonarSource/sonar-scanner-cli}
   trinodb/trino: {copy: true, license: Apache-2.0, source: https://github.com/trinodb/trino}
   ubuntu/squid: {copy: true, license: GPL-2.0-or-later, source: https://github.com/squid-cache/squid, why: Ubuntu's terms allow copies of an image that is not changed.}
   valkey/valkey: {copy: true, license: BSD-3-Clause, source: https://github.com/valkey-io/valkey}
   vllm/vllm-openai:
-    copy: false
+    copy: true
     license: Apache-2.0, and the NVIDIA CUDA EULA for its libraries
     source: https://github.com/vllm-project/vllm
     why: *cuda
