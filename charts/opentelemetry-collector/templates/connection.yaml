@@ -1,0 +1,19 @@
+{{- /*
+The Service's name is the official chart's to make: the release's, with opentelemetry-collector in
+it.
+*/ -}}
+{{- $host := printf "%s.%s.svc" (include "opentelemetry-collector.fullname" (index .Subcharts "opentelemetry-collector")) .Release.Namespace -}}
+# How to connect: what a stack's next task reads as outputs.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-connection
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "catalog.labels" . | nindent 4 }}
+data:
+  host: {{ $host | quote }}
+  port: "4317"
+  # OTLP over gRPC and over HTTP; an application gets the second as OTEL_EXPORTER_OTLP_ENDPOINT.
+  otlpGrpcEndpoint: {{ printf "http://%s:4317" $host | quote }}
+  otlpHttpEndpoint: {{ printf "http://%s:4318" $host | quote }}

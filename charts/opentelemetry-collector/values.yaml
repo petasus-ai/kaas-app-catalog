@@ -1,0 +1,112 @@
+# The OpenTelemetry Collector of the Petasus KaaS App Catalog: the official chart
+# (charts/opentelemetry-collector), set as a gateway, one Deployment that applications send to.
+#
+# Say where it passes what it gets, such as the traces to Tempo:
+#   opentelemetry-collector:
+#     alternateConfig:
+#       exporters:
+#         otlp_grpc/tempo:
+#           endpoint: <host>:4317
+#           tls: {insecure: true}
+#           sending_queue: {batch: {}}    # send in batches, not span by span
+#       service:
+#         pipelines:
+#           traces: {exporters: [otlp_grpc/tempo]}
+opentelemetry-collector:
+  mode: deployment
+  replicaCount: 1
+
+  # The official image for Kubernetes, which runs as 10001. A site that mirrors the catalog's
+  # images has its mirror put before the registry when the catalog puts the chart in the App Store.
+  # An exporter it does not have, such as Kafka's, is in the larger opentelemetry-collector-contrib:
+  # change the end of the repository, and command.name to otelcol-contrib.
+  image:
+    repository: ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-k8s
+    tag: "0.167.0"
+  command:
+    name: otelcol-k8s
+
+  # The collector's configuration. It is here and not in the official chart's config, which would
+  # add receivers for Jaeger and Zipkin, and Helm cannot take them out of a subchart. Your values are
+  # merged into this one: a list, such as a pipeline's exporters, replaces the one here.
+  alternateConfig:
+    receivers:
+      otlp:
+        # Every address of the pod, and not its IP alone, so that kubectl port-forward works.
+        protocols:
+          grpc:
+            endpoint: 0.0.0.0:4317
+          http:
+            endpoint: 0.0.0.0:4318
+    processors:
+      # Refuses more when the memory is nearly full, so that the sender tries again.
+      memory_limiter:
+        check_interval: 1s
+        limit_percentage: 80
+        spike_limit_percentage: 25
+    exporters:
+      # Writes to the collector's log how many spans, metrics and log records came, and drops them.
+      debug: {}
+    extensions:
+      # The probes ask it.
+      health_check:
+        endpoint: ${env:MY_POD_IP}:13133
+    service:
+      extensions: [health_check]
+      telemetry:
+        metrics:
+          readers:
+          - pull:
+              exporter:
+                prometheus:
+                  host: ${env:MY_POD_IP}
+                  port: 8888
+      pipelines:
+        traces:
+          receivers: [otlp]
+          processors: [memory_limiter]
+          exporters: [debug]
+        metrics:
+          receivers: [otlp]
+          processors: [memory_limiter]
+          exporters: [debug]
+        logs:
+          receivers: [otlp]
+          processors: [memory_limiter]
+          exporters: [debug]
+
+  # OTLP only.
+  ports:
+    jaeger-compact:
+      enabled: false
+    jaeger-thrift:
+      enabled: false
+    jaeger-grpc:
+      enabled: false
+    zipkin:
+      enabled: false
+
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      memory: 512Mi
+
+  # The restricted Pod Security profile.
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 10001
+    runAsGroup: 10001
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop: [ALL]
+
+  # The gateway does not talk to the Kubernetes API. A preset that does, such as
+  # kubernetesAttributes, needs this on.
+  serviceAccount:
+    automountServiceAccountToken: false

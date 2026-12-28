@@ -1,0 +1,8 @@
+# The OpenTelemetry Collector's official chart. The digest is the one the chart index gives:
+# https://open-telemetry.github.io/opentelemetry-helm-charts/index.yaml.
+# renovate: registryUrl=https://open-telemetry.github.io/opentelemetry-helm-charts
+- name: opentelemetry-collector
+  version: 0.185.0
+  url: https://github.com/open-telemetry/opentelemetry-helm-charts/releases/download/opentelemetry-collector-0.185.0/opentelemetry-collector-0.185.0.tgz
+  sha256: 1e08fcd694075ee659d50ff4e48e5757d08481861e2c3bd3d7785b55b430dcd1
+  remove: [ci, CONTRIBUTING.md, UPGRADING.md]
