@@ -1,0 +1,52 @@
+# MariaDB HA of the Petasus KaaS App Catalog: one MariaDB of the operator mariadb-operator, which the
+# app of that name installs, once for the whole Kubernetes cluster.
+
+# The official image, a long-term release, with Galera in it. A site that mirrors the catalog's images
+# has its mirror put before the registry when the catalog puts the chart in the App Store.
+image:
+  registry: docker.io
+  repository: library/mariadb
+  tag: 11.8.10
+  pullPolicy: IfNotPresent
+# The operator's own image, for its two small containers beside MariaDB. The operator puts its own
+# version in place of the tag.
+operatorImage:
+  registry: ghcr.io
+  repository: mariadb-operator/mariadb-operator
+  tag: 26.10.2
+imagePullSecrets: []
+
+# Nodes, on different Kubernetes nodes where there are enough: an odd number, as more than half must
+# be up for the database to answer. Each has all the data. One of them takes the writes, and another
+# takes over within seconds when it fails. Changing the number restarts them one by one, and leaves
+# the volume of a node taken away.
+replicas: 3
+
+# The database made at the first start, and the user who may do anything in it. Changing them later
+# is refused.
+auth:
+  database: app
+  username: app
+
+# Lines of my.cnf under [mariadb], such as innodb_buffer_pool_size = 2G. The operator restarts the
+# nodes one by one when it changes.
+config: |
+  innodb_buffer_pool_size = 256M
+  max_allowed_packet = 64M
+
+# A volume for each node. A larger size grows the volumes, where their storage class allows it.
+persistence:
+  size: 8Gi
+  # Empty: the cluster's default storage class.
+  storageClass: ""
+
+# Of each node.
+resources:
+  requests:
+    cpu: 100m
+    memory: 512Mi
+  limits:
+    memory: 1Gi
+
+nodeSelector: {}
+tolerations: []

@@ -1,0 +1,9 @@
+# mariadb-operator's official chart, which holds the chart of its CustomResourceDefinitions. The digest
+# is the one the chart index gives.
+# renovate: registryUrl=https://helm.mariadb.com/mariadb-operator
+- name: mariadb-operator
+  version: 26.10.2
+  url: https://helm.mariadb.com/mariadb-operator/mariadb-operator-26.10.2.tgz
+  sha256: db364a229041e55bcd58e79dbdc723a8ff33e2a512c47551d1502cd7b0c75e07
+  remove: [README.md.gotmpl, charts/mariadb-operator-crds/templates/NOTES.txt]
+  patches: [mariadb-operator-keep-crds.patch]

@@ -1,0 +1,72 @@
+# mariadb-operator of the Petasus KaaS App Catalog: the official chart (charts/mariadb-operator), which
+# watches all projects.
+mariadb-operator:
+  # The CustomResourceDefinitions stay when the release goes, and with them every database: deleting
+  # them deletes the databases, though not their volumes. Helm takes them back only for a release of
+  # the same name in the same project.
+  crds:
+    enabled: true
+
+  # A site that mirrors the catalog's images has its mirror put before each registry when the catalog
+  # puts the chart in the App Store. Every MariaDB pod runs this image too, beside the database.
+  image:
+    repository: ghcr.io/mariadb-operator/mariadb-operator
+    tag: 26.10.2
+
+  podSecurityContext: &podSecurity
+    runAsNonRoot: true
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext: &containerSecurity
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop: [ALL]
+  resources:
+    requests:
+      cpu: 20m
+      memory: 128Mi
+    limits:
+      memory: 512Mi
+
+  # Checks the resources that users make. certController makes its certificate, so that it needs no
+  # cert-manager.
+  webhook:
+    image:
+      repository: ghcr.io/mariadb-operator/mariadb-operator
+      tag: 26.10.2
+    podSecurityContext: *podSecurity
+    securityContext: *containerSecurity
+    resources: &small
+      requests:
+        cpu: 10m
+        memory: 64Mi
+      limits:
+        memory: 256Mi
+  certController:
+    image:
+      repository: ghcr.io/mariadb-operator/mariadb-operator
+      tag: 26.10.2
+    podSecurityContext: *podSecurity
+    securityContext: *containerSecurity
+    resources: *small
+
+  # The images of the resources that name none. The app mariadb-cluster names its own.
+  config:
+    mariadbDefaultVersion: "11.8"
+    mariadbImage:
+      repository: docker.io/library/mariadb
+      tag: 11.8.10
+    # That of a job on a MariaDB that the operator does not run, whatever its version.
+    mariadbImageName: docker.io/library/mariadb:11.8.10
+    exporterImage:
+      repository: docker.io/prom/mysqld-exporter
+      tag: v0.15.1
+    # MaxScale, the proxy, is not in the catalog: its license, the BSL, limits its use in production.
+    # A MaxScale resource has to name its image, and its exporter's.
+    maxscaleImage:
+      repository: ""
+      tag: ""
+    exporterMaxscaleImage:
+      repository: ""
+      tag: ""
