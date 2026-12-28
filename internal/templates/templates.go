@@ -7,10 +7,11 @@
 // none fails the run:
 //
 //  1. a StackTemplate of its name is there (made before, by this job or another);
-//  2. it requires a switch that is off (requires.GPU);
-//  3. an app version one of its Helm tasks installs is not active in the App Store yet (no
-//     store copy, <app ID>-store, with it);
-//  4. it requires the shared Gateway kubelb/kubelb, and the cluster has none yet.
+//  2. it is of a level above the cluster's (level.Filter);
+//  3. it requires a switch that is off (requires.GPU);
+//  4. an app version one of its Helm tasks installs is not active in the App Store yet (no
+//     store copy, <app ID>-store, of the catalog's app with it);
+//  5. it requires the shared Gateway kubelb/kubelb, and the cluster has none yet.
 //
 // A template that is made has its placeholders filled (Fill), the label
 // stacks.petasus.io/builtin, and the catalog's version as a label.
@@ -37,6 +38,7 @@ import (
 
 	"github.com/petasus-ai/kaas-app-catalog/internal/apis/application/v1alpha1"
 	"github.com/petasus-ai/kaas-app-catalog/internal/constants"
+	"github.com/petasus-ai/kaas-app-catalog/internal/level"
 	"github.com/petasus-ai/kaas-app-catalog/internal/requires"
 )
 
@@ -80,6 +82,12 @@ type AppVersion struct {
 }
 
 func (a AppVersion) String() string { return a.App + " " + a.Version }
+
+// SpecName is the template's name in the catalog, shared by its versions.
+func (t *Template) SpecName() string {
+	name, _, _ := unstructured.NestedString(t.Object.Object, "spec", "name")
+	return name
+}
 
 // Name is the template's object name, <spec.name>-<spec.version>.
 func (t *Template) Name() string { return t.Object.GetName() }
@@ -151,6 +159,8 @@ type Syncer struct {
 	Apps client.Reader
 	// Dynamic reads and makes the templates, and reads the Gateway.
 	Dynamic dynamic.Interface
+	// Filter chooses the templates of the cluster's level; nil makes every level's.
+	Filter *level.Filter
 	// Switches are the switches that are on (requires.GPU).
 	Switches requires.Set
 	// ImageRegistry is ${IMAGE_REGISTRY}.
@@ -185,7 +195,7 @@ func (s *Syncer) Sync(ctx context.Context, templates []*Template) (*Result, erro
 		return nil, fmt.Errorf("list the stack templates: %w", err)
 	}
 
-	// 1 and 2: what is there already, and what a switch leaves out.
+	// 1 to 3: what is there already, and what the level or a switch leaves out.
 	var pending []*Template
 	for _, t := range templates {
 		_, err := st.Get(ctx, t.Name(), metav1.GetOptions{})
@@ -196,6 +206,14 @@ func (s *Syncer) Sync(ctx context.Context, templates []*Template) (*Result, erro
 		case !apierrors.IsNotFound(err):
 			return nil, fmt.Errorf("get the stack template %s: %w", t.Name(), err)
 		}
+		why, err := s.Filter.Template(t.SpecName())
+		if err != nil {
+			return nil, err
+		}
+		if why != "" {
+			res.skip(t, why)
+			continue
+		}
 		if missing := t.Requires.Missing(s.Switches); contains(missing, requires.GPU) {
 			res.skip(t, "it requires gpu, which is off")
 			continue
@@ -203,7 +221,7 @@ func (s *Syncer) Sync(ctx context.Context, templates []*Template) (*Result, erro
 		pending = append(pending, t)
 	}
 
-	// 3: the App Store's apps, after waiting for them when asked.
+	// 4: the App Store's apps, after waiting for them when asked.
 	missing, err := s.missingApps(ctx, pending)
 	if err != nil {
 		return nil, err
@@ -223,7 +241,7 @@ func (s *Syncer) Sync(ctx context.Context, templates []*Template) (*Result, erro
 		}
 	}
 
-	// 4: the shared Gateway, read once for every template.
+	// 5: the shared Gateway, read once for every template.
 	gw, err := s.gateway(ctx)
 	if err != nil {
 		return nil, err
@@ -291,6 +309,8 @@ func (t *Template) lacking(missing map[string]bool) []string {
 // missingApps is the set of the templates' app versions that the App Store has no active
 // store copy of, as a stack's Helm task looks for them (the stack controller's resolveApp): a
 // store copy (<app ID>-store) of the app's name, and its version of the chart version, active.
+// Only the catalog's own app counts (constants.CatalogChartLabelKey): a user's app of the same
+// name and version is another chart, and the catalog's template must not install it.
 func (s *Syncer) missingApps(ctx context.Context, templates []*Template) (map[string]bool, error) {
 	wanted := map[AppVersion]bool{}
 	for _, t := range templates {
@@ -305,21 +325,23 @@ func (s *Syncer) missingApps(ctx context.Context, templates []*Template) (map[st
 	if err := s.Apps.List(ctx, apps); err != nil {
 		return nil, fmt.Errorf("list the apps: %w", err)
 	}
-	copies := map[string][]string{}
+	named, copies := map[string][]string{}, map[string][]string{}
 	for _, app := range apps.Items {
 		if strings.HasSuffix(app.Name, v1alpha1.HelmApplicationAppStoreSuffix) && app.DeletionTimestamp.IsZero() {
-			copies[app.Spec.Name] = append(copies[app.Spec.Name], app.GetHelmApplicationId())
+			named[app.Spec.Name] = append(named[app.Spec.Name], app.GetHelmApplicationId())
+			if app.Labels[constants.CatalogChartLabelKey] != "" {
+				copies[app.Spec.Name] = append(copies[app.Spec.Name], app.GetHelmApplicationId())
+			}
 		}
 	}
 	missing := map[string]bool{}
 	for a := range wanted {
-		ids := copies[a.App]
-		if len(ids) > 1 {
+		if ids := named[a.App]; len(ids) > 1 {
 			klog.Warningf("the App Store has %d apps named %s (%s): a stack's task that installs it stops until one is renamed",
 				len(ids), a.App, strings.Join(ids, ", "))
 		}
 		found := false
-		for _, id := range ids {
+		for _, id := range copies[a.App] {
 			versions := &v1alpha1.HelmApplicationVersionList{}
 			if err := s.Apps.List(ctx, versions, client.MatchingLabels{constants.ChartApplicationIdLabelKey: id}); err != nil {
 				return nil, fmt.Errorf("list the versions of %s: %w", id, err)

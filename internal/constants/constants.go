@@ -14,7 +14,8 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
-// Taken from petasus-ai/openpitrix-jobs (pkg/constants, ad585b8) as it was.
+// Taken from petasus-ai/openpitrix-jobs (pkg/constants, ad585b8). Changed for kaas-app-catalog
+// (2026): the label of the catalog's own apps.
 
 package constants
 
@@ -32,4 +33,9 @@ const (
 	KubeSphereNamespace               = "kubesphere-system"
 
 	SystemWorkspace = "system-workspace"
+
+	// CatalogChartLabelKey is on an app the catalog made, with its chart's name, and so on the
+	// app's store copy, which has the labels of its app. It tells the catalog's apps from others
+	// of the same name: a user's, and those openpitrix-jobs imported, which are built-in too.
+	CatalogChartLabelKey = "catalog.petasus.io/chart"
 )

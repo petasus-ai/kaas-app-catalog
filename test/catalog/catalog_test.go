@@ -16,6 +16,7 @@ import (
 	"helm.sh/helm/v3/pkg/chart/loader"
 	"helm.sh/helm/v3/pkg/lint"
 	"helm.sh/helm/v3/pkg/lint/support"
+	"sigs.k8s.io/yaml"
 
 	"github.com/petasus-ai/kaas-app-catalog/internal/catalog"
 	"github.com/petasus-ai/kaas-app-catalog/internal/charts"
@@ -263,8 +264,81 @@ func TestTemplatesNameAppsTheCatalogHas(t *testing.T) {
 	}
 }
 
-// hack/vendor-gitea.sh's version is the vendored chart's, which petasus-gitea depends on: a
-// Renovate PR that moves the script's fails here until the chart is vendored again.
+// levels.yaml has the level of every chart and template of the catalog and of nothing else, and
+// no template is at a lower level than a chart it installs: a cluster of the template's level
+// would never get the app.
+func TestLevels(t *testing.T) {
+	c := load(t)
+	for name := range c.Charts {
+		if c.Levels.Charts[name] == "" {
+			t.Errorf("the chart %s has no level", name)
+		}
+	}
+	for name := range c.Levels.Charts {
+		if c.Charts[name] == nil {
+			t.Errorf("levels.yaml has the chart %s, which the catalog does not", name)
+		}
+	}
+	names := map[string]bool{}
+	for _, tpl := range c.Templates {
+		names[tpl.SpecName()] = true
+		l := c.Levels.Templates[tpl.SpecName()]
+		if l == "" {
+			t.Errorf("the template %s has no level", tpl.SpecName())
+			continue
+		}
+		for _, a := range tpl.Apps {
+			ch, err := c.ChartFor(a.App, a.Version)
+			if err != nil {
+				t.Errorf("%s: %v", tpl.Name(), err)
+				continue
+			}
+			if cl := c.Levels.Charts[ch.Name()]; !l.Holds(cl) {
+				t.Errorf("%s is of the level %s, and installs %s of the level %s", tpl.Name(), l, ch.Name(), cl)
+			}
+		}
+	}
+	for name := range c.Levels.Templates {
+		if !names[name] {
+			t.Errorf("levels.yaml has the template %s, which the catalog does not", name)
+		}
+	}
+}
+
+// The hook job's two commands and the CronJob's get the level the site gives the chart, and the
+// chart refuses one there is not.
+func TestTheCommandsGetTheLevel(t *testing.T) {
+	job, err := loader.LoadDir(filepath.Join(root, "deploy", "petasus-kaas-catalog"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		values map[string]interface{}
+		want   string
+	}{{nil, "--level=standard"}, {map[string]interface{}{"level": "full"}, "--level=full"}} {
+		objs, err := charts.Render(job, "kaas-catalog", "petasus-system", tc.values)
+		if err != nil {
+			t.Fatal(err)
+		}
+		n := 0
+		for _, o := range objs {
+			data, err := yaml.Marshal(o)
+			if err != nil {
+				t.Fatal(err)
+			}
+			n += strings.Count(string(data), tc.want)
+		}
+		if n != 3 {
+			t.Errorf("%d commands get %s, want 3", n, tc.want)
+		}
+	}
+	if _, err := charts.Render(job, "kaas-catalog", "petasus-system", map[string]interface{}{"level": "medium"}); err == nil {
+		t.Error("the chart took the level medium")
+	}
+}
+
+// hack/vendor-gitea.sh's version is the vendored chart's, which the catalog's gitea depends
+// on: a Renovate PR that moves the script's fails here until the chart is vendored again.
 func TestTheVendoredGiteaIsTheScriptsVersion(t *testing.T) {
 	script, err := os.ReadFile(filepath.Join(root, "hack", "vendor-gitea.sh"))
 	if err != nil {
@@ -276,7 +350,7 @@ func TestTheVendoredGiteaIsTheScriptsVersion(t *testing.T) {
 			version = v
 		}
 	}
-	parent := load(t).Charts["petasus-gitea"]
+	parent := load(t).Charts["gitea"]
 	var vendored, wanted string
 	for _, d := range parent.Dependencies() {
 		if d.Name() == "gitea" {
@@ -289,7 +363,7 @@ func TestTheVendoredGiteaIsTheScriptsVersion(t *testing.T) {
 		}
 	}
 	if version == "" || vendored != version || wanted != version {
-		t.Fatalf("hack/vendor-gitea.sh has %q, charts/petasus-gitea/charts/gitea is %q, Chart.yaml wants %q: run hack/vendor-gitea.sh", version, vendored, wanted)
+		t.Fatalf("hack/vendor-gitea.sh has %q, charts/gitea/charts/gitea is %q, Chart.yaml wants %q: run hack/vendor-gitea.sh", version, vendored, wanted)
 	}
 }
 

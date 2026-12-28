@@ -211,6 +211,9 @@ func Bitnami(c *chart.Chart) []string {
 type ImageList struct {
 	// Images maps a chart, <name>-<version>, to its images.
 	Images map[string][]string `json:"images"`
+	// Levels maps each key of Images to the level of its chart or template: a site mirrors
+	// the images of the levels it offers.
+	Levels map[string]string `json:"levels"`
 }
 
 // Marshal writes the list, with a header saying how it is made.
@@ -222,6 +225,8 @@ func (l *ImageList) Marshal() ([]byte, error) {
 	header := "# The images of the catalog's charts, as they are rendered with their defaults and with\n" +
 		"# the values of the stack templates that install them. Made by make images (hack/images);\n" +
 		"# go test checks it. A site mirrors each under one prefix, <prefix><image>, such as\n" +
-		"# edgespray's Harbor project kaas-catalog, and gives the prefix to the add-on (imageRegistry).\n"
+		"# edgespray's Harbor project kaas-catalog, and gives the prefix to the add-on (imageRegistry).\n" +
+		"# levels has the level of each (catalog/levels.yaml): a site mirrors the levels it offers,\n" +
+		"# each with the ones before it.\n"
 	return append([]byte(header), data...), nil
 }

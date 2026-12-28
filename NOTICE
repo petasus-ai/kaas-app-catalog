@@ -18,6 +18,6 @@ Authors, licensed under the Apache License, Version 2.0.
 
 The catalog redistributes these charts, each under its own license:
 
-- charts/petasus-gitea/charts/gitea: Gitea's official Helm chart 12.7.0
+- charts/gitea/charts/gitea: Gitea's official Helm chart 12.7.0
   (https://gitea.com/gitea/helm-gitea), Copyright (c) 2020 The Gitea Authors, MIT License
-  (charts/petasus-gitea/charts/gitea/LICENSE), without the Bitnami charts it bundles.
+  (charts/gitea/charts/gitea/LICENSE), without the Bitnami charts it bundles.

@@ -1,0 +1,12 @@
+# The level of each chart and each stack template: the least of minimal, standard and full
+# that has it (internal/level). A cluster of a level gets the levels before it too. A chart is
+# named by its name, a template by its spec.name, whatever the version.
+#
+# A template is never at a lower level than a chart it installs: test/catalog checks it, and
+# that every chart and template of the catalog is here.
+charts:
+  gitea: minimal
+  postgresql: minimal
+
+templates:
+  git-server: minimal

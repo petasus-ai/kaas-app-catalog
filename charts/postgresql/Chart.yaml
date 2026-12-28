@@ -1,5 +1,5 @@
 apiVersion: v2
-name: petasus-postgresql
+name: postgresql
 description: >-
   PostgreSQL with one replica, from the official image. Its data and password stay when the
   app is deleted, so installing it again with the same name in the same project picks them up.

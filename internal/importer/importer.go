@@ -20,7 +20,7 @@ limitations under the License.
 // without viper, leaves out the charts that need a switch that is off, puts the site's
 // registry before the images of each chart's values.yaml, and returns an app version that is
 // already active instead of nil. A store copy (<app ID>-store) is never taken for the app it
-// copies.
+// copies. An app is the catalog's by a label with its chart's name, not by its own name.
 
 // Package importer puts the catalog's charts in the App Store as built-in apps of the
 // system-workspace, each with an active version, as openpitrix-jobs' import-app did on the
@@ -50,6 +50,7 @@ import (
 	"github.com/petasus-ai/kaas-app-catalog/internal/apis/application/v1alpha1"
 	"github.com/petasus-ai/kaas-app-catalog/internal/constants"
 	"github.com/petasus-ai/kaas-app-catalog/internal/idutils"
+	"github.com/petasus-ai/kaas-app-catalog/internal/level"
 	"github.com/petasus-ai/kaas-app-catalog/internal/registry"
 	"github.com/petasus-ai/kaas-app-catalog/internal/requires"
 	"github.com/petasus-ai/kaas-app-catalog/internal/s3"
@@ -120,6 +121,8 @@ type Importer struct {
 	Client client.Client
 	Store  s3.Uploader
 	Config *Config
+	// Filter chooses the charts of the cluster's level; nil imports every level's.
+	Filter *level.Filter
 	// Switches are the switches that are on (requires.GPU, ...): a chart that requires
 	// another is left out.
 	Switches requires.Set
@@ -163,6 +166,14 @@ func (im *Importer) ImportFile(ctx context.Context, file string) error {
 	if err != nil {
 		return err
 	}
+	why, err := im.Filter.Chart(chrt.Name())
+	if err != nil {
+		return err
+	}
+	if why != "" {
+		klog.Infof("skip %s %s: %s", chrt.Name(), chrt.Metadata.Version, why)
+		return nil
+	}
 	if missing := requires.Parse(chrt.Metadata.Annotations[requires.Annotation]).Missing(im.Switches); len(missing) > 0 {
 		klog.Infof("skip %s %s: it requires %s, which is off", chrt.Name(), chrt.Metadata.Version, strings.Join(missing, ", "))
 		return nil
@@ -182,23 +193,21 @@ func (im *Importer) ImportFile(ctx context.Context, file string) error {
 	return err
 }
 
-// ensureApp returns the built-in app of the chart, made when there is none. An app made
-// under the chart's own name before import-config.yaml renamed it is renamed, and so is its
-// store copy.
+// ensureApp returns the catalog's app of the chart, made when there is none. It is known by the
+// label catalog.petasus.io/chart, so an app of the same name that the catalog did not make, a
+// user's or one openpitrix-jobs imported, is left alone. An app with another name than
+// import-config.yaml gives it is renamed, and so is its store copy.
 func (im *Importer) ensureApp(ctx context.Context, chrt *chart.Chart) (*v1alpha1.HelmApplication, error) {
 	name := im.Config.AppName(chrt)
 	apps := &v1alpha1.HelmApplicationList{}
-	if err := im.Client.List(ctx, apps, client.MatchingLabels{BuiltinKey: "true"}); err != nil {
-		return nil, fmt.Errorf("list the built-in apps: %w", err)
+	if err := im.Client.List(ctx, apps, client.MatchingLabels{BuiltinKey: "true", constants.CatalogChartLabelKey: chrt.Name()}); err != nil {
+		return nil, fmt.Errorf("list the catalog's apps: %w", err)
 	}
 	sort.Slice(apps.Items, func(i, j int) bool { return apps.Items[i].Name < apps.Items[j].Name })
 	for i := range apps.Items {
 		app := &apps.Items[i]
 		// A store copy has the labels of its app, the built-in one among them.
 		if strings.HasSuffix(app.Name, v1alpha1.HelmApplicationAppStoreSuffix) {
-			continue
-		}
-		if app.GetTrueName() != name && app.GetTrueName() != chrt.Name() {
 			continue
 		}
 		klog.Infof("the app %s is there (%s)", name, app.Name)
@@ -212,8 +221,9 @@ func (im *Importer) ensureApp(ctx context.Context, chrt *chart.Chart) (*v1alpha1
 	}
 
 	labels := map[string]string{
-		BuiltinKey:                  "true",
-		constants.WorkspaceLabelKey: constants.SystemWorkspace,
+		BuiltinKey:                     "true",
+		constants.CatalogChartLabelKey: chrt.Name(),
+		constants.WorkspaceLabelKey:    constants.SystemWorkspace,
 	}
 	if category := im.Config.Category(chrt); category != "" {
 		ctg, err := im.ensureCategory(ctx, category)

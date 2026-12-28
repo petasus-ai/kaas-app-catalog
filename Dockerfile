@@ -1,6 +1,7 @@
 # The catalog's image, quay.io/edgestack/kaas-app-catalog: the tool (kaas-catalog), the
 # catalog's charts packaged (/catalog/charts), its stack templates (/catalog/templates) and the
-# import's settings (/catalog/import-config.yaml). It downloads nothing: every chart is in the
+# import's settings (/catalog/import-config.yaml) and the level of each chart and template
+# (/catalog/levels.yaml). It downloads nothing: every chart is in the
 # repository, Gitea's vendored by hack/vendor-gitea.sh, so a build of a commit is that commit.
 #
 # The Go stages run on the builder's platform and cross-compile; only the last stage is the
@@ -21,7 +22,7 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
     go build -trimpath -ldflags "-s -w -X main.version=${VERSION}" -o /out/kaas-catalog ./cmd/kaas-catalog
 # Refuses a chart that holds Bitnami's (README, "Licenses").
 RUN go run ./hack/package-charts charts /out/catalog/charts \
- && cp catalog/import-config.yaml /out/catalog/ \
+ && cp catalog/import-config.yaml catalog/levels.yaml /out/catalog/ \
  && cp -r catalog/templates /out/catalog/templates
 
 # The user nonroot (65532), which the chart's pods run as, with a read-only root.

@@ -46,4 +46,4 @@ jobs:
           curl -fsSL https://get.helm.sh/helm-v3.18.4-linux-amd64.tar.gz | tar -xz linux-amd64/helm
           linux-amd64/helm lint --strict deploy/petasus-kaas-catalog
           linux-amd64/helm template kaas-catalog deploy/petasus-kaas-catalog -n petasus-system >/dev/null
-          linux-amd64/helm template kaas-catalog deploy/petasus-kaas-catalog -n petasus-system --set gpu.enabled=true,image.tag=dev >/dev/null
+          linux-amd64/helm template kaas-catalog deploy/petasus-kaas-catalog -n petasus-system --set gpu.enabled=true,level=full,image.tag=dev >/dev/null

@@ -1,6 +1,9 @@
 # The import's settings for the catalog's charts (internal/importer). An app's name in the App
-# Store is its chart's name: a stack template's Helm task names the app so, and the petasus-
-# prefix keeps it apart from an app a user uploads (two apps of one name stop a stack's task).
+# Store is its chart's name: a stack template's Helm task names the app so. An app a user uploads
+# may have the same name. The import and sync-templates leave it alone: they know the catalog's
+# apps by the label catalog.petasus.io/chart. But once it is released to the App Store too, in
+# whatever version, a stack's task that names it is blocked (AppAmbiguous) until one of the two
+# is renamed or deleted; a task that has installed one of them keeps to it.
 
 # A category's icon in the App Store, for a category the import makes.
 categoryIcon:
@@ -10,8 +13,8 @@ categoryIcon:
 # Each chart's category, by chart name. The console shows a category by its name, translated
 # where it knows it (APP_CATE_DATABASE_CACHE); "CI/CD" reads the same in every language.
 appCategory:
-  petasus-postgresql: "Database & Cache"
-  petasus-gitea: "CI/CD"
+  postgresql: "Database & Cache"
+  gitea: "CI/CD"
 
 # A chart name to another app name. Empty: a template names apps by their chart names.
 appNameReplace: {}

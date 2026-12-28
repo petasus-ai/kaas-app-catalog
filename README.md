@@ -13,13 +13,32 @@ cluster when the site turns it on.
 
 | Template | Apps | What it shows |
 |---|---|---|
-| `petasus-git-server-1.0.1` | `petasus-postgresql` 1.0.0, `petasus-gitea` 1.0.0 | Tasks in order, one task's outputs as the next one's values, a manifest task (a route). A Git server inside the cluster for Git-based apps and the Git tasks of stacks. |
+| `git-server-1.0.1` | `postgresql` 1.0.0, `gitea` 1.0.0 | Tasks in order, one task's outputs as the next one's values, a manifest task (a route). A Git server inside the cluster for Git-based apps and the Git tasks of stacks. |
 
 How to use each template: [docs](docs/README.md).
 
+A cluster gets as much of the catalog as its level says, the add-on's value `level`:
+
+| Level | For |
+|---|---|
+| `minimal` | Small or closed sites |
+| `standard` | Most clusters; the default |
+| `full` | Sites that want everything |
+
+Each level holds the ones before it, and `catalog/levels.yaml` has the level of each chart and
+template. All of today's are `minimal`. A level puts apps and templates in the App Store, and
+installs none of them. The GPU examples also need `gpu.enabled`, at every level.
+
 The apps are in the App Store as built-in apps of the `system-workspace`
-(`application.kubesphere.io/builtin-app: "true"`), the templates as released, built-in
-templates (`stacks.petasus.io/builtin: "true"`, `catalog.petasus.io/version`).
+(`application.kubesphere.io/builtin-app: "true"`), each with its chart's name as the label
+`catalog.petasus.io/chart`, the templates as released, built-in templates
+(`stacks.petasus.io/builtin: "true"`, `catalog.petasus.io/version`).
+
+An app has its chart's plain name, such as `postgresql`, and a user may release an app of the same
+name to the App Store. The catalog leaves that one alone, and knows its own by the label. But a
+stack's task finds an app by its name: with two of one name in the App Store, whatever their
+versions, a task that has installed neither is blocked (`AppAmbiguous`) until one is renamed or
+deleted.
 
 ## How it gets into a cluster
 
@@ -45,10 +64,12 @@ petasus-resource-manager ─HelmChartProxy→ the release kaas-catalog in petasu
 of the log saying why, at the first of these that holds:
 
 1. the cluster has a StackTemplate of its name;
-2. it requires a switch that is off (`catalog.petasus.io/requires: gpu`, the chart value
+2. its level is above the cluster's (`catalog/levels.yaml`, the chart value `level`);
+3. it requires a switch that is off (`catalog.petasus.io/requires: gpu`, the chart value
    `gpu.enabled`);
-3. the App Store has no active store copy of an app version a Helm task installs;
-4. it requires the cluster's shared Gateway (`catalog.petasus.io/requires: shared-gateway`),
+4. the App Store has no active store copy, of the catalog's own app, of an app version a Helm task
+   installs;
+5. it requires the cluster's shared Gateway (`catalog.petasus.io/requires: shared-gateway`),
    `kubelb/kubelb`, and the cluster has none yet.
 
 A template it makes has its placeholders filled:
@@ -81,7 +102,7 @@ once, as its value `imageRegistry`. edgespray mirrors them into its Harbor's pro
 - Empty, each image comes from its own registry, as on a cluster that reaches the Internet.
 
 So a chart gives each image as a map of `registry`, `repository` and `tag` in its own
-`values.yaml`, a subchart's image included (petasus-gitea sets Gitea's there). The import
+`values.yaml`, a subchart's image included (the chart `gitea` sets the official one's there). The import
 changes nothing else in the file, and `test/catalog` fails when an image would not get the
 prefix. A version keeps the prefix it was imported with: the App Store's versions never change.
 
@@ -100,7 +121,7 @@ These belong to other components. When they change, the catalog changes with the
 | A store copy, `<app ID>-store`, of each active app | the console |
 | The Gateway `kubelb/kubelb`, its annotation `routes.kubesphere.io/project-domain` and its listener `cluster-https`, which a cluster without a Service Hub does not have | petasus-resource-manager |
 | The images of `release/catalog-images.yaml`, each as `<prefix><image>` in the site Harbor's public project `kaas-catalog` | edgespray |
-| The value `imageRegistry`, that prefix (`<Harbor>/kaas-catalog/`) | petasus-resource-manager |
+| The values `imageRegistry`, that prefix (`<Harbor>/kaas-catalog/`), `level` and `gpu.enabled` | petasus-resource-manager |
 
 The release must be in `petasus-system`, the namespace of the App Store's ConfigMap and Secret.
 
@@ -109,6 +130,11 @@ The release must be in `petasus-system`, the namespace of the App Store's Config
 - **Removing the add-on** takes the CronJob, and nothing the catalog put in: the apps, their
   versions and the templates stay, as stacks may run them. Delete them in the console when
   nothing uses them.
+- **A lower level** takes nothing away either: what a higher one put in stays. A higher level adds
+  what is missing when the add-on is upgraded with it.
+- **An app or template the catalog drops or renames** stays too, beside the new one: version 0.1.0's
+  `petasus-postgresql`, `petasus-gitea` and `petasus-git-server` are now `postgresql`, `gitea` and
+  `git-server` ([how to move](docs/git-server.md#move-from-petasus-git-server)).
 - **A cluster released from its Service Hub** loses its shared Gateway; a template made before
   stays, and installing it fails at its route. Suspend it in the console.
 - **Deleting a Git server stack** leaves its data: the database's and Gitea's volumes and their
@@ -120,8 +146,8 @@ The release must be in `petasus-system`, the namespace of the App Store's Config
 | | License |
 |---|---|
 | This repository | Apache-2.0 (`LICENSE`); code from openpitrix-jobs, see `NOTICE` |
-| `petasus-postgresql`: the chart is ours; the image `quay.io/edgestack/postgres`, PostgreSQL's official image | PostgreSQL License |
-| `petasus-gitea`: the chart is ours, over Gitea's official chart (vendored) and image | MIT |
+| `postgresql`: the chart is ours; the image `quay.io/edgestack/postgres`, PostgreSQL's official image | PostgreSQL License |
+| `gitea`: the chart is ours, over Gitea's official chart (vendored) and image | MIT |
 
 The catalog carries no Bitnami chart: Broadcom's 2026 terms forbid their free use outside
 one's organization. Gitea's chart bundles four (`postgresql`, `postgresql-ha`, `valkey`,
@@ -139,6 +165,9 @@ and the build and the tests refuse a chart that holds one.
   have. Write the display name, the description and the outputs' descriptions in English, and
   each parameter's label and description in the five languages of the console, in the terms of
   ks-console's glossaries. A new template gets a guide in `docs/`, listed in `docs/README.md`.
+- **A level** is one line of `catalog/levels.yaml` for each chart and template, by name: a new one
+  needs its line, and moving one needs no new version. A template is never below a chart it
+  installs.
 - **Gitea's chart:** set `VERSION` and `SHA256` (the digest of the chart index,
   `https://dl.gitea.com/charts/index.yaml`) in `hack/vendor-gitea.sh` and run it.
 - Then `make images` (`release/catalog-images.yaml`, the images a site mirrors) and `make check`.
@@ -154,10 +183,10 @@ make build             # bin/kaas-catalog
 
 `test/catalog` lints and packages each chart, refuses Bitnami's, installs each template on
 paper (each Helm task's chart rendered with the values the task passes, each output read from
-the object the task makes, each route's Service), checks the image list, and checks that the
-import's prefix reaches every image. `test/integration` runs the hook job's and the CronJob's
-commands against kube-apiserver with the console's CRDs and the chart's RBAC, as the two service
-accounts.
+the object the task makes, each route's Service), checks the levels and the image list, and
+checks that the import's prefix reaches every image. `test/integration` runs the hook job's and
+the CronJob's commands against kube-apiserver with the console's CRDs and the chart's RBAC, as the
+two service accounts.
 
 Publishing needs, in this repository: the secret `QUAY_CI_BOT_SECRET` (quay.io's `edgestack`
 robot, with write access to `edgestack/kaas-app-catalog`) for the image, and `MY_TOKEN` (push to
