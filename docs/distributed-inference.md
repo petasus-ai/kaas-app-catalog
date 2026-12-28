@@ -87,7 +87,9 @@ The stack is ready when its seven tasks are **Healthy**: `kai`, `grove` and `dyn
 other, with `gatewaydb` beside them, then `model`, `litellm` and `route`.
 
 The task `model` takes longest: it pulls a large image, downloads the model and loads it in every
-worker. To see how far it is:
+worker. After 15 minutes it may show **Failed**, and the stack **Degraded**, with the message that the
+resources were not ready in time. Leave it: the work goes on, and the task turns **Healthy** once the model is
+loaded, with the tasks after it. To see how far it is:
 
 ```sh
 kubectl get pods -n distributed-inference -l nvidia.com/dynamo-graph-deployment-name=model
@@ -152,7 +154,8 @@ kubectl logs -n distributed-inference -l nvidia.com/dynamo-component-type=decode
 ```
 
 The pods wait for GPUs in the queue `distributed-inference`, a child of `dynamo-default`. It has no
-limit. To share the GPUs with other teams, give each a queue with its own quota: see
+limit. The app `dynamo-model`, which the stack installs as the release `model`, makes both the queue and the
+`DynamoGraphDeployment`. To share the GPUs with other teams, give each a queue with its own quota: see
 [KAI Scheduler's documents](https://github.com/kai-scheduler/KAI-Scheduler/tree/v0.19.1/docs/queues).
 
 ## Change it
@@ -164,7 +167,9 @@ Change the parameters of the stack:
 - **Another model.** Change `model`, and with it `workerArgs`: they tell Dynamo how the model writes a
   tool call and its reasoning. `--dyn-tool-call-parser` and `--dyn-reasoning-parser` take the names in
   [Dynamo's documents](https://docs.nvidia.com/dynamo/). For a larger model, raise `gpuCount` and
-  `modelStorage`. The models used before stay on the volume while the stack is there.
+  `modelStorage`. The models used before stay on the volume.
+- **Workers on several nodes.** Set `sharedStorageClass`. The model is downloaded again, to a new volume. The
+  old one, `model-models`, stays until you delete its PVC.
 - **Token.** For a model that asks you to accept its terms, make a token on Hugging Face, put it in
   a Secret of the project, and choose the Secret in `hfTokenSecret`:
 
@@ -183,7 +188,8 @@ API is down until the new one has loaded the model.
 
 Dynamo, Grove and KAI Scheduler serve every project. Write a `DynamoGraphDeployment` in a project of
 yours, with what this stack leaves out: RDMA devices, one worker over several nodes, or a planner that
-changes the number of workers. Begin with the stack's own:
+changes the number of workers. For another model like the stack's, without these, install the app
+`dynamo-model`. To write your own, begin with the stack's:
 
 ```sh
 kubectl get dynamographdeployment model -n distributed-inference -o yaml
@@ -220,11 +226,10 @@ gone, their pods run on, but nothing restores them, and pods that wait for KAI S
 kubectl get dynamographdeployment -A
 ```
 
-Deleting the stack leaves in the project `distributed-inference` the database, with LiteLLM's keys and
-limits, and the Secrets. Installing it again picks them up, and the keys work as before. The model's
-volume goes, and the model is downloaded again. To free the rest, delete the PVC and the Secrets
-there. Delete the database's PVC and its Secret together: the password in the Secret is the one the
-database was made with.
+Deleting the stack leaves in the project `distributed-inference` the model's volume, the database, with
+LiteLLM's keys and limits, and the Secrets. Installing it again picks them up: nothing is downloaded, and the
+keys work as before. To free the space, delete the PVCs and the Secrets there. Delete the database's PVC and
+its Secret together: the password in the Secret is the one the database was made with.
 
 In the cluster, the CustomResourceDefinitions stay, and the queues `default-parent-queue`,
 `default-queue`, `dynamo-default` and `dynamo`.
@@ -243,9 +248,11 @@ In the cluster, the CustomResourceDefinitions stay, and the queues `default-pare
 | The template is not in the App Store | The catalog's GPU switch is off, or the cluster has no shared gateway yet | Ask the operator of the Service Hub about the switch. For the gateway, see [the Git server's guide](git-server.md#troubleshooting). |
 | The task `kai`, `grove` or `dynamo` is **Blocked** or **Failed**, and names another release | The cluster has that app already | Delete the app, if nobody needs it, or write [your own deployment](#run-your-own-deployment) with the apps there are. |
 | All pods of the model stay `Pending`: `no nodes with enough resources were found` | No node has enough free GPUs of the class. Without a shared storage class, one node needs them for all workers. | Free GPUs, lower `gpuCount`, or install with a shared storage class. |
+| The task `model` is **Failed**: `were not ready 15m0s after Helm installed them` | The image, the download or the loading takes longer than the platform waits for an app | Nothing, while the pods make progress: see [Install](#install). |
 | They stay `Pending` though GPUs are free | The cluster uses dynamic MIG or GPU sharing | Ask the cluster administrator to set the GPU mode back to static. |
 | Some workers run, others stay `Pending` | KAI Scheduler starts the model with one worker of each kind, and the others when there are GPUs | Free GPUs, or lower the number of workers. |
 | The container `download` keeps failing with 401 or 403 | The model needs a token, or its terms are not accepted | Accept them on Hugging Face, and set `hfTokenSecret`. |
+| The stack cannot be deleted: the task `model` waits for a Job `model-cleanup` | The apps `dynamo` or `grove` do not run, so nothing removes the model's pods | Start them again. |
 | It fails with `No space left on device` | The model is larger than the volume | Raise `modelStorage`, if the storage class allows it. |
 | A worker restarts with `CUDA out of memory` | The model does not fit the GPU | Raise `gpuCount`, or choose a smaller model. |
 | A worker restarts with `unrecognized arguments` | `workerArgs` has an argument that vLLM and Dynamo do not know | Correct it. |

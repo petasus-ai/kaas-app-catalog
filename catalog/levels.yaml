@@ -25,6 +25,7 @@ charts:
   collabora-online: standard
   dify: standard
   dynamo: standard
+  dynamo-model: standard
   external-secrets: standard
   flink-operator: standard
   gitea-actions: standard

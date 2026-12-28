@@ -1,0 +1,90 @@
+{{- /* The Jobs <release>-started and <release>-cleanup: values.yaml, jobs, says why. */}}
+{{- $j := .Values.jobs }}
+{{- $name := printf "%s-jobs" .Release.Name }}
+{{- $deployment := printf "dynamographdeployments.nvidia.com/%s" .Release.Name }}
+{{- $timeout := printf "--timeout=%ds" (int $j.timeoutSeconds) }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    helm.sh/hook: post-install,pre-delete
+    helm.sh/hook-weight: "0"
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    helm.sh/hook: post-install,pre-delete
+    helm.sh/hook-weight: "0"
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+rules:
+- apiGroups: [nvidia.com]
+  resources: [dynamographdeployments]
+  resourceNames: [{{ .Release.Name | quote }}]
+  verbs: [get, list, watch, delete]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    helm.sh/hook: post-install,pre-delete
+    helm.sh/hook-weight: "0"
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ $name }}
+subjects:
+- kind: ServiceAccount
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+{{- /* In the foreground: the deployment is gone only when all that was made from it is, the pods last. */}}
+{{- range $job := list
+  (dict "name" "started" "hook" "post-install" "args" (list "wait" $deployment "--for=jsonpath={.status.conditions}" $timeout))
+  (dict "name" "cleanup" "hook" "pre-delete" "args" (list "delete" $deployment "--cascade=foreground" "--ignore-not-found" $timeout)) }}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ $.Release.Name }}-{{ $job.name }}
+  namespace: {{ $.Release.Namespace }}
+  annotations:
+    helm.sh/hook: {{ $job.hook }}
+    helm.sh/hook-weight: "10"
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  backoffLimit: 2
+  activeDeadlineSeconds: {{ $j.timeoutSeconds }}
+  template:
+    spec:
+      serviceAccountName: {{ $name }}
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      {{- with $.Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+      - name: kubectl
+        image: {{ $j.image.registry }}/{{ $j.image.repository }}:{{ $j.image.tag }}
+        args:
+        - --namespace={{ $.Release.Namespace }}
+        {{- range $job.args }}
+        - {{ . | quote }}
+        {{- end }}
+        securityContext:
+          {{- include "dynamo-model.containerSecurityContext" $ | nindent 10 }}
+        resources:
+          {{- toYaml $j.resources | nindent 10 }}
+{{- end }}
