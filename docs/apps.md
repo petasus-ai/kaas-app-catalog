@@ -6,6 +6,9 @@ from `charts/` and `catalog/`; do not edit it.
 **App version** is the version of the software. **License** covers what the chart installs; the
 charts of our own are Apache-2.0. The stack templates have [guides](README.md).
 
+An operator is for the whole cluster, so installing one needs the `cluster-admin` role. An app that
+uses an operator needs the operator there first, and the `admin` role in its project.
+
 ## AI/ML
 
 | App | What it is | Level | Chart | App version | License |
@@ -33,6 +36,24 @@ charts of our own are Apache-2.0. The stack templates have [guides](README.md).
 | `mariadb` | MariaDB, a database that speaks MySQL's protocol, with one replica, from the official image. | `minimal` | 1.0.0 | 11.8.10 | GPL-2.0 |
 | `postgresql` | PostgreSQL with one replica, from the official image. | `minimal` | 1.0.0 | 18 | PostgreSQL License |
 | `valkey` | Valkey, a key-value store that speaks the Redis protocol, with one replica, from the official image. | `minimal` | 1.0.0 | 9.2.2 | BSD-3-Clause |
+
+## Message Queueing
+
+| App | What it is | Level | Chart | App version | License |
+|---|---|---|---|---|---|
+| `rabbitmq-operator` | The RabbitMQ Cluster Operator, which runs RabbitMQ clusters, a message broker, in every project. | `standard` | 1.0.0 | 2.23.3 | MPL-2.0 |
+
+## Monitoring & Logging
+
+| App | What it is | Level | Chart | App version | License |
+|---|---|---|---|---|---|
+| `uptime-kuma` | Uptime Kuma, a monitor that checks websites, ports and other services, tells when one is down, and shows status pages. | `standard` | 1.0.0 | 2.5.13 | MIT |
+
+## Storage
+
+| App | What it is | Level | Chart | App version | License |
+|---|---|---|---|---|---|
+| `seaweedfs` | SeaweedFS, an object store that speaks the S3 protocol, on one node, from the official image. | `standard` | 1.0.0 | 4.59 | Apache-2.0 |
 
 ## Web Server
 
