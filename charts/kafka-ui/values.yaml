@@ -1,0 +1,60 @@
+# Kafka UI of the Petasus KaaS App Catalog: Kafbat's official chart (charts/kafka-ui), with a sign-in
+# page.
+
+# The one user, who may do everything the page offers: make and delete topics, and read, write and
+# delete messages. The Secret kafka-ui-admin (keys username and password) is made at the first
+# install with a random password and kept after. To change the password, change the Secret and
+# restart the Deployment.
+admin:
+  username: admin
+
+# Kafbat's official chart. Its Service is the release's name when that holds "kafka-ui", else
+# <release>-kafka-ui, on port 80.
+kafka-ui:
+  # A site that mirrors the catalog's images has its mirror put before the registry when the
+  # catalog puts the chart in the App Store.
+  image:
+    registry: ghcr.io
+    repository: kafbat/kafka-ui
+    tag: v1.5.1
+
+  # Kafbat UI's configuration, a ConfigMap: no passwords here. A cluster that wants one takes it
+  # from a Secret through envs.secretMappings, as the sign-in below does.
+  yamlApplicationConfig:
+    kafka:
+      # The Kafka clusters it shows, such as:
+      # - name: events
+      #   bootstrapServers: events-kafka-bootstrap.streaming.svc:9092
+      # and, to look at one without changing it:
+      #   readOnly: true
+      clusters: []
+    auth:
+      type: LOGIN_FORM
+    # It asks GitHub for its newest version otherwise.
+    github:
+      release:
+        info:
+          enabled: false
+
+  # The Secret's name is fixed, as a subchart's values cannot come from the parent's templates: one
+  # Kafka UI per project.
+  envs:
+    secretMappings:
+      SPRING_SECURITY_USER_NAME:
+        name: kafka-ui-admin
+        keyName: username
+      SPRING_SECURITY_USER_PASSWORD:
+        name: kafka-ui-admin
+        keyName: password
+
+  # Java takes a quarter of the memory limit for its heap otherwise.
+  env:
+  - name: JAVA_OPTS
+    value: -XX:MaxRAMPercentage=50
+
+  resources:
+    requests:
+      cpu: 50m
+      memory: 384Mi
+    limits:
+      memory: 768Mi

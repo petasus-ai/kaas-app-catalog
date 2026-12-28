@@ -1,0 +1,32 @@
+# Strimzi of the Petasus KaaS App Catalog: the official chart (charts/strimzi-kafka-operator), set
+# to watch every project. One per cluster: its cluster roles have fixed names.
+#
+# Its CRDs are in the official chart's crds/: Helm installs them once, and neither upgrades nor
+# deletes them. Before a later version of this app, apply that version's CRDs with kubectl.
+strimzi-kafka-operator:
+  # The registry of every image, the operator's own and those it starts. A site that mirrors the
+  # catalog's images has its mirror put before it when the catalog puts the chart in the App Store.
+  #
+  # The operator wants an image for each Kafka version it knows (4.3.0, 4.3.1, 4.3.2 and 4.4.0),
+  # and does not start without one. A Kafka resource that names no version gets 4.4.0. The images
+  # buildah and maven-builder run only when a KafkaConnect resource asks for a build, which
+  # downloads its plugins from the addresses it names.
+  defaultImageRegistry: quay.io
+  defaultImageRepository: strimzi
+  defaultImageTag: 1.4.0
+
+  # The Kafka clusters of every project.
+  watchAnyNamespace: true
+
+  # The pods the operator makes run under the restricted Pod Security level, unless a resource
+  # says otherwise.
+  extraEnvs:
+  - name: STRIMZI_POD_SECURITY_PROVIDER_CLASS
+    value: restricted
+
+  resources:
+    requests:
+      cpu: 100m
+      memory: 384Mi
+    limits:
+      memory: 512Mi

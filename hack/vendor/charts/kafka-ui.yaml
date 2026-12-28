@@ -1,0 +1,7 @@
+# Kafbat's official chart. The digest is the one the chart index gives:
+# https://ui.charts.kafbat.io/index.yaml.
+# renovate: registryUrl=https://ui.charts.kafbat.io/
+- name: kafka-ui
+  version: 1.6.6
+  url: https://ui.charts.kafbat.io/kafka-ui-1.6.6.tgz
+  sha256: 40450bbe09dfbac83f9c3628cd4fd53bda00ec6e1aa564b272eaee31419db71a

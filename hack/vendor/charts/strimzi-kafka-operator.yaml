@@ -1,0 +1,8 @@
+# Strimzi's official chart, without its README and Grafana dashboards. The digest is the one the
+# chart index gives: https://strimzi.io/charts/index.yaml.
+# renovate: registryUrl=https://strimzi.io/charts/
+- name: strimzi-kafka-operator
+  version: 1.4.0
+  url: https://github.com/strimzi/strimzi-kafka-operator/releases/download/1.4.0/strimzi-kafka-operator-helm-3-chart-1.4.0.tgz
+  sha256: 945a43e45448aa345fdc9046630df6a320204923df756d1bee4af7502f073c25
+  remove: [README.md, files/grafana-dashboards]

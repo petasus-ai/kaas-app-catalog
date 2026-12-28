@@ -1,0 +1,9 @@
+# The Apache Flink Kubernetes Operator's official chart, without its unit tests. The address is
+# the Apache archive's: downloads.apache.org keeps the newest versions only. The digest is the one
+# the release's index gives:
+# https://archive.apache.org/dist/flink/flink-kubernetes-operator-1.16.1/index.yaml.
+- name: flink-kubernetes-operator
+  version: 1.16.1
+  url: https://archive.apache.org/dist/flink/flink-kubernetes-operator-1.16.1/flink-kubernetes-operator-1.16.1-helm.tgz
+  sha256: e3e107e7bf0a9e9762d699f81d782991a974d3193532e4953a4d4a8e3e9d8579
+  remove: [tests]
