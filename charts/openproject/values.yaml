@@ -1,0 +1,134 @@
+# OpenProject Community Edition of the Petasus KaaS App Catalog.
+
+# The address people open, such as https://projects.example.com, without a slash at the end. Give its
+# host name a route of the project's gateway to the Service <release>, port 80. It has to be the
+# address in the browser, http or https and all, or people cannot sign in or get broken links:
+#   another host name: OpenProject answers "Invalid host_name configuration".
+#   https here, but the gateway serves http alone: OpenProject sends the browser to https, where
+#     nothing answers.
+#   http here, but the gateway serves https: links and mails begin with http, and the cookie of the
+#     session goes over http too.
+# TLS ends at the gateway, which has to tell OpenProject by the header X-Forwarded-Proto: https, as
+# the project's gateway does; without it, the browser is sent to the same address without an end.
+# Empty: only http://localhost:8080, by kubectl port-forward service/<release> 8080:80, to look at it
+# first. An upgrade with url set changes it, at any time.
+url: ""
+
+# The official image, the slim one: without the PostgreSQL, memcached and proxy of the other. A site
+# that mirrors the catalog's images has its mirror put before the registry when the catalog puts the
+# chart in the App Store.
+image:
+  registry: docker.io
+  repository: openproject/openproject
+  tag: 18.0.3-slim
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# The cache, in the same pod: the official image.
+memcached:
+  image:
+    registry: docker.io
+    repository: library/memcached
+    tag: 1.6.47-alpine
+    pullPolicy: IfNotPresent
+  # The memory of what it keeps, in MiB.
+  memoryLimit: 64
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      memory: 128Mi
+
+# The first administrator, whose name to sign in is admin, made at the first install. The password is
+# made at random, in the Secret <release>-admin. Later, OpenProject's own pages are where to change
+# it; a password changed there is not written back.
+admin:
+  name: OpenProject Admin
+  email: admin@example.com
+
+# The language of the types, statuses and roles made at the first install, such as de, ko or zh-CN.
+# It cannot change later. The language of the pages is each user's to choose.
+seedLanguage: en
+
+# OpenProject's settings, as environment variables (OPENPROJECT_<setting>, an underscore in its name
+# written twice; https://www.openproject.org/docs/installation-and-operations/configuration/). What is
+# here cannot be changed in the administration pages; everything else can, such as the mail server, and
+# is kept in the database.
+env:
+  # The Enterprise add-ons, such as the team planner, advanced boards, automations and single sign-on,
+  # are in the Community Edition too, but work only with a token bought from OpenProject GmbH. This
+  # hides the banners that offer them; some menus and Administration > Enterprise edition, where a
+  # token goes, stay.
+  OPENPROJECT_EE__HIDE__BANNERS: "true"
+  # Off for a cluster without the Internet: a picture from OpenProject's site that says whether there
+  # is a newer version, and users' pictures from gravatar.com.
+  OPENPROJECT_SECURITY__BADGE__DISPLAYED: "false"
+  OPENPROJECT_PLUGIN__OPENPROJECT__AVATARS: '{"enable_gravatars": false, "enable_local_avatars": true}'
+  # Processes that make pages, up to 1 GiB each, and the threads of each. With more, raise the
+  # memory of resources below.
+  OPENPROJECT_WEB_WORKERS: "1"
+  OPENPROJECT_WEB_MAX__THREADS: "16"
+# A Secret of the project whose keys are more such variables, for passwords.
+envSecret: ""
+
+# Writing in one document at the same time needs a server of its own, Hocuspocus, which this chart
+# does not have: people edit documents one after the other.
+
+# The files people upload, kept when the app is deleted.
+persistence:
+  size: 10Gi
+  # Empty: the cluster's default storage class.
+  storageClass: ""
+
+# The web server.
+resources:
+  requests:
+    cpu: 100m
+    memory: 1Gi
+  limits:
+    memory: 3Gi
+
+# The timed and background work, such as mails and exports.
+worker:
+  resources:
+    requests:
+      cpu: 50m
+      memory: 512Mi
+    limits:
+      memory: 2Gi
+
+nodeSelector: {}
+tolerations: []
+
+# PostgreSQL, a copy of the app postgresql, named <release>-db: its data and its password (the Secret
+# <release>-db) stay when the app is deleted.
+postgresql:
+  enabled: true
+  nameSuffix: -db
+  image:
+    registry: quay.io
+    repository: edgestack/postgres
+    tag: 18-alpine
+  auth:
+    database: openproject
+    username: openproject
+  persistence:
+    size: 10Gi
+    # Empty: the cluster's default storage class.
+    storageClass: ""
+
+# Another PostgreSQL, with postgresql.enabled false: version 17 or later, and a user who owns the
+# database and may make the extensions btree_gist, pg_trgm and unaccent. The app postgresql says these
+# in its ConfigMap <release>-connection.
+externalDatabase:
+  host: ""
+  port: 5432
+  name: openproject
+  username: openproject
+  # The Secret, in the release's project, that holds the password.
+  passwordSecret:
+    name: ""
+    key: password
+  # disable, allow, prefer, require, verify-ca or verify-full.
+  sslMode: prefer
