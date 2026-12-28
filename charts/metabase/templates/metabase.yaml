@@ -1,0 +1,260 @@
+{{- /*
+Metabase, one pod, its data in PostgreSQL. Two Secrets stay when the release goes (keep, read back
+by every upgrade), as the database they belong to does: <release>-admin, the first administrator,
+and <release>-key, which Metabase encrypts the passwords in its database with, as with another one it
+cannot read them, and signs its sessions with.
+*/ -}}
+{{- $name := .Release.Name }}
+{{- $admin := printf "%s-admin" $name }}
+{{- $db := .Values.database }}
+{{- if and .Values.postgresql.enabled $db.host }}
+{{- fail "database.host is set: turn the bundled database off with postgresql.enabled=false" }}
+{{- end }}
+{{- if not (or .Values.postgresql.enabled (and $db.host $db.passwordSecret.name)) }}
+{{- fail "without the bundled database, set database.host and database.passwordSecret.name" }}
+{{- end }}
+{{- if .Values.postgresql.enabled }}
+{{- $bundled := printf "%s%s" $name .Values.postgresql.nameSuffix }}
+{{- $auth := .Values.postgresql.auth }}
+{{- $db = dict "host" (printf "%s.%s.svc" $bundled .Release.Namespace) "port" 5432 "name" $auth.database "username" $auth.username "passwordSecret" (dict "name" $bundled "key" "password") }}
+{{- end }}
+# The first administrator, as it was made: a password changed in Metabase is not written back.
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $admin }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "metabase.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  email: {{ include "metabase.keep" (list . $admin "email" .Values.admin.email) | quote }}
+  # Metabase wants a digit in it.
+  password: {{ include "metabase.keep" (list . $admin "password" (printf "%s%s" (randAlphaNum 23) (randNumeric 1))) | quote }}
+---
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $name }}-key
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "metabase.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  encryption-key: {{ include "metabase.keep" (list . (printf "%s-key" $name) "encryption-key" (randAlphaNum 48)) | quote }}
+  session-key: {{ include "metabase.keep" (list . (printf "%s-key" $name) "session-key" (randAlphaNum 48)) | quote }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "metabase.labels" . | nindent 4 }}
+data:
+  {{- include "metabase.setup" . | nindent 2 }}
+---
+# What a stack reads as outputs: an output cannot read a Secret, so the administrator's is named.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-connection
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "metabase.labels" . | nindent 4 }}
+data:
+  host: {{ printf "%s.%s.svc" $name .Release.Namespace | quote }}
+  port: "80"
+  url: {{ printf "http://%s.%s.svc" $name .Release.Namespace | quote }}
+  adminSecret: {{ $admin | quote }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "metabase.labels" . | nindent 4 }}
+spec:
+  selector:
+    {{- include "metabase.selectorLabels" . | nindent 4 }}
+  ports:
+  - name: http
+    port: 80
+    targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "metabase.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  # One version at a time on the database: the migrations of a new one may change what the old
+  # one reads.
+  strategy:
+    type: Recreate
+  progressDeadlineSeconds: 1200
+  selector:
+    matchLabels:
+      {{- include "metabase.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "metabase.selectorLabels" . | nindent 8 }}
+      annotations:
+        checksum/setup: {{ include "metabase.setup" . | sha256sum }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      # The image starts as root to become user 2000; as that user it starts as it is.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 2000
+        runAsGroup: 2000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: metabase
+        image: {{ .Values.image.registry }}/{{ .Values.image.repository }}:{{ .Values.image.tag }}
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        command: [bash, /etc/metabase/start.sh]
+        env:
+        - name: HOME
+          value: /tmp
+        - name: MB_DB_TYPE
+          value: postgres
+        - name: MB_DB_HOST
+          value: {{ $db.host | quote }}
+        - name: MB_DB_PORT
+          value: {{ $db.port | quote }}
+        - name: MB_DB_DBNAME
+          value: {{ $db.name | quote }}
+        - name: MB_DB_USER
+          value: {{ $db.username | quote }}
+        - name: MB_DB_PASS
+          valueFrom:
+            secretKeyRef:
+              name: {{ $db.passwordSecret.name | quote }}
+              key: {{ $db.passwordSecret.key | quote }}
+        - name: MB_ENCRYPTION_SECRET_KEY
+          valueFrom:
+            secretKeyRef:
+              name: {{ $name }}-key
+              key: encryption-key
+        - name: MB_SESSION_SECRET_KEY
+          valueFrom:
+            secretKeyRef:
+              name: {{ $name }}-key
+              key: session-key
+        {{- with .Values.url }}
+        - name: MB_SITE_URL
+          value: {{ . | quote }}
+        {{- end }}
+        - name: MB_ANON_TRACKING_ENABLED
+          value: "false"
+        - name: MB_CHECK_FOR_UPDATES
+          value: "false"
+        - name: MB_LOAD_SAMPLE_CONTENT
+          value: {{ .Values.sampleContent | quote }}
+        - name: SITE_NAME
+          value: {{ .Values.siteName | quote }}
+        - name: ADMIN_FIRST_NAME
+          value: {{ .Values.admin.firstName | quote }}
+        - name: ADMIN_LAST_NAME
+          value: {{ .Values.admin.lastName | quote }}
+        - name: ADMIN_EMAIL
+          valueFrom:
+            secretKeyRef:
+              name: {{ $admin }}
+              key: email
+        - name: ADMIN_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ $admin }}
+              key: password
+        {{- range $i, $d := .Values.databases }}
+        - name: DATABASE_{{ $i }}_NAME
+          value: {{ $d.name | quote }}
+        {{- if ($d.passwordSecret | default dict).name }}
+        - name: DATABASE_{{ $i }}_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ $d.passwordSecret.name | quote }}
+              key: {{ $d.passwordSecret.key | default "password" | quote }}
+        {{- end }}
+        {{- end }}
+        {{- with .Values.extraEnv }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+        ports:
+        - name: http
+          containerPort: 3000
+        # The first start makes the tables, some minutes on a slow disk.
+        startupProbe:
+          httpGet:
+            path: /api/health
+            port: http
+          periodSeconds: 5
+          timeoutSeconds: 5
+          failureThreshold: 180
+        # No visitors before the administrator is there: the first one could make himself that.
+        readinessProbe:
+          exec:
+            command: [sh, -c, 'test -f /tmp/setup-done && curl -fsS -o /dev/null http://127.0.0.1:3000/api/health']
+          periodSeconds: 5
+          timeoutSeconds: 5
+          failureThreshold: 6
+        # Only the server itself: a database that is away for a while needs no restart here.
+        livenessProbe:
+          httpGet:
+            path: /livez
+            port: http
+          periodSeconds: 20
+          timeoutSeconds: 10
+          failureThreshold: 6
+        resources:
+          {{- toYaml .Values.resources | nindent 10 }}
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop: [ALL]
+        volumeMounts:
+        - name: setup
+          mountPath: /etc/metabase
+          readOnly: true
+        {{- range $i, $ca := .Values.trustedCAs }}
+        - name: ca-{{ $i }}
+          mountPath: /etc/metabase-ca/{{ $i }}
+          readOnly: true
+        {{- end }}
+      volumes:
+      - name: setup
+        configMap:
+          name: {{ $name }}
+      {{- range $i, $ca := .Values.trustedCAs }}
+      - name: ca-{{ $i }}
+        configMap:
+          name: {{ $ca.name | quote }}
+          items:
+          - key: {{ $ca.key | default "ca.crt" | quote }}
+            path: ca.crt
+      {{- end }}
