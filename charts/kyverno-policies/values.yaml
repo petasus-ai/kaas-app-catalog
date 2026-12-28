@@ -1,0 +1,58 @@
+# The Pod Security policies of the Petasus KaaS App Catalog: Kyverno's official chart
+# (charts/kyverno-policies). It needs the CRDs of the app kyverno 1.0.0, so install that one first.
+#
+# See what they found: kubectl get policyreports -A
+kyverno-policies:
+  # baseline, which stops known ways out of a container, or restricted, which most published images
+  # do not meet without settings.
+  podSecurityStandard: baseline
+
+  # Audit reports a pod that breaks a policy, and lets it run. Enforce refuses it, and with it the next
+  # restart of what runs today: read the reports first, then turn one policy at a time to
+  # Enforce, such as {disallow-privileged-containers: Enforce}.
+  validationFailureAction: Audit
+  validationFailureActionByPolicy: {}
+
+  # When Kyverno does not answer, pods start without the check. The app kyverno has it so for all
+  # policies (forceFailurePolicyIgnore).
+  failurePolicy: Ignore
+
+  # The system, the cluster's add-ons and the platform, some of which need what the policies forbid.
+  # Kyverno's own list (the app kyverno's config.webhooks) keeps its webhook from them; this one keeps
+  # them out of the reports too.
+  vpolExclude:
+    excludeNamespaces:
+    - kube-system
+    - kube-public
+    - kube-node-lease
+    - petasus-system
+    - petasus-gpu-validation
+    - controls-system
+    - monitoring-system
+    - monitoring-federated
+    - logging-system
+    - gitops-system
+    - harbor-system
+    - kubesphere-system
+    - kubesphere-controls-system
+    - kubesphere-monitoring-system
+    - kubesphere-monitoring-federated
+    - kubesphere-logging-system
+    - kubelb
+    - cert-manager
+    - kubeflow-system
+    - nvidia-system
+    - gpu-operator
+    - network-operator
+    - node-feature-discovery
+    - dra-driver-nvidia-gpu
+    - nvsentinel
+    - nvcre
+    - skyhook
+    - openebs
+    - exascaler-csi
+    - vast-csi
+    - trident
+    - nfs-csi
+    - kubevirt-csi-driver
+    - local-path-storage

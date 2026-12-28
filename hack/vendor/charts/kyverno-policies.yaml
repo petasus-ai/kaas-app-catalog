@@ -1,0 +1,6 @@
+# Kyverno's official chart of the Pod Security policies.
+# renovate: registryUrl=https://kyverno.github.io/kyverno
+- name: kyverno-policies
+  version: 3.10.0
+  url: https://kyverno.github.io/kyverno/kyverno-policies-3.10.0.tgz
+  sha256: d7cdc02db6b98670cfdebd87347b86128ba7d2cae4e4f1dcfb356784c2072237
