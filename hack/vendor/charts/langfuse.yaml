@@ -1,0 +1,9 @@
+# The catalog's own databases, for a Langfuse that is installed alone.
+- name: postgresql
+  local: postgresql
+- name: valkey
+  local: valkey
+- name: clickhouse
+  local: clickhouse
+- name: seaweedfs
+  local: seaweedfs
