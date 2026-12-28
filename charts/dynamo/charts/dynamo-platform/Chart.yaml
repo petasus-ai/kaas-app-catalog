@@ -1,0 +1,18 @@
+annotations:
+  dynamo.nvidia.com/grove-version: v0.2.1-beta1
+apiVersion: v2
+appVersion: 1.8.0
+dependencies:
+    - condition: dynamo-operator.enabled
+      name: dynamo-operator
+      repository: file://components/operator
+      version: 1.8.0
+description: A Helm chart for NVIDIA Dynamo Platform.
+home: https://nvidia.com
+kubeVersion: '>=1.30.0-0'
+maintainers:
+- name: NVIDIA, Inc.
+  url: https://www.nvidia.com
+name: dynamo-platform
+type: application
+version: 1.8.0

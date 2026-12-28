@@ -1,0 +1,14 @@
+{{- /* The image the operator starts beside a pod that waits for others, in full: its environment
+has it without the tag, which a list of images to mirror cannot be made from. Nothing reads this
+ConfigMap in the cluster. */}}
+{{- $g := index .Values "grove-charts" }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-images
+  labels:
+    app.kubernetes.io/name: {{ .Chart.Name }}
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+data:
+  grove-initc: {{ printf "%s:%s" (index $g.deployment.env 0).value $g.image.tag | quote }}
