@@ -1,7 +1,7 @@
 // Package catalog is the catalog as this repository holds it: the charts (charts/), the stack
-// templates (catalog/templates) and the import's settings (catalog/import-config.yaml). It
-// installs a template's tasks on paper, without a cluster, for the catalog's checks
-// (test/catalog) and its image list (hack/images).
+// templates (catalog/templates), the import's settings (catalog/import-config.yaml) and the
+// level of each item (catalog/levels.yaml). It installs a template's tasks on paper, without a
+// cluster, for the catalog's checks (test/catalog) and its image list (hack/images).
 package catalog
 
 import (
@@ -14,6 +14,7 @@ import (
 
 	"github.com/petasus-ai/kaas-app-catalog/internal/charts"
 	"github.com/petasus-ai/kaas-app-catalog/internal/importer"
+	"github.com/petasus-ai/kaas-app-catalog/internal/level"
 	"github.com/petasus-ai/kaas-app-catalog/internal/templates"
 )
 
@@ -29,6 +30,7 @@ type Catalog struct {
 	Charts    map[string]*chart.Chart
 	Templates []*templates.Template
 	Config    *importer.Config
+	Levels    *level.Levels
 }
 
 // Load reads the catalog under root, the repository's top.
@@ -45,7 +47,11 @@ func Load(root string) (*Catalog, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Catalog{Charts: cs, Templates: ts, Config: cfg}, nil
+	ls, err := level.Load(filepath.Join(root, "catalog", "levels.yaml"))
+	if err != nil {
+		return nil, err
+	}
+	return &Catalog{Charts: cs, Templates: ts, Config: cfg, Levels: ls}, nil
 }
 
 // ChartFor is the chart the App Store has as the app of the name, at the version.
@@ -169,17 +175,18 @@ func readOutput(objs []charts.Object, o templates.Output) (interface{}, error) {
 func (c *Catalog) ImageList(registry string) (*charts.ImageList, error) {
 	values := SampleValues
 	values.ImageRegistry = registry
-	images := map[string]map[string]bool{}
-	addKey := func(key string, objs []charts.Object) {
+	images, levels := map[string]map[string]bool{}, map[string]string{}
+	addKey := func(key string, l level.Level, objs []charts.Object) {
 		for _, img := range charts.Images(objs) {
 			if images[key] == nil {
 				images[key] = map[string]bool{}
+				levels[key] = string(l)
 			}
 			images[key][img] = true
 		}
 	}
 	add := func(ch *chart.Chart, objs []charts.Object) {
-		addKey(ch.Name()+"-"+ch.Metadata.Version, objs)
+		addKey(ch.Name()+"-"+ch.Metadata.Version, c.Levels.Charts[ch.Name()], objs)
 	}
 	for _, ch := range c.Charts {
 		objs, err := charts.Render(ch, ch.Name(), "default", nil)
@@ -196,14 +203,14 @@ func (c *Catalog) ImageList(registry string) (*charts.ImageList, error) {
 		for _, r := range rendered {
 			if r.Task.Helm == nil {
 				// A manifest task's images are the template's own.
-				addKey(t.Name(), r.Objects)
+				addKey(t.Name(), c.Levels.Templates[t.SpecName()], r.Objects)
 				continue
 			}
 			ch, _ := c.ChartFor(r.Task.Helm.App, r.Task.Helm.Version)
 			add(ch, r.Objects)
 		}
 	}
-	list := &charts.ImageList{Images: map[string][]string{}}
+	list := &charts.ImageList{Images: map[string][]string{}, Levels: levels}
 	for key, set := range images {
 		for img := range set {
 			list.Images[key] = append(list.Images[key], img)

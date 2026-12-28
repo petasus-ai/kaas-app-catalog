@@ -10,7 +10,7 @@ import (
 
 func TestBitnamiFindsTheBundledChartsAtAnyDepth(t *testing.T) {
 	gitea := &chart.Chart{Metadata: &chart.Metadata{Name: "gitea", Version: "12.7.0", APIVersion: "v2"}}
-	parent := &chart.Chart{Metadata: &chart.Metadata{Name: "petasus-gitea", Version: "1.0.0", APIVersion: "v2"}}
+	parent := &chart.Chart{Metadata: &chart.Metadata{Name: "gitea", Version: "1.0.0", APIVersion: "v2"}}
 	parent.AddDependency(gitea)
 	if found := Bitnami(parent); len(found) != 0 {
 		t.Fatalf("a clean chart: %v", found)
@@ -21,9 +21,9 @@ func TestBitnamiFindsTheBundledChartsAtAnyDepth(t *testing.T) {
 	gitea.Metadata.Dependencies = []*chart.Dependency{{Name: "postgresql", Repository: "oci://registry-1.docker.io/bitnamicharts"}}
 	found := Bitnami(parent)
 	want := []string{
-		"petasus-gitea/charts/gitea: depends on postgresql from oci://registry-1.docker.io/bitnamicharts",
-		"petasus-gitea/charts/gitea: the subchart postgresql",
-		"petasus-gitea/charts/gitea/charts/postgresql: names https://github.com/bitnami/charts",
+		"gitea/charts/gitea: depends on postgresql from oci://registry-1.docker.io/bitnamicharts",
+		"gitea/charts/gitea: the subchart postgresql",
+		"gitea/charts/gitea/charts/postgresql: names https://github.com/bitnami/charts",
 	}
 	if !reflect.DeepEqual(found, want) {
 		t.Fatalf("found\n%s\nwant\n%s", strings.Join(found, "\n"), strings.Join(want, "\n"))

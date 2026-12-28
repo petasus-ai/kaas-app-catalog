@@ -1,5 +1,6 @@
 # Gitea of the Petasus KaaS App Catalog: Gitea's official chart (charts/gitea), set for one
-# replica with an external PostgreSQL, such as petasus-postgresql.
+# replica with an external PostgreSQL, such as the catalog's
+# postgresql.
 
 # The administrator: the Secret gitea-admin (keys username and password), made at the first
 # install with a random password and kept after (keep), like the repositories' volume. Gitea

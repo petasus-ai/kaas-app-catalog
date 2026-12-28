@@ -30,12 +30,12 @@ metadata:
   name: {{ $name }}
   namespace: {{ .Release.Namespace }}
   labels:
-    {{- include "petasus-postgresql.labels" . | nindent 4 }}
+    {{- include "postgresql.labels" . | nindent 4 }}
   annotations:
     helm.sh/resource-policy: keep
 stringData:
   username: {{ .Values.auth.username | quote }}
-  password: {{ include "petasus-postgresql.password" . | quote }}
+  password: {{ include "postgresql.password" . | quote }}
 ---
 # How to connect, without the password: what a stack's next task reads as outputs (an output
 # cannot read a Secret), the password Secret by its name.
@@ -45,7 +45,7 @@ metadata:
   name: {{ $name }}-connection
   namespace: {{ .Release.Namespace }}
   labels:
-    {{- include "petasus-postgresql.labels" . | nindent 4 }}
+    {{- include "postgresql.labels" . | nindent 4 }}
 data:
   host: {{ printf "%s.%s.svc" $name .Release.Namespace | quote }}
   port: "5432"
@@ -59,10 +59,10 @@ metadata:
   name: {{ $name }}
   namespace: {{ .Release.Namespace }}
   labels:
-    {{- include "petasus-postgresql.labels" . | nindent 4 }}
+    {{- include "postgresql.labels" . | nindent 4 }}
 spec:
   selector:
-    {{- include "petasus-postgresql.selectorLabels" . | nindent 4 }}
+    {{- include "postgresql.selectorLabels" . | nindent 4 }}
   ports:
   - name: postgres
     port: 5432
@@ -74,17 +74,17 @@ metadata:
   name: {{ $name }}
   namespace: {{ .Release.Namespace }}
   labels:
-    {{- include "petasus-postgresql.labels" . | nindent 4 }}
+    {{- include "postgresql.labels" . | nindent 4 }}
 spec:
   serviceName: {{ $name }}
   replicas: 1
   selector:
     matchLabels:
-      {{- include "petasus-postgresql.selectorLabels" . | nindent 6 }}
+      {{- include "postgresql.selectorLabels" . | nindent 6 }}
   template:
     metadata:
       labels:
-        {{- include "petasus-postgresql.selectorLabels" . | nindent 8 }}
+        {{- include "postgresql.selectorLabels" . | nindent 8 }}
     spec:
       automountServiceAccountToken: false
       enableServiceLinks: false
@@ -147,7 +147,7 @@ spec:
         resources:
           {{- toYaml .Values.resources | nindent 10 }}
         securityContext:
-          {{- include "petasus-postgresql.containerSecurityContext" . | nindent 10 }}
+          {{- include "postgresql.containerSecurityContext" . | nindent 10 }}
         volumeMounts:
         - name: data
           mountPath: /var/lib/postgresql
@@ -160,7 +160,7 @@ spec:
   - metadata:
       name: data
       labels:
-        {{- include "petasus-postgresql.selectorLabels" . | nindent 8 }}
+        {{- include "postgresql.selectorLabels" . | nindent 8 }}
     spec:
       accessModes: [ReadWriteOnce]
       {{- with .Values.persistence.storageClass }}

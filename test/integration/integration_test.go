@@ -46,13 +46,14 @@ import (
 	"github.com/petasus-ai/kaas-app-catalog/internal/constants"
 	"github.com/petasus-ai/kaas-app-catalog/internal/contract"
 	"github.com/petasus-ai/kaas-app-catalog/internal/importer"
+	"github.com/petasus-ai/kaas-app-catalog/internal/level"
 	"github.com/petasus-ai/kaas-app-catalog/internal/templates"
 )
 
 const (
 	root      = "../.."
 	namespace = "petasus-system"
-	template  = "petasus-git-server-1.0.1"
+	template  = "git-server-1.0.1"
 	// mirror is the site's prefix of the catalog's images, the chart value imageRegistry.
 	mirror = "harbor.example:32443/kaas-catalog/"
 )
@@ -285,7 +286,13 @@ func TestTheJobAndTheCronJobOnAKaaSCluster(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	im := &importer.Importer{Client: importC, Store: uploader, Config: cfg, ImageRegistry: mirror}
+	// The lowest level has what the catalog holds today.
+	levels, err := level.Load(filepath.Join(root, "catalog", "levels.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	filter := &level.Filter{Level: level.Minimal, Levels: levels}
+	im := &importer.Importer{Client: importC, Store: uploader, Config: cfg, Filter: filter, ImageRegistry: mirror}
 	chartDir := packages(t)
 	if err := im.ImportDir(ctx, chartDir); err != nil {
 		t.Fatal(err)
@@ -311,7 +318,7 @@ func TestTheJobAndTheCronJobOnAKaaSCluster(t *testing.T) {
 
 	// ③④ The hook job's sync-templates waits for the store copies, which the App Store makes a
 	// moment later, and then skips the Git server: the cluster has no shared Gateway yet.
-	hook := &templates.Syncer{Apps: importC, Dynamic: importD, ImageRegistry: mirror,
+	hook := &templates.Syncer{Apps: importC, Dynamic: importD, Filter: filter, ImageRegistry: mirror,
 		CatalogVersion: "0.1.0", Wait: 10 * time.Second, Poll: 100 * time.Millisecond}
 	go func() {
 		time.Sleep(500 * time.Millisecond)
@@ -326,7 +333,7 @@ func TestTheJobAndTheCronJobOnAKaaSCluster(t *testing.T) {
 	}
 
 	// The CronJob, likewise, until the cluster binds to a Service Hub and has the Gateway.
-	cron := &templates.Syncer{Apps: cronC, Dynamic: cronD, ImageRegistry: hook.ImageRegistry, CatalogVersion: "0.1.0"}
+	cron := &templates.Syncer{Apps: cronC, Dynamic: cronD, Filter: filter, ImageRegistry: hook.ImageRegistry, CatalogVersion: "0.1.0"}
 	if res, err = cron.Sync(ctx, tpls); err != nil || len(res.Made) != 0 {
 		t.Fatalf("the CronJob without the Gateway: %+v, %v", res, err)
 	}
@@ -472,14 +479,15 @@ func TestTheCommandsAsTheChartRunsThem(t *testing.T) {
 		return string(out)
 	}
 	catalogDir := filepath.Join(root, "catalog")
+	levelsFile := filepath.Join(catalogDir, "levels.yaml")
 	importKC := kubeconfig("kaas-catalog-import")
 
 	// The commands' arguments as the chart renders them, the dev channel's (0.0.0-dev),
 	// with the paths and the account added: the paths are the image's.
 	args := chartArgs(t, map[string]interface{}{"importTimeout": "30s", "waitTimeout": "30s", "imageRegistry": mirror})
 	local := []string{"--chart-dir", packages(t), "--import-config", filepath.Join(catalogDir, "import-config.yaml"),
-		"--config", configPath, "--secret-config", secretPath, "--poll=200ms"}
-	syncLocal := []string{"--template-dir", filepath.Join(catalogDir, "templates")}
+		"--config", configPath, "--secret-config", secretPath, "--poll=200ms", "--levels", levelsFile}
+	syncLocal := []string{"--template-dir", filepath.Join(catalogDir, "templates"), "--levels", levelsFile}
 
 	// The hook job's init container, then its container; the store copies come meanwhile.
 	run(append(append(args["kaas-catalog-import/import"], "--kubeconfig", importKC), local...)...)

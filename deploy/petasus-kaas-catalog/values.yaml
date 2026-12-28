@@ -1,5 +1,5 @@
 # The App Catalog of a Petasus KaaS cluster. petasus-resource-manager sets the image in the
-# site's Harbor (library/), imageRegistry and gpu.enabled. There is no namespace value: the
+# site's Harbor (library/), imageRegistry, level and gpu.enabled. There is no namespace value: the
 # release must be in petasus-system, whose App Store ConfigMap and Secret the import mounts.
 
 # The catalog: its charts, its stack templates and the tool. Empty tag: the chart's appVersion,
@@ -19,8 +19,13 @@ imagePullSecrets: []
 # App Store keeps the prefix it was imported with.
 imageRegistry: ""
 
+# How much of the catalog the cluster's App Store gets: minimal, standard or full, each with the
+# ones before it (catalog/levels.yaml). It puts apps and templates in the App Store, and installs
+# none. A higher level adds what is missing at the next upgrade; a lower one takes nothing away.
+level: standard
+
 # The GPU examples, their charts and templates, whose images are large: the site switch
-# KAAS_CATALOG_GPU_ENABLED.
+# KAAS_CATALOG_GPU_ENABLED. Off, every level leaves them out.
 gpu:
   enabled: false
 

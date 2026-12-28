@@ -1,5 +1,5 @@
 apiVersion: v2
-name: petasus-gitea
+name: gitea
 description: >-
   Gitea, a Git server with a web UI, with one replica and an external PostgreSQL. Its
   repositories and its administrator's password stay when the app is deleted. Set the

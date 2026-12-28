@@ -9,12 +9,12 @@
 apiVersion: stacks.petasus.io/v1alpha1
 kind: StackTemplate
 metadata:
-  name: petasus-git-server-1.0.1
+  name: git-server-1.0.1
   annotations:
     # A route anywhere but on the shared Gateway is refused.
     catalog.petasus.io/requires: shared-gateway
 spec:
-  name: petasus-git-server
+  name: git-server
   version: 1.0.1
   state: Released
   displayName: Git Server (Gitea)
@@ -89,7 +89,7 @@ spec:
   tasks:
   - name: db
     helm:
-      app: petasus-postgresql
+      app: postgresql
       version: 1.0.0
       project: git-server
       releaseName: git-db
@@ -105,7 +105,7 @@ spec:
   - name: gitea
     dependsOn: [db]
     helm:
-      app: petasus-gitea
+      app: gitea
       version: 1.0.0
       project: git-server
       releaseName: gitea

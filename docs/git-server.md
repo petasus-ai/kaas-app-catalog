@@ -1,6 +1,6 @@
 # Git Server (Gitea)
 
-The stack template `petasus-git-server` installs a Git server on a cluster: PostgreSQL, then
+The stack template `git-server` installs a Git server on a cluster: PostgreSQL, then
 Gitea, then a route on the cluster's shared gateway. Use it for Git-based apps, for the Git tasks
 of stacks, or as a Git server for your team.
 
@@ -113,8 +113,8 @@ To take the new values:
 2. Delete the template with `kubectl` and an administrator's kubeconfig of the cluster itself:
 
    ```sh
-   kubectl get stacks.stacks.petasus.io     # none may be of petasus-git-server
-   kubectl delete stacktemplates.stacks.petasus.io petasus-git-server-1.0.1
+   kubectl get stacks.stacks.petasus.io     # none may be of git-server
+   kubectl delete stacktemplates.stacks.petasus.io git-server-1.0.1
    ```
 
    The console does not do this: it refuses to delete a released version. Never delete a version
@@ -125,16 +125,24 @@ To take the new values:
 The Git server is down from step 1 until the new stack is healthy, and clones made before need
 the new address (`git remote set-url`).
 
-## Upgrade from template version 1.0.0
+## Move from petasus-git-server
 
-Version 1.0.0 left `host` open on every cluster; 1.0.1 locks it where the cluster has a domain.
-The apps are the same.
+Version 0.1.0 of the catalog had this template as `petasus-git-server` 1.0.0, with the apps
+`petasus-postgresql` and `petasus-gitea`. A cluster that has them keeps them beside `git-server`,
+`postgresql` and `gitea`, and a stack made from `petasus-git-server` keeps running. A stack cannot
+change to a template of another name, and the two templates use the same project and release names,
+so a cluster runs one of the two.
 
-- A stack whose `host` is `git-server.<domain>`, the default of 1.0.0, upgrades as it is.
-- A stack with another `host` on a cluster with a domain must take `git-server.<domain>` to
-  upgrade. To keep its name, leave it on 1.0.0.
-- A cluster that has 1.0.0 keeps it beside 1.0.1. Suspend 1.0.0 under **App Store Management >
-  Stack Templates** so that new stacks use 1.0.1; stacks that run on it keep running.
+To move a Git server to the new template:
+
+1. Delete its stack. The repositories, the database and their passwords stay in the project
+   `git-server`. Do not delete the project or its volumes.
+2. Install `git-server`. It picks up the data that stayed. On a cluster with a domain its `host` is
+   `git-server.<domain>`; `petasus-git-server` took any. To keep another name, stay on the old
+   template, or see [the next section](#use-another-hostname-on-a-cluster-with-a-domain).
+
+Suspend `petasus-git-server` 1.0.0 under **App Store Management > Stack Templates** so that new
+stacks use `git-server`; stacks that run on it keep running.
 
 ## Use another hostname on a cluster with a domain
 

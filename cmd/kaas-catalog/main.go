@@ -26,6 +26,7 @@ import (
 	"github.com/petasus-ai/kaas-app-catalog/internal/config"
 	"github.com/petasus-ai/kaas-app-catalog/internal/contract"
 	"github.com/petasus-ai/kaas-app-catalog/internal/importer"
+	"github.com/petasus-ai/kaas-app-catalog/internal/level"
 	"github.com/petasus-ai/kaas-app-catalog/internal/registry"
 	"github.com/petasus-ai/kaas-app-catalog/internal/requires"
 	"github.com/petasus-ai/kaas-app-catalog/internal/templates"
@@ -49,6 +50,8 @@ type globalFlags struct {
 	kubeconfig    string
 	gpu           bool
 	imageRegistry string
+	level         string
+	levelsFile    string
 }
 
 func newRootCmd() *cobra.Command {
@@ -75,12 +78,18 @@ func newRootCmd() *cobra.Command {
 		"the prefix the site mirrors the catalog's images under, such as harbor.example:32443/kaas-catalog/: "+
 			"the import puts it before the images of each chart, sync-templates fills ${IMAGE_REGISTRY} with it; "+
 			"empty pulls each image from its own registry")
+	cmd.PersistentFlags().StringVar(&g.level, "level", string(level.Standard),
+		"how much of the catalog to put in: minimal, standard or full, each with the ones before it")
+	cmd.PersistentFlags().StringVar(&g.levelsFile, "levels", "/catalog/levels.yaml", "the level of each chart and stack template")
 	cmd.PersistentPreRunE = func(*cobra.Command, []string) error {
 		r, err := registry.Normalize(g.imageRegistry)
 		if err != nil {
 			return fmt.Errorf("--image-registry: %w", err)
 		}
 		g.imageRegistry = r
+		if _, err := level.Parse(g.level); err != nil {
+			return fmt.Errorf("--level: %w", err)
+		}
 		return nil
 	}
 	cmd.AddCommand(newImportCmd(g), newSyncCmd(g))
@@ -93,6 +102,19 @@ func (g *globalFlags) switches() requires.Set {
 		s[requires.GPU] = true
 	}
 	return s
+}
+
+// filter chooses the charts and templates of the cluster's level.
+func (g *globalFlags) filter() (*level.Filter, error) {
+	l, err := level.Parse(g.level)
+	if err != nil {
+		return nil, err
+	}
+	ls, err := level.Load(g.levelsFile)
+	if err != nil {
+		return nil, err
+	}
+	return &level.Filter{Level: l, Levels: ls}, nil
 }
 
 func (g *globalFlags) restConfig() (*rest.Config, error) {
@@ -147,6 +169,10 @@ func newImportCmd(g *globalFlags) *cobra.Command {
 			if err != nil {
 				return err
 			}
+			filter, err := g.filter()
+			if err != nil {
+				return err
+			}
 			c, d, err := g.clients()
 			if err != nil {
 				return err
@@ -156,7 +182,7 @@ func newImportCmd(g *globalFlags) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			im := &importer.Importer{Client: c, Store: store, Config: ic, Switches: g.switches(), ImageRegistry: g.imageRegistry}
+			im := &importer.Importer{Client: c, Store: store, Config: ic, Filter: filter, Switches: g.switches(), ImageRegistry: g.imageRegistry}
 			return im.ImportDir(ctx, chartDir)
 		},
 	}
@@ -185,12 +211,16 @@ func newSyncCmd(g *globalFlags) *cobra.Command {
 			if err != nil {
 				return err
 			}
+			filter, err := g.filter()
+			if err != nil {
+				return err
+			}
 			c, d, err := g.clients()
 			if err != nil {
 				return err
 			}
 			s := &templates.Syncer{
-				Apps: c, Dynamic: d, Switches: g.switches(),
+				Apps: c, Dynamic: d, Filter: filter, Switches: g.switches(),
 				ImageRegistry: g.imageRegistry, CatalogVersion: catalogVersion, Wait: waitFor,
 			}
 			res, err := s.Sync(ctx, list)

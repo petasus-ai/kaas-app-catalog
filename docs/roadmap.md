@@ -52,27 +52,27 @@ A cluster gets one level, chosen when it is created. Each level holds the ones b
 
 | Template | Level | Area | Charts | Install first | Values passed | Notes |
 |---|---|---|---|---|---|---|
-| Git server | `minimal` | DevOps | `petasus-postgresql`, `petasus-gitea` |  | Database address and Secret name → Gitea | In the catalog. By the rule above it could be a Helm app; it stays as the smallest example of a stack |
-| Three-tier web app | `minimal` | Web | `petasus-postgresql`, `valkey`, `petasus-web-app` |  | Database and cache addresses, Secret names → web app | The example to copy for your own apps |
-| Private LLM chat | `minimal` | AI | `vllm-stack`, `petasus-postgresql`, `valkey`, `litellm-helm`, `open-webui` |  | vLLM URL → LiteLLM; LiteLLM URL and key Secret → Open WebUI; database and cache → both | GPU |
-| LLM gateway with tracing | `standard` | AI | `petasus-postgresql`, `valkey`, `seaweedfs`, `clickhouse`, `langfuse`, `litellm-helm` | ClickHouse | Database, cache, S3 and ClickHouse addresses → Langfuse; Langfuse URL and key Secret → LiteLLM |  |
-| RAG app platform | `standard` | AI | `petasus-postgresql`, `valkey`, `qdrant`, `seaweedfs`, `dify` |  | Database, cache, vector store and S3 addresses → Dify | License |
-| ML workbench | `standard` | AI | `petasus-postgresql`, `seaweedfs`, `mlflow`, `jupyterhub` |  | Database and S3 → MLflow; MLflow URL → every notebook |  |
-| Training platform | `standard` | AI | `kueue`, `kubeflow-trainer`, `petasus-postgresql`, `seaweedfs`, `mlflow` |  | Queue name → training runtimes; MLflow URL and S3 → training jobs | GPU |
+| Git server | `minimal` | DevOps | `postgresql`, `gitea` |  | Database address and Secret name → Gitea | In the catalog. By the rule above it could be a Helm app; it stays as the smallest example of a stack |
+| Three-tier web app | `minimal` | Web | `postgresql`, `valkey`, `web-app` |  | Database and cache addresses, Secret names → web app | The example to copy for your own apps |
+| Private LLM chat | `minimal` | AI | `vllm-stack`, `postgresql`, `valkey`, `litellm-helm`, `open-webui` |  | vLLM URL → LiteLLM; LiteLLM URL and key Secret → Open WebUI; database and cache → both | GPU |
+| LLM gateway with tracing | `standard` | AI | `postgresql`, `valkey`, `seaweedfs`, `clickhouse`, `langfuse`, `litellm-helm` | ClickHouse | Database, cache, S3 and ClickHouse addresses → Langfuse; Langfuse URL and key Secret → LiteLLM |  |
+| RAG app platform | `standard` | AI | `postgresql`, `valkey`, `qdrant`, `seaweedfs`, `dify` |  | Database, cache, vector store and S3 addresses → Dify | License |
+| ML workbench | `standard` | AI | `postgresql`, `seaweedfs`, `mlflow`, `jupyterhub` |  | Database and S3 → MLflow; MLflow URL → every notebook |  |
+| Training platform | `standard` | AI | `kueue`, `kubeflow-trainer`, `postgresql`, `seaweedfs`, `mlflow` |  | Queue name → training runtimes; MLflow URL and S3 → training jobs | GPU |
 | Slurm cluster | `standard` | AI | `mariadb-cluster`, `slurm-operator-crds`, `slurm-operator`, `slurm` | MariaDB | Accounting database address and Secret name → Slurm | Slinky, the Slurm project for Kubernetes |
-| Lakehouse | `standard` | Data | `petasus-postgresql`, `seaweedfs`, `polaris`, `trino`, `metabase` |  | S3 → Polaris and Trino; catalog URL → Trino; Trino URL → Metabase |  |
+| Lakehouse | `standard` | Data | `postgresql`, `seaweedfs`, `polaris`, `trino`, `metabase` |  | S3 → Polaris and Trino; catalog URL → Trino; Trino URL → Metabase |  |
 | Streaming analytics | `standard` | Data | `kafka-ui`, `clickhouse` | Kafka, Flink, ClickHouse | Kafka bootstrap servers → Kafka UI and Flink; ClickHouse address → Flink | A Kafka cluster is a manifest task |
-| CI/CD suite | `standard` | DevOps | `petasus-postgresql`, `petasus-gitea`, `actions`, `sonarqube` |  | Database → Gitea and SonarQube; Gitea URL and runner token Secret → runner; SonarQube URL → pipelines | Holds the Git server: a cluster takes one of the two |
+| CI/CD suite | `standard` | DevOps | `postgresql`, `gitea`, `actions`, `sonarqube` |  | Database → Gitea and SonarQube; Gitea URL and runner token Secret → runner; SonarQube URL → pipelines | Holds the Git server: a cluster takes one of the two |
 | Secret management | `standard` | Security | `openbao`, `external-secrets` |  | OpenBao address and role → the cluster secret store (manifest) | OpenBao must be initialized and unsealed |
 | Distributed tracing | `standard` | Observability | `seaweedfs`, `tempo`, `opentelemetry-collector`, `grafana` |  | S3 → Tempo; Tempo address → collector and Grafana |  |
-| File sharing and office | `standard` | Collaboration | `petasus-postgresql`, `valkey`, `seaweedfs`, `collabora-online`, `nextcloud` |  | Database, cache and S3 → Nextcloud; Collabora URL → Nextcloud |  |
-| Agent builder | `full` | AI | `petasus-postgresql`, `valkey`, `qdrant`, `litellm-helm`, `langflow-ide` |  | Database → LiteLLM and Langflow; LiteLLM URL and Qdrant address → Langflow |  |
+| File sharing and office | `standard` | Collaboration | `postgresql`, `valkey`, `seaweedfs`, `collabora-online`, `nextcloud` |  | Database, cache and S3 → Nextcloud; Collabora URL → Nextcloud |  |
+| Agent builder | `full` | AI | `postgresql`, `valkey`, `qdrant`, `litellm-helm`, `langflow-ide` |  | Database → LiteLLM and Langflow; LiteLLM URL and Qdrant address → Langflow |  |
 | Distributed inference | `full` | AI | `kai-scheduler`, `grove-charts`, `dynamo-platform` |  | Queue and scheduler names → Dynamo; the model is a manifest task | GPU. Pin KAI 0.19.1 and Grove 0.2.1-beta1, which Dynamo 1.8.0 names |
-| ML pipelines | `full` | AI | `petasus-postgresql`, `seaweedfs`, `mlflow`, `argo-workflows` |  | S3 → artifact store of Argo Workflows and MLflow; MLflow URL → workflows |  |
-| Data pipelines | `full` | Data | `petasus-postgresql`, `valkey`, `seaweedfs`, `polaris`, `airflow` | Spark | Database and cache → Airflow; S3 and catalog URL → Airflow and Spark jobs |  |
-| Change data capture | `full` | Data | `petasus-postgresql`, `clickhouse` | Kafka, Debezium, ClickHouse | Source database → Debezium; Kafka bootstrap servers → Debezium and ClickHouse |  |
-| Data catalog | `full` | Data | `petasus-postgresql`, `opensearch-cluster`, `airflow`, `openmetadata` | OpenSearch | Database, search and Airflow URLs → OpenMetadata |  |
-| Supply chain security | `full` | Security | `petasus-postgresql`, `dependency-track`, `trivy-operator` |  | Database → Dependency-Track; Dependency-Track URL and key Secret → report upload (new task) | Needs a small uploader of our own |
+| ML pipelines | `full` | AI | `postgresql`, `seaweedfs`, `mlflow`, `argo-workflows` |  | S3 → artifact store of Argo Workflows and MLflow; MLflow URL → workflows |  |
+| Data pipelines | `full` | Data | `postgresql`, `valkey`, `seaweedfs`, `polaris`, `airflow` | Spark | Database and cache → Airflow; S3 and catalog URL → Airflow and Spark jobs |  |
+| Change data capture | `full` | Data | `postgresql`, `clickhouse` | Kafka, Debezium, ClickHouse | Source database → Debezium; Kafka bootstrap servers → Debezium and ClickHouse |  |
+| Data catalog | `full` | Data | `postgresql`, `opensearch-cluster`, `airflow`, `openmetadata` | OpenSearch | Database, search and Airflow URLs → OpenMetadata |  |
+| Supply chain security | `full` | Security | `postgresql`, `dependency-track`, `trivy-operator` |  | Database → Dependency-Track; Dependency-Track URL and key Secret → report upload (new task) | Needs a small uploader of our own |
 
 Most templates with a web page also end with a route on the shared gateway, as the Git server does.
 
@@ -81,7 +81,7 @@ Most templates with a web page also end with a route on the shared gateway, as t
 Notes:
 
 - **Bitnami**: the chart depends on Bitnami charts, which the catalog does not carry. Take them out
-  and use `petasus-postgresql` or `valkey`.
+  and use `postgresql` or `valkey`.
 - **License**: the license, or part of it, may limit offering the software as a service. Have it
   reviewed before adding it.
 - **AGPL**, **GPL**: check the duty to offer the source.
@@ -149,7 +149,7 @@ Notes:
 
 | App | Level | Charts | Version | Notes |
 |---|---|---|---|---|
-| PostgreSQL | `minimal` | `petasus-postgresql` | 1.0.0 | In the catalog |
+| PostgreSQL | `minimal` | `postgresql` | 1.0.0 | In the catalog |
 | Valkey (Redis-compatible) | `minimal` | `valkey` | 1.1.1 |  |
 | PostgreSQL HA | `standard` | `cloudnative-pg`, `cluster` | 0.30.0, 0.9.0 | Operator |
 | MySQL HA | `standard` | `mysql-operator`, `mysql-innodbcluster` | 2.3.2 | Operator |
@@ -204,7 +204,7 @@ Notes:
 
 | App | Level | Charts | Version | Notes |
 |---|---|---|---|---|
-| Gitea | `minimal` | `petasus-gitea` | 1.0.0 | In the catalog |
+| Gitea | `minimal` | `gitea` | 1.0.0 | In the catalog |
 | Gitea Actions runner | `standard` | `actions` | 0.1.4 |  |
 | Jenkins | `standard` | `jenkins` | 5.16.3 |  |
 | SonarQube | `standard` | `sonarqube` | 2026.6.1001 |  |
@@ -224,7 +224,7 @@ Notes:
 
 | App | Level | Charts | Version | Notes |
 |---|---|---|---|---|
-| Web app | `minimal` | `petasus-web-app` |  | New chart |
+| Web app | `minimal` | `web-app` |  | New chart |
 | KEDA | `standard` | `keda` | 2.21.2 |  |
 | OpenBao | `standard` | `openbao` | 0.30.9 |  |
 | External Secrets | `standard` | `external-secrets` | 3.0.0 | Operator |
@@ -268,24 +268,20 @@ Notes:
 
 ## What has to change first
 
-1. **Levels, in this repository.** An annotation `catalog.petasus.io/level` on each chart and
-   template, a chart value `level`, and the same check in `import` and `sync-templates` that
-   `catalog.petasus.io/requires` has now. `test/catalog` checks that no template is below its
-   charts, and `release/catalog-images.yaml` lists images by level.
-2. **Levels, when a cluster is created.** The console's create form offers the level, and
-   petasus-resource-manager gives it to the add-on, with `imageRegistry` and `gpu.enabled`. Its
-   code did not install the add-on yet when this was written.
-3. **Operators a template needs.** `catalog.petasus.io/requires` knows `gpu` and `shared-gateway`.
+1. **Levels, when a cluster is created.** This repository has the levels: `catalog/levels.yaml` and
+   the add-on's value `level`. The console's create form has to offer them, and
+   petasus-resource-manager to give the value to the add-on, with `imageRegistry` and
+   `gpu.enabled`. Its code did not install the add-on yet when this was written.
+2. **Operators a template needs.** `catalog.petasus.io/requires` knows `gpu` and `shared-gateway`.
    Add a requirement for an operator, met when the cluster serves its CRD, so that two templates do
    not both install Strimzi.
-4. **The Bitnami check.** It refuses any subchart named `valkey` or `common`, whoever made it. It
-   should look at where the subchart comes from.
-5. **Vendoring many charts.** Gitea's chart has a script of its own. A list of charts, versions and
+3. **The Bitnami check.** It refuses any subchart named `postgresql`, `valkey` or `common`, whoever
+   made it, the catalog's own `postgresql` too. It should look at where the subchart comes from.
+4. **Vendoring many charts.** Gitea's chart has a script of its own. A list of charts, versions and
    digests, with one script and automatic update requests, keeps this many up to date.
 
 ## Order of work
 
-1. Levels, with what the catalog has now.
-2. The rest of `minimal`.
-3. `standard`: first the Helm apps that templates install, then the templates.
-4. `full`, one area at a time, as users ask for it.
+1. The rest of `minimal`.
+2. `standard`: first the Helm apps that templates install, then the templates.
+3. `full`, one area at a time, as users ask for it.

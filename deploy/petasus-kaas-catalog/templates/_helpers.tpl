@@ -30,9 +30,13 @@ IfNotPresent
 {{- end }}
 
 {{- /*
-The flags of both commands: the switches and the prefix of the catalog's images.
+The flags of both commands: the level, the switches and the prefix of the catalog's images.
 */ -}}
 {{- define "kaas-catalog.commonArgs" -}}
+{{- if not (has .Values.level (list "minimal" "standard" "full")) }}
+{{- fail (printf "level is minimal, standard or full, not %v" .Values.level) }}
+{{- end -}}
+- --level={{ .Values.level }}
 - --gpu={{ .Values.gpu.enabled }}
 - --image-registry={{ .Values.imageRegistry }}
 {{- end }}
