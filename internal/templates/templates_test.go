@@ -594,3 +594,39 @@ func TestSyncGivesATemplateItsIcon(t *testing.T) {
 		}
 	}
 }
+
+// The stack controller parses a manifest before it renders it, so the catalog's checks do too.
+func TestRenderManifestRendersEachStringOnItsOwn(t *testing.T) {
+	d := Data{Values: map[string]interface{}{"replicas": int64(3), "name": "a: b"}}
+	got, err := RenderManifest(`# Two objects.
+kind: Deployment
+metadata: {name: x}
+spec: {replicas: "{{ .Values.replicas }}"}
+---
+kind: ConfigMap
+metadata: {name: b}
+data: {text: "{{ .Values.name }}, {{ .Values.replicas }}"}
+`, d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `---
+kind: Deployment
+metadata:
+  name: x
+spec:
+  replicas: 3
+---
+data:
+  text: 'a: b, 3'
+kind: ConfigMap
+metadata:
+  name: b
+`
+	if got != want {
+		t.Fatalf("got\n%s\nwant\n%s", got, want)
+	}
+	if _, err := RenderManifest("kind: ConfigMap\n{{- if .Values.name }}\ndata: {a: b}\n{{- end }}\n", d); err == nil {
+		t.Fatal("a block around lines of YAML is taken, which the stack controller refuses")
+	}
+}
