@@ -65,7 +65,8 @@ func (o Object) meta(key string) string {
 }
 
 // Render renders the chart as release name in namespace, with values over its defaults, as
-// Helm installs it on a cluster where lookup finds nothing (a first install).
+// Helm installs it on a cluster where lookup finds nothing (a first install). An object without a
+// namespace has the release's.
 func Render(c *chart.Chart, name, namespace string, values map[string]interface{}) ([]Object, error) {
 	opts := chartutil.ReleaseOptions{Name: name, Namespace: namespace, Revision: 1, IsInstall: true}
 	vals, err := chartutil.ToRenderValues(c, values, opts, chartutil.DefaultCapabilities)
@@ -97,6 +98,7 @@ func Render(c *chart.Chart, name, namespace string, values map[string]interface{
 			if obj.Kind() == "" {
 				return nil, fmt.Errorf("%s: an object without a kind", f)
 			}
+			inProject(obj, namespace)
 			out = append(out, obj)
 		}
 	}
@@ -115,17 +117,24 @@ func ParseManifest(text, project string) ([]Object, error) {
 		if len(obj) == 0 {
 			continue
 		}
-		if obj.Namespace() == "" {
-			m, _ := obj["metadata"].(map[string]interface{})
-			if m == nil {
-				m = map[string]interface{}{}
-				obj["metadata"] = m
-			}
-			m["namespace"] = project
-		}
+		inProject(obj, project)
 		out = append(out, obj)
 	}
 	return out, nil
+}
+
+// inProject gives an object that names no namespace the project's, where Helm and the stack
+// controller put it. One of the whole cluster gets it too, which here changes nothing.
+func inProject(obj Object, project string) {
+	if obj.Namespace() != "" {
+		return
+	}
+	m, _ := obj["metadata"].(map[string]interface{})
+	if m == nil {
+		m = map[string]interface{}{}
+		obj["metadata"] = m
+	}
+	m["namespace"] = project
 }
 
 func splitYAML(s string) []string {
