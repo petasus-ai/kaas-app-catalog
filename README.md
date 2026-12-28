@@ -16,7 +16,7 @@ cluster when the site turns it on.
 | `git-server-1.0.1` | `postgresql` 1.0.0, `gitea` 1.0.0 | Tasks in order, one task's outputs as the next one's values, a manifest task (a route). A Git server inside the cluster for Git-based apps and the Git tasks of stacks. |
 | `three-tier-web-app-1.0.0` | `postgresql`, `valkey`, `web-app`, each 1.0.0 | Two tasks side by side, and a third that takes the outputs of both. The one to copy for your own application: it runs a small sample until the copy sets an image. |
 | `llm-chat-1.0.0` | `postgresql` (twice), `valkey`, `vllm`, `litellm`, `open-webui`, each 1.0.0 | A longer chain with a GPU: a model served by vLLM, LiteLLM as the gateway in front of it, and Open WebUI to chat with it. |
-| `wordpress-1.0.0` | `mariadb` 1.0.0, `wordpress` 1.0.0 | The one that needs nothing of the cluster but storage, and so the one to try a new cluster with. A WordPress site on nginx and PHP-FPM, at an IP address of its own where a Service Hub gives one, else at a port of the nodes. |
+| `wordpress-1.0.1` | `mariadb` 1.1.0, `wordpress` 1.0.0 | The one that needs nothing of the cluster but storage, and so the one to try a new cluster with. A WordPress site on nginx and PHP-FPM, at an IP address of its own where a Service Hub gives one, else at a port of the nodes. |
 
 How to use each template: [docs](docs/README.md). All the Helm apps: [docs/apps.md](docs/apps.md).
 

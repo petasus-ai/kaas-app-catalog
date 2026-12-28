@@ -92,7 +92,7 @@ images:
   - quay.io/edgestack/postgres:18-alpine
   litellm-1.0.0:
   - ghcr.io/berriai/litellm:v1.115.1
-  mariadb-1.0.0:
+  mariadb-1.1.0:
   - docker.io/library/mariadb:11.8.10
   mattermost-1.0.0:
   - docker.io/mattermost/mattermost-team-edition:12.2.1
@@ -226,7 +226,7 @@ levels:
   kyverno-1.0.0: standard
   label-studio-1.0.0: standard
   litellm-1.0.0: minimal
-  mariadb-1.0.0: minimal
+  mariadb-1.1.0: minimal
   mattermost-1.0.0: standard
   metabase-1.0.0: standard
   milvus-operator-1.0.0: standard

@@ -71,7 +71,7 @@ uses an operator needs the operator there first, and the `admin` role in its pro
 | App | What it is | Level | Chart | App version | License |
 |---|---|---|---|---|---|
 | `clickhouse` | ClickHouse, a column database for fast queries over many rows, with one replica, from the official image. | `standard` | 1.0.0 | 26.8.79.8 | Apache-2.0 |
-| `mariadb` | MariaDB, a database that speaks MySQL's protocol, with one replica, from the official image. | `minimal` | 1.0.0 | 11.8.10 | GPL-2.0 |
+| `mariadb` | MariaDB, a database that speaks MySQL's protocol, with one replica, from the official image. | `minimal` | 1.1.0 | 11.8.10 | GPL-2.0 |
 | `milvus-operator` | The operator of Milvus, a vector database for very large collections: it runs a Milvus for each Milvus resource, in any project. | `standard` | 1.0.0 | 1.3.15 | Apache-2.0 |
 | `mongodb-cluster` | MongoDB, a document database, as a replica set of three members that takes over by itself when one fails: Percona Server for MongoDB, run by the app mongodb-operator, which has to be there first. | `standard` | 1.0.0 | 8.3.17 | SSPL-1.0, Apache-2.0 |
 | `mongodb-operator` | Percona's operator for MongoDB, which runs MongoDB clusters, the app mongodb-cluster, in every project. | `standard` | 1.0.0 | 1.24.0 | Apache-2.0 |
