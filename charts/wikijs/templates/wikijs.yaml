@@ -1,0 +1,201 @@
+{{- /*
+Wiki.js, one pod without a volume: pages, files and settings are all in the database. The Secret
+<release>-admin with the first administrator stays when the release goes (keep, read back by every
+upgrade), as the database does. Wiki.js makes the administrator from it at its first start on an empty
+database; without it, the account would have a password that everyone knows.
+*/ -}}
+{{- $name := .Release.Name }}
+{{- $admin := printf "%s-admin" $name }}
+{{- $db := include "wikijs.database" . | fromYaml }}
+# The first administrator, as it was made: a password changed in Wiki.js is not written back.
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $admin }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "wikijs.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  email: {{ include "wikijs.keep" (list . "email" .Values.admin.email) | quote }}
+  password: {{ include "wikijs.keep" (list . "password" (randAlphaNum 24)) | quote }}
+---
+# What a stack reads as outputs: an output cannot read a Secret, so the administrator's is named.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-connection
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "wikijs.labels" . | nindent 4 }}
+data:
+  host: {{ printf "%s.%s.svc" $name .Release.Namespace | quote }}
+  port: "80"
+  url: {{ printf "http://%s.%s.svc" $name .Release.Namespace | quote }}
+  adminSecret: {{ $admin | quote }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "wikijs.labels" . | nindent 4 }}
+spec:
+  selector:
+    {{- include "wikijs.selectorLabels" . | nindent 4 }}
+  ports:
+  - name: http
+    port: 80
+    targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "wikijs.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  # An old Wiki.js does not run beside a new one that changes the database's tables.
+  strategy:
+    type: Recreate
+  progressDeadlineSeconds: 1200
+  selector:
+    matchLabels:
+      {{- include "wikijs.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "wikijs.selectorLabels" . | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      # A Service named wiki would set WIKI_PORT, which Wiki.js takes for the port to listen on.
+      enableServiceLinks: false
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      # The image's node user.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+      - name: database
+        image: {{ .Values.postgresql.image.registry }}/{{ .Values.postgresql.image.repository }}:{{ .Values.postgresql.image.tag }}
+        imagePullPolicy: {{ .Values.postgresql.image.pullPolicy | default "IfNotPresent" }}
+        command: [sh, -c, 'until pg_isready --timeout=5; do sleep 2; done']
+        env:
+        - name: PGHOST
+          value: {{ $db.host | quote }}
+        - name: PGPORT
+          value: {{ $db.port | quote }}
+        # Without a name, pg_isready looks up the user 1000, whom this image does not have, and fails.
+        - name: PGUSER
+          value: {{ $db.username | quote }}
+        resources:
+          requests:
+            cpu: 10m
+            memory: 16Mi
+          limits:
+            memory: 64Mi
+        securityContext:
+          {{- include "wikijs.containerSecurityContext" . | nindent 10 }}
+      containers:
+      - name: wikijs
+        image: {{ .Values.image.registry }}/{{ .Values.image.repository }}:{{ .Values.image.tag }}
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        env:
+        - name: DB_HOST
+          value: {{ $db.host | quote }}
+        - name: DB_PORT
+          value: {{ $db.port | quote }}
+        - name: DB_NAME
+          value: {{ $db.name | quote }}
+        - name: DB_USER
+          value: {{ $db.username | quote }}
+        - name: DB_SSL
+          value: {{ $db.ssl | quote }}
+        # A file, as the image puts DB_PASS into YAML, where not every character may stand.
+        - name: DB_PASS_FILE
+          value: /secrets/db/{{ $db.key }}
+        - name: OFFLINE
+          value: {{ .Values.offline | quote }}
+        - name: ADMIN_EMAIL
+          valueFrom:
+            secretKeyRef:
+              name: {{ $admin }}
+              key: email
+        - name: ADMIN_PASS
+          valueFrom:
+            secretKeyRef:
+              name: {{ $admin }}
+              key: password
+        {{- range $key, $value := .Values.env }}
+        - name: {{ $key }}
+          value: {{ $value | quote }}
+        {{- end }}
+        ports:
+        - name: http
+          containerPort: 3000
+        startupProbe:
+          httpGet:
+            path: /_live
+            port: http
+          periodSeconds: 5
+          timeoutSeconds: 5
+          failureThreshold: 120
+        readinessProbe:
+          httpGet:
+            path: /_ready
+            port: http
+          periodSeconds: 10
+          timeoutSeconds: 5
+        livenessProbe:
+          httpGet:
+            path: /_live
+            port: http
+          periodSeconds: 20
+          timeoutSeconds: 10
+          failureThreshold: 6
+        resources:
+          {{- toYaml .Values.resources | nindent 10 }}
+        securityContext:
+          {{- include "wikijs.containerSecurityContext" . | nindent 10 }}
+        volumeMounts:
+        - name: work
+          mountPath: /wiki/data
+          subPath: data
+        - name: work
+          mountPath: /tmp
+          subPath: tmp
+        - name: work
+          mountPath: /home/node
+          subPath: home
+        - name: database
+          mountPath: /secrets/db
+          readOnly: true
+      volumes:
+      - name: work
+        emptyDir: {}
+      - name: database
+        secret:
+          secretName: {{ $db.secret }}
+          items:
+          - key: {{ $db.key }}
+            path: {{ $db.key }}

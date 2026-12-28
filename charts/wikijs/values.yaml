@@ -1,0 +1,76 @@
+# Wiki.js of the Petasus KaaS App Catalog.
+#
+# The host name: nothing to set here. Wiki.js answers to any. Give it one by a route of the project's
+# gateway to the Service <release>, port 80. Then, signed in as the administrator:
+#   Administration > Security > Trust X-Forwarded-* Proxy Headers: on, so that Wiki.js sees the
+#     visitors' addresses and not the gateway's.
+#   Administration > Mail > Default Base URL: the address, for the links in mails.
+# People who are not signed in read nothing, until Administration > Groups > Guests lets them.
+
+# The official image. A site that mirrors the catalog's images has its mirror put before the registry
+# when the catalog puts the chart in the App Store.
+image:
+  registry: ghcr.io
+  repository: requarks/wiki
+  tag: "3.13.0"
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# The first administrator, made at the first start with a random password: the Secret
+# <release>-admin (keys email and password), kept when the app is deleted. Later, Wiki.js's own pages
+# are where to change them; a password changed there is not written back.
+admin:
+  email: admin@example.com
+
+# On, Wiki.js asks the Internet for nothing: it looks for no updates, and fetches neither icons nor
+# languages. Off, on a cluster that reaches the Internet, it does all that itself.
+# Korean without the Internet: download https://github.com/requarks/wiki-locales/raw/main/ko-KR.json
+# elsewhere, keep its name, and in Administration > Locale take "Install from file..."; then make it
+# an active and the primary locale, before the first pages, as a page stays in the locale it has.
+offline: true
+
+# More of the image's settings as environment variables, such as LOG_LEVEL: debug.
+env: {}
+
+# What Wiki.js keeps on disk is made again from the database, which has the pages and the files too.
+resources:
+  requests:
+    cpu: 50m
+    memory: 512Mi
+  limits:
+    memory: 2Gi
+
+nodeSelector: {}
+tolerations: []
+
+# PostgreSQL, a copy of the app postgresql, named <release>-db: its data and its password (the Secret
+# <release>-db) stay when the app is deleted. Its image also waits for the database before Wiki.js
+# starts, an external one too.
+postgresql:
+  enabled: true
+  nameSuffix: -db
+  image:
+    registry: quay.io
+    repository: edgestack/postgres
+    tag: 18-alpine
+  auth:
+    database: wiki
+    username: wiki
+  persistence:
+    size: 10Gi
+    # Empty: the cluster's default storage class.
+    storageClass: ""
+
+# Another PostgreSQL, with postgresql.enabled false: version 17 or later, and a user who owns the
+# database. The app postgresql says these in its ConfigMap <release>-connection.
+externalDatabase:
+  host: ""
+  port: 5432
+  name: wiki
+  username: wiki
+  # The Secret, in the release's project, that holds the password.
+  passwordSecret:
+    name: ""
+    key: password
+  # On: TLS, with a certificate of a public authority.
+  ssl: false
