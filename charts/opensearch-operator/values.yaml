@@ -6,7 +6,7 @@ opensearch-operator:
     # catalog puts the chart in the App Store. The images of a cluster come with the app
     # opensearch-cluster.
     image:
-      repository: quay.io/edgestack/catalog/opensearchproject/opensearch-operator
+      repository: quay.io/petasus-ai/catalog/opensearchproject/opensearch-operator
       tag: 3.0.0
       pullPolicy: IfNotPresent
 

@@ -136,7 +136,7 @@ prefix. A version keeps the prefix it was imported with: the App Store's version
 
 **Images of Docker Hub.** It limits the pulls of an address, 100 in 6 hours without an account, and the
 clusters of a site often share one address. So the charts name a copy, `docker.io/valkey/valkey` as
-`quay.io/edgestack/catalog/valkey/valkey`, with the same tag, for linux/amd64 and linux/arm64.
+`quay.io/petasus-ai/catalog/valkey/valkey`, with the same tag, for linux/amd64 and linux/arm64.
 `release/docker-hub-images.yaml` lists each image with its license, where its source is, and whether the
 license lets the catalog keep a public copy. Where it does not, or is not clear, the image stays at
 `docker.io`: a site that uses those apps much mirrors them, or gives its nodes an account of Docker Hub.
@@ -204,7 +204,7 @@ one's organization. Published charts that bundle some, as Gitea's does, are vend
   each image as `registry`, `repository` and `tag` in its `values.yaml` (see "Where the images
   come from").
 - **An image of Docker Hub** needs its line in `release/docker-hub-images.yaml`, once its license is read.
-  With `copy: true`, name it at `quay.io/edgestack/catalog/<repository>`. The workflow `mirror.yml`
+  With `copy: true`, name it at `quay.io/petasus-ai/catalog/<repository>`. The workflow `mirror.yml`
   copies it there on the pull request, or the push, before the catalog is published.
 - **A template** is a new file, `catalog/templates/<name>-<version>.yaml`; the file of the
   version before goes, as its app versions leave `charts/`. Clusters keep the versions they
@@ -255,6 +255,6 @@ two service accounts.
 
 Publishing needs, in this repository: the secret `QUAY_CI_BOT_SECRET` (quay.io's `edgestack`
 account, with write access to `edgestack/kaas-app-catalog` and to new repositories under
-`edgestack/catalog/`) for the image and the copies, `QUAY_API_TOKEN` (an OAuth token of the same
+`petasus-ai/catalog/`) for the image and the copies, `QUAY_API_TOKEN` (an OAuth token of the same
 account with the scope `repo:admin`) to make the repository of a new copy public, which a push leaves
 private, and `MY_TOKEN` (push to `petasus-ai/edgestack-helm`) for the chart.

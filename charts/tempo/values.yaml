@@ -22,7 +22,7 @@ tempo:
     # The official image, which runs as 10001. A site that mirrors the catalog's images has its
     # mirror put before the registry when the catalog puts the chart in the App Store.
     registry: quay.io
-    repository: edgestack/catalog/grafana/tempo
+    repository: petasus-ai/catalog/grafana/tempo
     tag: "3.1.2"
 
     # How long a trace is kept.
@@ -62,7 +62,7 @@ tempo:
   # The Jaeger UI's bridge to Tempo, off: Grafana shows the traces.
   tempoQuery:
     enabled: false
-    repository: quay.io/edgestack/catalog/grafana/tempo-query
+    repository: quay.io/petasus-ai/catalog/grafana/tempo-query
     tag: "3.1.2"
 
   # The volume. With S3 it is needed too: the latest traces wait on it until they are in the

@@ -4,7 +4,7 @@
 # mirror put before the registry when the catalog puts the chart in the App Store.
 image:
   registry: quay.io
-  repository: edgestack/catalog/metabase/metabase
+  repository: petasus-ai/catalog/metabase/metabase
   tag: v0.66.3
   pullPolicy: IfNotPresent
 imagePullSecrets: []

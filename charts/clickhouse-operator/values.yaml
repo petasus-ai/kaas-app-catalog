@@ -14,7 +14,7 @@ altinity-clickhouse-operator:
   operator:
     image:
       registry: quay.io
-      repository: edgestack/catalog/altinity/clickhouse-operator
+      repository: petasus-ai/catalog/altinity/clickhouse-operator
       tag: 0.28.1
     resources:
       requests:
@@ -32,7 +32,7 @@ altinity-clickhouse-operator:
     enabled: true
     image:
       registry: quay.io
-      repository: edgestack/catalog/altinity/metrics-exporter
+      repository: petasus-ai/catalog/altinity/metrics-exporter
       tag: 0.28.1
     resources:
       requests:
@@ -59,7 +59,7 @@ altinity-clickhouse-operator:
   clickhouse:
     image:
       registry: quay.io
-      repository: edgestack/catalog/clickhouse/clickhouse-server
+      repository: petasus-ai/catalog/clickhouse/clickhouse-server
       tag: 26.8.79.8-alpine
 
   configs:

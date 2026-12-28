@@ -1,4 +1,4 @@
-// mirror copies the catalog's images of Docker Hub to quay.io/edgestack/catalog, those that
+// mirror copies the catalog's images of Docker Hub to quay.io/petasus-ai/catalog, those that
 // release/docker-hub-images.yaml lets it, so that a cluster does not run into Docker Hub's limit of
 // pulls. The workflow mirror.yml runs it with the login of quay.io (docker login's).
 //

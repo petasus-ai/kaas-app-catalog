@@ -10,7 +10,7 @@
 #      comment. Jenkins downloads them, with what they need, at each start.
 #   2. Without the Internet: build an image that has them where there is Internet, push it to the site's
 #      registry, and set jenkins.controller.image to it. The list stays empty.
-#        FROM quay.io/edgestack/catalog/jenkins/jenkins:2.580.3-jdk25
+#        FROM quay.io/petasus-ai/catalog/jenkins/jenkins:2.580.3-jdk25
 #        RUN jenkins-plugin-cli --plugins kubernetes:4568.v451eb_61b_83ea_ \
 #          workflow-aggregator:608.v67378e9d3db_1 git:5.11.1 configuration-as-code:2166.v72b_0b_61a_8482
 #   3. By hand, on the page Manage Jenkins > Plugins, which also takes a plugin's file. They stay on
@@ -33,7 +33,7 @@ jenkins:
     # registry when the catalog puts the chart in the App Store.
     image:
       registry: quay.io
-      repository: edgestack/catalog/jenkins/jenkins
+      repository: petasus-ai/catalog/jenkins/jenkins
       tag: 2.580.3-jdk25
       pullPolicy: IfNotPresent
 
@@ -84,7 +84,7 @@ jenkins:
         enabled: false
         image:
           registry: quay.io
-          repository: edgestack/catalog/kiwigrid/k8s-sidecar
+          repository: petasus-ai/catalog/kiwigrid/k8s-sidecar
           tag: 2.20.0
 
     # Ten minutes for the first start.
@@ -106,7 +106,7 @@ jenkins:
   agent:
     image:
       registry: quay.io
-      repository: edgestack/catalog/jenkins/inbound-agent
+      repository: petasus-ai/catalog/jenkins/inbound-agent
       tag: 3398.v6017b_7079644-2-jdk25
     # The restricted Pod Security profile.
     restrictedPssSecurityContext: true

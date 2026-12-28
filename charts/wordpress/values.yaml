@@ -6,7 +6,7 @@
 # a newer image brings a newer PHP, and leaves the site's WordPress as it is.
 image:
   registry: quay.io
-  repository: edgestack/catalog/library/wordpress
+  repository: petasus-ai/catalog/library/wordpress
   tag: 7.2.0-php8.5-fpm
   pullPolicy: IfNotPresent
 imagePullSecrets: []
@@ -15,7 +15,7 @@ imagePullSecrets: []
 nginx:
   image:
     registry: quay.io
-    repository: edgestack/catalog/library/nginx
+    repository: petasus-ai/catalog/library/nginx
     tag: 1.30.9-alpine
     pullPolicy: IfNotPresent
   resources:

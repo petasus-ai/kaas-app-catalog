@@ -36,7 +36,7 @@ imagePullSecrets: []
 clusterImages:
   rabbitmq:
     registry: quay.io
-    repository: edgestack/catalog/library/rabbitmq
+    repository: petasus-ai/catalog/library/rabbitmq
     tag: 4.4.2-management
   userUpdater:
     registry: ghcr.io

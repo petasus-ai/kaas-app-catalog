@@ -70,7 +70,7 @@ func TestRunCopiesTheLinuxImagesAsTheyAre(t *testing.T) {
 		}
 		idx = mutate.AppendManifests(idx, mutate.IndexAddendum{Add: img, Descriptor: v1.Descriptor{Platform: &p}})
 	}
-	c := Copy{From: host + "/library/nats:1", To: host + "/edgestack/catalog/library/nats:1"}
+	c := Copy{From: host + "/library/nats:1", To: host + "/petasus-ai/catalog/library/nats:1"}
 	from, _ := name.ParseReference(c.From)
 	if err := remote.WriteIndex(from, idx); err != nil {
 		t.Fatal(err)

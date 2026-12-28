@@ -19,7 +19,7 @@ url: ""
 # chart in the App Store.
 image:
   registry: quay.io
-  repository: edgestack/catalog/openproject/openproject
+  repository: petasus-ai/catalog/openproject/openproject
   tag: 18.0.3-slim
   pullPolicy: IfNotPresent
 imagePullSecrets: []
@@ -28,7 +28,7 @@ imagePullSecrets: []
 memcached:
   image:
     registry: quay.io
-    repository: edgestack/catalog/library/memcached
+    repository: petasus-ai/catalog/library/memcached
     tag: 1.6.47-alpine
     pullPolicy: IfNotPresent
   # The memory of what it keeps, in MiB.

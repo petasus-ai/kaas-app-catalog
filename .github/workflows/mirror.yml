@@ -1,6 +1,6 @@
 name: Mirror
 
-# Copies the catalog's images of Docker Hub to quay.io/edgestack/catalog, those that
+# Copies the catalog's images of Docker Hub to quay.io/petasus-ai/catalog, those that
 # release/docker-hub-images.yaml lets it, and makes each new repository public. The Image workflow calls
 # it before it publishes the catalog, on a pull request too, so that no chart names an image that is
 # not there yet. An image that is there already is not copied again.

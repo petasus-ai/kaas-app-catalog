@@ -1,6 +1,6 @@
 # The images of Docker Hub that the catalog uses, and what their licenses say about giving copies to
 # others. Docker Hub limits the pulls of an address, 100 in 6 hours without an account, and a site's
-# clusters share one. So an image goes, unchanged, to quay.io/edgestack/catalog/<repository>, and the
+# clusters share one. So an image goes, unchanged, to quay.io/petasus-ai/catalog/<repository>, and the
 # charts name it there. That is a public copy, which the image's license has to allow.
 #
 # A key is a repository, or <repository>:<tag> for a tag of its own kind, which comes first.

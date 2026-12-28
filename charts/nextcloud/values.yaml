@@ -6,7 +6,7 @@
 # upgrades it there: one major version at a time, and never back.
 image:
   registry: quay.io
-  repository: edgestack/catalog/library/nextcloud
+  repository: petasus-ai/catalog/library/nextcloud
   tag: 35.0.4-fpm
   pullPolicy: IfNotPresent
 imagePullSecrets: []
@@ -15,7 +15,7 @@ imagePullSecrets: []
 nginx:
   image:
     registry: quay.io
-    repository: edgestack/catalog/library/nginx
+    repository: petasus-ai/catalog/library/nginx
     tag: 1.30.9-alpine
     pullPolicy: IfNotPresent
   resources:
@@ -74,7 +74,7 @@ valkey:
   nameSuffix: -cache
   image:
     registry: quay.io
-    repository: edgestack/catalog/valkey/valkey
+    repository: petasus-ai/catalog/valkey/valkey
     tag: 9.2.2-alpine
   maxmemoryPolicy: allkeys-lru
   # In memory alone: a restart signs everybody out, and loses nothing else.

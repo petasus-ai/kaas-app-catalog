@@ -149,7 +149,7 @@ func TestTheImportsPrefixReachesEveryImage(t *testing.T) {
 }
 
 // Each image of Docker Hub is in release/docker-hub-images.yaml, and named where the file says: at
-// quay.io/edgestack/catalog when its license lets the catalog keep a copy, at docker.io when not. Parts
+// quay.io/petasus-ai/catalog when its license lets the catalog keep a copy, at docker.io when not. Parts
 // of an app that are off by default count too, and what the file has the catalog uses.
 func TestImagesOfDockerHubAreCopied(t *testing.T) {
 	c := load(t)

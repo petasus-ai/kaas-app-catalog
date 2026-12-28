@@ -88,7 +88,7 @@ airflow:
       repository: registry.k8s.io/git-sync/git-sync
       tag: v4.4.2
     otelCollector:
-      repository: quay.io/edgestack/catalog/otel/opentelemetry-collector-contrib
+      repository: quay.io/petasus-ai/catalog/otel/opentelemetry-collector-contrib
       tag: "0.70.0"
 
   # LocalExecutor: a task is a process in the scheduler's pod, and its log is on the scheduler's

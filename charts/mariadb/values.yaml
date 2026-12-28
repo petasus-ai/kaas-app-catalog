@@ -5,7 +5,7 @@
 # uid 999.
 image:
   registry: quay.io
-  repository: edgestack/catalog/library/mariadb
+  repository: petasus-ai/catalog/library/mariadb
   tag: 11.8.10
   pullPolicy: IfNotPresent
 imagePullSecrets: []

@@ -68,7 +68,7 @@ jobs:
             echo "version=$version"
           } >> "$GITHUB_OUTPUT"
 
-  # The images the charts name at quay.io/edgestack/catalog have to be there first.
+  # The images the charts name at quay.io/petasus-ai/catalog have to be there first.
   mirror:
     name: Mirror
     uses: ./.github/workflows/mirror.yml

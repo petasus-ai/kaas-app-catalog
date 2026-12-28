@@ -5,7 +5,7 @@
 # client needs the same versions of Ray and Python: 2.61.0 and 3.12.
 image:
   registry: quay.io
-  repository: edgestack/catalog/rayproject/ray
+  repository: petasus-ai/catalog/rayproject/ray
   tag: 2.61.0-py312
   pullPolicy: IfNotPresent
 imagePullSecrets: []
