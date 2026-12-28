@@ -1,0 +1,88 @@
+# Tempo of the Petasus KaaS App Catalog: the community's chart (charts/tempo), as a single binary
+# that keeps its traces on its own volume.
+#
+# To keep them in S3 storage instead, such as the catalog's seaweedfs, whose ConfigMap
+# <release>-connection says what to give here (the bucket has to be there):
+#   tempo:
+#     tempo:
+#       storage:
+#         trace:
+#           backend: s3
+#           s3:
+#             bucket: <bucket>
+#             endpoint: <host>:<port>    # without http://
+#             region: us-east-1
+#             insecure: true             # for http; false for https
+#             forcepathstyle: true
+#       # A Secret with the keys AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY.
+#       extraEnvFrom:
+#       - secretRef: {name: <Secret>}
+tempo:
+  tempo:
+    # The official image, which runs as 10001. A site that mirrors the catalog's images has its
+    # mirror put before the registry when the catalog puts the chart in the App Store.
+    registry: docker.io
+    repository: grafana/tempo
+    tag: "3.1.2"
+
+    # How long a trace is kept.
+    retention: 168h
+
+    # No reports of use to Grafana Labs.
+    reportingEnabled: false
+
+    # Metrics made from the traces, such as a service graph. They need a Prometheus to write to,
+    # one that takes remote writes: set remoteWriteUrl, and the processors under
+    # overrides.defaults.metrics_generator.
+    metricsGenerator:
+      enabled: false
+      storage:
+        path: /var/tempo/metrics
+
+    resources:
+      requests:
+        cpu: 50m
+        memory: 256Mi
+      limits:
+        memory: 2Gi
+
+    # Ready as soon as Tempo is; a start with much to read back from the volume takes longer.
+    readinessProbe:
+      initialDelaySeconds: 5
+    livenessProbe:
+      failureThreshold: 12
+
+    # With securityContext below, the restricted Pod Security profile.
+    securityContext:
+      allowPrivilegeEscalation: false
+      readOnlyRootFilesystem: true
+      capabilities:
+        drop: [ALL]
+
+  # The Jaeger UI's bridge to Tempo, off: Grafana shows the traces.
+  tempoQuery:
+    enabled: false
+    repository: docker.io/grafana/tempo-query
+    tag: "3.1.2"
+
+  # The volume. With S3 it is needed too: the latest traces wait on it until they are in the
+  # bucket, so a restart loses none. It stays when the release goes. Set its size at the install:
+  # a StatefulSet's volumes cannot change after, and a larger one is the claim's to grow, where its
+  # storage class allows it (kubectl edit pvc storage-<name>-0).
+  persistence:
+    enabled: true
+    size: 10Gi
+    # Null: the cluster's default storage class.
+    storageClassName: null
+
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 10001
+    runAsGroup: 10001
+    fsGroup: 10001
+    seccompProfile:
+      type: RuntimeDefault
+
+  # Tempo does not talk to the Kubernetes API.
+  serviceAccount:
+    automountServiceAccountToken: false

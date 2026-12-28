@@ -1,0 +1,9 @@
+# Grafana Tempo's community chart. The patch names its ConfigMaps after the release, and not all tempo,
+# so that a project can have two. The digest is the one the chart index gives:
+# https://grafana-community.github.io/helm-charts/index.yaml.
+# renovate: registryUrl=https://grafana-community.github.io/helm-charts
+- name: tempo
+  version: 3.2.2
+  url: https://github.com/grafana-community/helm-charts/releases/download/tempo-3.2.2/tempo-3.2.2.tgz
+  sha256: 88ee1ed73b6b660b65ea22ad30085b139988ae96c75d03892d053b8c9dc6c0e7
+  patches: [tempo-configmap-names.patch]
