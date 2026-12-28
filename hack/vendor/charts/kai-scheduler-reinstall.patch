@@ -1,0 +1,30 @@
+--- a/templates/default-queue.yaml
++++ b/templates/default-queue.yaml
+@@ -1,7 +1,14 @@
+ # Copyright 2025 NVIDIA CORPORATION
+ # SPDX-License-Identifier: Apache-2.0
+ 
+-{{- if and .Values.defaultQueue.createDefaultQueue .Release.IsInstall }}
++{{- /* The queues stay when a release goes, and Helm does not let a release of another name or
++     project have them: one that is there already is left as it is. */}}
++{{- $theirs := false }}
++{{- with lookup "scheduling.run.ai/v2" "Queue" "" .Values.defaultQueue.parentName }}
++{{- $a := .metadata.annotations | default dict }}
++{{- $theirs = or (ne (index $a "meta.helm.sh/release-name" | default "") $.Release.Name) (ne (index $a "meta.helm.sh/release-namespace" | default "") $.Release.Namespace) }}
++{{- end }}
++{{- if and .Values.defaultQueue.createDefaultQueue .Release.IsInstall (not $theirs) }}
+ apiVersion: scheduling.run.ai/v2
+ kind: Queue
+ metadata:
+--- a/templates/default-shard.yaml
++++ b/templates/default-shard.yaml
+@@ -6,9 +6,6 @@
+ kind: SchedulingShard
+ metadata:
+   name: default
+-  annotations:
+-    helm.sh/resource-policy: keep
+-    argocd.argoproj.io/sync-options: Prune=false
+ spec:
+   partitionLabelValue: ""
+   goMemLimitRatio: {{ .Values.scheduler.goMemLimitRatio }}

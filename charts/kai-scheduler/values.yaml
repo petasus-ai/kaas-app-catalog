@@ -1,0 +1,140 @@
+# KAI Scheduler of the Petasus KaaS App Catalog: the project's official chart
+# (charts/kai-scheduler), which runs an operator; the operator starts the scheduler and its
+# helpers from the resource Config kai-config.
+#
+# The CustomResourceDefinitions, the default queues and the queues of others stay when the release
+# goes. A pod with schedulerName kai-scheduler waits, unscheduled, until it is installed again.
+
+# A Job after each installation and upgrade that ends when the scheduler and its webhooks run
+# (templates/ready.yaml).
+waitUntilReady:
+  enabled: true
+  image:
+    registry: registry.k8s.io
+    repository: kubectl
+    tag: v1.37.4
+  timeoutSeconds: 600
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      memory: 128Mi
+
+kai-scheduler:
+  global:
+    # A site that mirrors the catalog's images has its mirror put before this registry when the
+    # catalog puts the chart in the App Store. templates/images.yaml lists the images.
+    registry: ghcr.io/kai-scheduler/kai-scheduler
+    tag: v0.19.1
+
+    # The restricted Pod Security profile. The operator gives what it starts the container's part
+    # only, so that part says all.
+    podSecurityContext:
+      runAsNonRoot: true
+      runAsUser: 65532
+      seccompProfile:
+        type: RuntimeDefault
+    securityContext:
+      runAsNonRoot: true
+      runAsUser: 65532
+      allowPrivilegeEscalation: false
+      capabilities:
+        drop: [ALL]
+      seccompProfile:
+        type: RuntimeDefault
+
+    # No fractions of a GPU: KAI Scheduler makes them with NVIDIA's device plugin and a pod of its
+    # own on each shared GPU, and a Petasus cluster gives GPUs by dynamic resource allocation (DRA)
+    # instead. Whole GPUs, and MIG devices that the administrator cut beforehand, need nothing of it.
+    gpuSharingMode: Disabled
+    # Where those pods would run: the operator wants the account for them in any case. Without a
+    # namespace here, it is this app's own.
+    resourceReservation:
+      namespace: ""
+      createNamespace: false
+      createServiceAccount: false
+
+  operator:
+    replicaCount: 1
+    resources:
+      requests:
+        cpu: 20m
+        memory: 128Mi
+      limits:
+        memory: 512Mi
+
+  # The scheduler keeps the whole cluster's pods and nodes in memory: a cluster of hundreds of
+  # nodes needs more.
+  scheduler:
+    resources:
+      requests:
+        cpu: 100m
+        memory: 256Mi
+      limits:
+        memory: 2Gi
+    # Flags of the scheduler, as texts. With Grove, set default-staleness-grace-period: "-1s": a
+    # group that lost pods is then not evicted after a minute, as Grove itself restores it.
+    args: {}
+
+  binder:
+    resources:
+      requests:
+        cpu: 20m
+        memory: 128Mi
+      limits:
+        memory: 512Mi
+
+  podgrouper:
+    resources:
+      requests:
+        cpu: 20m
+        memory: 128Mi
+      limits:
+        memory: 512Mi
+
+  podgroupcontroller:
+    resources:
+      requests:
+        cpu: 20m
+        memory: 128Mi
+      limits:
+        memory: 512Mi
+
+  queuecontroller:
+    resources:
+      requests:
+        cpu: 20m
+        memory: 128Mi
+      limits:
+        memory: 512Mi
+
+  # The webhooks for pods. Kubernetes asks them about every new pod of the cluster, whatever its
+  # scheduler, but those of kube-system and of this app's own project: while this pod is away, no
+  # other pod can be made. Its own project being left out, it always comes back by itself. For two of
+  # each of these pods, set operator.replicaCount to 2.
+  admission:
+    resources:
+      requests:
+        cpu: 20m
+        memory: 128Mi
+      limits:
+        memory: 512Mi
+
+  # Reads each node's kubelet through the host's files, which the restricted Pod Security profile
+  # forbids. It serves only placement by NUMA zone.
+  numaPlacementExporter:
+    enabled: false
+
+  # Copies Kueue's Topology resources to its own, at each upgrade. The catalog has Kueue as an app
+  # of its own, and nobody who installs this one asked for the copies.
+  topologyMigration:
+    enabled: false
+
+  # The queues default-parent-queue and default-queue, for pods that name no other: no limit, and
+  # nothing guaranteed.
+  defaultQueue:
+    createDefaultQueue: true
+
+  prometheus:
+    enabled: false

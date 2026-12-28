@@ -1,0 +1,29 @@
+--- a/templates/_helpers.tpl
++++ b/templates/_helpers.tpl
+@@ -205,7 +205,7 @@
+     resourceReservation:
+-      {{- if .Values.global.resourceReservation.namespace }}
+-      namespace: {{ .Values.global.resourceReservation.namespace }}
+-      {{- end }}
++      {{- /* Without a namespace of its own, the release's: the operator makes the account in it,
++             and is not ready without one, whether GPUs are shared or not. */}}
++      namespace: {{ .Values.global.resourceReservation.namespace | default .Release.Namespace }}
+       {{- if .Values.global.resourceReservation.serviceAccount }}
+       serviceAccountName: {{ .Values.global.resourceReservation.serviceAccount }}
+       {{- end }}
+--- a/templates/rbac/resourcereservation-binding.yaml
++++ b/templates/rbac/resourcereservation-binding.yaml
+@@ -5,11 +5,11 @@
+ kind: RoleBinding
+ metadata:
+   name: kai-resource-reservation
+-  namespace: {{ .Values.global.resourceReservation.namespace }}
++  namespace: {{ .Values.global.resourceReservation.namespace | default .Release.Namespace }}
+ subjects:
+   - kind: ServiceAccount
+     name: {{ .Values.global.resourceReservation.serviceAccount }}
+-    namespace: {{ .Values.global.resourceReservation.namespace }}
++    namespace: {{ .Values.global.resourceReservation.namespace | default .Release.Namespace }}
+ roleRef:
+   kind: ClusterRole
+   name: kai-resource-reservation
