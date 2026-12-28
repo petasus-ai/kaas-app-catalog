@@ -1,0 +1,254 @@
+# File sharing and office: a PostgreSQL, a Valkey, a SeaweedFS and Collabora Online side by side, then
+# Nextcloud, which uses all four, then a route on the cluster's shared Gateway. Nextcloud and
+# Collabora share the hostname, by path, so that HTTPS, whose certificate covers this one name, serves
+# both. sync-templates (internal/templates) makes it once the cluster has the Gateway, the
+# placeholders filled from it (${ROUTE_DOMAIN}, ${ROUTE_SCHEME}), released and labelled built-in. A
+# released version never changes: a fix is a new file, the next version.
+#
+# The display name, the description and the outputs' descriptions are a single text, in
+# English; the parameters' labels and descriptions are in the console's five languages, in the
+# terms of ks-console's glossaries (docs/localization/glossary-*.md).
+apiVersion: stacks.petasus.io/v1alpha1
+kind: StackTemplate
+metadata:
+  name: file-sharing-1.0.0
+  annotations:
+    # The color of its frame in the App Store, and its drawing, from catalog/icons (make icons).
+    catalog.petasus.io/area: web
+    catalog.petasus.io/icon: data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMDAwIiBzdHJva2Utd2lkdGg9IjEuOSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJNMyAxOC4zVjYuMkExLjcgMS43IDAgMCAxIDQuNyA0LjVIOWwyLjIgMi43aDguMUExLjcgMS43IDAgMCAxIDIxIDguOXY5LjRhMS43IDEuNyAwIDAgMS0xLjcgMS43SDQuN0ExLjcgMS43IDAgMCAxIDMgMTguM3pNOS41IDEzLjVsNS0yLjVNOS41IDEzLjVsNSAyLjUiLz48Y2lyY2xlIGN4PSI5LjIiIGN5PSIxMy41IiByPSIxLjciIGZpbGw9IiMwMDAiIHN0cm9rZT0ibm9uZSIvPjxjaXJjbGUgY3g9IjE0LjgiIGN5PSIxMC45IiByPSIxLjciIGZpbGw9IiMwMDAiIHN0cm9rZT0ibm9uZSIvPjxjaXJjbGUgY3g9IjE0LjgiIGN5PSIxNi4xIiByPSIxLjciIGZpbGw9IiMwMDAiIHN0cm9rZT0ibm9uZSIvPjwvc3ZnPgo=
+    # A route anywhere but on the shared Gateway is refused.
+    catalog.petasus.io/requires: shared-gateway
+spec:
+  name: file-sharing
+  version: 1.0.0
+  state: Released
+  displayName: File Sharing and Office
+  description: >-
+    Installs Nextcloud, where a team shares files, calendars and contacts, and Collabora Online, which
+    edits its office documents in the browser, with several people in one document. The files are
+    in SeaweedFS, an S3 object store, and PostgreSQL and Valkey are the database and the cache.
+    Collabora is its free development edition, meant for tests and small teams. The first start
+    downloads Nextcloud's app for Collabora from the Internet, or from the address you give. One
+    per cluster, in the project file-sharing. Deleting the stack leaves the files, the database and
+    the passwords in the project, and installing it again picks them up.
+  parameters:
+  - name: host
+    type: string
+    required: true
+    # On a cluster with a domain, the one name the project may use that HTTPS serves too: the
+    # enum locks it. Without a domain, the default and the enum go, and the user gives a name.
+    default: file-sharing.${ROUTE_DOMAIN}
+    enum: ["file-sharing.${ROUTE_DOMAIN}"]
+    pattern: '^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$'
+    label: {en: Hostname, ko: 호스트 이름, zh: 主机名, tc: 主機名稱, ja: ホスト名}
+    description:
+      en: >-
+        Hostname of Nextcloud's route. On a cluster with a domain it is set to
+        file-sharing.<domain> and cannot be changed. If it is empty, the cluster has no domain:
+        enter the hostname the cluster administrator assigned to the project file-sharing.
+      ko: >-
+        Nextcloud 라우트의 호스트 이름입니다. 클러스터에 도메인이 있으면 file-sharing.<도메인>으로 자동
+        설정되며 변경할 수 없습니다. 비어 있으면 클러스터에 도메인이 없으므로, 클러스터 관리자가
+        file-sharing 프로젝트에 지정한 호스트 이름을 입력하세요.
+      zh: >-
+        Nextcloud 路由的主机名。集群有域名时，自动设置为 file-sharing.<域名>，且不可更改。如果为空，
+        则集群没有域名，请输入集群管理员分配给项目 file-sharing 的主机名。
+      tc: >-
+        Nextcloud 路由的主機名稱。叢集有網域時，會自動設定為 file-sharing.<網域>，且無法變更。如果為空，
+        表示叢集沒有網域，請輸入叢集管理員指派給專案 file-sharing 的主機名稱。
+      ja: >-
+        Nextcloudのルートのホスト名です。クラスターにドメインがある場合は、file-sharing.<ドメイン>に
+        自動設定され、変更できません。空の場合はクラスターにドメインがないため、クラスター管理者が
+        プロジェクトfile-sharingに割り当てたホスト名を入力してください。
+  - name: scheme
+    type: string
+    required: true
+    default: ${ROUTE_SCHEME}
+    enum: [http, https]
+    label: {en: Protocol, ko: 프로토콜, zh: 协议, tc: 通訊協定, ja: プロトコル}
+    description:
+      en: Protocol of Nextcloud's URL. The default is https when the shared gateway serves HTTPS.
+      ko: Nextcloud URL의 프로토콜입니다. 공유 게이트웨이가 HTTPS를 제공하면 기본값은 https입니다.
+      zh: Nextcloud URL 的协议。共享网关提供 HTTPS 时，默认值为 https。
+      tc: Nextcloud URL 的通訊協定。共用閘道提供 HTTPS 時，預設值為 https。
+      ja: NextcloudのURLのプロトコルです。共有ゲートウェイがHTTPSを提供する場合、デフォルト値はhttpsです。
+  - name: filesStorage
+    type: string
+    default: 50Gi
+    pattern: '^[1-9][0-9]*Gi$'
+    label: {en: File volume capacity, ko: 파일 볼륨 용량, zh: 文件卷容量, tc: 檔案磁碟區容量, ja: ファイルのボリューム容量}
+    description:
+      en: Capacity of the object store's volume, where everybody's files are, such as 50Gi.
+      ko: '모든 사용자의 파일이 저장되는 오브젝트 스토리지 볼륨의 용량입니다(예: 50Gi).'
+      zh: 对象存储卷的容量，用于存放所有用户的文件，例如 50Gi。
+      tc: 物件儲存磁碟區的容量，用於存放所有使用者的檔案，例如 50Gi。
+      ja: 'すべてのユーザーのファイルを保存するオブジェクトストレージのボリュームの容量です（例: 50Gi）。'
+  - name: offline
+    type: boolean
+    default: false
+    label: {en: Offline, ko: 오프라인, zh: 离线, tc: 離線, ja: オフライン}
+    description:
+      en: >-
+        For a cluster without the Internet. Nextcloud does not look for apps outside, which its pages would
+        wait for. Give the office app's URL below too.
+      ko: >-
+        인터넷에 연결되지 않은 클러스터에 사용합니다. Nextcloud가 인터넷에서 앱을 찾지 않으므로 페이지가 그
+        응답을 기다리지 않습니다. 아래의 오피스 앱 URL도 입력하세요.
+      zh: 用于无法访问互联网的集群：Nextcloud 不会在互联网上查找应用，页面也不会因此等待。请同时填写下方的 Office 应用 URL。
+      tc: 用於無法存取網際網路的叢集：Nextcloud 不會在網際網路上尋找應用程式，頁面也不會因此等待。請同時填寫下方的 Office 應用程式 URL。
+      ja: >-
+        インターネットに接続できないクラスター向けです。Nextcloudはインターネットでアプリを探さないため、ページが
+        その応答を待つことはありません。下のOfficeアプリのURLも入力してください。
+  - name: officeAppURL
+    type: string
+    required: true
+    default: https://github.com/nextcloud-releases/richdocuments/releases/download/v12.0.4/richdocuments-v12.0.4.tar.gz
+    pattern: '^https?://[^ ]+$'
+    label: {en: Office app download URL, ko: 오피스 앱 다운로드 URL, zh: Office 应用下载 URL, tc: Office 應用程式下載 URL, ja: Officeアプリのダウンロード URL}
+    description:
+      en: >-
+        Where Nextcloud downloads its app for Collabora Online (richdocuments 12.0.4) at the first
+        start. For a cluster without the Internet, put this file on a web server the cluster can
+        reach, and enter its URL. The file must be the same one: its checksum is checked.
+      ko: >-
+        Nextcloud가 처음 시작할 때 Collabora Online용 앱(richdocuments 12.0.4)을 다운로드하는 URL입니다.
+        인터넷에 연결되지 않은 클러스터에서는 이 파일을 클러스터에서 접근할 수 있는 웹 서버에 두고 그 URL을
+        입력하세요. 체크섬을 확인하므로 같은 파일이어야 합니다.
+      zh: >-
+        Nextcloud 首次启动时下载 Collabora Online 应用（richdocuments 12.0.4）的 URL。对于无法访问互联网的集群，
+        请将此文件放在集群可以访问的 Web 服务器上，并输入其 URL。系统会检查校验和，因此必须是同一个文件。
+      tc: >-
+        Nextcloud 首次啟動時下載 Collabora Online 應用程式（richdocuments 12.0.4）的 URL。對於無法存取網際網路的叢集，
+        請將此檔案放在叢集可以存取的網頁伺服器上，並輸入其 URL。系統會檢查總和檢查碼，因此必須是同一個檔案。
+      ja: >-
+        Nextcloudが初回起動時にCollabora Online用のアプリ（richdocuments 12.0.4）をダウンロードするURLです。
+        インターネットに接続できないクラスターでは、このファイルをクラスターからアクセスできるWebサーバーに置き、
+        そのURLを入力してください。チェックサムを確認するため、同じファイルである必要があります。
+  tasks:
+  - name: db
+    helm:
+      app: postgresql
+      version: 1.0.0
+      project: file-sharing
+      releaseName: files-db
+      values: |
+        auth: {database: nextcloud, username: nextcloud}
+        persistence: {size: 10Gi}
+    outputs:
+    - {name: host, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: file-sharing, name: files-db-connection, jsonPath: .data.host}}
+    - {name: port, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: file-sharing, name: files-db-connection, jsonPath: .data.port}}
+    - {name: database, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: file-sharing, name: files-db-connection, jsonPath: .data.database}}
+    - {name: username, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: file-sharing, name: files-db-connection, jsonPath: .data.username}}
+    - {name: passwordSecret, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: file-sharing, name: files-db-connection, jsonPath: .data.passwordSecret}}
+  - name: cache
+    helm:
+      app: valkey
+      version: 1.0.0
+      project: file-sharing
+      releaseName: files-cache
+      # Sessions, locks of files and a cache, all in memory: a restart signs everybody out.
+      values: |
+        maxmemoryPolicy: allkeys-lru
+        persistence: {enabled: false}
+    outputs:
+    - {name: host, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: file-sharing, name: files-cache-connection, jsonPath: .data.host}}
+    - {name: port, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: file-sharing, name: files-cache-connection, jsonPath: .data.port}}
+    - {name: passwordSecret, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: file-sharing, name: files-cache-connection, jsonPath: .data.passwordSecret}}
+  - name: s3
+    helm:
+      app: seaweedfs
+      version: 1.0.0
+      project: file-sharing
+      releaseName: files-s3
+      values: |
+        buckets: [nextcloud]
+        persistence: {size: "{{ .Values.filesStorage }}"}
+    outputs:
+    - {name: endpoint, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: file-sharing, name: files-s3-connection, jsonPath: .data.endpoint}}
+    - {name: region, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: file-sharing, name: files-s3-connection, jsonPath: .data.region}}
+    - {name: accessKeySecret, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: file-sharing, name: files-s3-connection, jsonPath: .data.accessKeySecret}}
+  - name: collabora
+    helm:
+      app: collabora-online
+      version: 1.0.0
+      project: file-sharing
+      releaseName: collabora
+      # Browsers reach it at Nextcloud's hostname. It reaches Nextcloud by its Service, as a pod may
+      # not reach the hostname, and opens the files of no other server.
+      values: |
+        url: "{{ .Values.scheme }}://{{ .Values.host }}"
+        wopiHosts: ["http://nextcloud.file-sharing.svc:80"]
+    outputs:
+    - {name: url, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: file-sharing, name: collabora-connection, jsonPath: .data.url}}
+  - name: nextcloud
+    dependsOn: [db, cache, s3, collabora]
+    helm:
+      app: nextcloud
+      version: 1.0.0
+      project: file-sharing
+      releaseName: nextcloud
+      # The files are in the bucket from the start: Nextcloud cannot move them there later. Its volume
+      # holds the program, its apps and its settings.
+      values: |
+        url: "{{ .Values.scheme }}://{{ .Values.host }}"
+        offline: "{{ .Values.offline }}"
+        persistence: {size: 10Gi}
+        postgresql: {enabled: false}
+        database:
+          host: "{{ .Outputs.db.host }}"
+          port: "{{ .Outputs.db.port }}"
+          name: "{{ .Outputs.db.database }}"
+          username: "{{ .Outputs.db.username }}"
+          passwordSecret: {name: "{{ .Outputs.db.passwordSecret }}", key: password}
+        valkey: {enabled: false}
+        cache:
+          host: "{{ .Outputs.cache.host }}"
+          port: "{{ .Outputs.cache.port }}"
+          passwordSecret: {name: "{{ .Outputs.cache.passwordSecret }}", key: password}
+        objectStorage:
+          bucket: nextcloud
+          endpoint: "{{ .Outputs.s3.endpoint }}"
+          region: "{{ .Outputs.s3.region }}"
+          accessKeySecret: "{{ .Outputs.s3.accessKeySecret }}"
+        office:
+          url: "{{ .Outputs.collabora.url }}"
+          app: {url: "{{ .Values.officeAppURL }}"}
+    outputs:
+    - {name: adminSecret, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: file-sharing, name: nextcloud-connection, jsonPath: .data.adminSecret}}
+  - name: route
+    dependsOn: [nextcloud]
+    manifest:
+      project: file-sharing
+      # Three paths are Collabora's, the rest is Nextcloud's. A large file takes minutes, longer than a
+      # gateway waits by itself, so the route has no time limit.
+      manifest: |
+        apiVersion: gateway.networking.k8s.io/v1
+        kind: HTTPRoute
+        metadata: {name: nextcloud}
+        spec:
+          parentRefs: [{name: kubelb, namespace: kubelb}]
+          hostnames: ["{{ .Values.host }}"]
+          rules:
+          - matches:
+            - path: {type: PathPrefix, value: /browser}
+            - path: {type: PathPrefix, value: /hosting}
+            - path: {type: PathPrefix, value: /cool}
+            backendRefs: [{name: collabora, port: 9980}]
+            timeouts: {request: 0s}
+          - backendRefs: [{name: nextcloud, port: 80}]
+            timeouts: {request: 0s}
+  outputs:
+  - name: url
+    description: Nextcloud's address.
+    value: "{{ .Values.scheme }}://{{ .Values.host }}/"
+  - name: adminSecret
+    description: The Secret that holds the administrator's username and password.
+    value: "file-sharing/{{ .Outputs.nextcloud.adminSecret }}"
+  - name: webdavURL
+    description: >-
+      The address of a user's files for WebDAV clients, such as rclone, with the user's name in place of
+      USER.
+    value: "{{ .Values.scheme }}://{{ .Values.host }}/remote.php/dav/files/USER/"
+  - name: clusterURL
+    description: Nextcloud's address inside the cluster.
+    value: http://nextcloud.file-sharing.svc/
