@@ -4,6 +4,9 @@
 # Gateway, the placeholders filled from it (${ROUTE_DOMAIN}, ${ROUTE_SCHEME}), released and
 # labelled built-in. A released version never changes: a fix is a new file, the next version.
 #
+# The operator CloudNativePG, the app cloudnative-pg, runs its PostgreSQL. A cluster has one operator for all
+# its databases, so the template asks for it rather than installs it.
+#
 # The display name, the description and the outputs' descriptions are a single text, in
 # English; the parameters' labels and descriptions are in the console's five languages, in the
 # terms of ks-console's glossaries (docs/localization/glossary-*.md).
@@ -16,7 +19,7 @@ metadata:
     catalog.petasus.io/area: ai
     catalog.petasus.io/icon: data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMDAwIiBzdHJva2Utd2lkdGg9IjEuOSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJNMi41IDQuNWgyLjhsMyA0LjZNMi41IDE5LjVoMi44bDMtNC42TTIuNSAxMmg0LjIiLz48Y2lyY2xlIGN4PSIxMCIgY3k9IjEyIiByPSIzLjIiLz48cGF0aCBkPSJNMTMuMiAxMmgxLjZsMS43LTQuNiAyLjIgOS4yIDEuNS00LjZoMS42Ii8+PC9zdmc+Cg==
     # A route anywhere but on the shared Gateway is refused.
-    catalog.petasus.io/requires: shared-gateway
+    catalog.petasus.io/requires: shared-gateway,crd:clusters.postgresql.cnpg.io
 spec:
   name: llm-gateway
   version: 1.0.0
@@ -29,6 +32,7 @@ spec:
     needs no GPU: you add the models on LiteLLM's page after the install. One per cluster, in the
     project llm-gateway. Deleting the stack leaves the traces, the settings, the keys and the
     passwords in the project, and installing it again picks them up.
+    The databases run on until you delete them.
   parameters:
   - name: host
     type: string
@@ -106,16 +110,38 @@ spec:
       zh: 存放追踪数据的 ClickHouse 的卷容量，例如 20Gi。仅在首次安装时生效。
       tc: 存放追蹤資料的 ClickHouse 的磁碟區容量，例如 20Gi。僅在首次安裝時生效。
       ja: 'トレースを保存するClickHouseのボリュームの容量です（例: 20Gi）。初回のインストール時にのみ適用されます。'
+  - name: dbReplicas
+    type: integer
+    default: 3
+    enum: [1, 3]
+    label: {en: Database replicas, ko: 데이터베이스 복제본, zh: 数据库副本, tc: 資料庫複本, ja: データベースのレプリカ}
+    description:
+      en: >-
+        Number of PostgreSQL servers for each of the two databases, 1 or 3. With 3, each has all the
+        data, and another takes over by itself when the main one fails. You can change it later.
+      ko: >-
+        데이터베이스 2개에 각각 사용할 PostgreSQL 서버의 수입니다(1 또는 3). 3이면 서버마다 모든 데이터가 저장되고, 주 서버에 장애가 발생하면 다른
+        서버가 자동으로 이어받습니다. 나중에 변경할 수 있습니다.
+      zh: >-
+        两个数据库各自的 PostgreSQL 服务器的数量，1 或 3。设为 3 时，每台服务器都保存全部数据，主服务器发生故障时，另一台会自动接管。
+        之后可以更改。
+      tc: >-
+        兩個資料庫各自的 PostgreSQL 伺服器的數量，1 或 3。設為 3 時，每台伺服器都儲存全部資料，主伺服器發生故障時，另一台會自動接管。
+        之後可以變更。
+      ja: >-
+        2つのデータベースそれぞれのPostgreSQLサーバーの数です（1または3）。3の場合、すべてのデータが各サーバーに保存され、メインのサーバーに障害が
+        発生すると、別のサーバーが自動的に引き継ぎます。後から変更できます。
   tasks:
   # Each has a database of its own: the migrations of both take a schema for themselves.
   - name: gatewaydb
     helm:
-      app: postgresql
+      app: postgresql-cluster
       version: 1.0.0
       project: llm-gateway
       releaseName: litellm-db
       values: |
         auth: {database: litellm, username: litellm}
+        instances: "{{ .Values.dbReplicas }}"
     outputs:
     - {name: host, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: llm-gateway, name: litellm-db-connection, jsonPath: .data.host}}
     - {name: port, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: llm-gateway, name: litellm-db-connection, jsonPath: .data.port}}
@@ -124,12 +150,13 @@ spec:
     - {name: passwordSecret, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: llm-gateway, name: litellm-db-connection, jsonPath: .data.passwordSecret}}
   - name: tracedb
     helm:
-      app: postgresql
+      app: postgresql-cluster
       version: 1.0.0
       project: llm-gateway
       releaseName: langfuse-db
       values: |
         auth: {database: langfuse, username: langfuse}
+        instances: "{{ .Values.dbReplicas }}"
     outputs:
     - {name: host, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: llm-gateway, name: langfuse-db-connection, jsonPath: .data.host}}
     - {name: port, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: llm-gateway, name: langfuse-db-connection, jsonPath: .data.port}}

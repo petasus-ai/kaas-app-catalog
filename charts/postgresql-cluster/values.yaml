@@ -11,20 +11,24 @@ image:
   pullPolicy: IfNotPresent
 imagePullSecrets: []
 
-# One primary and two replicas, on different nodes where there are enough. When the primary fails, a
-# replica takes over: within seconds when its pod goes, within a minute or so when its node does.
+# One primary and two replicas, on different nodes where there are enough. When the primary goes, a
+# replica takes over: within seconds when it stops in order, as when its node is drained, and within
+# half a minute or so when it dies, as its lease has to run out first, so that there are never two. The
+# loss of a whole node takes longer: Kubernetes has to notice it.
 instances: 3
 
 # Each commit waits until one replica has it, so that a failover loses none. With no replica up, the
 # primary goes on alone. false is faster, and a failover may lose the last moments.
 synchronous: true
 
-# The database made at the first start, and its owner. They are made once: on a cluster that has
-# data, changing them changes nothing in the database.
+# The database made at the first start, and its owner. All of this is made once: on a cluster that has
+# data, changing it changes nothing in the database.
 auth:
   database: app
   username: app
-  # Extensions to make in it with it, such as vector (pgvector).
+  # More databases of the same owner, on the same servers.
+  moreDatabases: []
+  # Extensions to make in the first one with it, such as vector (pgvector).
   extensions: []
 
 # PostgreSQL's settings, such as max_connections: "200". The operator restarts the nodes one by one

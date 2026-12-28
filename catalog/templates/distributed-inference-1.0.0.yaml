@@ -6,6 +6,9 @@
 # Gateway (${ROUTE_DOMAIN}, ${ROUTE_SCHEME}) and the import (${IMAGE_REGISTRY}), released and
 # labelled built-in. A released version never changes: a fix is a new file, the next version.
 #
+# The operator CloudNativePG, the app cloudnative-pg, runs its PostgreSQL. A cluster has one operator for all
+# its databases, so the template asks for it rather than installs it.
+#
 # The display name, the description and the outputs' descriptions are a single text, in
 # English; the parameters' labels and descriptions are in the console's five languages, in the
 # terms of ks-console's glossaries (docs/localization/glossary-*.md).
@@ -18,7 +21,7 @@ metadata:
     catalog.petasus.io/area: ai
     catalog.petasus.io/icon: data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMDAwIiBzdHJva2Utd2lkdGg9IjEuOSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cmVjdCB4PSI4LjUiIHk9IjIuNSIgd2lkdGg9IjciIGhlaWdodD0iNSIgcng9IjEuMiIvPjxwYXRoIGQ9Ik0xMiA3LjV2N000LjkgMTQuNVYxMWgxNC4ydjMuNSIvPjxyZWN0IHg9IjIuNCIgeT0iMTQuNSIgd2lkdGg9IjUiIGhlaWdodD0iNSIgcng9IjAuOSIvPjxjaXJjbGUgY3g9IjQuOSIgY3k9IjE3IiByPSIxIiBmaWxsPSIjMDAwIiBzdHJva2U9Im5vbmUiLz48cmVjdCB4PSI5LjUiIHk9IjE0LjUiIHdpZHRoPSI1IiBoZWlnaHQ9IjUiIHJ4PSIwLjkiLz48Y2lyY2xlIGN4PSIxMi4wIiBjeT0iMTciIHI9IjEiIGZpbGw9IiMwMDAiIHN0cm9rZT0ibm9uZSIvPjxyZWN0IHg9IjE2LjYiIHk9IjE0LjUiIHdpZHRoPSI1IiBoZWlnaHQ9IjUiIHJ4PSIwLjkiLz48Y2lyY2xlIGN4PSIxOS4xIiBjeT0iMTciIHI9IjEiIGZpbGw9IiMwMDAiIHN0cm9rZT0ibm9uZSIvPjwvc3ZnPgo=
     # The workers need GPUs, and a route anywhere but on the shared Gateway is refused.
-    catalog.petasus.io/requires: gpu,shared-gateway
+    catalog.petasus.io/requires: gpu,shared-gateway,crd:clusters.postgresql.cnpg.io
 spec:
   name: distributed-inference
   version: 1.0.0
@@ -31,7 +34,7 @@ spec:
     Grove and KAI Scheduler for the whole cluster. The model, Qwen3-8B unless you choose
     another, is downloaded from Hugging Face or taken from an image. One per cluster, in the project
     distributed-inference. Deleting the stack leaves the model, the keys and their database in the
-    project.
+    project. The database runs on until you delete it.
   parameters:
   - name: host
     type: string
@@ -261,6 +264,27 @@ spec:
       ja: >-
         すべてのワーカーに追加する引数（vLLMまたはDynamoの引数）で、スペースで区切ります。デフォルト値はQwen3用で、
         ツール呼び出しと推論内容の書式を指定します。別の系列のモデルには、それに合った引数が必要です。
+  - name: dbReplicas
+    type: integer
+    default: 3
+    enum: [1, 3]
+    label: {en: Database replicas, ko: 데이터베이스 복제본, zh: 数据库副本, tc: 資料庫複本, ja: データベースのレプリカ}
+    description:
+      en: >-
+        Number of PostgreSQL servers, 1 or 3. With 3, each has all the data, and another takes over by
+        itself when the main one fails. You can change it later.
+      ko: >-
+        PostgreSQL 서버의 수입니다(1 또는 3). 3이면 서버마다 모든 데이터가 저장되고, 주 서버에 장애가 발생하면 다른
+        서버가 자동으로 이어받습니다. 나중에 변경할 수 있습니다.
+      zh: >-
+        PostgreSQL 服务器的数量，1 或 3。设为 3 时，每台服务器都保存全部数据，主服务器发生故障时，另一台会自动接管。
+        之后可以更改。
+      tc: >-
+        PostgreSQL 伺服器的數量，1 或 3。設為 3 時，每台伺服器都儲存全部資料，主伺服器發生故障時，另一台會自動接管。
+        之後可以變更。
+      ja: >-
+        PostgreSQLサーバーの数です（1または3）。3の場合、すべてのデータが各サーバーに保存され、メインのサーバーに障害が
+        発生すると、別のサーバーが自動的に引き継ぎます。後から変更できます。
   tasks:
   # The three operators, for the whole cluster. Each finds the one before it.
   - name: kai
@@ -296,12 +320,13 @@ spec:
             kai-scheduler: {enabled: true}
   - name: gatewaydb
     helm:
-      app: postgresql
+      app: postgresql-cluster
       version: 1.0.0
       project: distributed-inference
       releaseName: litellm-db
       values: |
         auth: {database: litellm, username: litellm}
+        instances: "{{ .Values.dbReplicas }}"
     outputs:
     - {name: host, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: distributed-inference, name: litellm-db-connection, jsonPath: .data.host}}
     - {name: port, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: distributed-inference, name: litellm-db-connection, jsonPath: .data.port}}

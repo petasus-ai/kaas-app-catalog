@@ -81,9 +81,12 @@ spec:
       owner: {{ .Values.auth.username | quote }}
       secret:
         name: {{ $name }}
-      {{- with .Values.auth.extensions }}
+      {{- if or .Values.auth.moreDatabases .Values.auth.extensions }}
       postInitApplicationSQL:
-      {{- range . }}
+      {{- range .Values.auth.moreDatabases }}
+      - {{ printf "CREATE DATABASE %q OWNER %q" . $.Values.auth.username | quote }}
+      {{- end }}
+      {{- range .Values.auth.extensions }}
       - {{ printf "CREATE EXTENSION IF NOT EXISTS %q CASCADE" . | quote }}
       {{- end }}
       {{- end }}
