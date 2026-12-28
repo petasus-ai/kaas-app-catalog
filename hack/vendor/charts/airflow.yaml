@@ -1,0 +1,22 @@
+# Airflow's official chart, without the Bitnami PostgreSQL it bundles: the catalog redistributes no
+# Bitnami chart (README, "Licenses"), and has a postgresql of its own. The patch lets the names of
+# the Secrets it reads follow the release's name. The digest is the one the chart index gives:
+# https://airflow.apache.org/index.yaml.
+# renovate: registryUrl=https://airflow.apache.org
+- name: airflow
+  version: 1.22.0
+  url: https://archive.apache.org/dist/airflow/helm-chart/1.22.0/airflow-1.22.0.tgz
+  sha256: 1f7d1dfe3d58e2c54899950aba907a43625a18c8b6fb3c54760c21592129a5b6
+  drop: [postgresql]
+  remove:
+  - .pre-commit-config.yaml
+  - INSTALL
+  - RELEASE_NOTES.rst
+  - dockerfiles
+  - docs
+  - newsfragments
+  - pyproject.toml
+  - reproducible_build.yaml
+  - values_schema.schema.json
+  patches: [airflow.patch]
+- local: postgresql

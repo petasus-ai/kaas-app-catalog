@@ -1,0 +1,78 @@
+{{- /*
+Who may do what: workflows' pods report their results (executor), and the ServiceAccount
+<release>-user signs in to the UI for the app's own project. The names of the subchart's roles are
+made as it makes them.
+*/ -}}
+{{- $name := include "argo-workflows.fullname" (dict "Values" (index .Values "argo-workflows") "Chart" .Chart "Release" .Release) }}
+{{- $executor := printf "%s-executor" .Release.Name }}
+{{- $user := printf "%s-user" .Release.Name }}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ $executor }}
+  labels:
+    {{- include "argo-workflows-app.labels" . | nindent 4 }}
+rules:
+- apiGroups: [argoproj.io]
+  resources: [workflowtaskresults]
+  verbs: [create, patch]
+{{- range prepend .Values.workflowProjects .Release.Namespace | uniq }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $executor }}
+  namespace: {{ . }}
+  labels:
+    {{- include "argo-workflows-app.labels" $ | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ $executor }}
+subjects:
+- kind: ServiceAccount
+  name: default
+  namespace: {{ . }}
+{{- end }}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $user }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "argo-workflows-app.labels" . | nindent 4 }}
+automountServiceAccountToken: false
+{{- /* view is Kubernetes' own role: the UI shows the pods and their logs. */}}
+{{- range $role, $suffix := dict (printf "%s-admin" $name) "" "view" "-view" }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $user }}{{ $suffix }}
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    {{- include "argo-workflows-app.labels" $ | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ $role }}
+subjects:
+- kind: ServiceAccount
+  name: {{ $user }}
+  namespace: {{ $.Release.Namespace }}
+{{- end }}
+---
+# What a stack reads as outputs.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-connection
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "argo-workflows-app.labels" . | nindent 4 }}
+data:
+  host: {{ printf "%s-server.%s.svc" $name .Release.Namespace | quote }}
+  port: "2746"
+  url: {{ printf "http://%s-server.%s.svc:2746" $name .Release.Namespace | quote }}
+  serviceAccount: {{ $user | quote }}

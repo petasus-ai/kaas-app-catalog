@@ -1,0 +1,8 @@
+# Argo Workflows' chart of the Argo community, with the small form of its CRDs. The digest is the
+# one the chart index gives: https://argoproj.github.io/argo-helm/index.yaml.
+# renovate: registryUrl=https://argoproj.github.io/argo-helm
+- name: argo-workflows
+  version: 2.0.23
+  url: https://github.com/argoproj/argo-helm/releases/download/argo-workflows-2.0.23/argo-workflows-2.0.23.tgz
+  sha256: 1298c830d7dcaddbbb0637c8206a92eff7d0378700e09914872f012ef59cb64a
+  remove: [README.md]

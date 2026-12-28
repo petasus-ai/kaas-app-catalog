@@ -1,0 +1,86 @@
+# Argo Events of the Petasus KaaS App Catalog: the Argo community's chart (charts/argo-events), with its
+# CRDs, for the EventBus, EventSource and Sensor objects of every project of the cluster.
+#
+# A project that uses events needs an EventBus, named default, which carries them. This one has one
+# server and no volume, and runs under the restricted Pod Security profile; for one that loses nothing,
+# take 3 replicas (streamConfig as well) and add persistence: {volumeSize: 5Gi}:
+#   apiVersion: argoproj.io/v1alpha1
+#   kind: EventBus
+#   metadata: {name: default}
+#   spec:
+#     jetstream:
+#       version: "2.14.4"
+#       replicas: 1
+#       streamConfig: "replicas: 1"
+#       securityContext: {runAsNonRoot: true, runAsUser: 1000, fsGroup: 1000, seccompProfile: {type: RuntimeDefault}}
+#       containerTemplate: &container
+#         securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+#         resources: {requests: {cpu: 10m, memory: 32Mi}, limits: {memory: 256Mi}}
+#       metricsContainerTemplate: *container
+#       reloaderContainerTemplate: *container
+# The pods of an EventSource and of a Sensor take the same under spec.template: securityContext, and
+# container.securityContext. A Sensor that starts workflows runs as a ServiceAccount that may create
+# them (spec.template.serviceAccountName), which the ClusterRole <release>-start-workflows is for:
+#   kubectl -n <project> create serviceaccount sensor
+#   kubectl -n <project> create rolebinding sensor --clusterrole=<release>-start-workflows \
+#     --serviceaccount=<project>:sensor
+
+# The Argo community's chart.
+argo-events:
+  # The CRDs stay when the app is deleted, for Kubernetes deletes every EventBus, EventSource and Sensor
+  # with them; the app takes them over again under the same name in the same project.
+  crds:
+    install: true
+    keep: true
+
+  # The roles view, edit and admin of a project get their part of Argo Events' objects.
+  createAggregateRoles: true
+
+  global:
+    # The official image, of the controller and of each EventSource and Sensor. A site that mirrors the
+    # catalog's images has its mirror put before the registry when the catalog puts the chart in the
+    # App Store.
+    image:
+      repository: quay.io/argoproj/argo-events
+      tag: v1.9.14
+    securityContext:
+      runAsNonRoot: true
+      runAsUser: 9731
+      seccompProfile:
+        type: RuntimeDefault
+
+  controller:
+    containerSecurityContext:
+      allowPrivilegeEscalation: false
+      readOnlyRootFilesystem: true
+      capabilities:
+        drop: [ALL]
+    resources:
+      requests:
+        cpu: 20m
+        memory: 64Mi
+      limits:
+        memory: 512Mi
+
+  configs:
+    # What an EventBus may name as spec.jetstream.version, and the images it runs then. latest is
+    # what Argo Events' own examples say.
+    jetstream:
+      versions:
+      - version: "2.14.4"
+        natsImage: docker.io/library/nats:2.14.4
+        metricsExporterImage: docker.io/natsio/prometheus-nats-exporter:0.20.1
+        configReloaderImage: docker.io/natsio/nats-server-config-reloader:0.23.0
+        startCommand: /nats-server
+      - version: latest
+        natsImage: docker.io/library/nats:2.14.4
+        metricsExporterImage: docker.io/natsio/prometheus-nats-exporter:0.20.1
+        configReloaderImage: docker.io/natsio/nats-server-config-reloader:0.23.0
+        startCommand: /nats-server
+    # NATS Streaming, the bus before JetStream, is no longer maintained and is left out. The controller
+    # does not start without an entry here.
+    nats:
+      versions:
+      - version: none
+        natsStreamingImage: none
+        metricsExporterImage: none
