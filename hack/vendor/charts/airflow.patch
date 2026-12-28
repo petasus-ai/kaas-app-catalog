@@ -1,0 +1,27 @@
+diff --git a/templates/_helpers.yaml b/templates/_helpers.yaml
+index 1a40e3a..1a9fa13 100644
+--- a/templates/_helpers.yaml
++++ b/templates/_helpers.yaml
+@@ -437,11 +437,11 @@ If release name contains chart name it will be used as a full name.
+ {{- end }}
+ 
+ {{- define "fernet_key_secret" -}}
+-  {{- default (printf "%s-fernet-key" (include "airflow.fullname" .)) .Values.fernetKeySecretName }}
++  {{- tpl (default (printf "%s-fernet-key" (include "airflow.fullname" .)) .Values.fernetKeySecretName) . }}
+ {{- end }}
+ 
+ {{- define "jwt_secret" -}}
+-  {{- default (printf "%s-jwt-secret" (include "airflow.fullname" .)) .Values.jwtSecretName }}
++  {{- tpl (default (printf "%s-jwt-secret" (include "airflow.fullname" .)) .Values.jwtSecretName) . }}
+ {{- end }}
+ 
+ {{- define "webserver_secret_key_secret" -}}
+@@ -449,7 +449,7 @@ If release name contains chart name it will be used as a full name.
+ {{- end }}
+ 
+ {{- define "api_secret_key_secret" -}}
+-  {{- default (printf "%s-api-secret-key" (include "airflow.fullname" .)) .Values.apiSecretKeySecretName }}
++  {{- tpl (default (printf "%s-api-secret-key" (include "airflow.fullname" .)) .Values.apiSecretKeySecretName) . }}
+ {{- end }}
+ 
+ {{- define "redis_password_secret" -}}

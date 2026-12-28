@@ -1,0 +1,80 @@
+{{- /*
+What Airflow's official chart (charts/airflow) reads: the keys and the administrator, made once and
+kept (keep, read back by every upgrade), and the DAGs of dagFiles.
+*/ -}}
+{{- $db := .Values.global.database }}
+{{- if and $db.host .Values.postgresql.enabled }}
+{{- fail "global.database.host names a database: set postgresql.enabled to false" }}
+{{- end }}
+{{- if not (or $db.host .Values.postgresql.enabled) }}
+{{- fail "global.database.host is empty: give the host of a PostgreSQL, or set postgresql.enabled to true" }}
+{{- end }}
+{{- if and $db.host (not $db.passwordSecret.name) }}
+{{- fail "global.database.passwordSecret.name is empty: it is the Secret with the database's password" }}
+{{- end }}
+{{- $keys := printf "%s-keys" .Release.Name }}
+{{- $admin := printf "%s-admin" .Release.Name }}
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $keys }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "airflow-app.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  # A Fernet key is 32 bytes in base64.
+  fernet-key: {{ include "airflow-app.keep" (list . $keys "fernet-key" (randAlphaNum 32 | b64enc)) | quote }}
+  api-secret-key: {{ include "airflow-app.keep" (list . $keys "api-secret-key" (randAlphaNum 32)) | quote }}
+  jwt-secret: {{ include "airflow-app.keep" (list . $keys "jwt-secret" (randAlphaNum 128)) | quote }}
+---
+# The first administrator, as it was made: a password changed in Airflow is not written back.
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $admin }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "airflow-app.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  username: {{ include "airflow-app.keep" (list . $admin "username" .Values.admin.username) | quote }}
+  password: {{ include "airflow-app.keep" (list . $admin "password" (randAlphaNum 24)) | quote }}
+  email: {{ include "airflow-app.keep" (list . $admin "email" .Values.admin.email) | quote }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-dags
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "airflow-app.labels" . | nindent 4 }}
+data:
+  # A mounted ConfigMap holds its files twice, once in a folder that begins with two dots.
+  .airflowignore: |
+    ..*
+  {{- range $name, $text := .Values.dagFiles }}
+  {{- if $text }}
+  {{ $name | quote }}: |
+    {{- $text | nindent 4 }}
+  {{- end }}
+  {{- end }}
+---
+# What a stack reads as outputs: an output cannot read a Secret, so the administrator's is named.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-connection
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "airflow-app.labels" . | nindent 4 }}
+data:
+  host: {{ printf "%s-api-server.%s.svc" .Release.Name .Release.Namespace | quote }}
+  port: "8080"
+  url: {{ printf "http://%s-api-server.%s.svc:8080" .Release.Name .Release.Namespace | quote }}
+  username: {{ include "airflow-app.keep" (list . $admin "username" .Values.admin.username) | quote }}
+  passwordSecret: {{ $admin | quote }}
