@@ -1,0 +1,9 @@
+# Gitea's official chart, without the four Bitnami charts it bundles: the catalog redistributes no
+# Bitnami chart (README, "Licenses"). The digest is the one the chart index gives:
+# https://dl.gitea.com/charts/index.yaml.
+# renovate: registryUrl=https://dl.gitea.com/charts/
+- name: gitea
+  version: 12.7.0
+  url: https://dl.gitea.com/charts/gitea-12.7.0.tgz
+  sha256: 5881ef9c59400bee2d5547e77c4cd0efb925143c2f5d93fb4f38446db76b0167
+  drop: [postgresql, postgresql-ha, valkey, valkey-cluster]

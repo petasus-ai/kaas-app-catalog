@@ -196,9 +196,10 @@ func (im *Importer) ImportFile(ctx context.Context, file string) error {
 // ensureApp returns the catalog's app of the chart, made when there is none. It is known by the
 // label catalog.petasus.io/chart, so an app of the same name that the catalog did not make, a
 // user's or one openpitrix-jobs imported, is left alone. An app with another name than
-// import-config.yaml gives it is renamed, and so is its store copy.
+// import-config.yaml gives it is renamed, and so is its store copy; both get the chart's icon and badge too.
 func (im *Importer) ensureApp(ctx context.Context, chrt *chart.Chart) (*v1alpha1.HelmApplication, error) {
 	name := im.Config.AppName(chrt)
+	look := look{name: name, icon: chrt.Metadata.Icon, badge: chrt.Metadata.Annotations[constants.BadgeAnnotationKey]}
 	apps := &v1alpha1.HelmApplicationList{}
 	if err := im.Client.List(ctx, apps, client.MatchingLabels{BuiltinKey: "true", constants.CatalogChartLabelKey: chrt.Name()}); err != nil {
 		return nil, fmt.Errorf("list the catalog's apps: %w", err)
@@ -211,10 +212,10 @@ func (im *Importer) ensureApp(ctx context.Context, chrt *chart.Chart) (*v1alpha1
 			continue
 		}
 		klog.Infof("the app %s is there (%s)", name, app.Name)
-		if err := im.rename(ctx, app, name); err != nil {
+		if err := im.restyle(ctx, app, look); err != nil {
 			return nil, err
 		}
-		if err := im.renameStoreCopy(ctx, app, name); err != nil {
+		if err := im.restyleStoreCopy(ctx, app, look); err != nil {
 			return nil, err
 		}
 		return app, nil
@@ -232,11 +233,15 @@ func (im *Importer) ensureApp(ctx context.Context, chrt *chart.Chart) (*v1alpha1
 		}
 		labels[constants.CategoryIdLabelKey] = ctg.Name
 	}
+	annotations := map[string]string{constants.CreatorAnnotationKey: creator}
+	if look.badge != "" {
+		annotations[constants.BadgeAnnotationKey] = look.badge
+	}
 	app := &v1alpha1.HelmApplication{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:        idutils.GetUuid36(v1alpha1.HelmApplicationIdPrefix),
 			Labels:      labels,
-			Annotations: map[string]string{constants.CreatorAnnotationKey: creator},
+			Annotations: annotations,
 		},
 		Spec: v1alpha1.HelmApplicationSpec{
 			Name:        name,
@@ -374,22 +379,31 @@ func (im *Importer) activate(ctx context.Context, ver *v1alpha1.HelmApplicationV
 	return nil, fmt.Errorf("activate the version %s: still conflicting after %d tries", name, tries)
 }
 
-// rename gives the app the name, when it has another.
-func (im *Importer) rename(ctx context.Context, app *v1alpha1.HelmApplication, name string) error {
-	if app.Spec.Name == name {
+// look is how the App Store shows an app, not what a version of it installs.
+type look struct{ name, icon, badge string }
+
+// restyle gives the app the look, when it has another.
+func (im *Importer) restyle(ctx context.Context, app *v1alpha1.HelmApplication, l look) error {
+	was := look{name: app.Spec.Name, icon: app.Spec.Icon, badge: app.Annotations[constants.BadgeAnnotationKey]}
+	if was == l {
 		return nil
 	}
+	klog.Infof("giving the app %s (%s) its name, icon and badge", l.name, app.Name)
 	patch := client.MergeFrom(app.DeepCopy())
-	app.Spec.Name = name
-	if err := im.Client.Patch(ctx, app, patch); err != nil {
-		return fmt.Errorf("rename %s to %s: %w", app.Name, name, err)
+	app.Spec.Name, app.Spec.Icon = l.name, l.icon
+	if l.badge == "" {
+		delete(app.Annotations, constants.BadgeAnnotationKey)
+	} else {
+		metav1.SetMetaDataAnnotation(&app.ObjectMeta, constants.BadgeAnnotationKey, l.badge)
 	}
-	klog.Infof("renamed %s to %s", app.Name, name)
+	if err := im.Client.Patch(ctx, app, patch); err != nil {
+		return fmt.Errorf("give the app %s its name %s, icon and badge: %w", app.Name, l.name, err)
+	}
 	return nil
 }
 
-// renameStoreCopy gives the app's store copy the name, when there is one.
-func (im *Importer) renameStoreCopy(ctx context.Context, app *v1alpha1.HelmApplication, name string) error {
+// restyleStoreCopy does the same to the app's store copy, when there is one.
+func (im *Importer) restyleStoreCopy(ctx context.Context, app *v1alpha1.HelmApplication, l look) error {
 	copied := &v1alpha1.HelmApplication{}
 	err := im.Client.Get(ctx, client.ObjectKey{Name: app.Name + v1alpha1.HelmApplicationAppStoreSuffix}, copied)
 	if apierrors.IsNotFound(err) {
@@ -398,7 +412,7 @@ func (im *Importer) renameStoreCopy(ctx context.Context, app *v1alpha1.HelmAppli
 	if err != nil {
 		return err
 	}
-	return im.rename(ctx, copied, name)
+	return im.restyle(ctx, copied, l)
 }
 
 func maintainers(in []*chart.Maintainer) []*v1alpha1.Maintainer {

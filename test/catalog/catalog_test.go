@@ -7,8 +7,12 @@ package catalog
 
 import (
 	"bytes"
+	"compress/gzip"
+	"encoding/json"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -20,9 +24,12 @@ import (
 
 	"github.com/petasus-ai/kaas-app-catalog/internal/catalog"
 	"github.com/petasus-ai/kaas-app-catalog/internal/charts"
+	"github.com/petasus-ai/kaas-app-catalog/internal/constants"
+	"github.com/petasus-ai/kaas-app-catalog/internal/icons"
 	"github.com/petasus-ai/kaas-app-catalog/internal/registry"
 	"github.com/petasus-ai/kaas-app-catalog/internal/requires"
 	"github.com/petasus-ai/kaas-app-catalog/internal/templates"
+	"github.com/petasus-ai/kaas-app-catalog/internal/vendored"
 )
 
 const root = "../.."
@@ -337,33 +344,161 @@ func TestTheCommandsGetTheLevel(t *testing.T) {
 	}
 }
 
-// hack/vendor-gitea.sh's version is the vendored chart's, which the catalog's gitea depends
-// on: a Renovate PR that moves the script's fails here until the chart is vendored again.
-func TestTheVendoredGiteaIsTheScriptsVersion(t *testing.T) {
-	script, err := os.ReadFile(filepath.Join(root, "hack", "vendor-gitea.sh"))
+// Each chart holds the subcharts of its list (hack/vendor/charts) and no others, at the versions
+// the list and its own Chart.yaml name: a Renovate PR that moves a list's version fails here until
+// the subchart is vendored again. A copy of a chart of the catalog's own is that chart as it is.
+func TestTheVendoredChartsAreTheListsVersions(t *testing.T) {
+	lists, err := vendored.Load(root)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var version string
-	for _, line := range strings.Split(string(script), "\n") {
-		if v, ok := strings.CutPrefix(line, "VERSION="); ok {
-			version = v
+	cs := load(t).Charts
+	for name := range lists {
+		if cs[name] == nil {
+			t.Errorf("%s/%s.yaml is for a chart the catalog does not have", vendored.Dir, name)
 		}
 	}
-	parent := load(t).Charts["gitea"]
-	var vendored, wanted string
-	for _, d := range parent.Dependencies() {
-		if d.Name() == "gitea" {
-			vendored = d.Metadata.Version
+	for name, ch := range cs {
+		held, wanted := map[string]string{}, map[string]string{}
+		for _, d := range ch.Dependencies() {
+			held[d.Name()] = d.Metadata.Version
+		}
+		for _, d := range ch.Metadata.Dependencies {
+			wanted[d.Name] = d.Version
+			if d.Repository != "" {
+				t.Errorf("%s: the dependency %s names a repository; it comes from charts/", name, d.Name)
+			}
+		}
+		for _, s := range lists[name] {
+			version := s.Version
+			if s.Local != "" {
+				own := cs[s.Local]
+				if own == nil {
+					t.Errorf("%s copies %s, which the catalog does not have", name, s.Local)
+					continue
+				}
+				version = own.Metadata.Version
+				if diff := differ(t, filepath.Join(root, "charts", s.Local), filepath.Join(root, "charts", name, "charts", s.Local)); diff != "" {
+					t.Errorf("%s: %s: go run ./hack/vendor %s", name, diff, name)
+				}
+			}
+			if held[s.Is()] != version || wanted[s.Is()] != version {
+				t.Errorf("%s: the list has %s %q, charts/ %q, Chart.yaml %q: go run ./hack/vendor %s", name, s.Is(), version, held[s.Is()], wanted[s.Is()], name)
+			}
+			delete(held, s.Is())
+			delete(wanted, s.Is())
+		}
+		if len(held)+len(wanted) > 0 {
+			t.Errorf("%s: %s/%s.yaml does not have %v, %v", name, vendored.Dir, name, held, wanted)
 		}
 	}
-	for _, d := range parent.Metadata.Dependencies {
-		if d.Name == "gitea" {
-			wanted = d.Version
+}
+
+// differ says how the files of two directories differ, "" when they do not.
+func differ(t *testing.T, a, b string) string {
+	t.Helper()
+	read := func(dir string) map[string]string {
+		out := map[string]string{}
+		err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+			if err != nil || d.IsDir() {
+				return err
+			}
+			data, err := os.ReadFile(path)
+			rel, _ := filepath.Rel(dir, path)
+			out[rel] = string(data)
+			return err
+		})
+		if err != nil {
+			t.Error(err)
+		}
+		return out
+	}
+	x, y := read(a), read(b)
+	for name, text := range x {
+		if y[name] != text {
+			return name + " is not that of " + a
 		}
 	}
-	if version == "" || vendored != version || wanted != version {
-		t.Fatalf("hack/vendor-gitea.sh has %q, charts/gitea/charts/gitea is %q, Chart.yaml wants %q: run hack/vendor-gitea.sh", version, vendored, wanted)
+	if len(x) != len(y) {
+		return b + " has other files than " + a
+	}
+	return ""
+}
+
+// The charts and the templates have the icons of catalog/icons, each template an area the console
+// has a color for, and a chart's badge fits on an icon.
+func TestIcons(t *testing.T) {
+	files, err := icons.Files(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for file, want := range files {
+		got, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(got) != want {
+			t.Errorf("%s does not have its icon of %s: run make icons", file, icons.Dir)
+		}
+	}
+	c := load(t)
+	for _, tpl := range c.Templates {
+		if area := tpl.Object.GetAnnotations()[constants.AreaAnnotationKey]; !icons.Areas[area] {
+			t.Errorf("%s: the area %q is none of the console's", tpl.Name(), area)
+		}
+	}
+	badge := regexp.MustCompile("^[A-Za-z0-9]{1,4}$")
+	for name, ch := range c.Charts {
+		if b, ok := ch.Metadata.Annotations[constants.BadgeAnnotationKey]; ok && !badge.MatchString(b) {
+			t.Errorf("%s: the badge %q is not one to four letters and digits", name, b)
+		}
+	}
+}
+
+// Helm keeps a release, its chart and values, in a Secret, which holds 1 MiB.
+func TestTheChartsFitInARelease(t *testing.T) {
+	for name, ch := range load(t).Charts {
+		objs, err := charts.Render(ch, name, "default", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		// A release has the chart's templates, its subcharts' too, and what they render.
+		var parts []interface{}
+		var walk func(c *chart.Chart)
+		walk = func(c *chart.Chart) {
+			parts = append(parts, c.Metadata, c.Templates, c.Values, c.Schema, c.Files)
+			for _, sub := range c.Dependencies() {
+				walk(sub)
+			}
+		}
+		walk(ch)
+		rel := append(parts, objs)
+		data, err := json.Marshal(rel)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var buf bytes.Buffer
+		zw, _ := gzip.NewWriterLevel(&buf, gzip.BestCompression)
+		_, _ = zw.Write(data)
+		_ = zw.Close()
+		// Helm encodes the release in base64.
+		if n := buf.Len() * 4 / 3; n > 1000<<10 {
+			t.Errorf("%s: a release of it takes about %d KiB, over a Secret's 1024: remove files its subcharts do not need", name, n>>10)
+		}
+	}
+}
+
+func TestTheAppListIsUpToDate(t *testing.T) {
+	want, err := load(t).AppsDoc()
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile(filepath.Join(root, "docs", "apps.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != want {
+		t.Fatal("docs/apps.md is not the charts': run make apps")
 	}
 }
 

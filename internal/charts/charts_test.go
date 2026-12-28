@@ -62,3 +62,36 @@ func TestParseManifestPutsObjectsInTheProject(t *testing.T) {
 		t.Fatalf("%v", objs)
 	}
 }
+
+// A subchart of the catalog's own may have the name of one of Bitnami's.
+func TestBitnamiLeavesTheCatalogsOwnCharts(t *testing.T) {
+	parent := &chart.Chart{Metadata: &chart.Metadata{Name: "dify", Version: "1.0.0", APIVersion: "v2"}}
+	parent.AddDependency(&chart.Chart{Metadata: &chart.Metadata{Name: "postgresql", Version: "1.0.0", APIVersion: "v2", Sources: []string{Repository}}})
+	if found := Bitnami(parent); len(found) != 0 {
+		t.Fatalf("found %v", found)
+	}
+	parent.AddDependency(&chart.Chart{Metadata: &chart.Metadata{Name: "redis", Version: "1.0.0", APIVersion: "v2"}})
+	if found := Bitnami(parent); len(found) != 1 {
+		t.Fatalf("found %v, want redis", found)
+	}
+}
+
+func TestNamedFindsTheImagesAnOperatorStarts(t *testing.T) {
+	digest := "@sha256:" + strings.Repeat("a", 64)
+	objs := []Object{
+		{"kind": "Deployment", "spec": map[string]interface{}{"template": map[string]interface{}{"spec": map[string]interface{}{
+			"containers": []interface{}{map[string]interface{}{
+				"image": "quay.io/x/operator:1",
+				"args":  []interface{}{"--runner=ghcr.io/x/runner:2.0", "--url=https://example.org/x:1", "quay.io/x/operator:1"},
+				"env":   []interface{}{map[string]interface{}{"name": "KAFKA", "value": "4.1.0=quay.io/x/kafka:1-kafka-4.1.0\n4.2.0=quay.io/x/kafka:1-kafka-4.2.0"}},
+			}},
+		}}}},
+		{"kind": "ConfigMap", "data": map[string]interface{}{"config": "image: \"docker.io/library/busybox:1.37\"\nother: registry.example:5000/a/b" + digest + "\nplain: busybox:1"}},
+		{"kind": "Cluster", "spec": map[string]interface{}{"imageName": "ghcr.io/x/postgres:18", "description": "such as ghcr.io/x/no:1"}},
+		{"kind": "CustomResourceDefinition", "spec": map[string]interface{}{"text": "as ghcr.io/x/example:1"}},
+	}
+	want := []string{"docker.io/library/busybox:1.37", "ghcr.io/x/runner:2.0", "quay.io/x/kafka:1-kafka-4.1.0", "quay.io/x/kafka:1-kafka-4.2.0", "registry.example:5000/a/b" + digest}
+	if got := Named(objs, "ghcr.io/x/postgres:18"); !reflect.DeepEqual(got, want) {
+		t.Fatalf("got\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}

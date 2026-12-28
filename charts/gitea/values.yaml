@@ -74,7 +74,7 @@ gitea:
         DISABLE_SSH: true
         START_SSH_SERVER: false
 
-  # The Bitnami charts the official chart bundles are not in this package (hack/vendor-gitea.sh).
+  # The Bitnami charts the official chart bundles are not in this package (hack/vendor/charts/gitea.yaml).
   postgresql:
     enabled: false
   postgresql-ha:

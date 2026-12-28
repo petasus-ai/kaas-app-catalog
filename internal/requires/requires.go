@@ -1,6 +1,7 @@
 // Package requires reads what a chart or a stack template of the catalog needs from the
 // cluster before the catalog puts it in: the annotation catalog.petasus.io/requires, a
-// comma-separated list, on the chart (Chart.yaml) or the template (metadata.annotations).
+// comma-separated list, on the chart (Chart.yaml) or the template (metadata.annotations). A chart
+// may require only gpu.
 package requires
 
 import (
@@ -19,7 +20,23 @@ const (
 	// bound to a Service Hub has. A route anywhere else is refused, so a template with one is
 	// made only once the Gateway is there.
 	SharedGateway = "shared-gateway"
+	// CRDPrefix goes before the name of a CustomResourceDefinition the cluster must have, such
+	// as crd:kafkas.kafka.strimzi.io: a template that makes the resources of an operator is made
+	// once the operator is there, so that no template installs an operator another one has.
+	CRDPrefix = "crd:"
 )
+
+// CRDs lists, in order, the CustomResourceDefinitions the set names.
+func (s Set) CRDs() []string {
+	var out []string
+	for r := range s {
+		if name, ok := strings.CutPrefix(r, CRDPrefix); ok && name != "" {
+			out = append(out, name)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
 
 // Set is a set of requirements, or of what a cluster has.
 type Set map[string]bool

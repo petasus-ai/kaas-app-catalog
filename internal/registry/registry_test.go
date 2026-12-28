@@ -161,3 +161,52 @@ func TestPackage(t *testing.T) {
 		t.Fatal("a package without values.yaml: no error")
 	}
 }
+
+// Values that begin with a registry without being an image's map get the prefix by their paths.
+func TestValuesAtPaths(t *testing.T) {
+	in := `trino:
+  image:
+    repository: docker.io/trinodb/trino # with its registry
+    tag: "480"
+  sidecars:
+  - image: "quay.io/x/y:1"
+operator:
+  repo: ghcr.io
+own:
+  registry: quay.io
+  repository: a/b
+`
+	paths := []string{"trino/image/repository", "trino/sidecars/0/image", "operator/repo"}
+	out, n, err := Values([]byte(in), harbor, paths...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := strings.NewReplacer("docker.io/trinodb", harbor+"docker.io/trinodb", "quay.io", harbor+"quay.io", "ghcr.io", harbor+"ghcr.io").Replace(in)
+	if n != 4 || string(out) != want {
+		t.Fatalf("%d registries\n%s\nwant\n%s", n, out, want)
+	}
+	for name, p := range map[string]string{
+		"nothing there":      "trino/image/registry",
+		"a map":              "trino/image",
+		"no registry":        "trino/image/tag",
+		"an image's own map": "own/registry",
+	} {
+		if _, _, err := Values([]byte(in), harbor, p); err == nil {
+			t.Errorf("%s: %s passed", name, p)
+		}
+	}
+}
+
+func TestPackageReadsThePathsOfTheChart(t *testing.T) {
+	in := map[string]string{
+		"app/Chart.yaml":  "name: app\nannotations:\n  catalog.petasus.io/image-paths: |\n    sub/image\n",
+		"app/values.yaml": "sub: {image: docker.io/x/y:1}\n",
+	}
+	pkg, n, err := Package(pack(t, in), harbor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := unpack(t, pkg)["app/values.yaml"]; n != 1 || got != "sub: {image: "+harbor+"docker.io/x/y:1}\n" {
+		t.Fatalf("%d registries, %s", n, got)
+	}
+}

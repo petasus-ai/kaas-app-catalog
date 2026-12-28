@@ -1,0 +1,41 @@
+# Helm apps
+
+The Helm charts of the App Catalog, by their category in the App Store. Made by `make apps`
+from `charts/` and `catalog/`; do not edit it.
+
+**App version** is the version of the software. **License** covers what the chart installs; the
+charts of our own are Apache-2.0. The stack templates have [guides](README.md).
+
+## AI/ML
+
+| App | What it is | Level | Chart | App version | License |
+|---|---|---|---|---|---|
+| `litellm` | LiteLLM, a gateway that puts language models behind one OpenAI-compatible API with keys, limits and usage records. | `minimal` | 1.0.0 | 1.115.1 | MIT, but for the image's enterprise directory, under a license of its own |
+| `open-webui` | Open WebUI, a chat page for language models behind an OpenAI-compatible API, with users, history and documents. | `minimal` | 1.0.0 | 0.14.3 | Open WebUI License: its name and logo may not be changed where more than 50 people use it in 30 days |
+| `vllm` | vLLM serving one language model on GPUs, behind an OpenAI-compatible API inside the cluster. Needs a GPU. | `minimal` | 1.0.0 | 0.36.0 | Apache-2.0; the image holds NVIDIA's CUDA libraries, under NVIDIA's terms |
+
+## CI/CD
+
+| App | What it is | Level | Chart | App version | License |
+|---|---|---|---|---|---|
+| `gitea` | Gitea, a Git server with a web UI, with one replica and an external PostgreSQL. | `minimal` | 1.0.0 | 1.27.0 | MIT |
+
+## CMS
+
+| App | What it is | Level | Chart | App version | License |
+|---|---|---|---|---|---|
+| `wordpress` | WordPress, a content management system for websites and blogs, run by nginx and PHP-FPM on a MySQL or MariaDB database, such as the app mariadb. | `minimal` | 1.0.0 | 7.2.0 | WordPress GPL-2.0-or-later, PHP License; nginx BSD-2-Clause |
+
+## Database & Cache
+
+| App | What it is | Level | Chart | App version | License |
+|---|---|---|---|---|---|
+| `mariadb` | MariaDB, a database that speaks MySQL's protocol, with one replica, from the official image. | `minimal` | 1.0.0 | 11.8.10 | GPL-2.0 |
+| `postgresql` | PostgreSQL with one replica, from the official image. | `minimal` | 1.0.0 | 18 | PostgreSQL License |
+| `valkey` | Valkey, a key-value store that speaks the Redis protocol, with one replica, from the official image. | `minimal` | 1.0.0 | 9.2.2 | BSD-3-Clause |
+
+## Web Server
+
+| App | What it is | Level | Chart | App version | License |
+|---|---|---|---|---|---|
+| `web-app` | A web application with a database and a cache: a Deployment and a Service that give the application's container how to reach PostgreSQL and Valkey as environment variables. | `minimal` | 1.0.0 | 1.5.0 | MIT; Bun links WebKit's JavaScriptCore, LGPL-2.0 |

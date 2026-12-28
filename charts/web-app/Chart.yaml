@@ -18,9 +18,11 @@ keywords:
 - web
 - application
 - sample
+annotations:
+  # The licenses of what it installs, for docs/apps.md.
+  catalog.petasus.io/license: "MIT; Bun links WebKit's JavaScriptCore, LGPL-2.0"
 maintainers:
 - name: Petasus
   url: https://github.com/petasus-ai/kaas-app-catalog
-# A browser window drawn for the catalog: a data URI, as a closed site's browser may reach no
-# address outside it.
-icon: data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTIiIGZpbGw9IiMwZjc2NmUiLz48ZyBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iMy41IiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBzdHJva2UtbGluZWNhcD0icm91bmQiPjxyZWN0IHg9IjEzIiB5PSIxNSIgd2lkdGg9IjM4IiBoZWlnaHQ9IjM0IiByeD0iNCIvPjxwYXRoIGQ9Ik0xMyAyNWgzOE0xOSAyMGguMU0yNSAyMGguMU0yNyAzMmwtNiA1IDYgNU0zNyAzMmw2IDUtNiA1Ii8+PC9nPjwvc3ZnPg==
+# A browser window drawn for the catalog, from catalog/icons (make icons).
+icon: data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMUI3RjQ1IiBzdHJva2Utd2lkdGg9IjEuOCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cmVjdCB4PSIzIiB5PSI0IiB3aWR0aD0iMTgiIGhlaWdodD0iMTYiIHJ4PSIyLjQiLz48cGF0aCBkPSJNMyA4LjZoMThNMTAgMTEuNmwtMi40IDIuNCAyLjQgMi40TTE0IDExLjZsMi40IDIuNC0yLjQgMi40Ii8+PC9zdmc+Cg==

@@ -421,3 +421,55 @@ func TestImportPutsTheRegistryBeforeTheImages(t *testing.T) {
 		}
 	}
 }
+
+// An app that is there gets its chart's icon and badge, and so does its store copy: they are how
+// the App Store shows the app, whatever version made it.
+func TestImportGivesAnAppItsIconAndBadge(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	writeChart(t, dir, "mysql-operator", "1.0.0", map[string]string{constants.BadgeAnnotationKey: "OP"})
+	labels := map[string]string{BuiltinKey: "true", constants.CatalogChartLabelKey: "mysql-operator"}
+	app := &v1alpha1.HelmApplication{
+		ObjectMeta: metav1.ObjectMeta{Name: "app-1", Labels: labels, Annotations: map[string]string{constants.CreatorAnnotationKey: "admin"}},
+		Spec:       v1alpha1.HelmApplicationSpec{Name: "mysql-operator", Icon: "old", Description: "kept"},
+	}
+	copied := app.DeepCopy()
+	copied.Name = "app-1-store"
+	look := func(c client.Client, name string) (string, string, string) {
+		got := &v1alpha1.HelmApplication{}
+		if err := c.Get(ctx, client.ObjectKey{Name: name}, got); err != nil {
+			t.Fatal(err)
+		}
+		return got.Spec.Icon, got.Annotations[constants.BadgeAnnotationKey], got.Annotations[constants.CreatorAnnotationKey]
+	}
+	c := newClient(t, app, copied)
+	im := &Importer{Client: c, Store: &memStore{}, Config: testConfig}
+	if err := im.ImportDir(ctx, dir); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"app-1", "app-1-store"} {
+		if icon, badge, by := look(c, name); icon != "data:image/svg+xml;base64,PHN2Zy8+" || badge != "OP" || by != "admin" {
+			t.Errorf("%s: icon %q, badge %q, made by %q", name, icon, badge, by)
+		}
+	}
+	// The chart's badge goes: so does the app's.
+	writeChart(t, dir, "mysql-operator", "1.0.0", nil)
+	if err := im.ImportDir(ctx, dir); err != nil {
+		t.Fatal(err)
+	}
+	if _, badge, _ := look(c, "app-1-store"); badge != "" {
+		t.Errorf("the badge %q stays", badge)
+	}
+	// An app the import makes has the badge from the start.
+	c = newClient(t)
+	im.Client = c
+	writeChart(t, dir, "mysql-operator", "1.0.0", map[string]string{constants.BadgeAnnotationKey: "OP"})
+	if err := im.ImportDir(ctx, dir); err != nil {
+		t.Fatal(err)
+	}
+	apps := &v1alpha1.HelmApplicationList{}
+	_ = c.List(ctx, apps)
+	if len(apps.Items) != 1 || apps.Items[0].Annotations[constants.BadgeAnnotationKey] != "OP" {
+		t.Fatalf("apps %+v", apps.Items)
+	}
+}

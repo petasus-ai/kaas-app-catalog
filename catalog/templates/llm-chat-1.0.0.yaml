@@ -13,6 +13,9 @@ kind: StackTemplate
 metadata:
   name: llm-chat-1.0.0
   annotations:
+    # The color of its frame in the App Store, and its drawing, from catalog/icons (make icons).
+    catalog.petasus.io/area: ai
+    catalog.petasus.io/icon: data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMDAwIiBzdHJva2Utd2lkdGg9IjEuOSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJNNS41IDRoMTNBMi41IDIuNSAwIDAgMSAyMSA2LjV2OGEyLjUgMi41IDAgMCAxLTIuNSAyLjVIMTJsLTQuNSA0di00aC0yQTIuNSAyLjUgMCAwIDEgMyAxNC41di04QTIuNSAyLjUgMCAwIDEgNS41IDR6Ii8+PHBhdGggZD0iTTEyIDYuMWwxLjIzIDMuMTcgMy4xNyAxLjIzLTMuMTcgMS4yMy0xLjIzIDMuMTctMS4yMy0zLjE3LTMuMTctMS4yMyAzLjE3LTEuMjN6IiBmaWxsPSIjMDAwIiBzdHJva2U9Im5vbmUiLz48L3N2Zz4K
     # vLLM needs a GPU, and a route anywhere but on the shared Gateway is refused.
     catalog.petasus.io/requires: gpu,shared-gateway
 spec:

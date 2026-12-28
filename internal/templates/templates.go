@@ -11,7 +11,11 @@
 //  3. it requires a switch that is off (requires.GPU);
 //  4. an app version one of its Helm tasks installs is not active in the App Store yet (no
 //     store copy, <app ID>-store, of the catalog's app with it);
-//  5. it requires the shared Gateway kubelb/kubelb, and the cluster has none yet.
+//  5. it requires the shared Gateway kubelb/kubelb, and the cluster has none yet;
+//  6. it requires an operator's CustomResourceDefinition, and the cluster has none yet.
+//
+// A template the catalog made before gets the icon and the area its file has now: they are how
+// the App Store shows it, not what it installs.
 //
 // A template that is made has its placeholders filled (Fill), the label
 // stacks.petasus.io/builtin, and the catalog's version as a label.
@@ -19,6 +23,7 @@ package templates
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -30,6 +35,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime/schema"
+	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/apimachinery/pkg/util/wait"
 	"k8s.io/client-go/dynamic"
 	"k8s.io/klog/v2"
@@ -47,6 +53,7 @@ import (
 var (
 	StackTemplates = schema.GroupVersionResource{Group: "stacks.petasus.io", Version: "v1alpha1", Resource: "stacktemplates"}
 	Gateways       = schema.GroupVersionResource{Group: "gateway.networking.k8s.io", Version: "v1", Resource: "gateways"}
+	CRDs           = schema.GroupVersionResource{Group: "apiextensions.k8s.io", Version: "v1", Resource: "customresourcedefinitions"}
 )
 
 const (
@@ -92,7 +99,7 @@ func (t *Template) SpecName() string {
 // Name is the template's object name, <spec.name>-<spec.version>.
 func (t *Template) Name() string { return t.Object.GetName() }
 
-// known are the requirements a template may have.
+// known are the requirements a template may have, beside a CustomResourceDefinition.
 var known = requires.Set{requires.GPU: true, requires.SharedGateway: true}
 
 // Load reads every template file (*.yaml) of dir, in the order of their names.
@@ -138,7 +145,14 @@ func LoadFile(file string) (*Template, error) {
 		return nil, fmt.Errorf("%s: the name %s is not <spec.name>-<spec.version> (%s-%s)", file, u.GetName(), name, version)
 	}
 	t := &Template{File: file, Object: u, Requires: requires.Parse(u.GetAnnotations()[requires.Annotation])}
-	if unknown := t.Requires.Missing(known); len(unknown) > 0 {
+	have := requires.Set{}
+	for r := range known {
+		have[r] = true
+	}
+	for _, name := range t.Requires.CRDs() {
+		have[requires.CRDPrefix+name] = true
+	}
+	if unknown := t.Requires.Missing(have); len(unknown) > 0 {
 		return nil, fmt.Errorf("%s: %s requires %s, which the catalog does not know", file, t.Name(), strings.Join(unknown, ", "))
 	}
 	tasks, _, _ := unstructured.NestedSlice(obj, "spec", "tasks")
@@ -198,9 +212,12 @@ func (s *Syncer) Sync(ctx context.Context, templates []*Template) (*Result, erro
 	// 1 to 3: what is there already, and what the level or a switch leaves out.
 	var pending []*Template
 	for _, t := range templates {
-		_, err := st.Get(ctx, t.Name(), metav1.GetOptions{})
+		there, err := st.Get(ctx, t.Name(), metav1.GetOptions{})
 		switch {
 		case err == nil:
+			if err := s.restyle(ctx, t, there); err != nil {
+				return nil, err
+			}
 			res.skip(t, "it is there")
 			continue
 		case !apierrors.IsNotFound(err):
@@ -264,6 +281,12 @@ func (s *Syncer) Sync(ctx context.Context, templates []*Template) (*Result, erro
 			res.skip(t, fmt.Sprintf("the cluster has no shared Gateway %s/%s yet", GatewayNamespace, GatewayName))
 			continue
 		}
+		if name, err := s.missingCRD(ctx, t); err != nil {
+			return nil, err
+		} else if name != "" {
+			res.skip(t, "the cluster has no "+name+" yet: install the operator it comes with")
+			continue
+		}
 		obj, err := Fill(t.Object, values)
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", t.Name(), err)
@@ -288,6 +311,44 @@ func (s *Syncer) Sync(ctx context.Context, templates []*Template) (*Result, erro
 		res.Made = append(res.Made, t.Name())
 	}
 	return res, nil
+}
+
+// restyle gives a template the catalog made the icon and the area of its file, when it has others.
+func (s *Syncer) restyle(ctx context.Context, t *Template, there *unstructured.Unstructured) error {
+	if there.GetLabels()[LabelBuiltin] != "true" {
+		return nil
+	}
+	want, have, change := t.Object.GetAnnotations(), there.GetAnnotations(), map[string]string{}
+	for _, key := range []string{constants.IconAnnotationKey, constants.AreaAnnotationKey} {
+		if want[key] != "" && want[key] != have[key] {
+			change[key] = want[key]
+		}
+	}
+	if len(change) == 0 {
+		return nil
+	}
+	patch, err := json.Marshal(map[string]interface{}{"metadata": map[string]interface{}{"annotations": change}})
+	if err != nil {
+		return err
+	}
+	if _, err := s.Dynamic.Resource(StackTemplates).Patch(ctx, t.Name(), types.MergePatchType, patch, metav1.PatchOptions{FieldManager: "kaas-catalog"}); err != nil {
+		return fmt.Errorf("give the stack template %s its icon: %w", t.Name(), err)
+	}
+	klog.Infof("gave the stack template %s its icon", t.Name())
+	return nil
+}
+
+// missingCRD is the first CustomResourceDefinition the template requires that the cluster does
+// not have, or "".
+func (s *Syncer) missingCRD(ctx context.Context, t *Template) (string, error) {
+	for _, name := range t.Requires.CRDs() {
+		if _, err := s.Dynamic.Resource(CRDs).Get(ctx, name, metav1.GetOptions{}); apierrors.IsNotFound(err) {
+			return name, nil
+		} else if err != nil {
+			return "", fmt.Errorf("get the CustomResourceDefinition %s: %w", name, err)
+		}
+	}
+	return "", nil
 }
 
 func (r *Result) skip(t *Template, why string) {
