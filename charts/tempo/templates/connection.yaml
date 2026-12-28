@@ -1,0 +1,18 @@
+{{- /* The Service's name is the community chart's to make: the release's, with tempo in it. */ -}}
+{{- $host := printf "%s.%s.svc" (include "tempo.fullname" .Subcharts.tempo) .Release.Namespace -}}
+# How to connect: what a stack's next task reads as outputs.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-connection
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "catalog.labels" . | nindent 4 }}
+data:
+  host: {{ $host | quote }}
+  port: "3200"
+  # For queries, such as Grafana's.
+  url: {{ printf "http://%s:3200" $host | quote }}
+  # For traces, over gRPC and over HTTP.
+  otlpGrpcEndpoint: {{ printf "%s:4317" $host | quote }}
+  otlpHttpEndpoint: {{ printf "http://%s:4318" $host | quote }}

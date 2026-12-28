@@ -1,0 +1,44 @@
+diff --git a/templates/configmap-tempo-query.yaml b/templates/configmap-tempo-query.yaml
+index e09db0f..bd16eb7 100644
+--- a/templates/configmap-tempo-query.yaml
++++ b/templates/configmap-tempo-query.yaml
+@@ -2,7 +2,7 @@
+ apiVersion: v1
+ kind: ConfigMap
+ metadata:
+-  name: {{ template "tempo.name" . }}-query
++  name: {{ template "tempo.fullname" . }}-query
+   namespace: {{ .Release.Namespace }}
+   labels:
+     {{- include "tempo.labels" . | nindent 4 }}
+diff --git a/templates/configmap-tempo.yaml b/templates/configmap-tempo.yaml
+index ef9ff03..5711221 100644
+--- a/templates/configmap-tempo.yaml
++++ b/templates/configmap-tempo.yaml
+@@ -1,7 +1,7 @@
+ apiVersion: v1
+ kind: ConfigMap
+ metadata:
+-  name: {{ template "tempo.name" . }}
++  name: {{ template "tempo.fullname" . }}
+   namespace: {{ .Release.Namespace }}
+   labels:
+     {{- include "tempo.labels" . | nindent 4 }}
+diff --git a/templates/statefulset.yaml b/templates/statefulset.yaml
+index 20282af..fafc93a 100644
+--- a/templates/statefulset.yaml
++++ b/templates/statefulset.yaml
+@@ -181,11 +181,11 @@ spec:
+       {{- end }}
+       {{- if .Values.tempoQuery.enabled }}
+       - configMap:
+-          name: {{ template "tempo.name" . }}-query
++          name: {{ template "tempo.fullname" . }}-query
+         name: tempo-query-conf
+       {{- end }}
+       - configMap:
+-          name: {{ template "tempo.name" . }}
++          name: {{ template "tempo.fullname" . }}
+         name: tempo-conf
+       {{- if .Values.tempo.metricsGenerator.enabled }}
+       - name: tmp
