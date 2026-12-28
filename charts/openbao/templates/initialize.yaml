@@ -1,0 +1,100 @@
+{{- /*
+OpenBao's self-initialization, a second file of its settings: at the first start, on an empty volume,
+it makes its root key and does these requests with a root token that it shows to no one and revokes
+after. The file is always there, as the server's arguments name it.
+
+If a request fails, OpenBao stops, and what it did before stays on the volume. That can only happen at a
+first install: read its log, correct the values, and delete the claim data-<release>-0 with the pod.
+*/ -}}
+{{- $init := .Values.initialize }}
+{{- $kv := $init.kv.path | trimAll "/" }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: openbao-initialize
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "catalog-openbao.labels" . | nindent 4 }}
+data:
+  initialize.hcl: |
+    {{- if $init.enabled }}
+    initialize "admin" {
+      request "policy" {
+        operation = "update"
+        path = "sys/policies/acl/admin"
+        data = {
+          policy = "path \"*\" { capabilities = [\"create\", \"read\", \"update\", \"patch\", \"delete\", \"list\", \"scan\", \"sudo\"] }"
+        }
+      }
+      request "userpass" {
+        operation = "update"
+        path = "sys/auth/userpass"
+        data = {
+          type = "userpass"
+          config = { listing_visibility = "unauth" }
+        }
+      }
+      request "user" {
+        operation = "update"
+        path = {{ printf "auth/userpass/users/%s" $init.admin.username | quote }}
+        data = {
+          password = {
+            eval_type = "string"
+            eval_source = "file"
+            path = "/openbao/admin/password"
+          }
+          token_policies = ["admin"]
+          token_ttl = "8h"
+        }
+      }
+    }
+    initialize "store" {
+      request "kv" {
+        operation = "update"
+        path = {{ printf "sys/mounts/%s" $kv | quote }}
+        data = {
+          type = "kv"
+          options = { version = "2" }
+        }
+      }
+      request "kubernetes" {
+        operation = "update"
+        path = "sys/auth/kubernetes"
+        data = {
+          type = "kubernetes"
+        }
+      }
+      # OpenBao checks a service account's token with its own service account.
+      request "kubernetes-config" {
+        operation = "update"
+        path = "auth/kubernetes/config"
+        data = {
+          kubernetes_host = "https://kubernetes.default.svc"
+        }
+      }
+    }
+    {{- with $init.externalSecrets }}
+    {{- if .enabled }}
+    initialize "external-secrets" {
+      request "policy" {
+        operation = "update"
+        path = "sys/policies/acl/external-secrets"
+        data = {
+          policy = "path \"{{ $kv }}/data/*\" { capabilities = [\"read\"] }\npath \"{{ $kv }}/metadata/*\" { capabilities = [\"read\", \"list\"] }"
+        }
+      }
+      request "role" {
+        operation = "update"
+        path = "auth/kubernetes/role/external-secrets"
+        data = {
+          bound_service_account_names = [{{ .serviceAccount | quote }}]
+          bound_service_account_namespaces = [{{ .namespace | default $.Release.Namespace | quote }}]
+          audience = "openbao"
+          token_policies = ["external-secrets"]
+          token_ttl = "1h"
+        }
+      }
+    }
+    {{- end }}
+    {{- end }}
+    {{- end }}

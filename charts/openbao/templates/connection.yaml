@@ -1,0 +1,18 @@
+# How to connect, without the password: what a stack's next task reads as outputs (an output
+# cannot read a Secret), the password Secret by its name.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-connection
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "catalog-openbao.labels" . | nindent 4 }}
+data:
+  host: {{ include "catalog-openbao.host" . | quote }}
+  port: "8200"
+  url: {{ printf "http://%s:8200" (include "catalog-openbao.host" .) | quote }}
+  {{- if .Values.initialize.enabled }}
+  username: {{ .Values.initialize.admin.username | quote }}
+  passwordSecret: openbao-admin
+  kvPath: {{ .Values.initialize.kv.path | trimAll "/" | quote }}
+  {{- end }}

@@ -1,0 +1,18 @@
+# Kyverno's official chart, with its CRDs. Out: the reports server (it bundles a Bitnami chart), the
+# Grafana dashboard, the OpenReports CRDs, which are off, the README, which is large, and the CRDs of
+# the policies that Kyverno 1.20 no longer runs (charts/kyverno/values.yaml).
+# renovate: registryUrl=https://kyverno.github.io/kyverno
+- name: kyverno
+  version: 3.10.0
+  url: https://kyverno.github.io/kyverno/kyverno-3.10.0.tgz
+  sha256: 55961392dc0821eb367323f0e9585c061dd4407ef7ada921bd56ea1642c2a301
+  drop: [reports-server, grafana, openreports]
+  remove:
+  - README.md
+  - templates/tests
+  - charts/crds/templates/kyverno.io/kyverno.io_clusterpolicies.yaml
+  - charts/crds/templates/kyverno.io/kyverno.io_policies.yaml
+  - charts/crds/templates/kyverno.io/kyverno.io_clustercleanuppolicies.yaml
+  - charts/crds/templates/kyverno.io/kyverno.io_cleanuppolicies.yaml
+  # The descriptions of the CRDs, without which a release fits in its Secret.
+  trim: [charts/kyverno-api/templates/crds/*.yaml, charts/crds/templates/*/*.yaml]
