@@ -23,10 +23,17 @@ images:
   - ghcr.io/berriai/litellm:v1.115.1
   mariadb-1.0.0:
   - docker.io/library/mariadb:11.8.10
+  mattermost-1.0.0:
+  - docker.io/mattermost/mattermost-team-edition:12.2.1
+  - quay.io/edgestack/postgres:18-alpine
   open-webui-1.0.0:
   - ghcr.io/open-webui/open-webui:v0.14.3
   openbao-1.0.0:
   - quay.io/openbao/openbao:2.7.4
+  openproject-1.0.0:
+  - docker.io/library/memcached:1.6.47-alpine
+  - docker.io/openproject/openproject:18.0.3-slim
+  - quay.io/edgestack/postgres:18-alpine
   opentelemetry-collector-1.0.0:
   - ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-k8s:0.167.0
   postgresql-1.0.0:
@@ -51,6 +58,9 @@ images:
   - docker.io/vllm/vllm-openai:v0.36.0
   web-app-1.0.0:
   - docker.io/oven/bun:1.5.0-alpine
+  wikijs-1.0.0:
+  - ghcr.io/requarks/wiki:3.13.0
+  - quay.io/edgestack/postgres:18-alpine
   wordpress-1.0.0:
   - docker.io/library/nginx:1.30.9-alpine
   - docker.io/library/wordpress:7.2.0-php8.5-fpm
@@ -61,8 +71,10 @@ levels:
   kyverno-1.0.0: standard
   litellm-1.0.0: minimal
   mariadb-1.0.0: minimal
+  mattermost-1.0.0: standard
   open-webui-1.0.0: minimal
   openbao-1.0.0: standard
+  openproject-1.0.0: standard
   opentelemetry-collector-1.0.0: standard
   postgresql-1.0.0: minimal
   rabbitmq-operator-1.0.0: standard
@@ -73,4 +85,5 @@ levels:
   valkey-1.0.0: minimal
   vllm-1.0.0: minimal
   web-app-1.0.0: minimal
+  wikijs-1.0.0: standard
   wordpress-1.0.0: minimal
