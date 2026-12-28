@@ -23,6 +23,8 @@ annotations:
   # The licenses of what it installs, for docs/apps.md. The MongoDB it runs comes with the app
   # mongodb-cluster, under another one.
   catalog.petasus.io/license: "Apache-2.0"
+  # A cluster takes one release of it.
+  catalog.petasus.io/single-instance: "true"
   catalog.petasus.io/badge: "OP"
   # The chart takes the image's registry and repository as one value.
   catalog.petasus.io/image-paths: |

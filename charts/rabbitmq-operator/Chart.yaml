@@ -24,6 +24,8 @@ keywords:
 annotations:
   # The licenses of what it installs, for docs/apps.md.
   catalog.petasus.io/license: "MPL-2.0"
+  # A cluster takes one release of it.
+  catalog.petasus.io/single-instance: "true"
   catalog.petasus.io/badge: OP
 maintainers:
 - name: Petasus

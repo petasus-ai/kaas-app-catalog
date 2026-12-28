@@ -22,6 +22,8 @@ keywords:
 annotations:
   # The licenses of what it installs, for docs/apps.md.
   catalog.petasus.io/license: "Apache-2.0"
+  # A cluster takes one release of it.
+  catalog.petasus.io/single-instance: "true"
   # Its icon is Ray's, as the app ray-cluster's is.
   catalog.petasus.io/badge: OP
   # The images the values give in another form than registry, repository and tag.

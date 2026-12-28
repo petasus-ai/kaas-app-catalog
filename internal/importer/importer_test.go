@@ -473,3 +473,44 @@ func TestImportGivesAnAppItsIconAndBadge(t *testing.T) {
 		t.Fatalf("apps %+v", apps.Items)
 	}
 }
+
+// An app a cluster takes one release of has the platform's label for it from the start. One that is
+// there keeps what the App Store's managers chose.
+func TestImportMarksAnAppAsOnePerCluster(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	writeChart(t, dir, "mysql-operator", "1.0.0", map[string]string{constants.SingleInstanceAnnotationKey: "true"})
+	writeChart(t, dir, "valkey", "1.0.0", nil)
+	c := newClient(t)
+	im := &Importer{Client: c, Store: &memStore{}, Config: testConfig}
+	if err := im.ImportDir(ctx, dir); err != nil {
+		t.Fatal(err)
+	}
+	find := func(chart string) *v1alpha1.HelmApplication {
+		apps := &v1alpha1.HelmApplicationList{}
+		if err := c.List(ctx, apps, client.MatchingLabels{constants.CatalogChartLabelKey: chart}); err != nil {
+			t.Fatal(err)
+		}
+		if len(apps.Items) != 1 {
+			t.Fatalf("%d apps of %s", len(apps.Items), chart)
+		}
+		return &apps.Items[0]
+	}
+	if got := find("mysql-operator").Labels[constants.SingleInstanceLabelKey]; got != "true" {
+		t.Errorf("mysql-operator: the label is %q", got)
+	}
+	if got, ok := find("valkey").Labels[constants.SingleInstanceLabelKey]; ok {
+		t.Errorf("valkey: the label is %q", got)
+	}
+	app := find("mysql-operator")
+	delete(app.Labels, constants.SingleInstanceLabelKey)
+	if err := c.Update(ctx, app); err != nil {
+		t.Fatal(err)
+	}
+	if err := im.ImportDir(ctx, dir); err != nil {
+		t.Fatal(err)
+	}
+	if got, ok := find("mysql-operator").Labels[constants.SingleInstanceLabelKey]; ok {
+		t.Errorf("the import put the label %q back", got)
+	}
+}
