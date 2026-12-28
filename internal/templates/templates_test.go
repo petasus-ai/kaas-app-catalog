@@ -521,3 +521,76 @@ func parameterEnum(obj *unstructured.Unstructured, name string) []interface{} {
 	}
 	return nil
 }
+
+const streaming = `apiVersion: stacks.petasus.io/v1alpha1
+kind: StackTemplate
+metadata:
+  name: streaming-1.0.0
+  annotations:
+    catalog.petasus.io/requires: crd:kafkas.kafka.strimzi.io
+    catalog.petasus.io/area: data
+    catalog.petasus.io/icon: data:image/svg+xml;base64,PHN2Zy8+
+spec:
+  name: streaming
+  version: 1.0.0
+  state: Released
+  tasks:
+  - name: kafka
+    manifest: {project: streaming, manifest: "apiVersion: v1\nkind: ConfigMap\nmetadata: {name: a}\n"}
+`
+
+func TestSyncMakesATemplateOnceItsOperatorIsThere(t *testing.T) {
+	ctx := context.Background()
+	list := writeTemplates(t, streaming)
+	d := dynamicClient()
+	s := &Syncer{Apps: appsClient(t), Dynamic: d}
+	res, err := s.Sync(ctx, list)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if why := res.Skipped["streaming-1.0.0"]; !strings.Contains(why, "no kafkas.kafka.strimzi.io yet") {
+		t.Fatalf("without the operator: %+v", res)
+	}
+	crd := &unstructured.Unstructured{Object: map[string]interface{}{
+		"apiVersion": "apiextensions.k8s.io/v1", "kind": "CustomResourceDefinition",
+		"metadata": map[string]interface{}{"name": "kafkas.kafka.strimzi.io"},
+	}}
+	if _, err := d.Resource(CRDs).Create(ctx, crd, metav1.CreateOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if res, err = s.Sync(ctx, list); err != nil || len(res.Made) != 1 {
+		t.Fatalf("with the operator: %+v, %v", res, err)
+	}
+}
+
+// A template the catalog made before gets the icon and the area of its file; a user's of the name
+// is left alone.
+func TestSyncGivesATemplateItsIcon(t *testing.T) {
+	ctx := context.Background()
+	list := writeTemplates(t, streaming)
+	for _, builtin := range []bool{true, false} {
+		d := dynamicClient()
+		there := &unstructured.Unstructured{Object: map[string]interface{}{
+			"apiVersion": "stacks.petasus.io/v1alpha1", "kind": "StackTemplate",
+			"metadata": map[string]interface{}{"name": "streaming-1.0.0", "annotations": map[string]interface{}{"mine": "kept"}},
+			"spec":     map[string]interface{}{"displayName": "As released"},
+		}}
+		if builtin {
+			there.SetLabels(map[string]string{LabelBuiltin: "true"})
+		}
+		if _, err := d.Resource(StackTemplates).Create(ctx, there, metav1.CreateOptions{}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := (&Syncer{Apps: appsClient(t), Dynamic: d}).Sync(ctx, list); err != nil {
+			t.Fatal(err)
+		}
+		got := getTemplate(t, d, "streaming-1.0.0")
+		a := got.GetAnnotations()
+		if name, _, _ := unstructured.NestedString(got.Object, "spec", "displayName"); name != "As released" || a["mine"] != "kept" {
+			t.Errorf("built-in %v: changed more than the icon: %v", builtin, got.Object)
+		}
+		if has := a[constants.IconAnnotationKey] != "" && a[constants.AreaAnnotationKey] == "data"; has != builtin {
+			t.Errorf("built-in %v: annotations %v", builtin, a)
+		}
+	}
+}

@@ -18,7 +18,7 @@ cluster when the site turns it on.
 | `llm-chat-1.0.0` | `postgresql` (twice), `valkey`, `vllm`, `litellm`, `open-webui`, each 1.0.0 | A longer chain with a GPU: a model served by vLLM, LiteLLM as the gateway in front of it, and Open WebUI to chat with it. |
 | `wordpress-1.0.0` | `mariadb` 1.0.0, `wordpress` 1.0.0 | The one that needs nothing of the cluster but storage, and so the one to try a new cluster with. A WordPress site on nginx and PHP-FPM, at an IP address of its own where a Service Hub gives one, else at a port of the nodes. |
 
-How to use each template: [docs](docs/README.md).
+How to use each template: [docs](docs/README.md). All the Helm apps: [docs/apps.md](docs/apps.md).
 
 The first three put a route on the cluster's shared gateway, and a cluster without one does not get
 them. WordPress needs neither that nor a GPU.
@@ -76,7 +76,12 @@ of the log saying why, at the first of these that holds:
 4. the App Store has no active store copy, of the catalog's own app, of an app version a Helm task
    installs;
 5. it requires the cluster's shared Gateway (`catalog.petasus.io/requires: shared-gateway`),
-   `kubelb/kubelb`, and the cluster has none yet.
+   `kubelb/kubelb`, and the cluster has none yet;
+6. it requires an operator, by a CustomResourceDefinition of its
+   (`catalog.petasus.io/requires: crd:kafkas.kafka.strimzi.io`), and the cluster has none yet. The
+   operator is an app of the catalog.
+
+A template that is there keeps everything but its icon and area, which follow the catalog's.
 
 A template it makes has its placeholders filled:
 
@@ -108,7 +113,9 @@ once, as its value `imageRegistry`. edgespray mirrors them into its Harbor's pro
 - Empty, each image comes from its own registry, as on a cluster that reaches the Internet.
 
 So a chart gives each image as a map of `registry`, `repository` and `tag` in its own
-`values.yaml`, a subchart's image included (the chart `gitea` sets the official one's there). The import
+`values.yaml`, a subchart's image included (the chart `gitea` sets the official one's there). Where a
+chart of others takes an image in another form, the annotation `catalog.petasus.io/image-paths` of
+ours lists the value's place, one path a line, such as `trino/image/repository`. The import
 changes nothing else in the file, and `test/catalog` fails when an image would not get the
 prefix. A version keeps the prefix it was imported with: the App Store's versions never change.
 
@@ -152,23 +159,14 @@ The release must be in `petasus-system`, the namespace of the App Store's Config
 
 ## Licenses
 
-| | License |
-|---|---|
-| This repository | Apache-2.0 (`LICENSE`); code from openpitrix-jobs, see `NOTICE` |
-| `postgresql`: the chart is ours; the image `quay.io/edgestack/postgres`, PostgreSQL's official image | PostgreSQL License |
-| `valkey`: the chart is ours; the official image `docker.io/valkey/valkey` | BSD-3-Clause |
-| `web-app`: the chart and its sample are ours; the official image `docker.io/oven/bun`, Bun | MIT; Bun links WebKit's JavaScriptCore, LGPL-2.0 |
-| `vllm`: the chart is ours; the official image `docker.io/vllm/vllm-openai` | Apache-2.0; the image holds NVIDIA's CUDA libraries, under NVIDIA's terms |
-| `litellm`: the chart is ours; the official image `ghcr.io/berriai/litellm` | MIT, but for the image's `enterprise` directory, under a license of its own |
-| `open-webui`: the chart is ours; the official image `ghcr.io/open-webui/open-webui` | Open WebUI License: its name and logo may not be changed where more than 50 people use it in 30 days |
-| `mariadb`: the chart is ours; the official image `docker.io/library/mariadb` | GPL-2.0 |
-| `wordpress`: the chart is ours; the official images `docker.io/library/wordpress` and `docker.io/library/nginx` | WordPress GPL-2.0-or-later, PHP License; nginx BSD-2-Clause |
-| `gitea`: the chart is ours, over Gitea's official chart (vendored) and image | MIT |
+This repository is Apache-2.0 (`LICENSE`), with code from openpitrix-jobs (`NOTICE`). The apps have
+licenses of their own: [docs/apps.md](docs/apps.md) names each, and `NOTICE` the charts of others
+that the catalog holds. The logos in `catalog/icons/apps` are their owners' trademarks, there to
+tell the apps apart.
 
 The catalog carries no Bitnami chart: Broadcom's 2026 terms forbid their free use outside
-one's organization. Gitea's chart bundles four (`postgresql`, `postgresql-ha`, `valkey`,
-`valkey-cluster`); `hack/vendor-gitea.sh` takes them out, with the dependencies that name them,
-and the build and the tests refuse a chart that holds one.
+one's organization. Published charts that bundle some, as Gitea's does, are vendored without them
+(`drop` in `hack/vendor/charts`), and the build and the tests refuse a chart that holds one.
 
 ## Changing the catalog
 
@@ -184,9 +182,20 @@ and the build and the tests refuse a chart that holds one.
 - **A level** is one line of `catalog/levels.yaml` for each chart and template, by name: a new one
   needs its line, and moving one needs no new version. A template is never below a chart it
   installs.
-- **Gitea's chart:** set `VERSION` and `SHA256` (the digest of the chart index,
-  `https://dl.gitea.com/charts/index.yaml`) in `hack/vendor-gitea.sh` and run it.
-- Then `make images` (`release/catalog-images.yaml`, the images a site mirrors) and `make check`.
+- **A chart of others** is a subchart of one of ours, unpacked in `charts/<chart>/charts`, so that a
+  build downloads nothing. `hack/vendor/charts/<chart>.yaml` lists its version, address and digest
+  (`go run ./hack/vendor -digest <url>`), what to take out, and patches. Change the list, then
+  `go run ./hack/vendor <chart>`. `local: postgresql` copies a chart of our own instead.
+- **An icon** is a file in `catalog/icons`: an app's logo, `apps/<chart>`, or a template's
+  drawing, `templates/<spec.name>.svg`, black lines, 24 by 24. The console draws the frame around it, in
+  the color of the app's category or of the template's `catalog.petasus.io/area`. `make icons` puts
+  the files into the charts and templates. Apps that share a logo have a
+  `catalog.petasus.io/badge`, up to four letters.
+- Then `make images` (`release/catalog-images.yaml`, the images a site mirrors), `make apps`
+  (`docs/apps.md`) and `make check`.
+
+To try a template on a test cluster:
+`KUBECONFIG=<file> go run ./hack/try-template catalog/templates/<file>` installs its tasks in order.
 
 ## Development
 
@@ -194,6 +203,9 @@ and the build and the tests refuse a chart that holds one.
 make test              # unit tests and the catalog's checks
 make test-integration  # the commands against a real API server (envtest)
 make images            # release/catalog-images.yaml
+make apps              # docs/apps.md
+make icons             # catalog/icons, into the charts and templates
+make vendor            # the charts of others, into charts/
 make build             # bin/kaas-catalog
 ```
 

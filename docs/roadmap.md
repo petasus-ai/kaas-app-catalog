@@ -34,7 +34,7 @@ A cluster gets one level, chosen when it is created. Each level holds the ones b
 | Level | For | Templates | Helm apps |
 |---|---|---|---|
 | `minimal` | Small or closed sites: the basics and one example of each kind | 4 | 9 |
-| `standard` | Most clusters, and the default | 15 | 57 |
+| `standard` | Most clusters, and the default | 16 | 60 |
 | `full` | Sites that want everything | 22 | 126 |
 
 - **The templates make the level.** A chart that templates install is at the lowest level of those
@@ -63,6 +63,7 @@ A cluster gets one level, chosen when it is created. Each level holds the ones b
 | RAG app platform | `standard` | AI | `postgresql`, `valkey`, `qdrant`, `seaweedfs`, `dify` |  | Database, cache, vector store and S3 addresses → Dify | License |
 | ML workbench | `standard` | AI | `postgresql`, `seaweedfs`, `mlflow`, `jupyterhub` |  | Database and S3 → MLflow; MLflow URL → every notebook |  |
 | Training platform | `standard` | AI | `kueue`, `kubeflow-trainer`, `postgresql`, `seaweedfs`, `mlflow` |  | Queue name → training runtimes; MLflow URL and S3 → training jobs | GPU |
+| Distributed inference | `standard` | AI | `kai-scheduler`, `grove-charts`, `dynamo-platform` |  | Queue and scheduler names → Dynamo; the model is a manifest task | GPU. Pin KAI 0.19.1 and Grove 0.2.1-beta1, which Dynamo 1.8.0 names |
 | Slurm cluster | `standard` | AI | `mariadb-cluster`, `slurm-operator-crds`, `slurm-operator`, `slurm` | MariaDB HA | Accounting database address and Secret name → Slurm | Slinky, the Slurm project for Kubernetes |
 | Lakehouse | `standard` | Data | `postgresql`, `seaweedfs`, `polaris`, `trino`, `metabase` |  | S3 → Polaris and Trino; catalog URL → Trino; Trino URL → Metabase |  |
 | Streaming analytics | `standard` | Data | `kafka-ui`, `clickhouse` | Kafka, Flink, ClickHouse | Kafka bootstrap servers → Kafka UI and Flink; ClickHouse address → Flink | A Kafka cluster is a manifest task |
@@ -71,7 +72,6 @@ A cluster gets one level, chosen when it is created. Each level holds the ones b
 | Distributed tracing | `standard` | Observability | `seaweedfs`, `tempo`, `opentelemetry-collector`, `grafana` |  | S3 → Tempo; Tempo address → collector and Grafana |  |
 | File sharing and office | `standard` | Collaboration | `postgresql`, `valkey`, `seaweedfs`, `collabora-online`, `nextcloud` |  | Database, cache and S3 → Nextcloud; Collabora URL → Nextcloud |  |
 | Agent builder | `full` | AI | `postgresql`, `valkey`, `qdrant`, `litellm`, `langflow-ide` |  | Database → LiteLLM and Langflow; LiteLLM URL and Qdrant address → Langflow |  |
-| Distributed inference | `full` | AI | `kai-scheduler`, `grove-charts`, `dynamo-platform` |  | Queue and scheduler names → Dynamo; the model is a manifest task | GPU. Pin KAI 0.19.1 and Grove 0.2.1-beta1, which Dynamo 1.8.0 names |
 | ML pipelines | `full` | AI | `postgresql`, `seaweedfs`, `mlflow`, `argo-workflows` |  | S3 → artifact store of Argo Workflows and MLflow; MLflow URL → workflows |  |
 | Data pipelines | `full` | Data | `postgresql`, `valkey`, `seaweedfs`, `polaris`, `airflow` | Spark | Database and cache → Airflow; S3 and catalog URL → Airflow and Spark jobs |  |
 | Change data capture | `full` | Data | `postgresql`, `clickhouse` | Kafka, Debezium, ClickHouse | Source database → Debezium; Kafka bootstrap servers → Debezium and ClickHouse |  |
@@ -103,10 +103,10 @@ Notes:
 | Open WebUI | `minimal` | `open-webui` | 1.0.0 | In the catalog. Its name and logo may not be changed |
 | Ollama | `standard` | `ollama` | 1.98.0 | GPU |
 | Ray | `standard` | `kuberay-operator`, `ray-cluster` | 1.8.0 | GPU |
+| KAI Scheduler | `standard` | `kai-scheduler` | 0.22.0 | GPU |
+| Grove | `standard` | `grove-charts` | 0.2.2-beta1 | GPU, Beta |
+| NVIDIA Dynamo | `standard` | `dynamo-platform` | 1.8.0 | GPU, Bitnami |
 | KServe | `full` | `kserve-crd`, `kserve-resources` | 0.21.0 | Needs cert-manager |
-| KAI Scheduler | `full` | `kai-scheduler` | 0.22.0 | GPU |
-| Grove | `full` | `grove-charts` | 0.2.2-beta1 | GPU, Beta |
-| NVIDIA Dynamo | `full` | `dynamo-platform` | 1.8.0 | GPU, Bitnami |
 | NVIDIA NIM Operator | `full` | `k8s-nim-operator` | 3.1.4 | GPU, License |
 | llm-d | `full` | `llm-d-infra`, `llm-d-modelservice`, `inferencepool` | 1.4.0, 0.5.10, 1.5.0 | GPU, Bitnami |
 | KubeAI | `full` | `kubeai` | 0.25.1 | GPU |
@@ -279,14 +279,7 @@ Notes:
    the add-on's value `level`. The console's create form has to offer them, and
    petasus-resource-manager to give the value to the add-on, with `imageRegistry` and
    `gpu.enabled`. Its code did not install the add-on yet when this was written.
-2. **Operators a template needs.** `catalog.petasus.io/requires` knows `gpu` and `shared-gateway`.
-   Add a requirement for an operator, met when the cluster serves its CRD, so that two templates do
-   not both install Strimzi.
-3. **The Bitnami check.** It refuses any subchart named `postgresql`, `valkey` or `common`, whoever
-   made it, the catalog's own `postgresql` too. It should look at where the subchart comes from.
-4. **Vendoring many charts.** Gitea's chart has a script of its own. A list of charts, versions and
-   digests, with one script and automatic update requests, keeps this many up to date.
-5. **Long first starts.** The console calls a release failed when its resources are not ready in 15
+2. **Long first starts.** The console calls a release failed when its resources are not ready in 15
    minutes (ks-controller-manager's `readyTimeout`), whatever the task's `timeout` says. The task
    recovers by itself, but a large model takes longer than that. The release should take its limit
    from the task.

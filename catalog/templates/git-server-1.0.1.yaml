@@ -11,6 +11,9 @@ kind: StackTemplate
 metadata:
   name: git-server-1.0.1
   annotations:
+    # The color of its frame in the App Store, and its drawing, from catalog/icons (make icons).
+    catalog.petasus.io/area: devops
+    catalog.petasus.io/icon: data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMDAwIiBzdHJva2Utd2lkdGg9IjEuOSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48Y2lyY2xlIGN4PSI3IiBjeT0iNSIgcj0iMi40Ii8+PGNpcmNsZSBjeD0iNyIgY3k9IjE5IiByPSIyLjQiLz48Y2lyY2xlIGN4PSIxNy41IiBjeT0iOCIgcj0iMi40Ii8+PHBhdGggZD0iTTcgNy40djkuMk0xNy41IDEwLjRjMCAzLjYtMy42IDQuMi0xMC41IDUiLz48L3N2Zz4K
     # A route anywhere but on the shared Gateway is refused.
     catalog.petasus.io/requires: shared-gateway
 spec:

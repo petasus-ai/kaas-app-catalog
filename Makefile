@@ -5,7 +5,7 @@ ENVTEST_VERSION ?= v0.25.3
 CONTROLLER_GEN_VERSION ?= v0.20.1
 IMAGE ?= quay.io/edgestack/kaas-app-catalog:dev
 
-.PHONY: all build fmt vet generate test test-integration images check-images package image check
+.PHONY: all build fmt vet generate vendor icons apps test test-integration images check-images package image check
 
 all: check
 
@@ -33,6 +33,18 @@ test:
 test-integration:
 	KUBEBUILDER_ASSETS="$$(go run sigs.k8s.io/controller-runtime/tools/setup-envtest@$(ENVTEST_VERSION) use $(ENVTEST_K8S_VERSION) -p path)" \
 		go test -tags integration -count=1 ./test/integration/
+
+# The subcharts of hack/vendor/charts, into charts/<chart>/charts.
+vendor:
+	go run ./hack/vendor
+
+# The icons of catalog/icons, into the charts and the stack templates.
+icons:
+	go run ./hack/icons
+
+# docs/apps.md, the list of the Helm apps.
+apps:
+	go run ./hack/apps
 
 # release/catalog-images.yaml, from the charts' renders.
 images:

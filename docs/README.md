@@ -9,4 +9,6 @@ How to use the stack templates of the App Catalog.
 | [Private LLM Chat](llm-chat.md) | `llm-chat` |
 | [WordPress](wordpress.md) | `wordpress` |
 
+The Helm apps, with their versions and licenses: [Helm apps](apps.md).
+
 For maintainers: [Catalog roadmap](roadmap.md), what the catalog should hold next.

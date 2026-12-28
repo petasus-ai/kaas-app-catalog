@@ -13,6 +13,9 @@ kind: StackTemplate
 metadata:
   name: three-tier-web-app-1.0.0
   annotations:
+    # The color of its frame in the App Store, and its drawing, from catalog/icons (make icons).
+    catalog.petasus.io/area: web
+    catalog.petasus.io/icon: data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMDAwIiBzdHJva2Utd2lkdGg9IjEuOSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cmVjdCB4PSI1IiB5PSIyIiB3aWR0aD0iMTQiIGhlaWdodD0iNS4yIiByeD0iMS4yIi8+PGNpcmNsZSBjeD0iNy42IiBjeT0iNC42IiByPSIwLjkiIGZpbGw9IiMwMDAiIHN0cm9rZT0ibm9uZSIvPjxjaXJjbGUgY3g9IjEwLjQiIGN5PSI0LjYiIHI9IjAuOSIgZmlsbD0iIzAwMCIgc3Ryb2tlPSJub25lIi8+PHBhdGggZD0iTTEyIDcuMnYyLjIiLz48cmVjdCB4PSI1IiB5PSI5LjQiIHdpZHRoPSIxNCIgaGVpZ2h0PSI1LjIiIHJ4PSIxLjIiLz48cGF0aCBkPSJNOCAxMmg4TTEyIDE0LjZ2MS42Ii8+PGVsbGlwc2UgY3g9IjEyIiBjeT0iMTcuNyIgcng9IjciIHJ5PSIxLjUiLz48cGF0aCBkPSJNNSAxNy43djNhNyAxLjUgMCAwIDAgMTQgMHYtMyIvPjwvc3ZnPgo=
     # A route anywhere but on the shared Gateway is refused.
     catalog.petasus.io/requires: shared-gateway
 spec:

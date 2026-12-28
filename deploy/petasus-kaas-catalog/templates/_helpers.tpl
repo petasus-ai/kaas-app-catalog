@@ -85,7 +85,10 @@ tolerations:
 {{- define "kaas-catalog.syncRules" }}
 - apiGroups: [stacks.petasus.io]
   resources: [stacktemplates]
-  verbs: [get, list, create]
+  verbs: [get, list, create, patch]
+- apiGroups: [apiextensions.k8s.io]
+  resources: [customresourcedefinitions]
+  verbs: [get]
 - apiGroups: [gateway.networking.k8s.io]
   resources: [gateways]
   resourceNames: [kubelb]

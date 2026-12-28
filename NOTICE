@@ -21,3 +21,9 @@ The catalog redistributes these charts, each under its own license:
 - charts/gitea/charts/gitea: Gitea's official Helm chart 12.7.0
   (https://gitea.com/gitea/helm-gitea), Copyright (c) 2020 The Gitea Authors, MIT License
   (charts/gitea/charts/gitea/LICENSE), without the Bitnami charts it bundles.
+
+The logos in catalog/icons/apps are trademarks of their owners, shown to name the software each app
+installs. They come from the projects themselves, the CNCF artwork repository, and the icon
+collections homarr-labs/dashboard-icons (Apache-2.0), gilbarbara/logos (CC0-1.0), Devicon (MIT) and
+LobeHub Icons (MIT), set on a transparent square. Those of web-app and grove, and the drawings in
+catalog/icons/templates, are the catalog's own.

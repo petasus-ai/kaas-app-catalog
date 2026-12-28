@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 
@@ -137,6 +138,56 @@ func splitYAML(s string) []string {
 	return docs
 }
 
+// named matches an image with its registry and its tag or digest, anywhere in a text: what an
+// operator is told to start, in its environment, its arguments, its settings or a resource of
+// its own.
+var named = regexp.MustCompile(`(?:^|[\s=,"'\[{(])((?:[a-z0-9-]+\.)+[a-z]{2,}(?::[0-9]+)?(?:/[a-z0-9]+(?:[._-]+[a-z0-9]+)*)+(?::[A-Za-z0-9_][A-Za-z0-9_.-]*(?:@sha256:[a-f0-9]{64})?|@sha256:[a-f0-9]{64}))`)
+
+// NotImages, an annotation of a chart, lists what Named takes for an image and is none.
+const NotImages = "catalog.petasus.io/not-images"
+
+// Named lists the images the objects name outside their pod templates' image fields, sorted, once
+// each, without those of not. A CustomResourceDefinition is left out: its texts give examples.
+func Named(objs []Object, not ...string) []string {
+	seen := map[string]bool{}
+	var walk func(v interface{})
+	walk = func(v interface{}) {
+		switch x := v.(type) {
+		case string:
+			for _, m := range named.FindAllStringSubmatch(x, -1) {
+				seen[strings.TrimRight(m[1], ".")] = true
+			}
+		case map[string]interface{}:
+			for k, item := range x {
+				if k != "description" {
+					walk(item)
+				}
+			}
+		case []interface{}:
+			for _, item := range x {
+				walk(item)
+			}
+		}
+	}
+	for _, o := range objs {
+		if o.Kind() != "CustomResourceDefinition" {
+			walk(map[string]interface{}(o))
+		}
+	}
+	for _, n := range not {
+		delete(seen, n)
+	}
+	for _, img := range Images(objs) {
+		delete(seen, img)
+	}
+	out := make([]string, 0, len(seen))
+	for img := range seen {
+		out = append(out, img)
+	}
+	sort.Strings(out)
+	return out
+}
+
 // Images lists the images of the objects' pod templates, sorted, once each.
 func Images(objs []Object) []string {
 	seen := map[string]bool{}
@@ -176,9 +227,22 @@ func podSpec(o Object) map[string]interface{} {
 	return ps
 }
 
+// ours says whether the chart is one the catalog wrote (charts/).
+func ours(c *chart.Chart) bool {
+	for _, s := range c.Metadata.Sources {
+		if s == Repository {
+			return true
+		}
+	}
+	return false
+}
+
+// Repository is the source each chart of the catalog names first.
+const Repository = "https://github.com/petasus-ai/kaas-app-catalog"
+
 // Bitnami lists what of Bitnami's the chart holds, at any depth: a subchart of one of the names
-// Gitea's chart bundles, a dependency from Bitnami's repository, or a chart that names Bitnami
-// in its metadata. The catalog redistributes none.
+// published charts take from Bitnami, unless it is the catalog's own, a dependency from
+// Bitnami's repository, or a chart that names Bitnami in its metadata. The catalog redistributes none.
 func Bitnami(c *chart.Chart) []string {
 	var found []string
 	var walk func(c *chart.Chart, path string)
@@ -196,8 +260,11 @@ func Bitnami(c *chart.Chart) []string {
 		}
 		for _, sub := range c.Dependencies() {
 			switch sub.Name() {
-			case "postgresql", "postgresql-ha", "valkey", "valkey-cluster", "common":
-				found = append(found, path+": the subchart "+sub.Name())
+			case "postgresql", "postgresql-ha", "mysql", "mariadb", "mongodb", "redis", "redis-cluster",
+				"valkey", "valkey-cluster", "elasticsearch", "kafka", "zookeeper", "minio", "rabbitmq", "common":
+				if !ours(sub) {
+					found = append(found, path+": the subchart "+sub.Name())
+				}
 			}
 			walk(sub, path+"/charts/"+sub.Name())
 		}

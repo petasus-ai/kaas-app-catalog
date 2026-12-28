@@ -38,4 +38,16 @@ const (
 	// app's store copy, which has the labels of its app. It tells the catalog's apps from others
 	// of the same name: a user's, and those openpitrix-jobs imported, which are built-in too.
 	CatalogChartLabelKey = "catalog.petasus.io/chart"
+
+	// IconAnnotationKey, on a stack template, is its drawing for the App Store: a data URI of an
+	// SVG, black lines on nothing, 24 by 24. The console colors it and draws the frame.
+	IconAnnotationKey = "catalog.petasus.io/icon"
+	// AreaAnnotationKey, on a stack template, is the area the console's frame is colored for: ai,
+	// database, data, devops, platform or web. An app's area comes from its category.
+	AreaAnnotationKey = "catalog.petasus.io/area"
+	// BadgeAnnotationKey, on a chart and on its app, is the word the console writes on the app's
+	// icon, where apps share a logo: up to four letters and digits, such as HA or GUI.
+	BadgeAnnotationKey = "catalog.petasus.io/badge"
+	// LicenseAnnotationKey, on a chart, names the licenses of what it installs (docs/apps.md).
+	LicenseAnnotationKey = "catalog.petasus.io/license"
 )

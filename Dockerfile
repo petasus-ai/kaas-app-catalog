@@ -2,7 +2,7 @@
 # catalog's charts packaged (/catalog/charts), its stack templates (/catalog/templates) and the
 # import's settings (/catalog/import-config.yaml) and the level of each chart and template
 # (/catalog/levels.yaml). It downloads nothing: every chart is in the
-# repository, Gitea's vendored by hack/vendor-gitea.sh, so a build of a commit is that commit.
+# repository, those of others vendored by hack/vendor, so a build of a commit is that commit.
 #
 # The Go stages run on the builder's platform and cross-compile; only the last stage is the
 # target's, and it runs nothing.

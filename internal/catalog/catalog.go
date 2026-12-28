@@ -171,13 +171,14 @@ func readOutput(objs []charts.Object, o templates.Output) (interface{}, error) {
 }
 
 // ImageList renders each chart with its defaults, and with the values of each template task
-// that installs it, and lists the images; registry is ${IMAGE_REGISTRY} in the templates.
+// that installs it, and lists the images, those an operator is told to start too; registry is
+// ${IMAGE_REGISTRY} in the templates.
 func (c *Catalog) ImageList(registry string) (*charts.ImageList, error) {
 	values := SampleValues
 	values.ImageRegistry = registry
 	images, levels := map[string]map[string]bool{}, map[string]string{}
-	addKey := func(key string, l level.Level, objs []charts.Object) {
-		for _, img := range charts.Images(objs) {
+	addKey := func(key string, l level.Level, objs []charts.Object, not ...string) {
+		for _, img := range append(charts.Images(objs), charts.Named(objs, not...)...) {
 			if images[key] == nil {
 				images[key] = map[string]bool{}
 				levels[key] = string(l)
@@ -186,7 +187,7 @@ func (c *Catalog) ImageList(registry string) (*charts.ImageList, error) {
 		}
 	}
 	add := func(ch *chart.Chart, objs []charts.Object) {
-		addKey(ch.Name()+"-"+ch.Metadata.Version, c.Levels.Charts[ch.Name()], objs)
+		addKey(ch.Name()+"-"+ch.Metadata.Version, c.Levels.Charts[ch.Name()], objs, strings.Fields(ch.Metadata.Annotations[charts.NotImages])...)
 	}
 	for _, ch := range c.Charts {
 		objs, err := charts.Render(ch, ch.Name(), "default", nil)
