@@ -30,6 +30,9 @@ type Subchart struct {
 	Drop []string `json:"drop,omitempty"`
 	// Remove are other files to take out, such as tests and examples: paths in the chart.
 	Remove []string `json:"remove,omitempty"`
+	// Trim are globs of files, paths in the chart, whose descriptions go: those of large
+	// CustomResourceDefinitions, as a release must fit in a Secret. Only kubectl explain has them.
+	Trim []string `json:"trim,omitempty"`
 	// Patches are changes to the chart, files beside the list, for git apply in the chart's folder.
 	Patches []string `json:"patches,omitempty"`
 	// Local is a chart of the catalog's own to copy instead, such as postgresql.
