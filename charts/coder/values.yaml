@@ -1,0 +1,88 @@
+# Coder of the Petasus KaaS App Catalog.
+#
+# The official image holds Coder's paid features too (its enterprise directory, under a license of its
+# own). They are off without a license key of Coder's.
+
+# The official image, which has Terraform. A site that mirrors the catalog's images has its mirror put
+# before the registry when the catalog puts the chart in the App Store.
+image:
+  registry: ghcr.io
+  repository: coder/coder
+  tag: v2.40.4
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# The address people open, such as https://coder.example.com, without a path. The workspaces use it too,
+# so pods must reach it. Empty: the address inside the cluster, http://<release>.<project>.svc, which
+# is enough to try it with kubectl port-forward.
+url: ""
+
+# The first administrator, whose password is made at random, in the Secret <release>-admin. The account is
+# made once, while Coder has no user: later, its pages are where to change it.
+admin:
+  username: admin
+  email: admin@example.com
+
+# Workspaces as pods, volumes and Deployments in the release's project, which Coder may then make there.
+# Off, templates bring rights of their own, such as a kubeconfig. Where the project enforces the
+# restricted Pod Security profile, a template's containers must say run_as_non_root = true: left out,
+# Terraform's kubernetes provider writes false.
+workspaces:
+  enabled: true
+
+# Terraform's configuration file (https://developer.hashicorp.com/terraform/cli/config/config-file).
+# A template names providers, at least coder/coder and hashicorp/kubernetes, and Coder downloads them
+# from registry.terraform.io when a template is added. A site without the Internet needs a mirror
+# of them (terraform providers mirror), served over HTTPS, and here:
+#   provider_installation {
+#     network_mirror {
+#       url = "https://terraform.example.com/providers/"
+#     }
+#   }
+terraformConfig: ""
+
+# The PostgreSQL of its own, the catalog's app postgresql.
+postgresql:
+  enabled: true
+  # Its names are <release>-db.
+  nameSuffix: -db
+  image:
+    registry: quay.io
+    repository: edgestack/postgres
+    tag: 18-alpine
+  auth:
+    database: coder
+    username: coder
+  persistence:
+    size: 8Gi
+
+# Another PostgreSQL, with postgresql.enabled false: a database that nothing else uses, and its owner.
+database:
+  host: ""
+  port: 5432
+  name: coder
+  username: coder
+  # How to connect: disable, require, verify-full and so on, as PostgreSQL names them.
+  sslMode: disable
+  # The Secret, in the release's project, that holds the password. It goes into a URL as it is:
+  # letters and digits alone.
+  passwordSecret:
+    name: ""
+    key: password
+
+# More of Coder's settings (https://coder.com/docs/reference/cli/server), as variables, such as
+# {name: CODER_OIDC_ISSUER_URL, value: https://keycloak.example.com/realms/main}. The chart turns off what
+# calls outside: usage data, the look for updates, the servers that find a direct way to a
+# workspace (connections go through Coder instead), and sign-in with Coder's GitHub app. Set
+# CODER_DERP_SERVER_STUN_ADDRESSES to your own STUN server for direct connections.
+extraEnv: []
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 512Mi
+  limits:
+    memory: 4Gi
+
+nodeSelector: {}
+tolerations: []

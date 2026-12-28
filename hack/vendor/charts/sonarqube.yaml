@@ -1,0 +1,2 @@
+# The database SonarQube has of its own, unless it is given another.
+- local: postgresql
