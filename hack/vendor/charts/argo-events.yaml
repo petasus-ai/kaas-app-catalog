@@ -1,0 +1,8 @@
+# Argo Events' chart of the Argo community, with its CRDs. The digest is the one the chart index
+# gives: https://argoproj.github.io/argo-helm/index.yaml.
+# renovate: registryUrl=https://argoproj.github.io/argo-helm
+- name: argo-events
+  version: 2.5.1
+  url: https://github.com/argoproj/argo-helm/releases/download/argo-events-2.5.1/argo-events-2.5.1.tgz
+  sha256: 6a45fe8eabc6cb673ccd75ec09af54d0d9d88c5b9ec6924fdba09dd54fcbcde6
+  remove: [README.md]
