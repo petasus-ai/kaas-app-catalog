@@ -38,6 +38,12 @@ images:
   - quay.io/edgestack/postgres:18-alpine
   mlflow-1.0.0:
   - ghcr.io/mlflow/mlflow:v3.19.0-full
+  mongodb-cluster-1.0.0:
+  - docker.io/percona/percona-backup-mongodb:2.17.1
+  - docker.io/percona/percona-server-mongodb-operator:1.24.0
+  - docker.io/percona/percona-server-mongodb:8.3.17-5
+  mongodb-operator-1.0.0:
+  - docker.io/percona/percona-server-mongodb-operator:1.24.0
   open-webui-1.0.0:
   - ghcr.io/open-webui/open-webui:v0.14.3
   openbao-1.0.0:
@@ -46,8 +52,16 @@ images:
   - docker.io/library/memcached:1.6.47-alpine
   - docker.io/openproject/openproject:18.0.3-slim
   - quay.io/edgestack/postgres:18-alpine
+  opensearch-cluster-1.0.0:
+  - docker.io/library/busybox:1.38.0
+  - docker.io/opensearchproject/opensearch-dashboards:3.10.0
+  - docker.io/opensearchproject/opensearch:3.10.1
+  opensearch-operator-1.0.0:
+  - docker.io/opensearchproject/opensearch-operator:3.0.0
   opentelemetry-collector-1.0.0:
   - ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-k8s:0.167.0
+  pgadmin-1.0.0:
+  - docker.io/dpage/pgadmin4:9.20
   postgresql-1.0.0:
   - quay.io/edgestack/postgres:18-alpine
   rabbitmq-operator-1.0.0:
@@ -92,10 +106,15 @@ levels:
   mariadb-1.0.0: minimal
   mattermost-1.0.0: standard
   mlflow-1.0.0: standard
+  mongodb-cluster-1.0.0: standard
+  mongodb-operator-1.0.0: standard
   open-webui-1.0.0: minimal
   openbao-1.0.0: standard
   openproject-1.0.0: standard
+  opensearch-cluster-1.0.0: standard
+  opensearch-operator-1.0.0: standard
   opentelemetry-collector-1.0.0: standard
+  pgadmin-1.0.0: standard
   postgresql-1.0.0: minimal
   rabbitmq-operator-1.0.0: standard
   ray-cluster-1.0.0: standard
