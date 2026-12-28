@@ -29,6 +29,10 @@ uses an operator needs the operator there first, and the `admin` role in its pro
 | `airflow` | Apache Airflow 3, a platform to write, schedule and watch workflows in Python, with a PostgreSQL of its own. | `standard` | 1.0.0 | 3.4.1 | Airflow Apache-2.0; PostgreSQL License |
 | `argo-events` | Argo Events, which starts workflows and other things on Kubernetes when an event comes: a webhook, a message, a file in an S3 store, a time. | `standard` | 1.0.0 | 1.9.14 | Apache-2.0 |
 | `argo-workflows` | Argo Workflows, which runs workflows of containers on Kubernetes, with its web UI and its CRDs. | `standard` | 1.0.0 | 4.1.8 | Apache-2.0 |
+| `metabase` | Metabase, a web page to ask questions of databases and to share the answers as charts and dashboards. | `standard` | 1.0.0 | 0.66.3 | Metabase AGPL-3.0; PostgreSQL PostgreSQL License |
+| `polaris` | Apache Polaris, a catalog of Apache Iceberg tables with users and roles, which engines such as Trino and Spark share. | `standard` | 1.0.0 | 1.10.0 | Apache-2.0; PostgreSQL PostgreSQL License |
+| `spark-operator` | Kubeflow Spark Operator, which runs Apache Spark jobs that you write as resources of the cluster (SparkApplication), once or on a schedule, in every project. | `standard` | 1.0.0 | 2.6.1 | Apache-2.0 |
+| `trino` | Trino, an engine that runs SQL over many data sources, such as Iceberg tables, PostgreSQL and Kafka, with one coordinator and as many workers as you set. | `standard` | 1.0.0 | 484 | Apache-2.0 |
 
 ## CI/CD
 
