@@ -187,7 +187,11 @@ func (c *Catalog) ImageList(registry string) (*charts.ImageList, error) {
 		}
 	}
 	add := func(ch *chart.Chart, objs []charts.Object) {
-		addKey(ch.Name()+"-"+ch.Metadata.Version, c.Levels.Charts[ch.Name()], objs, strings.Fields(ch.Metadata.Annotations[charts.NotImages])...)
+		var not []string
+		for _, n := range strings.Fields(ch.Metadata.Annotations[charts.NotImages]) {
+			not = append(not, n, registry+n)
+		}
+		addKey(ch.Name()+"-"+ch.Metadata.Version, c.Levels.Charts[ch.Name()], objs, not...)
 	}
 	for _, ch := range c.Charts {
 		objs, err := charts.Render(ch, ch.Name(), "default", nil)

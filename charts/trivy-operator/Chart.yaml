@@ -26,6 +26,9 @@ keywords:
 annotations:
   # The licenses of what it installs, for docs/apps.md.
   catalog.petasus.io/license: "Apache-2.0"
+  # Not an image but a bundle of policies, which image tools cannot pull, and off by default: the
+  # scanner has its own. A closed site that turns it on copies it with oras.
+  catalog.petasus.io/not-images: mirror.gcr.io/aquasec/trivy-checks:1
 maintainers:
 - name: Petasus
   url: https://github.com/petasus-ai/kaas-app-catalog
