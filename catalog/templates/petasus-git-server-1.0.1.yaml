@@ -9,13 +9,13 @@
 apiVersion: stacks.petasus.io/v1alpha1
 kind: StackTemplate
 metadata:
-  name: petasus-git-server-1.0.0
+  name: petasus-git-server-1.0.1
   annotations:
     # A route anywhere but on the shared Gateway is refused.
     catalog.petasus.io/requires: shared-gateway
 spec:
   name: petasus-git-server
-  version: 1.0.0
+  version: 1.0.1
   state: Released
   displayName: Git Server (Gitea)
   description: >-
@@ -27,29 +27,31 @@ spec:
   - name: host
     type: string
     required: true
-    # Without a domain on the Gateway the default goes, and the user asks for a name.
+    # On a cluster with a domain, the one name the project may use that HTTPS serves too: the
+    # enum locks it. Without a domain, the default and the enum go, and the user gives a name.
     default: git-server.${ROUTE_DOMAIN}
+    enum: ["git-server.${ROUTE_DOMAIN}"]
     pattern: '^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$'
     label: {en: Hostname, ko: 호스트 이름, zh: 主机名, tc: 主機名稱, ja: ホスト名}
     description:
       en: >-
-        Hostname of Gitea's route: git-server.<domain> or a name under it. HTTPS serves
-        git-server.<domain> only. Without a default, the cluster has no domain: ask the
-        cluster administrator for a hostname.
+        Hostname of Gitea's route. On a cluster with a domain it is set to
+        git-server.<domain> and cannot be changed. If it is empty, the cluster has no domain:
+        enter the hostname the cluster administrator assigned to the project git-server.
       ko: >-
-        Gitea 라우트의 호스트 이름입니다. git-server.<도메인>이나 그 아래 이름을 쓸 수 있고,
-        HTTPS로는 git-server.<도메인>만 제공됩니다. 기본값이 없으면 클러스터에 도메인이 없으므로
-        클러스터 관리자에게 호스트 이름을 받으세요.
+        Gitea 라우트의 호스트 이름입니다. 클러스터에 도메인이 있으면 git-server.<도메인>으로 자동
+        설정되며 변경할 수 없습니다. 비어 있으면 클러스터에 도메인이 없으므로, 클러스터 관리자가
+        git-server 프로젝트에 지정한 호스트 이름을 입력하세요.
       zh: >-
-        Gitea 路由的主机名，可使用 git-server.<域名> 或其下的名称。仅 git-server.<域名> 通过
-        HTTPS 提供服务。没有默认值时，集群没有域名，请向集群管理员申请主机名。
+        Gitea 路由的主机名。集群有域名时，自动设置为 git-server.<域名>，且不可更改。如果为空，
+        则集群没有域名，请输入集群管理员分配给项目 git-server 的主机名。
       tc: >-
-        Gitea 路由的主機名稱，可使用 git-server.<網域> 或其下的名稱。僅 git-server.<網域> 以
-        HTTPS 提供服務。沒有預設值時，表示叢集沒有網域，請向叢集管理員索取主機名稱。
+        Gitea 路由的主機名稱。叢集有網域時，會自動設定為 git-server.<網域>，且無法變更。如果為空，
+        表示叢集沒有網域，請輸入叢集管理員指派給專案 git-server 的主機名稱。
       ja: >-
-        Giteaのルートのホスト名です。git-server.<ドメイン>またはその下の名前を使用できます。
-        HTTPSで提供されるのはgit-server.<ドメイン>のみです。デフォルト値がない場合はクラスターに
-        ドメインがないため、クラスター管理者にホスト名を依頼してください。
+        Giteaのルートのホスト名です。クラスターにドメインがある場合は、git-server.<ドメイン>に
+        自動設定され、変更できません。空の場合はクラスターにドメインがないため、クラスター管理者が
+        プロジェクトgit-serverに割り当てたホスト名を入力してください。
   - name: scheme
     type: string
     required: true

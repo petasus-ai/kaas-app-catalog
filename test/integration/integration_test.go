@@ -52,7 +52,7 @@ import (
 const (
 	root      = "../.."
 	namespace = "petasus-system"
-	template  = "petasus-git-server-1.0.0"
+	template  = "petasus-git-server-1.0.1"
 	// mirror is the site's prefix of the catalog's images, the chart value imageRegistry.
 	mirror = "harbor.example:32443/kaas-catalog/"
 )
@@ -353,13 +353,17 @@ func TestTheJobAndTheCronJobOnAKaaSCluster(t *testing.T) {
 		t.Errorf("labels %v", l)
 	}
 	params, _, _ := unstructured.NestedSlice(got.Object, "spec", "parameters")
-	defaults := map[string]interface{}{}
+	defaults, enums := map[string]interface{}{}, map[string]interface{}{}
 	for _, p := range params {
 		m := p.(map[string]interface{})
 		defaults[m["name"].(string)] = m["default"]
+		enums[m["name"].(string)] = m["enum"]
 	}
 	if defaults["host"] != "git-server.c1.example.org" || defaults["scheme"] != "https" {
 		t.Errorf("defaults %v", defaults)
+	}
+	if enum, _ := enums["host"].([]interface{}); len(enum) != 1 || enum[0] != defaults["host"] {
+		t.Errorf("the host is not locked to its default: enum %v", enums["host"])
 	}
 
 	// A released template cannot change: what the server says to an update of its tasks.
