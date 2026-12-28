@@ -1,0 +1,118 @@
+# OpenBao of the Petasus KaaS App Catalog: OpenBao's official chart (charts/openbao), set for one
+# server that keeps its data on a volume, unseals itself and sets itself up. One per project, as
+# the names of its two Secrets are fixed.
+#
+# OpenBao encrypts all it stores, and starts sealed: it cannot read its own data until it gets the
+# unseal key. Here the key is in the Secret openbao-unseal, so that a restart needs no one. This
+# protects the volume and its backups, as long as they are apart from the Secret. It does not protect
+# from someone who can read the project's Secrets, or the cluster's etcd. Where that is not enough, take
+# the key from a key management service: docs/secret-management.md says how to move.
+
+# The key in the Secret openbao-unseal, made at the first install and never changed. WITHOUT IT THE
+# DATA IS LOST: keep a copy outside the cluster. Set create to false when the seal below is another.
+unsealKey:
+  create: true
+
+# What OpenBao does once, at its first start, on an empty volume: a later change here changes
+# nothing, as OpenBao's own settings are in its data. It gives no root token and no recovery keys to
+# anyone. It needs a seal that opens by itself. Off, run "bao operator init" yourself.
+initialize:
+  enabled: true
+  # The administrator, who may do everything, signs in with the method Username. The password is in the
+  # Secret openbao-admin, a random one of the first install.
+  admin:
+    username: admin
+  # The key-value store (version 2) for the secrets.
+  kv:
+    path: secret
+  # Let External Secrets Operator read every secret of the store: a policy and a role, both named
+  # external-secrets, for the service account it signs in with.
+  externalSecrets:
+    enabled: false
+    # Empty: this project.
+    namespace: ""
+    serviceAccount: external-secrets
+
+# OpenBao's official chart.
+openbao:
+  # The sidecar injector, a webhook that every new pod of the cluster passes. Off, so a site that
+  # mirrors the catalog's images does not have its image, hashicorp/vault-k8s: mirror it first.
+  injector:
+    enabled: false
+    image:
+      registry: docker.io
+      repository: hashicorp/vault-k8s
+      tag: 1.7.6
+    agentImage:
+      registry: quay.io
+      repository: openbao/openbao
+      tag: 2.7.4
+
+  server:
+    # A site that mirrors the catalog's images has its mirror put before the registry when the
+    # catalog puts the chart in the App Store.
+    image:
+      registry: quay.io
+      repository: openbao/openbao
+      tag: 2.7.4
+    # It unseals itself, so a new version may restart it.
+    updateStrategyType: RollingUpdate
+    resources:
+      requests:
+        cpu: 50m
+        memory: 128Mi
+      limits:
+        memory: 512Mi
+    # The volume stays when the release goes.
+    dataStorage:
+      size: 5Gi
+      # Null: the cluster's default storage class.
+      storageClass: null
+    # The restricted Pod Security profile, with the official chart's runAsNonRoot and seccomp.
+    statefulSet:
+      securityContext:
+        container:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop: [ALL]
+    volumes:
+    - name: unseal
+      secret:
+        secretName: openbao-unseal
+        optional: true
+    - name: admin
+      secret:
+        secretName: openbao-admin
+        optional: true
+    - name: initialize
+      configMap:
+        name: openbao-initialize
+    volumeMounts:
+    - name: unseal
+      mountPath: /openbao/unseal
+      readOnly: true
+    - name: admin
+      mountPath: /openbao/admin
+      readOnly: true
+    - name: initialize
+      mountPath: /openbao/initialize
+      readOnly: true
+    extraArgs: -config=/openbao/initialize/initialize.hcl
+    # OpenBao's settings. It reads them when it starts: after a change, delete the pod.
+    standalone:
+      enabled: true
+      config: |
+        ui = true
+        listener "tcp" {
+          tls_disable = 1
+          address = "[::]:8200"
+          cluster_address = "[::]:8201"
+        }
+        storage "raft" {
+          path = "/openbao/data"
+          node_id = "openbao-0"
+        }
+        seal "static" {
+          current_key_id = "1"
+          current_key = "file:///openbao/unseal/key"
+        }
