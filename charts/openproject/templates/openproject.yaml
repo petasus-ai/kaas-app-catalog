@@ -1,0 +1,233 @@
+{{- /*
+OpenProject, one pod: the web server, the worker and the cache. Web server and worker share the files,
+on a volume that one node may have, so they are not two Deployments. The container database makes and
+updates the database's tables and what a new OpenProject has, at each start; it changes nothing when
+there is nothing to do.
+
+The files are on the claim <release>-files, which stays when the release goes, and so do the Secrets
+<release>-admin, with the first administrator, and <release>, with the key of the sessions and of what
+OpenProject encrypts in the database (keep, read back by every upgrade).
+
+A claim cannot shrink, and not every storage class lets one grow, so an upgrade keeps the size it
+has, whatever persistence.size says: a larger volume is the claim's to grow, where its storage
+class allows it (kubectl edit pvc <release>-files).
+*/ -}}
+{{- $name := .Release.Name }}
+{{- $admin := printf "%s-admin" $name }}
+{{- $size := .Values.persistence.size }}
+{{- with lookup "v1" "PersistentVolumeClaim" .Release.Namespace (printf "%s-files" $name) }}
+{{- $size = .spec.resources.requests.storage }}
+{{- end }}
+# The first administrator, as it was made: a password changed in OpenProject is not written back. The
+# end of the password is for OpenProject's rules: a small and a capital letter, a digit, a sign.
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $admin }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "openproject.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  username: admin
+  password: {{ include "openproject.keep" (list . $admin "password" (printf "%s-aA1" (randAlphaNum 24))) | quote }}
+---
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "openproject.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  secretKeyBase: {{ include "openproject.keep" (list . $name "secretKeyBase" (randAlphaNum 64)) | quote }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ $name }}-files
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "openproject.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  accessModes: [ReadWriteOnce]
+  {{- with .Values.persistence.storageClass }}
+  storageClassName: {{ . }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ $size }}
+---
+# What a stack reads as outputs: an output cannot read a Secret, so the administrator's is named.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-connection
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "openproject.labels" . | nindent 4 }}
+data:
+  host: {{ printf "%s.%s.svc" $name .Release.Namespace | quote }}
+  port: "80"
+  url: {{ printf "http://%s.%s.svc" $name .Release.Namespace | quote }}
+  adminSecret: {{ $admin | quote }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "openproject.labels" . | nindent 4 }}
+spec:
+  selector:
+    {{- include "openproject.selectorLabels" . | nindent 4 }}
+  ports:
+  - name: http
+    port: 80
+    targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "openproject.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  # The volume is one pod's.
+  strategy:
+    type: Recreate
+  progressDeadlineSeconds: 1800
+  selector:
+    matchLabels:
+      {{- include "openproject.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "openproject.selectorLabels" . | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      # The image's app user.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      terminationGracePeriodSeconds: 60
+      initContainers:
+      - name: cache
+        image: {{ .Values.memcached.image.registry }}/{{ .Values.memcached.image.repository }}:{{ .Values.memcached.image.tag }}
+        imagePullPolicy: {{ .Values.memcached.image.pullPolicy }}
+        # Beside the others from the first to the last. OpenProject alone reaches it, in the same pod.
+        restartPolicy: Always
+        args: [memcached, -l, 127.0.0.1, -m, {{ .Values.memcached.memoryLimit | quote }}]
+        resources:
+          {{- toYaml .Values.memcached.resources | nindent 10 }}
+        securityContext:
+          {{- include "openproject.containerSecurityContext" . | nindent 10 }}
+      - name: database
+        command: [bash, -ec]
+        args:
+        - |
+          mkdir -p -m 1777 /tmp/ruby
+          until psql -qtAc 'SELECT 1' "$DATABASE_URL" >/dev/null; do
+            echo "waiting for the database"
+            sleep 2
+          done
+          docker/prod/migrate
+          docker/prod/seeder --skip-migrate
+        {{- include "openproject.container" . | nindent 8 }}
+        env:
+        {{- include "openproject.env" . | nindent 8 }}
+        - name: OPENPROJECT_SEED_LOCALE
+          value: {{ .Values.seedLanguage | quote }}
+        - name: OPENPROJECT_SEED_ADMIN_USER_NAME
+          value: {{ .Values.admin.name | quote }}
+        - name: OPENPROJECT_SEED_ADMIN_USER_MAIL
+          value: {{ .Values.admin.email | quote }}
+        - name: OPENPROJECT_SEED_ADMIN_USER_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ $admin }}
+              key: password
+        # Random already: nobody has to change it at the first sign-in.
+        - name: OPENPROJECT_SEED_ADMIN_USER_PASSWORD_RESET
+          value: "false"
+        volumeMounts:
+        {{- include "openproject.mounts" "database" | nindent 8 }}
+        resources:
+          {{- toYaml .Values.resources | nindent 10 }}
+      containers:
+      - name: web
+        args: [docker/prod/web]
+        ports:
+        - name: http
+          containerPort: 8080
+        startupProbe:
+          httpGet:
+            path: /health_checks/default
+            port: http
+          periodSeconds: 5
+          timeoutSeconds: 10
+          failureThreshold: 120
+        readinessProbe:
+          httpGet:
+            path: /health_checks/default
+            port: http
+          periodSeconds: 10
+          timeoutSeconds: 10
+          failureThreshold: 6
+        livenessProbe:
+          httpGet:
+            path: /health_checks/default
+            port: http
+          periodSeconds: 20
+          timeoutSeconds: 10
+          failureThreshold: 6
+        {{- include "openproject.container" . | nindent 8 }}
+        env:
+        {{- include "openproject.env" . | nindent 8 }}
+        volumeMounts:
+        {{- include "openproject.mounts" "web" | nindent 8 }}
+        resources:
+          {{- toYaml .Values.resources | nindent 10 }}
+      - name: worker
+        args: [docker/prod/worker]
+        {{- include "openproject.container" . | nindent 8 }}
+        env:
+        {{- include "openproject.env" . | nindent 8 }}
+        volumeMounts:
+        {{- include "openproject.mounts" "worker" | nindent 8 }}
+        resources:
+          {{- toYaml .Values.worker.resources | nindent 10 }}
+      volumes:
+      - name: files
+        persistentVolumeClaim:
+          claimName: {{ $name }}-files
+      - name: tmp
+        emptyDir: {}
