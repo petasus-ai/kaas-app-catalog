@@ -1,0 +1,35 @@
+name: Mirror
+
+# Copies the catalog's images of Docker Hub to quay.io/edgestack/catalog, those that
+# release/docker-hub-images.yaml lets it, and makes each new repository public. The Image workflow calls
+# it before it publishes the catalog, on a pull request too, so that no chart names an image that is
+# not there yet. An image that is there already is not copied again.
+on:
+  workflow_call: {}
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  mirror:
+    name: Copy the images of Docker Hub
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    # A pull request from a fork gets no secrets.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Log in to Quay
+        uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4
+        with:
+          registry: quay.io
+          username: edgestack
+          password: ${{ secrets.QUAY_CI_BOT_SECRET }}
+      - name: Copy what is missing, and make it public
+        env:
+          QUAY_API_TOKEN: ${{ secrets.QUAY_API_TOKEN }}
+        run: make mirror
