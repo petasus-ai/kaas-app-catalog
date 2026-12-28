@@ -15,8 +15,83 @@ charts:
   web-app: minimal
   wordpress: minimal
 
+  airflow: standard
+  argo-events: standard
+  argo-workflows: standard
+  clickhouse: standard
+  clickhouse-operator: standard
+  cloudnative-pg: standard
+  coder: standard
+  collabora-online: standard
+  dify: standard
+  dynamo: standard
+  external-secrets: standard
+  flink-operator: standard
+  gitea-actions: standard
+  grafana: standard
+  grove: standard
+  jenkins: standard
+  jupyterhub: standard
+  kafka-ui: standard
+  kai-scheduler: standard
+  keda: standard
+  kubeflow-trainer: standard
+  kuberay-operator: standard
+  kueue: standard
+  kyverno: standard
+  kyverno-policies: standard
+  label-studio: standard
+  langfuse: standard
+  mariadb-cluster: standard
+  mariadb-operator: standard
+  mattermost: standard
+  metabase: standard
+  milvus-operator: standard
+  mlflow: standard
+  mongodb-cluster: standard
+  mongodb-operator: standard
+  mysql-cluster: standard
+  mysql-operator: standard
+  nextcloud: standard
+  ollama: standard
+  openbao: standard
+  openproject: standard
+  opensearch-cluster: standard
+  opensearch-operator: standard
+  opentelemetry-collector: standard
+  pgadmin: standard
+  polaris: standard
+  postgresql-cluster: standard
+  qdrant: standard
+  rabbitmq-operator: standard
+  ray-cluster: standard
+  seaweedfs: standard
+  slurm: standard
+  slurm-operator: standard
+  sonarqube: standard
+  spark-operator: standard
+  strimzi-kafka-operator: standard
+  tempo: standard
+  trino: standard
+  trivy-operator: standard
+  uptime-kuma: standard
+  wikijs: standard
+
 templates:
   git-server: minimal
   llm-chat: minimal
   three-tier-web-app: minimal
   wordpress: minimal
+
+  cicd-suite: standard
+  distributed-inference: standard
+  distributed-tracing: standard
+  file-sharing: standard
+  lakehouse: standard
+  llm-gateway: standard
+  ml-workbench: standard
+  rag-platform: standard
+  secret-management: standard
+  slurm-cluster: standard
+  streaming-analytics: standard
+  training-platform: standard
