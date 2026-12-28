@@ -1,0 +1,13 @@
+{{- /*
+Stops the install, with the ways out, when another server has the cluster's external metrics API:
+Helm would refuse too, but not say what to do. values.yaml, keda.metricsServer, says more.
+*/ -}}
+{{- if .Values.keda.metricsServer.registerAPIService }}
+{{- with lookup "apiregistration.k8s.io/v1" "APIService" "" "v1beta1.external.metrics.k8s.io" }}
+{{- $owner := .metadata.annotations | default dict }}
+{{- if not (and (eq (get $owner "meta.helm.sh/release-name") $.Release.Name) (eq (get $owner "meta.helm.sh/release-namespace") $.Release.Namespace)) }}
+{{- $svc := .spec.service | default dict }}
+{{- fail (printf "the cluster's external metrics API is served by %s/%s already, and a cluster has one such server. Set keda.metricsServer.registerAPIService to false to leave it there: KEDA then starts jobs, and takes workloads between no pod and one. Or delete it first (kubectl delete apiservice v1beta1.external.metrics.k8s.io), and the autoscalers that read its external metrics get none" (get $svc "namespace") (get $svc "name")) }}
+{{- end }}
+{{- end }}
+{{- end }}
