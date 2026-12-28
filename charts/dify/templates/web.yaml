@@ -140,6 +140,14 @@ spec:
           value: {{ printf "http://%s-api:5001" $name | quote }}
         - name: NEXT_PUBLIC_SOCKET_URL
           value: {{ $url | replace "https://" "wss://" | replace "http://" "ws://" | quote }}
+        {{- if ne (toString .Values.marketplace) "true" }}
+        # The image names marketplace.dify.ai, and an empty address is refused: with Dify's own, the
+        # browser asks nothing outside.
+        - name: MARKETPLACE_API_URL
+          value: {{ include "dify.url" . | quote }}
+        - name: MARKETPLACE_URL
+          value: {{ include "dify.url" . | quote }}
+        {{- end }}
         - name: NEXT_TELEMETRY_DISABLED
           value: "1"
         ports:
