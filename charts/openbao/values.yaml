@@ -40,8 +40,8 @@ openbao:
   injector:
     enabled: false
     image:
-      registry: docker.io
-      repository: hashicorp/vault-k8s
+      registry: quay.io
+      repository: edgestack/catalog/hashicorp/vault-k8s
       tag: 1.7.6
     agentImage:
       registry: quay.io

@@ -4,8 +4,8 @@
 # images has its mirror put before the registry when the catalog puts the chart in the App Store. A
 # client needs the same versions of Ray and Python: 2.61.0 and 3.12.
 image:
-  registry: docker.io
-  repository: rayproject/ray
+  registry: quay.io
+  repository: edgestack/catalog/rayproject/ray
   tag: 2.61.0-py312
   pullPolicy: IfNotPresent
 imagePullSecrets: []

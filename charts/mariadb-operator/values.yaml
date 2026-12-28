@@ -55,12 +55,12 @@ mariadb-operator:
   config:
     mariadbDefaultVersion: "11.8"
     mariadbImage:
-      repository: docker.io/library/mariadb
+      repository: quay.io/edgestack/catalog/library/mariadb
       tag: 11.8.10
     # That of a job on a MariaDB that the operator does not run, whatever its version.
-    mariadbImageName: docker.io/library/mariadb:11.8.10
+    mariadbImageName: quay.io/edgestack/catalog/library/mariadb:11.8.10
     exporterImage:
-      repository: docker.io/prom/mysqld-exporter
+      repository: quay.io/edgestack/catalog/prom/mysqld-exporter
       tag: v0.15.1
     # MaxScale, the proxy, is not in the catalog: its license, the BSL, limits its use in production.
     # A MaxScale resource has to name its image, and its exporter's.

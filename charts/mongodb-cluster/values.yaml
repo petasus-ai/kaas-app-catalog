@@ -3,16 +3,16 @@
 # Percona Server for MongoDB. A site that mirrors the catalog's images has its mirror put before the
 # registry when the catalog puts the chart in the App Store. Its user, mongodb, is uid 1001.
 image:
-  registry: docker.io
-  repository: percona/percona-server-mongodb
+  registry: quay.io
+  repository: edgestack/catalog/percona/percona-server-mongodb
   tag: 8.3.17-5
   pullPolicy: IfNotPresent
 # The operator's image, whose files each member's first container puts in place. Its tag is the
 # version of the operator the cluster is made for (crVersion): not above the installed operator's,
 # nor more than two minor versions below it. A change of it restarts the members one by one.
 initImage:
-  registry: docker.io
-  repository: percona/percona-server-mongodb-operator
+  registry: quay.io
+  repository: edgestack/catalog/percona/percona-server-mongodb-operator
   tag: 1.24.0
 imagePullSecrets: []
 
@@ -61,8 +61,8 @@ resources:
 backup:
   enabled: false
   image:
-    registry: docker.io
-    repository: percona/percona-backup-mongodb
+    registry: quay.io
+    repository: edgestack/catalog/percona/percona-backup-mongodb
     tag: 2.17.1
   storages: {}
   tasks: []

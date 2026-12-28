@@ -66,12 +66,12 @@ catalogs: []
 polaris:
   # The official image. A site's mirror goes before it, as before the others.
   image:
-    repository: docker.io/apache/polaris
+    repository: quay.io/edgestack/catalog/apache/polaris
     tag: "1.10.0"
   # The admin tool of the same version, which makes the tables and the administrator.
   maintenance:
     image:
-      repository: docker.io/apache/polaris-admin-tool
+      repository: quay.io/edgestack/catalog/apache/polaris-admin-tool
       tag: "1.10.0"
 
   # The keys of the S3 store, for Polaris itself, which writes the tables' metadata. Give the name of

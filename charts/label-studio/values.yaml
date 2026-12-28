@@ -3,8 +3,8 @@
 # The official image, the community edition. A site that mirrors the catalog's images has its mirror
 # put before the registry when the catalog puts the chart in the App Store. Its user is uid 1001.
 image:
-  registry: docker.io
-  repository: heartexlabs/label-studio
+  registry: quay.io
+  repository: edgestack/catalog/heartexlabs/label-studio
   tag: 1.23.2
   pullPolicy: IfNotPresent
 imagePullSecrets: []

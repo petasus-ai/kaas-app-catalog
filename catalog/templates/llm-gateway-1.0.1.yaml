@@ -13,7 +13,7 @@
 apiVersion: stacks.petasus.io/v1alpha1
 kind: StackTemplate
 metadata:
-  name: llm-gateway-1.0.0
+  name: llm-gateway-1.0.1
   annotations:
     # The color of its frame in the App Store, and its drawing, from catalog/icons (make icons).
     catalog.petasus.io/area: ai
@@ -22,7 +22,7 @@ metadata:
     catalog.petasus.io/requires: shared-gateway,crd:clusters.postgresql.cnpg.io
 spec:
   name: llm-gateway
-  version: 1.0.0
+  version: 1.0.1
   state: Released
   displayName: LLM Gateway
   description: >-
@@ -166,7 +166,7 @@ spec:
   - name: valkey
     helm:
       app: valkey
-      version: 1.0.0
+      version: 1.0.1
       project: llm-gateway
       releaseName: valkey
       # Langfuse's queue of traces not written yet, which must survive a restart, and LiteLLM's
@@ -180,7 +180,7 @@ spec:
   - name: storage
     helm:
       app: seaweedfs
-      version: 1.0.0
+      version: 1.0.1
       project: llm-gateway
       releaseName: seaweedfs
       values: |
@@ -192,7 +192,7 @@ spec:
   - name: clickhouse
     helm:
       app: clickhouse
-      version: 1.0.0
+      version: 1.0.1
       project: llm-gateway
       releaseName: clickhouse
       values: |
@@ -211,7 +211,7 @@ spec:
     timeout: 30m
     helm:
       app: langfuse
-      version: 1.0.0
+      version: 1.0.1
       project: llm-gateway
       releaseName: langfuse
       # The playground may call the gateway: Langfuse refuses addresses in the cluster otherwise.

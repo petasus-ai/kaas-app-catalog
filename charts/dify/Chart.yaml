@@ -8,7 +8,7 @@ description: >-
 type: application
 # The catalog's own version of the chart; Dify's is appVersion. A change, of the chart or an image,
 # is a new version: a released stack template names this one for good.
-version: 1.0.0
+version: 1.0.1
 appVersion: "1.21.1"
 kubeVersion: ">=1.30.0-0"
 home: https://dify.ai
@@ -37,8 +37,8 @@ dependencies:
   version: 1.0.0
   condition: postgresql.enabled
 - name: valkey
-  version: 1.0.0
+  version: 1.0.1
   condition: valkey.enabled
 - name: qdrant
-  version: 1.0.0
+  version: 1.0.1
   condition: qdrant.enabled

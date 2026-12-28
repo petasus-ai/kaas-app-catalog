@@ -68,14 +68,14 @@ argo-events:
     jetstream:
       versions:
       - version: "2.14.4"
-        natsImage: docker.io/library/nats:2.14.4
-        metricsExporterImage: docker.io/natsio/prometheus-nats-exporter:0.20.1
-        configReloaderImage: docker.io/natsio/nats-server-config-reloader:0.23.0
+        natsImage: quay.io/edgestack/catalog/library/nats:2.14.4
+        metricsExporterImage: quay.io/edgestack/catalog/natsio/prometheus-nats-exporter:0.20.1
+        configReloaderImage: quay.io/edgestack/catalog/natsio/nats-server-config-reloader:0.23.0
         startCommand: /nats-server
       - version: latest
-        natsImage: docker.io/library/nats:2.14.4
-        metricsExporterImage: docker.io/natsio/prometheus-nats-exporter:0.20.1
-        configReloaderImage: docker.io/natsio/nats-server-config-reloader:0.23.0
+        natsImage: quay.io/edgestack/catalog/library/nats:2.14.4
+        metricsExporterImage: quay.io/edgestack/catalog/natsio/prometheus-nats-exporter:0.20.1
+        configReloaderImage: quay.io/edgestack/catalog/natsio/nats-server-config-reloader:0.23.0
         startCommand: /nats-server
     # NATS Streaming, the bus before JetStream, is no longer maintained and is left out. The controller
     # does not start without an entry here.

@@ -22,8 +22,8 @@ trino:
   # The official image. A site that mirrors the catalog's images has its mirror put before the
   # registry when the catalog puts the chart in the App Store.
   image:
-    registry: docker.io
-    repository: trinodb/trino
+    registry: quay.io
+    repository: edgestack/catalog/trinodb/trino
     tag: "484"
 
   # The data sources: each is a file of Trino's catalog properties, named after the catalog. Its
@@ -127,7 +127,7 @@ trino:
   # An Open Policy Agent beside the coordinator, for rules of access: off.
   opa:
     enabled: false
-    image: docker.io/openpolicyagent/opa:1.21.2-static
+    image: quay.io/edgestack/catalog/openpolicyagent/opa:1.21.2-static
   # The official chart's exporter is an old Bitnami image. Trino has metrics itself, at /metrics.
   jmx:
     exporter:

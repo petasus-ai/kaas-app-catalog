@@ -9,7 +9,7 @@ description: >-
 type: application
 # The catalog's own version of the chart; MongoDB's is appVersion. A change, of the chart or the
 # images, is a new version: a released stack template names this one for good.
-version: 1.0.0
+version: 1.0.1
 appVersion: "8.3.17"
 kubeVersion: ">=1.30.0-0"
 home: https://docs.percona.com/percona-server-for-mongodb/

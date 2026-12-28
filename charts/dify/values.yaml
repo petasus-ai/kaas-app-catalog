@@ -10,32 +10,32 @@
 images:
   # The API, and the worker and the scheduler, which are the same program.
   api:
-    registry: docker.io
-    repository: langgenius/dify-api
+    registry: quay.io
+    repository: edgestack/catalog/langgenius/dify-api
     tag: 1.21.1
   web:
-    registry: docker.io
-    repository: langgenius/dify-web
+    registry: quay.io
+    repository: edgestack/catalog/langgenius/dify-web
     tag: 1.21.1
   # Installs and runs the plugins: the model providers are plugins too.
   pluginDaemon:
-    registry: docker.io
-    repository: langgenius/dify-plugin-daemon
+    registry: quay.io
+    repository: edgestack/catalog/langgenius/dify-plugin-daemon
     tag: 0.6.17-local
   # Runs the code that users write in workflows.
   sandbox:
-    registry: docker.io
-    repository: langgenius/dify-sandbox
+    registry: quay.io
+    repository: edgestack/catalog/langgenius/dify-sandbox
     tag: 0.2.15
   # The proxy that keeps the requests of workflows and of their code out of the cluster's network.
   squid:
-    registry: docker.io
-    repository: ubuntu/squid
+    registry: quay.io
+    repository: edgestack/catalog/ubuntu/squid
     tag: 7.2-26.04_stable
   # One address for the pages and the API.
   nginx:
-    registry: docker.io
-    repository: library/nginx
+    registry: quay.io
+    repository: edgestack/catalog/library/nginx
     tag: 1.30.9-alpine
 imagePullPolicy: IfNotPresent
 imagePullSecrets: []
@@ -102,8 +102,8 @@ valkey:
   enabled: true
   nameSuffix: -cache
   image:
-    registry: docker.io
-    repository: valkey/valkey
+    registry: quay.io
+    repository: edgestack/catalog/valkey/valkey
     tag: 9.2.2-alpine
   # The queue of the work to do is in it: nothing may be thrown out, and it stays over a restart.
   maxmemoryPolicy: noeviction
@@ -128,7 +128,7 @@ qdrant:
   nameSuffix: -qdrant
   qdrant:
     image:
-      repository: docker.io/qdrant/qdrant
+      repository: quay.io/edgestack/catalog/qdrant/qdrant
       tag: v1.21.0
     persistence:
       size: 10Gi

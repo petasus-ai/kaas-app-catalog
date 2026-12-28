@@ -11,7 +11,7 @@
 apiVersion: stacks.petasus.io/v1alpha1
 kind: StackTemplate
 metadata:
-  name: three-tier-web-app-1.0.0
+  name: three-tier-web-app-1.0.1
   annotations:
     # The color of its frame in the App Store, and its drawing, from catalog/icons (make icons).
     catalog.petasus.io/area: web
@@ -20,7 +20,7 @@ metadata:
     catalog.petasus.io/requires: shared-gateway
 spec:
   name: three-tier-web-app
-  version: 1.0.0
+  version: 1.0.1
   state: Released
   displayName: Three-Tier Web App
   description: >-
@@ -112,7 +112,7 @@ spec:
   - name: cache
     helm:
       app: valkey
-      version: 1.0.0
+      version: 1.0.1
       project: web-app
       releaseName: web-cache
       # A cache alone: in memory, and once full, the keys used longest ago go.
@@ -127,7 +127,7 @@ spec:
     dependsOn: [db, cache]
     helm:
       app: web-app
-      version: 1.0.0
+      version: 1.0.1
       project: web-app
       releaseName: web-app
       values: |

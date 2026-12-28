@@ -3,8 +3,8 @@
 # The official image. A site that mirrors the catalog's images has its mirror put before the
 # registry when the catalog puts the chart in the App Store. Its user, seaweed, is uid 1000.
 image:
-  registry: docker.io
-  repository: chrislusf/seaweedfs
+  registry: quay.io
+  repository: edgestack/catalog/chrislusf/seaweedfs
   tag: "4.59"
   pullPolicy: IfNotPresent
 imagePullSecrets: []

@@ -4,8 +4,8 @@
 # has its mirror put before the registry when the catalog puts the chart in the App Store. Its user,
 # clickhouse, is uid 101.
 image:
-  registry: docker.io
-  repository: clickhouse/clickhouse-server
+  registry: quay.io
+  repository: edgestack/catalog/clickhouse/clickhouse-server
   tag: 26.8.79.8-alpine
   pullPolicy: IfNotPresent
 imagePullSecrets: []

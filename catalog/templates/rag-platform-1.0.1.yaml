@@ -13,7 +13,7 @@
 apiVersion: stacks.petasus.io/v1alpha1
 kind: StackTemplate
 metadata:
-  name: rag-platform-1.0.0
+  name: rag-platform-1.0.1
   annotations:
     # The color of its frame in the App Store, and its drawing, from catalog/icons (make icons).
     catalog.petasus.io/area: ai
@@ -22,7 +22,7 @@ metadata:
     catalog.petasus.io/requires: shared-gateway,crd:clusters.postgresql.cnpg.io
 spec:
   name: rag-platform
-  version: 1.0.0
+  version: 1.0.1
   state: Released
   displayName: RAG Platform
   description: >-
@@ -174,7 +174,7 @@ spec:
   - name: cache
     helm:
       app: valkey
-      version: 1.0.0
+      version: 1.0.1
       project: rag-platform
       releaseName: dify-cache
       # The queue of the work to do is in it: nothing may be thrown out, and it stays over a restart.
@@ -188,7 +188,7 @@ spec:
   - name: vectors
     helm:
       app: qdrant
-      version: 1.0.0
+      version: 1.0.1
       project: rag-platform
       releaseName: qdrant
     outputs:
@@ -197,7 +197,7 @@ spec:
   - name: storage
     helm:
       app: seaweedfs
-      version: 1.0.0
+      version: 1.0.1
       project: rag-platform
       releaseName: seaweedfs
       values: |
@@ -211,7 +211,7 @@ spec:
     dependsOn: [db, cache, vectors, storage]
     helm:
       app: dify
-      version: 1.0.0
+      version: 1.0.1
       project: rag-platform
       releaseName: dify
       values: |

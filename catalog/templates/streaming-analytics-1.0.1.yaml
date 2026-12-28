@@ -17,7 +17,7 @@
 apiVersion: stacks.petasus.io/v1alpha1
 kind: StackTemplate
 metadata:
-  name: streaming-analytics-1.0.0
+  name: streaming-analytics-1.0.1
   annotations:
     # The color of its frame in the App Store, and its drawing, from catalog/icons (make icons).
     catalog.petasus.io/area: data
@@ -27,7 +27,7 @@ metadata:
     catalog.petasus.io/requires: shared-gateway,crd:kafkas.kafka.strimzi.io,crd:flinkdeployments.flink.apache.org
 spec:
   name: streaming-analytics
-  version: 1.0.0
+  version: 1.0.1
   state: Released
   displayName: Streaming Analytics
   description: >-
@@ -213,7 +213,7 @@ spec:
   - name: clickhouse
     helm:
       app: clickhouse
-      version: 1.0.0
+      version: 1.0.1
       project: streaming-analytics
       releaseName: clickhouse
       values: |
@@ -366,7 +366,7 @@ spec:
                 seccompProfile: {type: RuntimeDefault}
               containers:
               - name: tables
-                image: ${IMAGE_REGISTRY}docker.io/clickhouse/clickhouse-server:26.8.79.8-alpine
+                image: ${IMAGE_REGISTRY}quay.io/edgestack/catalog/clickhouse/clickhouse-server:26.8.79.8-alpine
                 command: [sh, -c]
                 args:
                 - clickhouse client --host "$HOST" --database "$DATABASE" --queries-file /sql/tables.sql
@@ -430,7 +430,7 @@ spec:
         kind: FlinkDeployment
         metadata: {name: events-per-minute}
         spec:
-          image: ${IMAGE_REGISTRY}docker.io/library/flink:2.1.3-java17
+          image: ${IMAGE_REGISTRY}quay.io/edgestack/catalog/library/flink:2.1.3-java17
           flinkVersion: v2_1
           serviceAccount: flink
           flinkConfiguration:
@@ -562,7 +562,7 @@ spec:
                 seccompProfile: {type: RuntimeDefault}
               containers:
               - name: wait
-                image: ${IMAGE_REGISTRY}docker.io/library/flink:2.1.3-java17
+                image: ${IMAGE_REGISTRY}quay.io/edgestack/catalog/library/flink:2.1.3-java17
                 command: [bash, -c]
                 args:
                 - |

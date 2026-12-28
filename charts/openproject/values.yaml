@@ -18,8 +18,8 @@ url: ""
 # that mirrors the catalog's images has its mirror put before the registry when the catalog puts the
 # chart in the App Store.
 image:
-  registry: docker.io
-  repository: openproject/openproject
+  registry: quay.io
+  repository: edgestack/catalog/openproject/openproject
   tag: 18.0.3-slim
   pullPolicy: IfNotPresent
 imagePullSecrets: []
@@ -27,8 +27,8 @@ imagePullSecrets: []
 # The cache, in the same pod: the official image.
 memcached:
   image:
-    registry: docker.io
-    repository: library/memcached
+    registry: quay.io
+    repository: edgestack/catalog/library/memcached
     tag: 1.6.47-alpine
     pullPolicy: IfNotPresent
   # The memory of what it keeps, in MiB.

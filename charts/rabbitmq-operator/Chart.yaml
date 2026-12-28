@@ -8,7 +8,7 @@ description: >-
 type: application
 # The catalog's own version of the chart; the operator's is appVersion. A change, of the chart or
 # an image, is a new version: a released stack template names this one for good.
-version: 1.0.0
+version: 1.0.1
 appVersion: "2.23.3"
 kubeVersion: ">=1.30.0-0"
 home: https://www.rabbitmq.com/kubernetes/operator/operator-overview
