@@ -1,0 +1,72 @@
+# The Apache Flink Kubernetes Operator of the Petasus KaaS App Catalog: the official chart
+# (charts/flink-kubernetes-operator), set to watch every project. One per cluster: its cluster
+# roles have fixed names.
+#
+# Its CRDs are in the official chart's crds/: Helm installs them once, and neither upgrades nor
+# deletes them. Before a later version of this app, apply that version's CRDs with kubectl.
+
+# The projects that run Flink jobs. Flink's JobManager starts its own TaskManager pods, with a
+# service account that may: each project listed gets the ServiceAccount flink, for a
+# FlinkDeployment's spec.serviceAccount, and a RoleBinding of it to the ClusterRole flink-job. The
+# projects must exist. Both stay when a project leaves the list or the app is deleted, as jobs may
+# run with them.
+jobNamespaces: []
+
+flink-kubernetes-operator:
+  # A site that mirrors the catalog's images has its mirror put before the repository when the
+  # catalog puts the chart in the App Store. The images of the jobs are not here: each
+  # FlinkDeployment names its own (spec.image).
+  image:
+    repository: ghcr.io/apache/flink-kubernetes-operator
+    tag: "1.16.1"
+
+  # Every project.
+  watchNamespaces: []
+
+  # Off: the webhook checks a FlinkDeployment as it is saved, and needs cert-manager, an add-on of
+  # the platform. Without it the operator checks the resource itself, and says what is wrong in its
+  # status (status.error). But it cannot delete a FlinkDeployment that was wrong from the start:
+  # take the finalizer out of its metadata then. On a cluster with cert-manager, set it to true,
+  # and a wrong one is refused at once.
+  webhook:
+    create: false
+
+  # jobNamespaces above does it, for any project.
+  jobServiceAccount:
+    create: false
+  rbac:
+    jobRole:
+      create: false
+    jobRoleBinding:
+      create: false
+
+  # The restricted Pod Security profile; the image runs as flink (9999).
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 9999
+    runAsGroup: 9999
+    seccompProfile:
+      type: RuntimeDefault
+  operatorSecurityContext:
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop: [ALL]
+  webhookSecurityContext:
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop: [ALL]
+
+  operatorPod:
+    resources:
+      requests:
+        cpu: 100m
+        memory: 512Mi
+      limits:
+        memory: 1Gi
+    webhook:
+      resources:
+        requests:
+          cpu: 20m
+          memory: 256Mi
+        limits:
+          memory: 512Mi

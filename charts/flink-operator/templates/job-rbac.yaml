@@ -1,0 +1,56 @@
+{{- /*
+What a Flink job's JobManager may do in its project: start and stop TaskManager pods, and keep its
+settings and, with high availability, its leader and checkpoints in ConfigMaps. The rules are the
+official chart's for its Role flink, which it makes in the operator's project alone.
+*/ -}}
+{{- define "flink-operator-app.labels" -}}
+helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version | replace "+" "_" | trunc 63 | trimSuffix "-" }}
+app.kubernetes.io/name: {{ .Chart.Name }}
+app.kubernetes.io/instance: {{ .Release.Name }}
+app.kubernetes.io/managed-by: {{ .Release.Service }}
+{{- end -}}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: flink-job
+  labels:
+    {{- include "flink-operator-app.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+rules:
+- apiGroups: [""]
+  resources: [pods, configmaps]
+  verbs: [get, list, watch, create, update, patch, delete]
+- apiGroups: [apps]
+  resources: [deployments, deployments/finalizers]
+  verbs: [get, list, watch, create, update, patch, delete]
+{{- range .Values.jobNamespaces }}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: flink
+  namespace: {{ . }}
+  labels:
+    {{- include "flink-operator-app.labels" $ | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: flink-job
+  namespace: {{ . }}
+  labels:
+    {{- include "flink-operator-app.labels" $ | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: flink-job
+subjects:
+- kind: ServiceAccount
+  name: flink
+  namespace: {{ . }}
+{{- end }}
