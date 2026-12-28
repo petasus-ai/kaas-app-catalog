@@ -1,0 +1,35 @@
+# MySQL Operator of the Petasus KaaS App Catalog: Oracle's official chart (charts/mysql-operator),
+# which watches all projects. Its CustomResourceDefinitions stay when the release goes, and with them
+# every database.
+mysql-operator:
+  # A site that mirrors the catalog's images has its mirror put before each registry when the catalog
+  # puts the chart in the App Store. Every MySQL pod runs this image too, beside the database.
+  #
+  # The tag is for amd64 nodes only. In a cluster with others, deployment.nodeSelector keeps the operator
+  # off them: kubernetes.io/arch: amd64
+  image:
+    registry: container-registry.oracle.com
+    repository: mysql
+    name: community-operator
+    tag: 26.10.0-2.3.2
+    pullPolicy: IfNotPresent
+
+  # Where the operator takes the images of an InnoDBCluster that names no place. The app mysql-cluster
+  # names its own.
+  envs:
+    imagesPullPolicy: IfNotPresent
+    imagesDefaultRegistry: container-registry.oracle.com
+    imagesDefaultRepository: mysql
+
+  deployment:
+    podAnnotations:
+      # What it takes there, for the list of images to mirror: the versions are in its code, and
+      # these two lines change nothing.
+      default-server-image: container-registry.oracle.com/mysql/community-server:26.10.0
+      default-router-image: container-registry.oracle.com/mysql/community-router:26.10.0
+    resources:
+      requests:
+        cpu: 50m
+        memory: 384Mi
+      limits:
+        memory: 1Gi
