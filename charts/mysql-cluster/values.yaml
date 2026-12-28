@@ -1,0 +1,77 @@
+# MySQL HA of the Petasus KaaS App Catalog: one InnoDB Cluster of MySQL Operator, which the app
+# mysql-operator installs, once for the whole Kubernetes cluster.
+
+# Oracle's images, of the community edition. A site that mirrors the catalog's images has its mirror put
+# before each registry when the catalog puts the chart in the App Store. The operator puts the names
+# together itself, so the three stay in one place, under the names they have here.
+#
+# These tags are for amd64 nodes only. In a cluster with others, nodeSelector below keeps the pods off
+# them: kubernetes.io/arch: amd64
+#
+# MySQL is of the 9.7 line, which has long-term support. A newer tag replaces the nodes one by one, in
+# some minutes each; MySQL has no way back to an older one.
+image:
+  registry: container-registry.oracle.com
+  repository: mysql/community-server
+  tag: 9.7.4.1
+  pullPolicy: IfNotPresent
+# MySQL Router, the proxy that clients connect to. One version serves every MySQL up to its own.
+routerImage:
+  registry: container-registry.oracle.com
+  repository: mysql/community-router
+  tag: 26.10.0.1
+# The operator's own image, beside MySQL in its pods. The operator takes the tag of its own version.
+operatorImage:
+  registry: container-registry.oracle.com
+  repository: mysql/community-operator
+  tag: 26.10.0-2.3.2
+imagePullSecrets: []
+
+# Nodes, on different Kubernetes nodes where there are enough: 3, 5, 7 or 9, as more than half must be up
+# for the database to answer. Each has all the data. One of them takes the writes, and another takes
+# over within seconds when it fails. A node is added or taken away in a minute or two, and the volume of
+# one taken away stays.
+instances: 3
+router:
+  instances: 2
+
+# The database made at the first start, and the user who may do anything in it. The passwords are in
+# the Secret <release>.
+auth:
+  database: app
+  username: app
+
+# When the app is deleted, the database runs on, to be taken back by an app of the same name in the same
+# project. To delete it: kubectl delete innodbclusters.mysql.oracle.com <release>, while the operator is
+# installed; without it, that waits until the operator is back. The volumes datadir-<release>-<n> and
+# the Secret stay even then. A new database of the same name on those volumes needs a hand, as the
+# operator left them read-only: in each pod, once,
+#   kubectl exec <release>-<n> -c mysql -- mysql -ulocalroot -e "SET GLOBAL super_read_only = 0"
+# and it is up with the old data some minutes later. Delete the volumes for an empty one.
+# false: the database stops when the app is deleted.
+keepOnDelete: true
+
+# The operator reads the values from here on only when it makes the InnoDBCluster: a later change
+# does nothing to a database that runs.
+
+# Lines of my.cnf under [mysqld].
+config: |
+  innodb_buffer_pool_size = 256M
+  max_allowed_packet = 64M
+
+# A volume for each node.
+persistence:
+  size: 8Gi
+  # Empty: the cluster's default storage class.
+  storageClass: ""
+
+# Of each node.
+resources:
+  requests:
+    cpu: 100m
+    memory: 1Gi
+  limits:
+    memory: 2Gi
+
+nodeSelector: {}
+tolerations: []

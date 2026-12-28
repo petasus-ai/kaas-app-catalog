@@ -1,0 +1,20 @@
+{{- /* Whoever may edit a project may make a MySQL cluster in it; upstream leaves this out. */ -}}
+{{- range $role, $verbs := dict "edit" (list "create" "delete" "deletecollection" "get" "list" "patch" "update" "watch") "view" (list "get" "list" "watch") }}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ $.Release.Name }}-innodbclusters-{{ $role }}
+  labels:
+    app.kubernetes.io/name: {{ $.Chart.Name }}
+    app.kubernetes.io/instance: {{ $.Release.Name }}
+    app.kubernetes.io/managed-by: {{ $.Release.Service }}
+    rbac.authorization.k8s.io/aggregate-to-{{ $role }}: "true"
+    {{- if eq $role "edit" }}
+    rbac.authorization.k8s.io/aggregate-to-admin: "true"
+    {{- end }}
+rules:
+- apiGroups: [mysql.oracle.com]
+  resources: [innodbclusters, mysqlbackups, mysqlclustersetfailovers]
+  verbs: {{ toJson $verbs }}
+---
+{{- end }}

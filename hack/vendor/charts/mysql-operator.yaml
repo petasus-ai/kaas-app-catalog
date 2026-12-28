@@ -1,0 +1,8 @@
+# MySQL Operator's official chart, by Oracle. The digest is the one the chart index gives.
+# renovate: registryUrl=https://mysql.github.io/mysql-operator
+- name: mysql-operator
+  version: 2.3.2
+  url: https://mysql.github.io/mysql-operator/mysql-operator-2.3.2.tgz
+  sha256: 3cf3f767efd1eca1c877d8065ca53e388446ef373f7d1bb440a94b1901353926
+  remove: [templates/NOTES.txt]
+  patches: [mysql-operator-restricted.patch]
