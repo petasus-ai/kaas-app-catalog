@@ -78,14 +78,20 @@ uses an operator needs the operator there first, and the `admin` role in its pro
 |---|---|---|---|---|---|
 | `clickhouse` | ClickHouse, a column database for fast queries over many rows, with one replica, from the official image. | `standard` | 1.0.0 | 26.8.79.8 | Apache-2.0 |
 | `clickhouse-operator` | Altinity's operator for ClickHouse clusters with shards and replicas, for the whole cluster: it makes them from ClickHouseInstallation resources. | `standard` | 1.0.0 | 0.28.1 | Apache-2.0 |
+| `cloudnative-pg` | CloudNativePG, an operator that runs PostgreSQL clusters with replicas, automatic failover and backups to an S3 store. | `standard` | 1.0.0 | 1.31.0 | Apache-2.0 |
 | `mariadb` | MariaDB, a database that speaks MySQL's protocol, with one replica, from the official image. | `minimal` | 1.1.0 | 11.8.10 | GPL-2.0 |
+| `mariadb-cluster` | A MariaDB cluster of three nodes that hold the same data (Galera) with automatic failover, run by the operator mariadb-operator, which the app of that name installs first. | `standard` | 1.0.0 | 11.8.10 | GPL-2.0 |
+| `mariadb-operator` | mariadb-operator, an operator that runs MariaDB clusters with automatic failover and recovery. | `standard` | 1.0.0 | 26.10.2 | MIT |
 | `milvus-operator` | The operator of Milvus, a vector database for very large collections: it runs a Milvus for each Milvus resource, in any project. | `standard` | 1.0.0 | 1.3.15 | Apache-2.0 |
 | `mongodb-cluster` | MongoDB, a document database, as a replica set of three members that takes over by itself when one fails: Percona Server for MongoDB, run by the app mongodb-operator, which has to be there first. | `standard` | 1.0.0 | 8.3.17 | SSPL-1.0, Apache-2.0 |
 | `mongodb-operator` | Percona's operator for MongoDB, which runs MongoDB clusters, the app mongodb-cluster, in every project. | `standard` | 1.0.0 | 1.24.0 | Apache-2.0 |
+| `mysql-cluster` | A MySQL InnoDB Cluster of three nodes with automatic failover behind MySQL Router, run by MySQL Operator, which the app mysql-operator installs first. | `standard` | 1.0.0 | 9.7.4.1 | GPL-2.0; the operator beside it UPL-1.0 |
+| `mysql-operator` | MySQL Operator, Oracle's operator that runs MySQL clusters with automatic failover and recovery. | `standard` | 1.0.0 | 26.10.0-2.3.2 | UPL-1.0; MySQL Shell, which it runs in, GPL-2.0 |
 | `opensearch-cluster` | OpenSearch, a search and analytics engine, as a cluster of three nodes with OpenSearch Dashboards, its web UI. | `standard` | 1.0.0 | 3.10.1 | Apache-2.0 |
 | `opensearch-operator` | The OpenSearch project's operator, which runs OpenSearch clusters, the app opensearch-cluster, in every project. | `standard` | 1.0.0 | 3.0.0 | Apache-2.0 |
 | `pgadmin` | pgAdmin, a web page to work with PostgreSQL databases: look at tables, run queries, make backups. | `standard` | 1.0.0 | 9.20 | PostgreSQL License |
 | `postgresql` | PostgreSQL with one replica, from the official image. | `minimal` | 1.0.0 | 18 | PostgreSQL License |
+| `postgresql-cluster` | A PostgreSQL cluster of three nodes with automatic failover, run by the operator CloudNativePG, which the app cloudnative-pg installs first. | `standard` | 1.0.0 | 18.7 | PostgreSQL License |
 | `qdrant` | Qdrant, a vector database for semantic search and RAG, with one replica and an API key. | `standard` | 1.0.0 | 1.21.0 | Apache-2.0 |
 | `valkey` | Valkey, a key-value store that speaks the Redis protocol, with one replica, from the official image. | `minimal` | 1.0.0 | 9.2.2 | BSD-3-Clause |
 
