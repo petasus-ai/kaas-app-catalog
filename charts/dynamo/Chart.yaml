@@ -24,6 +24,8 @@ annotations:
   # The licenses of what it installs, for docs/apps.md.
   # Dynamo's source and chart have the first; NGC puts the images of nvcr.io under the second.
   catalog.petasus.io/license: "Apache-2.0; its images, under the NVIDIA Software License Agreement"
+  # A cluster takes one release of it.
+  catalog.petasus.io/single-instance: "true"
   catalog.petasus.io/requires: gpu
   # Values that name an image as one string, for the import (README, "Where the images come from").
   catalog.petasus.io/image-paths: |
