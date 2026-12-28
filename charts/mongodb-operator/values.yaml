@@ -1,0 +1,42 @@
+# Percona's operator for MongoDB, of the Petasus KaaS App Catalog: Percona's official charts of the
+# operator and of its custom resource definitions, set to serve every project of the cluster.
+
+psmdb-operator:
+  # Its first container puts the entrypoint of each MongoDB pod in place: the app mongodb-cluster
+  # names the same image. A site that mirrors the catalog's images has its mirror put before the
+  # registry when the catalog puts the chart in the App Store.
+  image:
+    repository: docker.io/percona/percona-server-mongodb-operator
+    tag: 1.24.0
+    pullPolicy: IfNotPresent
+
+  # MongoDB clusters in every project, not in the operator's own alone.
+  watchAllNamespaces: true
+
+  # The operator would tell Percona the versions it runs, at each start and every day.
+  disableTelemetry: true
+
+  # The restricted Pod Security profile; the image's user is 2.
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 2
+    runAsGroup: 2
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop: [ALL]
+
+  resources:
+    requests:
+      cpu: 20m
+      memory: 64Mi
+    limits:
+      memory: 512Mi
+
+# The custom resource definitions stay when the app is deleted: without them Kubernetes would delete
+# every MongoDB cluster too.
+psmdb-operator-crds:
+  preserveCrds: true

@@ -1,0 +1,15 @@
+# Percona's official charts of its operator for MongoDB, the CRDs apart: the operator's chart has
+# them in crds/ too, where Helm would never update them. The digests are those of the chart index:
+# https://percona.github.io/percona-helm-charts/index.yaml.
+# renovate: registryUrl=https://percona.github.io/percona-helm-charts/
+- name: psmdb-operator
+  version: 1.24.0
+  url: https://github.com/percona/percona-helm-charts/releases/download/psmdb-operator-1.24.0/psmdb-operator-1.24.0.tgz
+  sha256: 1ba288803f1b2a758e7da3ec27d4e137f69fc68b5a5456c6c25b23cca539ed8d
+  remove: [crds]
+# renovate: registryUrl=https://percona.github.io/percona-helm-charts/
+- name: psmdb-operator-crds
+  version: 1.24.0
+  url: https://github.com/percona/percona-helm-charts/releases/download/psmdb-operator-crds-1.24.0/psmdb-operator-crds-1.24.0.tgz
+  sha256: dbc9e1e19651316dbc72e0dfa3fc6ee2bc054ad21ac07adc95942b393a3f83cb
+  remove: [tests]
