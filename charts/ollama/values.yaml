@@ -1,0 +1,74 @@
+# Ollama of the Petasus KaaS App Catalog.
+
+# The official image, for processors and for NVIDIA GPUs: 3.5 GB, most of it CUDA. A site that mirrors
+# the catalog's images has its mirror put before the registry when the catalog puts the chart in the
+# App Store.
+image:
+  registry: docker.io
+  repository: ollama/ollama
+  tag: "0.40.26"
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# The models to have before Ollama answers, by their names on https://ollama.com/library, such as
+# [qwen3:4b, nomic-embed-text]. An init container downloads what the volume lacks, once; a model on
+# the volume needs no Internet. Taking one out of the list deletes nothing. Empty: nothing is
+# downloaded, and people pull models themselves (ollama pull, or the API).
+#
+# In a cluster without the Internet, leave it empty and copy models from a machine that has pulled them:
+#   tar -C ~/.ollama -cf - models \
+#     | kubectl exec -i -n <project> deploy/<release> -- tar -C /ollama -xf -
+# (From a registry of your own, Ollama can pull only if the registry answers with redirects to its
+# storage, as ollama.com does; most do not.)
+models: []
+
+# The volume of the models. An upgrade makes it larger where its storage class allows that, and never
+# smaller.
+persistence:
+  size: 30Gi
+  # Empty: the cluster's default storage class.
+  storageClass: ""
+  # A claim of your own to use instead, such as one that holds models already.
+  existingClaim: ""
+
+gpu:
+  # How the pod asks for GPUs:
+  #   none      no GPU: models run on the processors. It suits embedding models and small ones.
+  #   dra       a ResourceClaimTemplate for deviceClass (Dynamic Resource Allocation), the way of a
+  #             Petasus Kubernetes cluster, from Kubernetes 1.34 on.
+  #   extended  resourceName, for a cluster with NVIDIA's device plugin.
+  request: none
+  # GPUs of the pod, all on one node.
+  count: 1
+  # gpu.nvidia.com is a whole GPU of any model. Name the model's own class, such as
+  # b200-180gb.gpu.nvidia.com, to choose it, and where a quota limits GPUs by model: such a quota
+  # refuses gpu.nvidia.com. mig.nvidia.com is a MIG device; choose its profile in selectors.
+  deviceClass: gpu.nvidia.com
+  # CEL expressions the devices have to match, such as
+  # device.attributes["gpu.nvidia.com"].profile == "3g.90gb".
+  selectors: []
+  resourceName: nvidia.com/gpu
+
+# Tokens a model keeps in mind, its answer among them. 0: Ollama's own choice, by the GPU's memory;
+# 4096 without one. More takes more memory.
+contextLength: 0
+# How long a model stays in memory after its last request: 5m, 1h, or -1 for ever.
+keepAlive: 5m
+# Ollama's other settings (https://docs.ollama.com/faq), such as OLLAMA_NUM_PARALLEL.
+extraEnv: []
+
+# Ollama has no key or password: whoever reaches it uses it, and may add and delete models. So only
+# the pods of the app's own project are let in.
+networkPolicy:
+  enabled: true
+
+# Without a GPU, a model is in the memory counted here: a 4-billion-parameter one takes 3 to 4 GiB.
+resources:
+  requests:
+    cpu: 500m
+    memory: 1Gi
+  limits:
+    memory: 8Gi
+
+nodeSelector: {}
+tolerations: []

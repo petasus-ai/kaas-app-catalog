@@ -1,0 +1,238 @@
+{{- /*
+Ollama, one pod. The models are on the claim <release>-models, which stays when the release goes:
+installed again under the same name in the same project, Ollama has the models it had.
+*/ -}}
+{{- $name := .Release.Name }}
+{{- $gpu := .Values.gpu }}
+{{- if not (has $gpu.request (list "dra" "extended" "none")) }}
+{{- fail (printf "gpu.request is dra, extended or none, not %s" $gpu.request) }}
+{{- end }}
+{{- if and (ne $gpu.request "none") (lt (int $gpu.count) 1) }}
+{{- fail "gpu.count is 1 or more" }}
+{{- end }}
+# How to connect: what a stack's next task reads as outputs.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-connection
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "ollama.labels" . | nindent 4 }}
+data:
+  host: {{ printf "%s.%s.svc" $name .Release.Namespace | quote }}
+  port: "11434"
+  url: {{ printf "http://%s.%s.svc:11434" $name .Release.Namespace | quote }}
+  # The OpenAI-compatible API. It wants a key and takes any.
+  baseURL: {{ printf "http://%s.%s.svc:11434/v1" $name .Release.Namespace | quote }}
+{{- if not .Values.persistence.existingClaim }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "ollama.claimName" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "ollama.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  accessModes: [ReadWriteOnce]
+  {{- with .Values.persistence.storageClass }}
+  storageClassName: {{ . }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ include "ollama.volumeSize" . }}
+{{- end }}
+{{- if eq $gpu.request "dra" }}
+---
+apiVersion: resource.k8s.io/v1
+kind: ResourceClaimTemplate
+metadata:
+  name: {{ include "ollama.claimTemplateName" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "ollama.labels" . | nindent 4 }}
+spec:
+  metadata:
+    labels:
+      {{- include "ollama.selectorLabels" . | nindent 6 }}
+  spec:
+    {{- include "ollama.claimSpec" . | nindent 4 }}
+{{- end }}
+{{- if .Values.networkPolicy.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "ollama.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "ollama.selectorLabels" . | nindent 6 }}
+  policyTypes: [Ingress]
+  ingress:
+  - from:
+    - podSelector: {}
+    ports:
+    - port: http
+{{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "ollama.labels" . | nindent 4 }}
+spec:
+  selector:
+    {{- include "ollama.selectorLabels" . | nindent 4 }}
+  ports:
+  - name: http
+    port: 11434
+    targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "ollama.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  # The old pod goes first: a new one beside it would wait for the volume, and for GPUs it holds.
+  strategy:
+    type: Recreate
+  # A first start pulls a large image and downloads the models. After the default 10 minutes
+  # Kubernetes would call that a failure.
+  progressDeadlineSeconds: 14400
+  selector:
+    matchLabels:
+      {{- include "ollama.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "ollama.selectorLabels" . | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      # Kubernetes' variables for a Service named ollama begin as Ollama's own settings do.
+      enableServiceLinks: false
+      # The image has no user but root. Ollama needs none by name.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        # Models are large files: change their group only when the volume's top has another.
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- if eq $gpu.request "dra" }}
+      resourceClaims:
+      - name: gpu
+        resourceClaimTemplateName: {{ include "ollama.claimTemplateName" . }}
+      {{- end }}
+      {{- if .Values.models }}
+      initContainers:
+      # Only a server can pull, so one runs here for the pod itself alone. A model that is there is
+      # not asked for again, and a download cut short goes on where it stopped.
+      - name: models
+        {{- include "ollama.container" . | nindent 8 }}
+        command: [bash, -euc]
+        args:
+        - |
+          ollama serve &
+          until ollama list >/dev/null 2>&1; do sleep 1; done
+          for model in "$@"; do
+            if ollama show "$model" >/dev/null 2>&1; then
+              echo "$model is on the volume"
+            else
+              echo "downloading $model"
+              ollama pull "$model" >/tmp/pull 2>&1 || { tail -c 1000 /tmp/pull; exit 1; }
+            fi
+          done
+          kill %1
+          wait || true
+        - models
+        {{- range .Values.models }}
+        - {{ . | quote }}
+        {{- end }}
+        env:
+        - name: OLLAMA_HOST
+          value: 127.0.0.1:11434
+        {{- include "ollama.env" . | nindent 8 }}
+        resources:
+          requests:
+            cpu: 100m
+            memory: 128Mi
+          limits:
+            memory: 1Gi
+      {{- end }}
+      containers:
+      - name: ollama
+        {{- include "ollama.container" . | nindent 8 }}
+        command: [ollama, serve]
+        env:
+        - name: OLLAMA_HOST
+          value: 0.0.0.0:11434
+        - name: OLLAMA_KEEP_ALIVE
+          value: {{ .Values.keepAlive | quote }}
+        {{- with int .Values.contextLength }}
+        - name: OLLAMA_CONTEXT_LENGTH
+          value: {{ . | quote }}
+        {{- end }}
+        {{- include "ollama.env" . | nindent 8 }}
+        ports:
+        - name: http
+          containerPort: 11434
+        startupProbe:
+          httpGet:
+            path: /api/version
+            port: http
+          periodSeconds: 2
+          timeoutSeconds: 5
+          failureThreshold: 150
+        readinessProbe:
+          httpGet:
+            path: /api/version
+            port: http
+          periodSeconds: 10
+          timeoutSeconds: 5
+        livenessProbe:
+          httpGet:
+            path: /api/version
+            port: http
+          periodSeconds: 20
+          timeoutSeconds: 10
+          failureThreshold: 6
+        {{- $resources := deepCopy .Values.resources }}
+        {{- if eq $gpu.request "dra" }}
+        {{- $_ := set $resources "claims" (list (dict "name" "gpu" "request" "ollama")) }}
+        {{- else if eq $gpu.request "extended" }}
+        {{- $_ := set $resources "limits" (merge (dict $gpu.resourceName (int $gpu.count)) ($resources.limits | default dict)) }}
+        {{- end }}
+        resources:
+          {{- toYaml $resources | nindent 10 }}
+      volumes:
+      - name: models
+        persistentVolumeClaim:
+          claimName: {{ include "ollama.claimName" . }}
+      - name: tmp
+        emptyDir: {}
