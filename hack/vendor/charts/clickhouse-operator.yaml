@@ -1,0 +1,8 @@
+# Altinity's operator for ClickHouse, with its CRDs, without its Grafana dashboards: they are half a
+# megabyte of a release, and are off anyway.
+# renovate: registryUrl=https://helm.altinity.com
+- name: altinity-clickhouse-operator
+  version: 0.28.1
+  url: https://github.com/Altinity/helm-charts/releases/download/release-0.28.1/altinity-clickhouse-operator-0.28.1.tgz
+  sha256: 2458a259a28c6cc43c4971eb9ff71e30615d4a7ff4b18d344ff570f62babd320
+  remove: [files, templates/dashboards-configmap.yaml, README.md.gotmpl]

@@ -1,0 +1,42 @@
+apiVersion: v2
+name: clickhouse-operator
+description: >-
+  Altinity's operator for ClickHouse clusters with shards and replicas, for the whole cluster: it
+  makes them from ClickHouseInstallation resources. A cluster takes one. Its CRDs, and the ClickHouse
+  clusters, stay when the app is deleted. For a single server without an operator, take the app
+  clickhouse.
+type: application
+# The catalog's own version of the chart; the operator's is appVersion, and Altinity's chart's the
+# dependency's. A change of either is a new version: a released stack template names this one
+# for good.
+version: 1.0.0
+appVersion: "0.28.1"
+kubeVersion: ">=1.30.0-0"
+home: https://github.com/Altinity/clickhouse-operator
+sources:
+- https://github.com/petasus-ai/kaas-app-catalog
+- https://github.com/Altinity/clickhouse-operator
+- https://github.com/Altinity/helm-charts
+keywords:
+- clickhouse
+- operator
+- database
+- analytics
+annotations:
+  # The licenses of what it installs, for docs/apps.md.
+  catalog.petasus.io/license: "Apache-2.0"
+  catalog.petasus.io/badge: OP
+  # Altinity's chart takes the image of the job that puts in the CRDs without a registry of its own.
+  catalog.petasus.io/image-paths: |
+    altinity-clickhouse-operator/crdHook/image/repository
+maintainers:
+- name: Petasus
+  url: https://github.com/petasus-ai/kaas-app-catalog
+# ClickHouse's logo, from catalog/icons (make icons).
+icon: data:image/webp;base64,UklGRpABAABXRUJQVlA4WAoAAAAQAAAArwAArwAAQUxQSAkBAAABgFtt25rlw93dZQN3d2qvOFR0HLqcL1K+wZ1KV2AFVvDOvWKDP8Tz4A6JiAlg/w4Pa1bIrpJdboiCkgfJWSUiEoqgoLRhclWJaCQZKxTIXSXqTXl5xTr40A7NB3TvuzFIzI4Obkch0bu6d2311dGxNR08L0eSdDgJKT8H9LU357rlubXe+P7z/fcDLjY332te7PsnZ/P23uvdesK7p11Hi33//T6Ss3J07HV/Ou7dw6Kzsr1mRrL3z/P3/ef77wfIeflzKz9/7bQ2aF4DdmOQiC1kKwKJ3gUC8y8vrGZcFEWR20VxrCQKSi4VHbldHMpncGyPIDpy+0AsgwtGORcdOee8Nfnl/b8bAFZQOCBgAAAAkAkAnQEqsACwAD49Ho5FoiGhECQAIAPEtLdwuwCNoAnteirhBkENVSa7bRcIMghqqTXbaLhBkENVSa7bRcIMghqqTXbaLhBkENVSa7bRcIMghqqPwAD+/+N3gAAAAAAA
+# Altinity's chart (Apache-2.0), vendored unpacked in charts/altinity-clickhouse-operator
+# (hack/vendor/charts/clickhouse-operator.yaml); the dependency names no repository, so Helm takes it from
+# charts/.
+dependencies:
+- name: altinity-clickhouse-operator
+  version: 0.28.1
