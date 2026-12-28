@@ -1,0 +1,281 @@
+# Airflow of the Petasus KaaS App Catalog: Airflow's official chart (charts/airflow), set for a small
+# cluster, with a PostgreSQL of its own (charts/postgresql).
+
+# The first administrator: the Secret <release>-admin (keys username and password), made at the first
+# install with a random password and kept after. Airflow makes the account from it when it has no
+# user yet; later, its own pages (Security) are where to change users and passwords.
+admin:
+  username: admin
+  email: admin@example.com
+
+# DAGs given here, one file each, are in Airflow within some minutes, without a restart. It is for a
+# few small ones and for a first look; a value of null takes a file out (hello.py: null). For more,
+# keep them in a Git repository: airflow.dagProcessor.dagBundleConfigList below.
+dagFiles:
+  hello.py: |
+    from airflow.sdk import dag, task
+
+
+    @dag(schedule=None, tags=["example"])
+    def hello():
+        """Two tasks: the first one's result is the second one's argument."""
+
+        @task
+        def name():
+            return "Airflow"
+
+        @task
+        def greet(who):
+            print(f"Hello, {who}!")
+
+        greet(name())
+
+
+    hello()
+
+global:
+  # The database, a PostgreSQL. With an empty host it is the one below, which comes with the app. For
+  # another, such as the app postgresql, give what its ConfigMap <release>-connection says, and set
+  # postgresql.enabled to false. (It is under global because Airflow's own chart reads it too.)
+  database:
+    host: ""
+    port: 5432
+    name: airflow
+    username: airflow
+    # The Secret, in the release's project, that holds the password.
+    passwordSecret:
+      name: ""
+      key: password
+
+# The database that comes with the app: the catalog's postgresql, named <release>-db.
+postgresql:
+  enabled: true
+  nameSuffix: -db
+  image:
+    registry: quay.io
+    repository: edgestack/postgres
+    tag: 18-alpine
+  auth:
+    database: airflow
+    username: airflow
+  persistence:
+    size: 8Gi
+    # Empty: the cluster's default storage class.
+    storageClass: ""
+
+# Airflow's official chart.
+airflow:
+  # The official image. A site that mirrors the catalog's images has its mirror put before the
+  # registry when the catalog puts the chart in the App Store. For more Python packages than it has,
+  # build an image of your own from it, and name it under images.airflow (repository and tag).
+  defaultAirflowRepository: docker.io/apache/airflow
+  defaultAirflowTag: "3.4.1"
+  airflowVersion: "3.4.1"
+  # Those of parts that are off here; a site without the Internet mirrors what it turns on.
+  images:
+    # db check-migrations, which the other pods wait with until the API server has made the tables.
+    migrationsWaitTimeout: 600
+    statsd:
+      repository: quay.io/prometheus/statsd-exporter
+      tag: v0.30.0
+    pgbouncer:
+      repository: docker.io/apache/airflow
+      tag: airflow-pgbouncer-2025.03.05-1.23.1
+    pgbouncerExporter:
+      repository: docker.io/apache/airflow
+      tag: airflow-pgbouncer-exporter-2025.03.05-0.18.0
+    gitSync:
+      repository: registry.k8s.io/git-sync/git-sync
+      tag: v4.4.2
+    otelCollector:
+      repository: docker.io/otel/opentelemetry-collector-contrib
+      tag: "0.70.0"
+
+  # LocalExecutor: a task is a process in the scheduler's pod, and its log is on the scheduler's
+  # volume. KubernetesExecutor starts a pod for each task, whose log goes with the pod, unless
+  # Airflow keeps the logs in an S3 store (config.logging.remote_logging). CeleryExecutor needs a
+  # broker, such as the app valkey: put its URL, redis://:<password>@<host>:6379/0, in a Secret
+  # airflow-broker (key connection).
+  executor: LocalExecutor
+
+  # The Secret <release>-keys, which the app makes at the first install and keeps: Airflow encrypts the
+  # connections in its database with the Fernet key, so losing it loses them.
+  fernetKeySecretName: '{{ .Release.Name }}-keys'
+  apiSecretKeySecretName: '{{ .Release.Name }}-keys'
+  jwtSecretName: '{{ .Release.Name }}-keys'
+
+  # The database's address comes from extraEnv instead of a Secret of the chart's, which would hold
+  # the password too: the password stays in the database's own Secret. Leave extraEnv as it is, and
+  # set variables of your own in env (a list of name and value) or secret.
+  extraEnv: '{{ include "airflow-app.databaseEnv" . }}'
+  enableBuiltInSecretEnvVars:
+    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: false
+    # A connection airflow_db to Airflow's own database, for DAGs: Airflow 3 keeps them out of it.
+    AIRFLOW_CONN_AIRFLOW_DB: false
+  data:
+    # A name nothing reads, so that the chart does not make that Secret.
+    metadataSecretName: unused
+    brokerUrlSecretName: airflow-broker
+
+  # The restricted Pod Security profile. The image's user is 50000, and its group has to be 0.
+  securityContexts:
+    pod:
+      runAsNonRoot: true
+      runAsUser: 50000
+      runAsGroup: 0
+      fsGroup: 0
+      fsGroupChangePolicy: OnRootMismatch
+      seccompProfile:
+        type: RuntimeDefault
+    containers:
+      allowPrivilegeEscalation: false
+      capabilities:
+        drop: [ALL]
+
+  enableServiceLinks: false
+
+  # The API server makes the tables, and the administrator, before it starts. The chart has Jobs for
+  # that, which run after everything else is ready (Helm's hooks): with helm --wait neither would ever
+  # come, as everything else waits for the tables; and a Job that is no hook cannot be changed by
+  # an upgrade.
+  migrateDatabaseJob:
+    enabled: false
+  createUserJob:
+    enabled: false
+
+  apiServer:
+    args:
+    - bash
+    - -ec
+    - |
+      airflow db check --retry 100 --retry-delay 3
+      airflow db migrate
+      if airflow users list -o plain | grep -q 'No data found'; then
+        airflow users create --role Admin --username "$(cat /run/admin/username)" \
+          --password "$(cat /run/admin/password)" --email "$(cat /run/admin/email)" \
+          --firstname Airflow --lastname Admin
+      fi
+      exec airflow api-server
+    waitForMigrations:
+      enabled: false
+    # The tables of a first install take a minute or two.
+    startupProbe:
+      periodSeconds: 10
+      failureThreshold: 90
+    extraVolumes:
+    - name: admin
+      secret:
+        secretName: '{{ .Release.Name }}-admin'
+    extraVolumeMounts:
+    - name: admin
+      mountPath: /run/admin
+      readOnly: true
+    resources:
+      requests:
+        cpu: 100m
+        memory: 640Mi
+      limits:
+        memory: 2Gi
+
+  scheduler:
+    # The tasks run here: with more or larger ones, raise the memory, and config.core.parallelism.
+    resources:
+      requests:
+        cpu: 100m
+        memory: 640Mi
+      limits:
+        memory: 4Gi
+    # A restart, such as an upgrade's, gives running tasks this many seconds to end.
+    terminationGracePeriodSeconds: 120
+    startupProbe:
+      failureThreshold: 30
+    logGroomerSidecar: &groomer
+      # The logs of tasks older than this many days are deleted.
+      retentionDays: 30
+      resources:
+        requests:
+          cpu: 10m
+          memory: 16Mi
+        limits:
+          memory: 128Mi
+    extraVolumes: &dagVolumes
+    - name: dag-files
+      configMap:
+        name: '{{ .Release.Name }}-dags'
+    extraVolumeMounts: &dagMounts
+    - name: dag-files
+      mountPath: /opt/airflow/dags
+      readOnly: true
+
+  # The logs of the tasks, on the volume of the scheduler (LocalExecutor) or of the Celery workers. A
+  # volume that is there keeps its size: an upgrade that changes this one is refused.
+  workers:
+    persistence:
+      size: 10Gi
+    # The pods of KubernetesExecutor.
+    kubernetes:
+      extraVolumes: *dagVolumes
+      extraVolumeMounts: *dagMounts
+      resources:
+        requests:
+          cpu: 100m
+          memory: 256Mi
+        limits:
+          memory: 2Gi
+
+  # It reads the DAGs.
+  dagProcessor:
+    # Where the DAGs come from. The first is dagFiles above. To take them from a Git repository, add
+    # one like the second; for a private one, make a Git connection in Airflow (Admin, Connections),
+    # and give its name as git_conn_id instead of repo_url.
+    #   - name: my-dags
+    #     classpath: airflow.providers.git.bundles.git.GitDagBundle
+    #     kwargs:
+    #       repo_url: https://git.example.com/team/dags.git
+    #       tracking_ref: main
+    #       subdir: dags
+    #       refresh_interval: 60
+    dagBundleConfigList:
+    - name: dags-folder
+      classpath: airflow.dag_processing.bundles.local.LocalDagBundle
+      kwargs:
+        refresh_interval: 60
+    resources:
+      requests:
+        cpu: 100m
+        memory: 384Mi
+      limits:
+        memory: 2Gi
+    logGroomerSidecar: *groomer
+    extraVolumes: *dagVolumes
+    extraVolumeMounts: *dagMounts
+
+  # It waits for outside events in the place of deferred tasks.
+  triggerer:
+    resources:
+      requests:
+        cpu: 50m
+        memory: 384Mi
+      limits:
+        memory: 1Gi
+    persistence:
+      size: 1Gi
+    logGroomerSidecar: *groomer
+
+  # Off: Prometheus metrics (statsd), and a Redis for CeleryExecutor, which only a first install can
+  # turn on (Helm's hooks).
+  statsd:
+    enabled: false
+  redis:
+    enabled: false
+
+  # airflow.cfg, a map for each section.
+  config:
+    core:
+      # How many tasks run at the same time.
+      parallelism: 8
+    # Set base_url once users reach Airflow by a name, such as https://airflow.example.com.
+    # api:
+    #   base_url: ""
+    usage_data_collection:
+      enabled: 'False'
