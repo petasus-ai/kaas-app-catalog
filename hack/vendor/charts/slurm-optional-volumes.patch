@@ -1,0 +1,31 @@
+A nodeset's volume may be turned off by an empty claimName, which a stack's value can be.
+
+diff --git a/templates/nodeset/nodeset-cr.yaml b/templates/nodeset/nodeset-cr.yaml
+index 54d43aa..91d3a4c 100644
+--- a/templates/nodeset/nodeset-cr.yaml
++++ b/templates/nodeset/nodeset-cr.yaml
+@@ -17,6 +17,24 @@ SPDX-License-Identifier: Apache-2.0
+ {{- $_ := set $podSpec "hostname" (printf "%s-" $key) -}}
+ {{- $podTemplate := dict "metadata" $metadata "spec" $podSpec -}}
+ {{- $slurmd := $nodeset.slurmd | default dict -}}
++{{- /* A volume of an empty claim is left out, with its mount: so one string turns it on and off. */}}
++{{- $volumes := list -}}
++{{- $mounts := $slurmd.volumeMounts | default list -}}
++{{- range $volume := $podSpec.volumes | default list -}}
++  {{- if and (hasKey $volume "persistentVolumeClaim") (not $volume.persistentVolumeClaim.claimName) -}}
++    {{- $left := list -}}
++    {{- range $mount := $mounts -}}
++      {{- if ne $mount.name $volume.name -}}
++        {{- $left = append $left $mount -}}
++      {{- end -}}
++    {{- end -}}
++    {{- $mounts = $left -}}
++  {{- else -}}
++    {{- $volumes = append $volumes $volume -}}
++  {{- end -}}
++{{- end -}}
++{{- $_ := set $podSpec "volumes" $volumes -}}
++{{- $_ := set $slurmd "volumeMounts" $mounts -}}
+ {{- $logfile := $nodeset.logfile | default dict }}
+ ---
+ apiVersion: slinky.slurm.net/v1beta1

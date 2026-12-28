@@ -1,0 +1,54 @@
+# Slinky's operator for Slurm, of the Petasus KaaS App Catalog: the official chart
+# (charts/slurm-operator) with its CustomResourceDefinitions. Install one per cluster.
+slurm-operator:
+  crds:
+    enabled: true
+
+  # The webhook, which checks the Slurm resources, has a certificate the chart makes: for ten years,
+  # in the Secret slurm-operator-webhook-ca, kept by every upgrade. cert-manager is not needed.
+  # To have cert-manager make it, set enabled.
+  certManager:
+    enabled: false
+
+  # A site that mirrors the catalog's images has its mirror put before the registry when the catalog
+  # puts the chart in the App Store.
+  operator:
+    image:
+      repository: ghcr.io/slinkyproject/slurm-operator
+      tag: "1.3.1"
+    resources:
+      requests:
+        cpu: 20m
+        memory: 64Mi
+      limits:
+        memory: 512Mi
+    # The restricted Pod Security profile; the image runs as nonroot (65532).
+    podSecurityContext:
+      runAsNonRoot: true
+      seccompProfile:
+        type: RuntimeDefault
+    securityContext:
+      allowPrivilegeEscalation: false
+      readOnlyRootFilesystem: true
+      capabilities:
+        drop: [ALL]
+
+  webhook:
+    image:
+      repository: ghcr.io/slinkyproject/slurm-operator-webhook
+      tag: "1.3.1"
+    resources:
+      requests:
+        cpu: 10m
+        memory: 64Mi
+      limits:
+        memory: 256Mi
+    podSecurityContext:
+      runAsNonRoot: true
+      seccompProfile:
+        type: RuntimeDefault
+    securityContext:
+      allowPrivilegeEscalation: false
+      readOnlyRootFilesystem: true
+      capabilities:
+        drop: [ALL]

@@ -1,0 +1,9 @@
+# Slinky's operator for Slurm, with its CustomResourceDefinitions as a subchart of its own. The
+# digest is of the package: go run ./hack/vendor -digest <url> <version>.
+- name: slurm-operator
+  version: 1.3.1
+  url: oci://ghcr.io/slinkyproject/charts/slurm-operator
+  sha256: 4af951363f5fb80cdbee1139922f8e92a2d60a317d3aa721a5efa6f7b380213d
+  remove: [README.md.gotmpl]
+  # The CRDs stay when the operator is deleted: with them, every Slurm cluster would go.
+  patches: [slurm-operator-keep-crds.patch]

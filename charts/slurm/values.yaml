@@ -1,0 +1,282 @@
+# Slurm of the Petasus KaaS App Catalog: Slinky's official chart (charts/slurm), set for a small
+# cluster. The operator (the app slurm-operator) has to be there first. One release per project, as the
+# names slurm-home and slurm-login are fixed.
+#
+# Pod Security: the controller, the REST API and slurmdbd run under the restricted level. The login
+# and compute nodes run as root, with the few capabilities they need to start sessions and jobs as
+# their users: that is the baseline level, so a project that enforces restricted cannot hold
+# them. See "Limits of jobs" at slurm.nodesetDefaults for what needs more.
+
+# Who may sign in: they are made in the login pod, with a home directory. A change reaches it in a
+# minute or two, without a restart. Give each a uid of its own, 1000 or more, and never another one
+# later: the files in the home directories belong to it.
+# users:
+# - name: alice
+#   uid: 10001
+#   sshKeys: ["ssh-ed25519 AAAA... alice@example.com"]
+users: []
+
+# The volume of /home, the PVC slurm-home. Without a storage class that offers ReadWriteMany, only the login
+# node has it: a job finds an empty home directory on the compute node and writes its output there.
+# With one, set accessMode to ReadWriteMany and give the compute nodes the volume too, in
+# slurm.nodesetDefaults.podSpec.volumes.
+home:
+  accessMode: ReadWriteOnce
+  # Empty: the cluster's default storage class.
+  storageClass: ""
+  size: 10Gi
+
+# Slinky's official chart. Its names are <release>-controller, <release>-login-<login set> and so on;
+# a release without slurm in its name gets it: <release>-slurm-controller.
+slurm:
+  # The keys the parts of the cluster trust each other by, made at the first install and kept.
+  slurmKey:
+    annotations:
+      helm.sh/resource-policy: keep
+  jwtKey:
+    annotations:
+      helm.sh/resource-policy: keep
+
+  # Slurm sets no cgroups of its own: see "Limits of jobs" below.
+  configFiles:
+    cgroup.conf: |
+      CgroupPlugin=disabled
+    # Read for node sets with GPUs only (GresTypes and Gres below).
+    gres.conf: |
+      AutoDetect=nvidia
+
+  # Runs on a compute node as root before a job: makes the user's home directory, when it is not on a
+  # shared volume.
+  prologScripts:
+    10-home.sh: |
+      #!/bin/bash
+      home=/home/$SLURM_JOB_USER
+      [ -d "$home" ] || { mkdir -m 700 "$home" && chown "$SLURM_JOB_UID:$SLURM_JOB_GID" "$home"; } || true
+
+  controller:
+    slurmctld:
+      image:
+        repository: ghcr.io/slinkyproject/slurmctld
+        tag: 26.05.6-ubuntu26.04
+      resources:
+        requests: {cpu: 50m, memory: 128Mi}
+        limits: {memory: 1Gi}
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities: {drop: [ALL]}
+    # Off unless inplaceReconfigure is on.
+    reconfigure:
+      image:
+        repository: ghcr.io/slinkyproject/slurmctld
+        tag: 26.05.6-ubuntu26.04
+      resources:
+        requests: {cpu: 10m, memory: 32Mi}
+        limits: {memory: 256Mi}
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities: {drop: [ALL]}
+    # Prints Slurm's log, with a shell and cat; Slurm's own image has them, so no other is needed.
+    logfile:
+      image:
+        repository: ghcr.io/slinkyproject/slurmctld
+        tag: 26.05.6-ubuntu26.04
+      resources:
+        requests: {cpu: 5m, memory: 8Mi}
+        limits: {memory: 64Mi}
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities: {drop: [ALL]}
+    podSpec:
+      securityContext:
+        seccompProfile: {type: RuntimeDefault}
+    # The jobs and their numbers: the PVC statesave-<release>-controller-0, which stays when the
+    # app is deleted.
+    persistence:
+      resources:
+        requests:
+          storage: 4Gi
+    # Lines of slurm.conf.
+    extraConfMap:
+      # Without cgroups: a job's processes are found by their parents, and its use read from /proc.
+      ProctrackType: proctrack/linuxproc
+      JobAcctGatherType: jobacct_gather/linux
+      # A job over the memory it asked for is ended, within half a minute.
+      JobAcctGatherParams: OverMemoryKill
+      # Binding a job to its cores takes a capability above the baseline level.
+      TaskPlugin: task/none
+      # Cores and memory are what jobs share a node by. A job that asks for no memory gets this much
+      # for each CPU, in MiB; without it, it would get all of the node's.
+      SelectType: select/cons_tres
+      SelectTypeParameters: CR_Core_Memory
+      DefMemPerCPU: "1024"
+      # A node that was away takes jobs again as soon as it is back.
+      ReturnToService: "2"
+      # For node sets with GPUs: gpu.
+      GresTypes: ""
+
+  # The REST API. The operator needs it too, to drain a node before it takes it away.
+  restapi:
+    slurmrestd:
+      image:
+        repository: ghcr.io/slinkyproject/slurmrestd
+        tag: 26.05.6-ubuntu26.04
+      resources:
+        requests: {cpu: 20m, memory: 64Mi}
+        limits: {memory: 512Mi}
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities: {drop: [ALL]}
+    podSpec:
+      securityContext:
+        seccompProfile: {type: RuntimeDefault}
+
+  # The records of past jobs (sacct, sreport), in a MariaDB: the app mariadb, with the database
+  # slurm_acct_db, the user slurm and the options Slurm asks for:
+  #   args: ["--innodb-snapshot-isolation=OFF", "--innodb-lock-wait-timeout=900"]
+  # Without the first, slurmdbd ends whenever two writes meet. Set enabled here, and what the
+  # ConfigMap <release>-connection of the database says. The controller signs up with slurmdbd at its
+  # start only: if sacct stays empty after accounting was turned on in a cluster that ran without it,
+  # restart the controller once (delete its pod).
+  accounting:
+    enabled: false
+    storageConfig:
+      host: ""
+      port: 3306
+      database: slurm_acct_db
+      username: slurm
+      passwordKeyRef:
+        name: ""
+        key: password
+    slurmdbd:
+      image:
+        repository: ghcr.io/slinkyproject/slurmdbd
+        tag: 26.05.6-ubuntu26.04
+      resources:
+        requests: {cpu: 20m, memory: 64Mi}
+        limits: {memory: 512Mi}
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities: {drop: [ALL]}
+    podSpec:
+      securityContext:
+        seccompProfile: {type: RuntimeDefault}
+
+  loginsetDefaults:
+    # The old pod goes first: the volume of /home may be on one node at a time.
+    strategy:
+      type: Recreate
+    login:
+      image:
+        repository: ghcr.io/slinkyproject/login
+        tag: 26.05.6-ubuntu26.04
+      resources:
+        requests: {cpu: 50m, memory: 128Mi}
+        limits: {memory: 2Gi}
+      # Root, to start sessions as their users, with what sshd and useradd need and no more. Without
+      # allowPrivilegeEscalation there is no sudo: an administrator uses kubectl exec.
+      securityContext:
+        privileged: false
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: [ALL]
+          add: [AUDIT_WRITE, CHOWN, DAC_OVERRIDE, FOWNER, KILL, SETGID, SETUID, SYS_CHROOT]
+      volumeMounts:
+      - {name: home, mountPath: /home}
+      - {name: login, mountPath: /etc/slurm-login}
+      - {name: login, mountPath: /usr/local/entrypoint.d/50-users.sh, subPath: users.sh}
+      - {name: login, mountPath: /etc/ssh/sshd_config.d/10-catalog.conf, subPath: sshd.conf}
+    # Copies the configuration for the user slurm.
+    initconf:
+      image:
+        repository: ghcr.io/slinkyproject/login
+        tag: 26.05.6-ubuntu26.04
+      resources:
+        requests: {cpu: 10m, memory: 16Mi}
+        limits: {memory: 64Mi}
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: [ALL]
+          add: [CHOWN, DAC_OVERRIDE, FOWNER]
+    podSpec:
+      securityContext:
+        seccompProfile: {type: RuntimeDefault}
+      volumes:
+      - name: home
+        persistentVolumeClaim: {claimName: slurm-home}
+      - name: login
+        configMap: {name: slurm-login, defaultMode: 0755}
+    # SSH, on port 22. LoadBalancer or NodePort lets people in from outside the cluster.
+    service:
+      spec:
+        type: ClusterIP
+
+  loginsets:
+    main: {}
+
+  # Limits of jobs. Slinky's chart runs slurmd as a privileged container, for cgroups: with them the
+  # kernel holds each job to its cores, memory and GPUs. This one does without, as such a container
+  # is as good as root on the Kubernetes node. Slurm still hands out no more cores, memory and GPUs than a
+  # node has, a job that takes more memory than it asked for is ended within half a minute, and all jobs
+  # of a node stay within the pod's limits. But nothing stops a job from using the cores, or seeing the
+  # GPUs, of its neighbours. In a project that allows the privileged level, best on Kubernetes nodes of their
+  # own, these values bring the cgroups back:
+  #   configFiles: {cgroup.conf: "CgroupPlugin=cgroup/v2\nIgnoreSystemd=yes\nConstrainCores=yes\nConstrainRAMSpace=yes\nConstrainDevices=yes\n"}
+  #   controller: {extraConfMap: {ProctrackType: proctrack/cgroup, JobAcctGatherType: jobacct_gather/cgroup, JobAcctGatherParams: "", TaskPlugin: "task/affinity,task/cgroup"}}
+  #   nodesetDefaults: {slurmd: {securityContext: {privileged: true, allowPrivilegeEscalation: true}}}
+  nodesetDefaults:
+    # Compute nodes, each a pod, and one at most on each Kubernetes node (oversubscribeNode).
+    replicas: 1
+    # A node that is scaled away also goes from sinfo.
+    pruneSlurmNodeRecords: Always
+    slurmd:
+      image:
+        repository: ghcr.io/slinkyproject/slurmd
+        tag: 26.05.6-ubuntu26.04
+      # What Slurm shares out on a node: the limits. The requests are the same, so that it is there.
+      # For GPUs, add nvidia.com/gpu to the limits, set extraConfMap below to Gres: "gpu:<number>", and
+      # controller.extraConfMap.GresTypes to gpu. Slurm looks for the GPUs in /proc, where all of the
+      # Kubernetes node's may show: give a compute node all of them.
+      resources:
+        requests: {cpu: "1", memory: 2Gi}
+        limits: {cpu: "1", memory: 2Gi}
+      # Root, to start jobs as their users, with what that needs and no more. Not DAC_OVERRIDE: with it,
+      # Slurm opens a job's /proc/<pid>/io, cannot read it, and drops the job's memory use too, so
+      # that no job is ended for it.
+      securityContext:
+        privileged: false
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: [ALL]
+          add: [CHOWN, KILL, SETGID, SETUID]
+      volumeMounts:
+      - {name: home, mountPath: /home}
+      - {name: shm, mountPath: /dev/shm}
+    logfile:
+      image:
+        repository: ghcr.io/slinkyproject/slurmd
+        tag: 26.05.6-ubuntu26.04
+      resources:
+        requests: {cpu: 5m, memory: 8Mi}
+        limits: {memory: 64Mi}
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities: {drop: [ALL]}
+    podSpec:
+      securityContext:
+        seccompProfile: {type: RuntimeDefault}
+      volumes:
+      # The shared volume of /home: slurm-home, when it is ReadWriteMany. Empty: none.
+      - name: home
+        persistentVolumeClaim: {claimName: ""}
+      # For MPI and the data loaders of PyTorch. It counts as the container's memory.
+      - name: shm
+        emptyDir: {medium: Memory, sizeLimit: 1Gi}
+
+  nodesets:
+    node: {}
+
+  # One partition, the default, with every node set.
+  partitions:
+    all:
+      enabled: true
