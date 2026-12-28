@@ -13,6 +13,9 @@ uses an operator needs the operator there first, and the `admin` role in its pro
 
 | App | What it is | Level | Chart | App version | License |
 |---|---|---|---|---|---|
+| `dynamo` | NVIDIA Dynamo, which serves large language models on many GPUs: it splits the work on a prompt from the answer's and sends each request to the best worker. Needs a GPU. | `standard` | 1.0.0 | 1.8.0 | Apache-2.0; its images, under the NVIDIA Software License Agreement |
+| `grove` | Grove, which runs AI models made of several kinds of pods as one unit: it starts, scales and schedules them together. Needs a GPU. | `standard` | 1.0.0 | 0.2.1-beta1 | Apache-2.0 |
+| `kai-scheduler` | KAI Scheduler, NVIDIA's scheduler for AI work: queues that share a cluster's GPUs, and groups of pods that start together or not at all. Needs a GPU. | `standard` | 1.0.0 | 0.19.1 | Apache-2.0 |
 | `kubeflow-trainer` | Kubeflow Trainer, the operator that runs distributed training jobs (TrainJob) of PyTorch and other frameworks, with JobSet, which it runs them on. | `standard` | 1.0.0 | 2.4.0 | Apache-2.0, BSD-3-Clause, NVIDIA CUDA EULA |
 | `kuberay-operator` | KubeRay, the operator that runs Ray clusters, jobs and services (RayCluster, RayJob, RayService). | `standard` | 1.0.0 | 1.8.0 | Apache-2.0 |
 | `kueue` | Kueue, a queue for jobs: it starts a job once the cluster has the quota for it, and holds it back until then. | `standard` | 1.0.0 | 0.21.2 | Apache-2.0 |
