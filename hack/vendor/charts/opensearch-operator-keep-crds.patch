@@ -1,0 +1,10 @@
+--- a/templates/crds.yaml
++++ b/templates/crds.yaml
+@@ -12,6 +12,7 @@
+ 				{{- $labels := include "opensearch-operator.labels" $ | fromYaml }}
+ 				{{- $md := default (dict) $obj.metadata }}
+ 				{{- $_ := set $md "labels" (merge (default (dict) $obj.metadata.labels) $labels) }}
++				{{- $_ := set $md "annotations" (merge (dict "helm.sh/resource-policy" "keep") (default (dict) $md.annotations)) }}
+ 				{{- $_ := set $obj "metadata" $md }}
+ {{ $obj | toYaml }}
+ ---
