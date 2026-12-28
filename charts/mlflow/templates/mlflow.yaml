@@ -1,0 +1,306 @@
+{{- /*
+MLflow, one pod: the server, which also passes the files between its clients and the bucket. The
+claim <release>-data and the Secrets stay when the release goes (keep), and an upgrade reads the
+Secrets back.
+
+A claim cannot shrink, and not every storage class lets one grow, so an upgrade keeps the size it
+has, whatever persistence.size says: a larger volume is the claim's to grow, where its storage
+class allows it (kubectl edit pvc <release>-data).
+*/ -}}
+{{- $name := .Release.Name }}
+{{- $prefix := include "mlflow.prefix" . }}
+{{- $host := printf "%s.%s.svc" $name .Release.Namespace }}
+{{- $admin := printf "%s-admin" $name }}
+{{- $client := printf "%s-client" $name }}
+{{- $size := .Values.persistence.size }}
+{{- with lookup "v1" "PersistentVolumeClaim" .Release.Namespace (printf "%s-data" $name) }}
+{{- $size = .spec.resources.requests.storage }}
+{{- end }}
+# What the server encrypts with: the API keys of model providers it keeps in its database, which
+# nobody can read without crypto-passphrase, and the sign-up form.
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "mlflow.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  crypto-passphrase: {{ include "mlflow.keep" (list . $name "crypto-passphrase" (randAlphaNum 48)) | quote }}
+  flask-secret-key: {{ include "mlflow.keep" (list . $name "flask-secret-key" (randAlphaNum 48)) | quote }}
+{{- if .Values.auth.enabled }}
+---
+# The administrator, as it was made: a password changed in MLflow is not written back.
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $admin }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "mlflow.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  username: {{ include "mlflow.keep" (list . $admin "username" .Values.auth.admin.username) | quote }}
+  password: {{ include "mlflow.keep" (list . $admin "password" (randAlphaNum 24)) | quote }}
+---
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $client }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "mlflow.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  username: {{ include "mlflow.keep" (list . $client "username" .Values.auth.client.username) | quote }}
+  password: {{ include "mlflow.keep" (list . $client "password" (randAlphaNum 32)) | quote }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "mlflow.labels" . | nindent 4 }}
+data:
+  {{- include "mlflow.files" . | nindent 2 }}
+{{- end }}
+---
+# How to connect, without the password: what a stack's next task reads as outputs (an output
+# cannot read a Secret), the Secrets by their names. url is what a client takes as
+# MLFLOW_TRACKING_URI.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-connection
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "mlflow.labels" . | nindent 4 }}
+data:
+  host: {{ $host | quote }}
+  port: "5000"
+  url: {{ printf "http://%s:5000%s" $host $prefix | quote }}
+  {{- if .Values.auth.enabled }}
+  username: {{ include "mlflow.keep" (list . $client "username" .Values.auth.client.username) | quote }}
+  passwordSecret: {{ $client | quote }}
+  adminSecret: {{ $admin | quote }}
+  {{- end }}
+{{- if include "mlflow.hasVolume" . }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ $name }}-data
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "mlflow.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  accessModes: [ReadWriteOnce]
+  {{- with .Values.persistence.storageClass }}
+  storageClassName: {{ . }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ $size }}
+{{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "mlflow.labels" . | nindent 4 }}
+spec:
+  selector:
+    {{- include "mlflow.selectorLabels" . | nindent 4 }}
+  ports:
+  - name: http
+    port: 5000
+    targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "mlflow.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  # The volume is one pod's, and the database's tables change before a newer server starts.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "mlflow.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "mlflow.selectorLabels" . | nindent 8 }}
+      {{- if .Values.auth.enabled }}
+      annotations:
+        checksum/config: {{ include "mlflow.files" . | sha256sum }}
+      {{- end }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      # The image names no user of its own, and runs as any.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+      # Makes the tables, or brings an older version's up to date, which the server refuses to do.
+      - name: migrate
+        command: [mlflow, db, upgrade, {{ include "mlflow.databaseURI" . | quote }}]
+        {{- include "mlflow.container" . | nindent 8 }}
+        env:
+          {{- include "mlflow.databaseEnv" . | nindent 10 }}
+      {{- if .Values.auth.enabled }}
+      - name: accounts
+        command: [python, /etc/mlflow/accounts.py]
+        {{- include "mlflow.container" . | nindent 8 }}
+        env:
+          {{- include "mlflow.databaseEnv" . | nindent 10 }}
+          - name: CLIENT_USERNAME
+            valueFrom:
+              secretKeyRef:
+                name: {{ $client }}
+                key: username
+          - name: CLIENT_PASSWORD
+            valueFrom:
+              secretKeyRef:
+                name: {{ $client }}
+                key: password
+      {{- end }}
+      containers:
+      - name: mlflow
+        command: [mlflow, server]
+        args:
+        - --host=0.0.0.0
+        - --port=5000
+        - --workers={{ .Values.workers }}
+        - --backend-store-uri={{ include "mlflow.databaseURI" . }}
+        - --artifacts-destination={{ if .Values.s3.bucket }}s3://{{ .Values.s3.bucket }}{{ else }}/mlflow/artifacts{{ end }}
+        - --allowed-hosts={{ include "mlflow.allowedHosts" . }}
+        {{- with .Values.url }}
+        - --cors-allowed-origins={{ (urlParse .).scheme }}://{{ (urlParse .).host }}
+        {{- end }}
+        {{- with $prefix }}
+        - --static-prefix={{ . }}
+        {{- end }}
+        {{- if .Values.auth.enabled }}
+        - --app-name=basic-auth
+        {{- end }}
+        {{- include "mlflow.container" . | nindent 8 }}
+        env:
+          {{- include "mlflow.databaseEnv" . | nindent 10 }}
+          - name: MLFLOW_SERVER_ENABLE_JOB_EXECUTION
+            value: {{ .Values.backgroundJobs | quote }}
+          - name: MLFLOW_CRYPTO_KEK_PASSPHRASE
+            valueFrom:
+              secretKeyRef:
+                name: {{ $name }}
+                key: crypto-passphrase
+          - name: MLFLOW_FLASK_SERVER_SECRET_KEY
+            valueFrom:
+              secretKeyRef:
+                name: {{ $name }}
+                key: flask-secret-key
+          {{- if .Values.auth.enabled }}
+          - name: MLFLOW_AUTH_ADMIN_USERNAME
+            valueFrom:
+              secretKeyRef:
+                name: {{ $admin }}
+                key: username
+          - name: MLFLOW_AUTH_ADMIN_PASSWORD
+            valueFrom:
+              secretKeyRef:
+                name: {{ $admin }}
+                key: password
+          {{- end }}
+          {{- if .Values.s3.bucket }}
+          {{- with .Values.s3.endpoint }}
+          - name: MLFLOW_S3_ENDPOINT_URL
+            value: {{ . | quote }}
+          # The bucket in the path: a server inside the cluster has no hostname for each bucket.
+          - name: MLFLOW_BOTO_CLIENT_ADDRESSING_STYLE
+            value: path
+          {{- end }}
+          - name: AWS_DEFAULT_REGION
+            value: {{ .Values.s3.region | quote }}
+          - name: AWS_ACCESS_KEY_ID
+            valueFrom:
+              secretKeyRef:
+                name: {{ required "s3.secret is needed with s3.bucket" .Values.s3.secret | quote }}
+                key: accessKey
+          - name: AWS_SECRET_ACCESS_KEY
+            valueFrom:
+              secretKeyRef:
+                name: {{ .Values.s3.secret | quote }}
+                key: secretKey
+          {{- end }}
+          {{- with .Values.extraEnv }}
+          {{- toYaml . | nindent 10 }}
+          {{- end }}
+        ports:
+        - name: http
+          containerPort: 5000
+        startupProbe:
+          httpGet:
+            path: {{ $prefix }}/health
+            port: http
+          periodSeconds: 5
+          failureThreshold: 60
+        readinessProbe:
+          httpGet:
+            path: {{ $prefix }}/health
+            port: http
+          periodSeconds: 10
+          timeoutSeconds: 5
+        livenessProbe:
+          httpGet:
+            path: {{ $prefix }}/health
+            port: http
+          periodSeconds: 20
+          timeoutSeconds: 10
+          failureThreshold: 6
+      volumes:
+      - name: tmp
+        emptyDir: {}
+      {{- if include "mlflow.hasVolume" . }}
+      - name: data
+        persistentVolumeClaim:
+          claimName: {{ $name }}-data
+      {{- end }}
+      {{- if .Values.auth.enabled }}
+      - name: config
+        configMap:
+          name: {{ $name }}
+      {{- end }}

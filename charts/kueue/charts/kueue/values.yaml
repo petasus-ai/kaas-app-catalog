@@ -1,0 +1,328 @@
+# Default values for kueue.
+# This is a YAML-formatted file.
+# Declare variables to be passed into your templates.
+
+# -- Override the resource name
+nameOverride: ""
+# -- Override the resource name
+fullnameOverride: ""
+# -- Enable Prometheus
+enablePrometheus: false
+# -- Enable x509 automated certificate management using cert-manager (cert-manager.io)
+enableCertManager: false
+certManager:
+  # -- Override the default self-signed cert-manager issuer reference. When set, the chart skips creating its own Issuer and uses this reference for webhook, metrics, and visibility certificates. The referenced issuer must provide the CA data required by Kueue's cert-manager integration.
+  issuerRef: {}
+  # issuerRef:
+  #   name: my-cluster-issuer
+  #   kind: ClusterIssuer
+  #   group: cert-manager.io
+# -- Enable API Priority and Fairness configuration for the visibility API
+enableVisibilityAPF: false
+# -- Enable MutatingAdmissionPolicy for clearing nominatedClusterNames on admission or eviction (requires K8s 1.36+)
+enableMutatingAdmissionPolicy: false
+# -- Enable the visibility server's auth-reader RoleBinding. It is always created in the kube-system namespace because it binds to the built-in extension-apiserver-authentication-reader Role, which only exists there. Disable when deploying under a GitOps project that cannot target kube-system, then create the RoleBinding out-of-band.
+enableVisibilityAuthReaderRoleBinding: true
+# -- Enable KueueViz dashboard
+enableKueueViz: false
+# -- Enable Alpha APIs (e.g. DynamicQuotaOrchestrator, CapacityProvider)
+enableAlphaAPIs: false
+# -- Kubernetes cluster's domain
+kubernetesClusterDomain: cluster.local
+controllerManager:
+  # -- ControllerManager's feature gates
+  featureGates: []
+  #  - name: PartialAdmission
+  #    enabled: true
+  # -- ControllerManager Deployment's update strategy. When hostNetwork is enabled the
+  # manager's ports bind to the node, so the default RollingUpdate surge cannot schedule
+  # a second pod onto an already-occupied node; set maxSurge: 0 to roll in place.
+  strategy: {}
+  # -- Run the ControllerManager pod on the host network. Needed where the API server
+  # reaches the webhook/visibility endpoints via node IPs rather than pod IPs.
+  hostNetwork: false
+  # -- ControllerManager pod's dnsPolicy. Set to ClusterFirstWithHostNet when hostNetwork is enabled.
+  dnsPolicy: ""
+  manager:
+    # -- ControllerManager's pod priorityClassName
+    priorityClassName:
+    image:
+      # -- ControllerManager's image repository
+      repository: registry.k8s.io/kueue/kueue
+      # -- ControllerManager's image tag
+      tag: ""
+      # -- ControllerManager's image pullPolicy.
+      # This should be set to 'IfNotPresent' for released version
+      pullPolicy: IfNotPresent
+    podAnnotations: {}
+    # -- Zap log level. Higher values increase verbosity.
+    logLevel: 2
+    # -- ControllerManager's pod resources
+    resources:
+      limits:
+        cpu: "2"
+        memory: 512Mi
+      requests:
+        cpu: 500m
+        memory: 512Mi
+    # -- ControllerManager's pod securityContext
+    podSecurityContext:
+      runAsNonRoot: true
+      seccompProfile:
+        type: RuntimeDefault
+    # -- ControllerManager's container securityContext
+    containerSecurityContext:
+      readOnlyRootFilesystem: true
+      allowPrivilegeEscalation: false
+      capabilities:
+        drop:
+          - ALL
+  # -- ControllerManager's replicas count
+  replicas: 1
+  # -- ControllerManager's imagePullSecrets
+  imagePullSecrets: []
+  readinessProbe:
+    # -- ControllerManager's readinessProbe initialDelaySeconds
+    initialDelaySeconds: 5
+    # -- ControllerManager's readinessProbe periodSeconds
+    periodSeconds: 10
+    # -- ControllerManager's readinessProbe timeoutSeconds
+    timeoutSeconds: 1
+    # -- ControllerManager's readinessProbe failureThreshold
+    failureThreshold: 3
+    # -- ControllerManager's readinessProbe successThreshold
+    successThreshold: 1
+  livenessProbe:
+    # -- ControllerManager's livenessProbe initialDelaySeconds
+    initialDelaySeconds: 15
+    # -- ControllerManager's livenessProbe periodSeconds
+    periodSeconds: 20
+    # -- ControllerManager's livenessProbe timeoutSeconds
+    timeoutSeconds: 1
+    # -- ControllerManager's livenessProbe failureThreshold
+    failureThreshold: 3
+    # -- ControllerManager's livenessProbe successThreshold
+    successThreshold: 1
+  # -- ControllerManager's nodeSelector
+  nodeSelector: {}
+  # -- ControllerManager's tolerations
+  tolerations: []
+  # -- ControllerManager's topologySpreadConstraints
+  topologySpreadConstraints: []
+  # -- ControllerManager's affinity
+  affinity: {}
+  podDisruptionBudget:
+    # -- Enable PodDisruptionBudget
+    enabled: false
+    # -- PodDisruptionBudget's minAvailable
+    minAvailable: 1
+# -- Manager configuration inputs. Defaults are defined in templates/manager/_config.tpl.
+managerConfig: {}
+# Replace {} above with a mapping and uncomment the settings you want to use.
+# With mode omitted, supplied YAML takes precedence, including ""; otherwise,
+# structured overrides merge with defaults. Optional mode selects an input explicitly.
+# See README.md#manager-configuration for migration and upgrade guidance.
+#   structuredOverrides:
+#     clientConnection:
+#       qps: 600
+# Set mode explicitly to ignore YAML retained from earlier releases when migrating.
+#   mode: structured
+# Alternatively, supply the manager configuration as YAML; chart defaults are not merged.
+#   controllerManagerConfigYaml: |-
+#     <manager configuration YAML>
+
+metricsService:
+  # -- metricsService's ports
+  ports:
+    - name: https
+      port: 8443
+      protocol: TCP
+      targetPort: 8443
+  # -- metricsService's type
+  type: ClusterIP
+  # -- metricsService's labels
+  labels: {}
+  # -- metricsService's annotations
+  annotations: {}
+webhookService:
+  ipDualStack:
+    # -- webhookService's ipDualStack enabled
+    enabled: false
+    # -- webhookService's ipDualStack ipFamilies
+    ipFamilies: ["IPv6", "IPv4"]
+    # -- webhookService's ipDualStack ipFamilyPolicy
+    ipFamilyPolicy: "PreferDualStack"
+  # -- webhookService's ports
+  ports:
+    - port: 443
+      protocol: TCP
+      targetPort: 9443
+  # -- webhookService's type
+  type: ClusterIP
+mutatingWebhook:
+  # -- MutatingWebhookConfiguration's reinvocationPolicy
+  reinvocationPolicy: Never
+integrationWebhooks:
+  # -- objectSelector for the mutating and validating webhooks of the job
+  # integrations (every webhook except those for Kueue's own API group and
+  # those for Pods). Empty means no selector.
+  objectSelector: {}
+networkPolicy:
+  # -- Enable ingress NetworkPolicies for the Kueue components. Requires NetworkPolicy
+  # enforcement. ControllerManager policies are skipped when controllerManager.hostNetwork
+  # is enabled because enforcement for host-network pods depends on the CNI plugin.
+  enabled: false
+  # -- Additional ingress rules appended to the ControllerManager's NetworkPolicy. Ingress
+  # rules are additive, so these permit extra traffic and cannot narrow the built-in rules.
+  extraIngress: []
+kueueViz:
+  ingress:
+    # -- Enable a single path-routed ingress serving the KueueViz dashboard and its
+    # backend on one host. While enabled, the per-component `backend.ingress` and
+    # `frontend.ingress` objects are not rendered.
+    enabled: false
+    # -- Path-routed ingress annotations. Do not set
+    # `nginx.ingress.kubernetes.io/rewrite-target` here: rewriting the path
+    # breaks routing of the backend prefixes.
+    annotations: {}
+    # -- Path-routed ingress class name
+    ingressClassName:
+    # -- Host serving both the dashboard and the backend
+    host: "kueueviz.local"
+    # -- If true, enable tls on the path-routed ingress. Defaults to true if tlsSecretName is set.
+    tlsEnabled: ~
+    # -- Path-routed ingress tls secret name
+    tlsSecretName: ""
+  backend:
+    # -- KueueViz backend nodeSelector
+    nodeSelector: {}
+    # -- KueueViz backend tolerations
+    tolerations: []
+    # -- Sets ImagePullSecrets for KueueViz dashboard backend deployments.
+    # This is useful when the images are in a private registry.
+    imagePullSecrets: []
+    # -- Enable PriorityClass for KueueViz dashboard backend deployments
+    priorityClassName:
+    # -- KueueViz backend pod resources
+    resources:
+      limits:
+        cpu: 500m
+        memory: 512Mi
+      requests:
+        cpu: 500m
+        memory: 512Mi
+    # -- KueueViz backend pod securityContext
+    podSecurityContext:
+      runAsNonRoot: true
+      seccompProfile:
+        type: RuntimeDefault
+    # -- KueueViz backend container securityContext
+    containerSecurityContext:
+      readOnlyRootFilesystem: true
+      allowPrivilegeEscalation: false
+      capabilities:
+        drop:
+          - ALL
+    # -- Environment variables for KueueViz backend deployment
+    env:
+      - name: KUEUEVIZ_ALLOWED_ORIGINS
+        value: "https://frontend.kueueviz.local"
+    ingress:
+      # -- Enable KueueViz dashboard backend ingress
+      enabled: true
+      # -- KueueViz dashboard backend ingress annotations
+      annotations:
+        nginx.ingress.kubernetes.io/rewrite-target: "/"
+        nginx.ingress.kubernetes.io/ssl-redirect: "true"
+      # -- KueueViz dashboard backend ingress class name
+      ingressClassName:
+      # -- KueueViz dashboard backend ingress host
+      host: "backend.kueueviz.local"
+      # -- If true, enable KueueViz dashboard backend ingress tls. Defaults to true if tlsSecretName is set.
+      tlsEnabled: ~
+      # -- KueueViz dashboard backend ingress tls secret name
+      tlsSecretName: "kueueviz-backend-tls"
+    auth:
+      # -- Authentication mode: "Disabled" or "TokenReview" (Alpha, disabled by default). Use this value instead of setting KUEUEVIZ_AUTH_MODE in kueueViz.backend.env.
+      mode: "Disabled"
+      # -- TokenReview-specific configuration (only used when mode is "TokenReview")
+      tokenReviewConfig:
+        # -- Optional comma-separated list of audiences for TokenReview
+        audiences: ""
+        # -- TTL for successful authentication cache
+        cacheTTL: "60s"
+        # -- TTL for failed authentication cache (prevents API server abuse)
+        negativeCacheTTL: "5s"
+    image:
+      # -- KueueViz dashboard backend image repository
+      repository: "registry.k8s.io/kueue/kueueviz-backend"
+      # -- KueueViz dashboard backend image tag
+      tag: ""
+      # -- KueueViz dashboard backend image pullPolicy.
+      # This should be set to 'IfNotPresent' for released version
+      pullPolicy: IfNotPresent
+  frontend:
+    # -- KueueViz frontend nodeSelector
+    nodeSelector: {}
+    # -- KueueViz frontend tolerations
+    tolerations: []
+    # -- Sets ImagePullSecrets for KueueViz dashboard frontend deployments.
+    # This is useful when the images are in a private registry.
+    imagePullSecrets: []
+    # -- Enable PriorityClass for KueueViz dashboard frontend deployments
+    priorityClassName:
+    # -- KueueViz frontend pod resources
+    resources:
+      limits:
+        cpu: 500m
+        memory: 512Mi
+      requests:
+        cpu: 500m
+        memory: 512Mi
+    # -- KueueViz frontend pod securityContext
+    podSecurityContext:
+      runAsNonRoot: true
+      runAsUser: 1000
+      seccompProfile:
+        type: RuntimeDefault
+    # -- KueueViz frontend container securityContext
+    containerSecurityContext:
+      readOnlyRootFilesystem: true
+      allowPrivilegeEscalation: false
+      capabilities:
+        drop:
+          - ALL
+    # -- Environment variables for KueueViz frontend deployment
+    env: []
+    ingress:
+      # -- Enable KueueViz dashboard frontend ingress
+      enabled: true
+      # -- KueueViz dashboard frontend ingress annotations
+      annotations:
+        nginx.ingress.kubernetes.io/rewrite-target: "/"
+        nginx.ingress.kubernetes.io/ssl-redirect: "true"
+      # -- KueueViz dashboard frontend ingress class name
+      ingressClassName:
+      # -- KueueViz dashboard frontend ingress host
+      host: "frontend.kueueviz.local"
+      # -- If true, enable KueueViz dashboard frontend ingress tls. Defaults to true if tlsSecretName is set.
+      tlsEnabled: ~
+      # -- KueueViz dashboard frontend ingress tls secret name
+      tlsSecretName: "kueueviz-frontend-tls"
+    image:
+      # -- KueueViz dashboard frontend image repository
+      repository: "registry.k8s.io/kueue/kueueviz-frontend"
+      # -- KueueViz dashboard frontend image tag
+      tag: ""
+      # -- KueueViz dashboard frontend image pullPolicy.
+      # This should be set to 'IfNotPresent' for released version
+      pullPolicy: IfNotPresent
+metrics:
+  # -- Prometheus namespace
+  prometheusNamespace: monitoring
+  serviceMonitor:
+    # -- ServiceMonitor's tlsConfig. When empty, the chart verifies the metrics certificate
+    # issued by cert-manager if `enableCertManager` is true, and skips verification otherwise.
+    # When set, it replaces the generated tlsConfig, and `insecureSkipVerify` defaults to true
+    # unless set explicitly.
+    tlsConfig: {}

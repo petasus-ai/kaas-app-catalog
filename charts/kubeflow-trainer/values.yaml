@@ -1,0 +1,79 @@
+# Kubeflow Trainer of the Petasus KaaS App Catalog: its official chart (charts/kubeflow-trainer),
+# set for one replica, and training runtimes of our own.
+#
+# Where the cluster has a Kubeflow Trainer or a JobSet of another release already, such as that of
+# the platform's GPU validation add-on, this one leaves its own out and uses what is there
+# (templates/_helpers.tpl). Should the other one go, upgrade this app, and it installs its own.
+
+# The training runtimes this app makes (ClusterTrainingRuntime), which a TrainJob of any project
+# can name. A TrainJob may set another image (spec.trainer.image). A runtime stays when it is turned off or
+# the app is deleted, as TrainJobs may use it; kubectl delete clustertrainingruntime deletes it.
+runtimes:
+  # torch-distributed: PyTorch with torchrun.
+  torch:
+    enabled: true
+    # The official image, for NVIDIA GPUs, which runs on CPUs too. For amd64 nodes only.
+    image:
+      registry: docker.io
+      repository: pytorch/pytorch
+      tag: 2.15.0-cuda13.4-cudnn9-runtime
+  # deepspeed-distributed: DeepSpeed over MPI.
+  deepspeed:
+    enabled: false
+    image:
+      registry: ghcr.io
+      repository: kubeflow/trainer/deepspeed-runtime
+      tag: v2.4.0
+  # xgboost-distributed: XGBoost.
+  xgboost:
+    enabled: false
+    image:
+      registry: ghcr.io
+      repository: kubeflow/trainer/xgboost-runtime
+      tag: v2.4.0
+
+# The pod that makes the runtimes, after each install and upgrade, with the official kubectl image.
+installer:
+  image:
+    registry: registry.k8s.io
+    repository: kubectl
+    tag: v1.37.0
+    pullPolicy: IfNotPresent
+  imagePullSecrets: []
+  resources:
+    requests:
+      cpu: 20m
+      memory: 32Mi
+    limits:
+      memory: 128Mi
+
+# Kubeflow Trainer's official chart. Its own runtimes and the data cache are not in this package
+# (hack/vendor/charts/kubeflow-trainer.yaml).
+kubeflow-trainer:
+  # The official images. A site that mirrors the catalog's images has its mirror put before the
+  # registry, or JobSet's repository, when the catalog puts the chart in the App Store.
+  image:
+    registry: ghcr.io
+    repository: kubeflow/trainer/trainer-controller-manager
+    tag: v2.4.0
+  manager:
+    replicas: 1
+    resources:
+      requests:
+        cpu: 50m
+        memory: 128Mi
+      limits:
+        memory: 512Mi
+  jobset:
+    install: true
+    image:
+      repository: registry.k8s.io/jobset/jobset
+      tag: v0.13.0
+    controller:
+      resources:
+        requests:
+          cpu: 50m
+          memory: 128Mi
+        limits:
+          cpu: null
+          memory: 512Mi

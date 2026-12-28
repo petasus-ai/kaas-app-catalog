@@ -1,0 +1,22 @@
+# The KubeRay operator of the Petasus KaaS App Catalog: KubeRay's official chart
+# (charts/kuberay-operator), set for one replica that serves every project.
+#
+# The pods of a Ray cluster run the images its RayCluster names, those the operator adds to them
+# (the wait for the head, the autoscaler, a RayJob's submitter) included.
+kuberay-operator:
+  # The official image. A site that mirrors the catalog's images has its mirror put before the
+  # repository when the catalog puts the chart in the App Store.
+  image:
+    repository: quay.io/kuberay/operator
+    tag: v1.8.0
+  # The sidecar that collects logs for Ray's History Server, for a RayCluster that asks for one, once
+  # the feature gate RayClusterHistoryServer is on.
+  collectorImage: quay.io/kuberay/collector:v1.8.0
+  replicas: 1
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      cpu: null
+      memory: 512Mi

@@ -1,0 +1,16 @@
+# Kubeflow Trainer's official chart, with the JobSet chart it brings. Left out: LeaderWorkerSet and
+# the data cache that needs it, and the training runtimes, which a job that downloads kubectl from
+# the Internet makes, some of them of images that no value sets. Ours are in templates/runtimes.yaml.
+#
+# The patch leaves out the controllers, their webhooks and Trainer's CustomResourceDefinitions where
+# the cluster has another Trainer or JobSet: templates/_helpers.tpl.
+- name: kubeflow-trainer
+  version: 2.4.0
+  url: oci://ghcr.io/kubeflow/charts/kubeflow-trainer
+  sha256: b3aabe73ed562499ee35a71675257423ce3d7767c6d2f8e0a3d677dcea79110a
+  drop: [lws]
+  remove:
+  - files
+  - templates/data-cache
+  - templates/runtimes
+  patches: [kubeflow-trainer.patch]

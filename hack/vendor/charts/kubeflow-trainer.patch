@@ -1,0 +1,577 @@
+diff --git a/charts/jobset/templates/certmanager/certificate.yaml b/charts/jobset/templates/certmanager/certificate.yaml
+index 607b753..95e152f 100644
+--- a/charts/jobset/templates/certmanager/certificate.yaml
++++ b/charts/jobset/templates/certmanager/certificate.yaml
+@@ -1,3 +1,4 @@
++{{- if include "kubeflow-trainer.installsJobSet" . }}
+ {{- /*
+ Copyright The Kubernetes Authors.
+ 
+@@ -56,3 +57,4 @@ spec:
+   - '{{ include "jobset.webhook.service.name" . }}.{{ .Release.Namespace }}.svc'
+   - '{{ include "jobset.webhook.service.name" . }}.{{ .Release.Namespace }}.svc.{{ .Values.kubernetesClusterDomain | default "cluster.local" }}'
+ {{- end }}
++{{- end }}
+diff --git a/charts/jobset/templates/certmanager/certificate_metrics.yaml b/charts/jobset/templates/certmanager/certificate_metrics.yaml
+index e50d2d9..4b84aeb 100644
+--- a/charts/jobset/templates/certmanager/certificate_metrics.yaml
++++ b/charts/jobset/templates/certmanager/certificate_metrics.yaml
+@@ -1,3 +1,4 @@
++{{- if include "kubeflow-trainer.installsJobSet" . }}
+ {{- /*
+ Copyright The Kubernetes Authors.
+ 
+@@ -44,3 +45,4 @@ spec:
+   - '{{ include "jobset.metrics.service.name" . }}.{{ .Release.Namespace }}.svc'
+   - '{{ include "jobset.metrics.service.name" . }}.{{ .Release.Namespace }}.svc.{{ .Values.kubernetesClusterDomain | default "cluster.local" }}'
+ {{- end }}
++{{- end }}
+diff --git a/charts/jobset/templates/controller/configmap.yaml b/charts/jobset/templates/controller/configmap.yaml
+index 7b6f9da..a4170f1 100644
+--- a/charts/jobset/templates/controller/configmap.yaml
++++ b/charts/jobset/templates/controller/configmap.yaml
+@@ -1,3 +1,4 @@
++{{- if include "kubeflow-trainer.installsJobSet" . }}
+ {{- /*
+ Copyright The Kubernetes Authors.
+ 
+@@ -39,3 +40,4 @@ data:
+     featureGates:
+       {{- toYaml . | nindent 6 }}
+     {{- end }}
++{{- end }}
+diff --git a/charts/jobset/templates/controller/deployment.yaml b/charts/jobset/templates/controller/deployment.yaml
+index c74ab76..4a09cfa 100644
+--- a/charts/jobset/templates/controller/deployment.yaml
++++ b/charts/jobset/templates/controller/deployment.yaml
+@@ -1,3 +1,4 @@
++{{- if include "kubeflow-trainer.installsJobSet" . }}
+ {{- /*
+ Copyright The Kubernetes Authors.
+ 
+@@ -147,4 +148,5 @@ spec:
+       {{- if .Values.controller.hostNetwork }}
+       hostNetwork: true
+       dnsPolicy: ClusterFirstWithHostNet
+-      {{- end }}
+\ No newline at end of file
++      {{- end }}
++{{- end }}
+diff --git a/charts/jobset/templates/controller/pod_disruption_budget.yaml b/charts/jobset/templates/controller/pod_disruption_budget.yaml
+index 84bfe07..764230d 100644
+--- a/charts/jobset/templates/controller/pod_disruption_budget.yaml
++++ b/charts/jobset/templates/controller/pod_disruption_budget.yaml
+@@ -1,3 +1,4 @@
++{{- if include "kubeflow-trainer.installsJobSet" . }}
+ {{- /*
+ Copyright The Kubernetes Authors.
+ 
+@@ -33,3 +34,4 @@ spec:
+       {{- include "jobset.controller.selectorLabels" . | nindent 6 }}
+ {{- end }}
+ 
++{{- end }}
+diff --git a/charts/jobset/templates/internalcert/secret.yaml b/charts/jobset/templates/internalcert/secret.yaml
+index 5035232..4dd12b4 100644
+--- a/charts/jobset/templates/internalcert/secret.yaml
++++ b/charts/jobset/templates/internalcert/secret.yaml
+@@ -1,3 +1,4 @@
++{{- if include "kubeflow-trainer.installsJobSet" . }}
+ {{- /*
+ Copyright The Kubernetes Authors.
+ 
+@@ -25,3 +26,4 @@ metadata:
+   name: '{{ include "jobset.fullname" . }}-webhook-server-cert'
+   namespace: '{{ .Release.Namespace }}'
+ {{- end }}
++{{- end }}
+diff --git a/charts/jobset/templates/prometheus/manager_metrics_service.yaml b/charts/jobset/templates/prometheus/manager_metrics_service.yaml
+index 1afaf20..adffcf1 100644
+--- a/charts/jobset/templates/prometheus/manager_metrics_service.yaml
++++ b/charts/jobset/templates/prometheus/manager_metrics_service.yaml
+@@ -1,3 +1,4 @@
++{{- if include "kubeflow-trainer.installsJobSet" . }}
+ {{- /*
+ Copyright The Kubernetes Authors.
+ 
+@@ -32,3 +33,4 @@ spec:
+       port: 8443
+       protocol: TCP
+       targetPort: 8443
++{{- end }}
+diff --git a/charts/jobset/templates/prometheus/monitor.yaml b/charts/jobset/templates/prometheus/monitor.yaml
+index 1fb7294..04b6c76 100644
+--- a/charts/jobset/templates/prometheus/monitor.yaml
++++ b/charts/jobset/templates/prometheus/monitor.yaml
+@@ -1,3 +1,4 @@
++{{- if include "kubeflow-trainer.installsJobSet" . }}
+ {{- /*
+ Copyright The Kubernetes Authors.
+ 
+@@ -56,3 +57,4 @@ spec:
+         insecureSkipVerify: true
+       {{- end }}
+ {{- end }}
++{{- end }}
+diff --git a/charts/jobset/templates/prometheus/role.yaml b/charts/jobset/templates/prometheus/role.yaml
+index 1052817..3e3d6c9 100644
+--- a/charts/jobset/templates/prometheus/role.yaml
++++ b/charts/jobset/templates/prometheus/role.yaml
+@@ -1,3 +1,4 @@
++{{- if include "kubeflow-trainer.installsJobSet" . }}
+ {{- /*
+ Copyright The Kubernetes Authors.
+ 
+@@ -73,3 +74,4 @@ subjects:
+     name: prometheus-operator
+     namespace: '{{ .Values.prometheus.prometheusNamespace }}'
+ {{- end }}
++{{- end }}
+diff --git a/charts/jobset/templates/rbac/auth_proxy_client_binding.yaml b/charts/jobset/templates/rbac/auth_proxy_client_binding.yaml
+index 1b1c6cd..030d77a 100644
+--- a/charts/jobset/templates/rbac/auth_proxy_client_binding.yaml
++++ b/charts/jobset/templates/rbac/auth_proxy_client_binding.yaml
+@@ -1,3 +1,4 @@
++{{- if include "kubeflow-trainer.installsJobSet" . }}
+ {{- /*
+ Copyright The Kubernetes Authors.
+ 
+@@ -30,3 +31,4 @@ subjects:
+   - kind: ServiceAccount
+     name: '{{ include "jobset.controller.serviceAccount.name" . }}'
+     namespace: '{{ .Release.Namespace }}'
++{{- end }}
+diff --git a/charts/jobset/templates/rbac/auth_proxy_client_clusterrole.yaml b/charts/jobset/templates/rbac/auth_proxy_client_clusterrole.yaml
+index 2b57194..443ba3d 100644
+--- a/charts/jobset/templates/rbac/auth_proxy_client_clusterrole.yaml
++++ b/charts/jobset/templates/rbac/auth_proxy_client_clusterrole.yaml
+@@ -1,3 +1,4 @@
++{{- if include "kubeflow-trainer.installsJobSet" . }}
+ {{- /*
+ Copyright The Kubernetes Authors.
+ 
+@@ -27,3 +28,4 @@ rules:
+       - "/metrics"
+     verbs:
+       - get
++{{- end }}
+diff --git a/charts/jobset/templates/rbac/auth_proxy_role.yaml b/charts/jobset/templates/rbac/auth_proxy_role.yaml
+index ceebeaf..4ac1a86 100644
+--- a/charts/jobset/templates/rbac/auth_proxy_role.yaml
++++ b/charts/jobset/templates/rbac/auth_proxy_role.yaml
+@@ -1,3 +1,4 @@
++{{- if include "kubeflow-trainer.installsJobSet" . }}
+ {{- /*
+ Copyright The Kubernetes Authors.
+ 
+@@ -35,3 +36,4 @@ rules:
+       - subjectaccessreviews
+     verbs:
+       - create
++{{- end }}
+diff --git a/charts/jobset/templates/rbac/auth_proxy_role_binding.yaml b/charts/jobset/templates/rbac/auth_proxy_role_binding.yaml
+index 54cc6a7..394c4c3 100644
+--- a/charts/jobset/templates/rbac/auth_proxy_role_binding.yaml
++++ b/charts/jobset/templates/rbac/auth_proxy_role_binding.yaml
+@@ -1,3 +1,4 @@
++{{- if include "kubeflow-trainer.installsJobSet" . }}
+ {{- /*
+ Copyright The Kubernetes Authors.
+ 
+@@ -30,3 +31,4 @@ subjects:
+   - kind: ServiceAccount
+     name: '{{ include "jobset.controller.serviceAccount.name" . }}'
+     namespace: '{{ .Release.Namespace }}'
++{{- end }}
+diff --git a/charts/jobset/templates/rbac/jobset_editor_role.yaml b/charts/jobset/templates/rbac/jobset_editor_role.yaml
+index e12411e..2c6279c 100644
+--- a/charts/jobset/templates/rbac/jobset_editor_role.yaml
++++ b/charts/jobset/templates/rbac/jobset_editor_role.yaml
+@@ -1,3 +1,4 @@
++{{- if include "kubeflow-trainer.installsJobSet" . }}
+ {{- /*
+ Copyright The Kubernetes Authors.
+ 
+@@ -41,3 +42,4 @@ rules:
+       - jobsets/status
+     verbs:
+       - get
++{{- end }}
+diff --git a/charts/jobset/templates/rbac/jobset_viewer_role.yaml b/charts/jobset/templates/rbac/jobset_viewer_role.yaml
+index f7e336e..c2a0bfd 100644
+--- a/charts/jobset/templates/rbac/jobset_viewer_role.yaml
++++ b/charts/jobset/templates/rbac/jobset_viewer_role.yaml
+@@ -1,3 +1,4 @@
++{{- if include "kubeflow-trainer.installsJobSet" . }}
+ {{- /*
+ Copyright The Kubernetes Authors.
+ 
+@@ -37,3 +38,4 @@ rules:
+       - jobsets/status
+     verbs:
+       - get
++{{- end }}
+diff --git a/charts/jobset/templates/rbac/leader_election_role.yaml b/charts/jobset/templates/rbac/leader_election_role.yaml
+index d3911c3..a52cee4 100644
+--- a/charts/jobset/templates/rbac/leader_election_role.yaml
++++ b/charts/jobset/templates/rbac/leader_election_role.yaml
+@@ -1,3 +1,4 @@
++{{- if include "kubeflow-trainer.installsJobSet" . }}
+ {{- /*
+ Copyright The Kubernetes Authors.
+ 
+@@ -57,3 +58,4 @@ rules:
+       - create
+       - patch
+ {{- end }}
++{{- end }}
+diff --git a/charts/jobset/templates/rbac/leader_election_role_binding.yaml b/charts/jobset/templates/rbac/leader_election_role_binding.yaml
+index cd29e56..284c516 100644
+--- a/charts/jobset/templates/rbac/leader_election_role_binding.yaml
++++ b/charts/jobset/templates/rbac/leader_election_role_binding.yaml
+@@ -1,3 +1,4 @@
++{{- if include "kubeflow-trainer.installsJobSet" . }}
+ {{- /*
+ Copyright The Kubernetes Authors.
+ 
+@@ -33,3 +34,4 @@ subjects:
+     name: '{{ include "jobset.controller.serviceAccount.name" . }}'
+     namespace: '{{ .Release.Namespace }}'
+ {{- end }}
++{{- end }}
+diff --git a/charts/jobset/templates/rbac/manager_secrets_role.yaml b/charts/jobset/templates/rbac/manager_secrets_role.yaml
+index 17666d2..e4fd874 100644
+--- a/charts/jobset/templates/rbac/manager_secrets_role.yaml
++++ b/charts/jobset/templates/rbac/manager_secrets_role.yaml
+@@ -1,3 +1,4 @@
++{{- if include "kubeflow-trainer.installsJobSet" . }}
+ {{- /*
+ Copyright The Kubernetes Authors.
+ 
+@@ -33,3 +34,4 @@ rules:
+       - list
+       - update
+       - watch
++{{- end }}
+diff --git a/charts/jobset/templates/rbac/manager_secrets_role_binding.yaml b/charts/jobset/templates/rbac/manager_secrets_role_binding.yaml
+index c1ede2f..e2c5cc2 100644
+--- a/charts/jobset/templates/rbac/manager_secrets_role_binding.yaml
++++ b/charts/jobset/templates/rbac/manager_secrets_role_binding.yaml
+@@ -1,3 +1,4 @@
++{{- if include "kubeflow-trainer.installsJobSet" . }}
+ {{- /*
+ Copyright The Kubernetes Authors.
+ 
+@@ -31,3 +32,4 @@ subjects:
+   - kind: ServiceAccount
+     name: '{{ include "jobset.controller.serviceAccount.name" . }}'
+     namespace: '{{ .Release.Namespace }}'
++{{- end }}
+diff --git a/charts/jobset/templates/rbac/role.yaml b/charts/jobset/templates/rbac/role.yaml
+index 126bdd3..22ad901 100644
+--- a/charts/jobset/templates/rbac/role.yaml
++++ b/charts/jobset/templates/rbac/role.yaml
+@@ -1,3 +1,4 @@
++{{- if include "kubeflow-trainer.installsJobSet" . }}
+ {{- /*
+ Copyright The Kubernetes Authors.
+ 
+@@ -142,3 +143,4 @@ rules:
+       - patch
+       - update
+       - watch
++{{- end }}
+diff --git a/charts/jobset/templates/rbac/role_binding.yaml b/charts/jobset/templates/rbac/role_binding.yaml
+index 7250752..b9fcac6 100644
+--- a/charts/jobset/templates/rbac/role_binding.yaml
++++ b/charts/jobset/templates/rbac/role_binding.yaml
+@@ -1,3 +1,4 @@
++{{- if include "kubeflow-trainer.installsJobSet" . }}
+ {{- /*
+ Copyright The Kubernetes Authors.
+ 
+@@ -30,3 +31,4 @@ subjects:
+   - kind: ServiceAccount
+     name: '{{ include "jobset.controller.serviceAccount.name" . }}'
+     namespace: '{{ .Release.Namespace }}'
++{{- end }}
+diff --git a/charts/jobset/templates/rbac/service_account.yaml b/charts/jobset/templates/rbac/service_account.yaml
+index 422bd28..b24643d 100644
+--- a/charts/jobset/templates/rbac/service_account.yaml
++++ b/charts/jobset/templates/rbac/service_account.yaml
+@@ -1,3 +1,4 @@
++{{- if include "kubeflow-trainer.installsJobSet" . }}
+ {{- /*
+ Copyright The Kubernetes Authors.
+ 
+@@ -23,3 +24,4 @@ metadata:
+   {{- include "jobset.labels" . | nindent 4 }}
+   name: '{{ include "jobset.controller.serviceAccount.name" . }}'
+   namespace: '{{ .Release.Namespace }}'
++{{- end }}
+diff --git a/charts/jobset/templates/webhook/manifests.yaml b/charts/jobset/templates/webhook/manifests.yaml
+index ee0a5e1..b8db4c5 100644
+--- a/charts/jobset/templates/webhook/manifests.yaml
++++ b/charts/jobset/templates/webhook/manifests.yaml
+@@ -1,3 +1,4 @@
++{{- if include "kubeflow-trainer.installsJobSet" . }}
+ {{- /*
+ Copyright The Kubernetes Authors.
+ 
+@@ -120,3 +121,4 @@ webhooks:
+       matchExpressions:
+       - key: jobset.sigs.k8s.io/jobset-name
+         operator: Exists
++{{- end }}
+diff --git a/charts/jobset/templates/webhook/service.yaml b/charts/jobset/templates/webhook/service.yaml
+index 184866f..7e5de5f 100644
+--- a/charts/jobset/templates/webhook/service.yaml
++++ b/charts/jobset/templates/webhook/service.yaml
+@@ -1,3 +1,4 @@
++{{- if include "kubeflow-trainer.installsJobSet" . }}
+ {{- /*
+ Copyright The Kubernetes Authors.
+ 
+@@ -32,3 +33,4 @@ spec:
+     protocol: TCP
+     port: 443
+     targetPort: webhook
++{{- end }}
+diff --git a/templates/crd/trainer.kubeflow.org_clustertrainingruntimes.yaml b/templates/crd/trainer.kubeflow.org_clustertrainingruntimes.yaml
+index 3fab619..5b3c7c0 100644
+--- a/templates/crd/trainer.kubeflow.org_clustertrainingruntimes.yaml
++++ b/templates/crd/trainer.kubeflow.org_clustertrainingruntimes.yaml
+@@ -1,3 +1,4 @@
++{{- if include "kubeflow-trainer.installsTrainer" . }}
+ {{- /*
+ Copyright The Kubeflow Authors.
+ 
+@@ -9831,3 +9832,4 @@ spec:
+     served: true
+     storage: true
+ {{- end }}
++{{- end }}
+diff --git a/templates/crd/trainer.kubeflow.org_optimizationjobs.yaml b/templates/crd/trainer.kubeflow.org_optimizationjobs.yaml
+index c1796fe..695f438 100644
+--- a/templates/crd/trainer.kubeflow.org_optimizationjobs.yaml
++++ b/templates/crd/trainer.kubeflow.org_optimizationjobs.yaml
+@@ -1,3 +1,4 @@
++{{- if include "kubeflow-trainer.installsTrainer" . }}
+ {{- /*
+ Copyright The Kubeflow Authors.
+ 
+@@ -6722,3 +6723,4 @@ spec:
+     subresources:
+       status: {}
+ {{- end }}
++{{- end }}
+diff --git a/templates/crd/trainer.kubeflow.org_trainingruntimes.yaml b/templates/crd/trainer.kubeflow.org_trainingruntimes.yaml
+index 5bd3274..824c933 100644
+--- a/templates/crd/trainer.kubeflow.org_trainingruntimes.yaml
++++ b/templates/crd/trainer.kubeflow.org_trainingruntimes.yaml
+@@ -1,3 +1,4 @@
++{{- if include "kubeflow-trainer.installsTrainer" . }}
+ {{- /*
+ Copyright The Kubeflow Authors.
+ 
+@@ -9831,3 +9832,4 @@ spec:
+     served: true
+     storage: true
+ {{- end }}
++{{- end }}
+diff --git a/templates/crd/trainer.kubeflow.org_trainjobs.yaml b/templates/crd/trainer.kubeflow.org_trainjobs.yaml
+index fa3398c..291732b 100644
+--- a/templates/crd/trainer.kubeflow.org_trainjobs.yaml
++++ b/templates/crd/trainer.kubeflow.org_trainjobs.yaml
+@@ -1,3 +1,4 @@
++{{- if include "kubeflow-trainer.installsTrainer" . }}
+ {{- /*
+ Copyright The Kubeflow Authors.
+ 
+@@ -5789,3 +5790,4 @@ spec:
+     subresources:
+       status: {}
+ {{- end }}
++{{- end }}
+diff --git a/templates/manager/configmap.yaml b/templates/manager/configmap.yaml
+index 4aab9a3..e1e96f0 100644
+--- a/templates/manager/configmap.yaml
++++ b/templates/manager/configmap.yaml
+@@ -1,3 +1,4 @@
++{{- if include "kubeflow-trainer.installsTrainer" . }}
+ {{- /*
+ Copyright 2025 The Kubeflow Authors.
+ 
+@@ -83,3 +84,4 @@ data:
+     # Feature gates
+     featureGates: {{ toYaml . | nindent 6 }}
+     {{ end }}
++{{- end }}
+diff --git a/templates/manager/deployment.yaml b/templates/manager/deployment.yaml
+index 4468096..164db98 100644
+--- a/templates/manager/deployment.yaml
++++ b/templates/manager/deployment.yaml
+@@ -1,3 +1,4 @@
++{{- if include "kubeflow-trainer.installsTrainer" . }}
+ {{- /*
+ Copyright 2025 The Kubeflow Authors.
+ 
+@@ -141,3 +142,4 @@ spec:
+       {{- toYaml . | nindent 6 }}
+       {{- end }}
+       serviceAccountName: {{ include "trainer.manager.serviceAccount.name" . }}
++{{- end }}
+diff --git a/templates/manager/public-configmap.yaml b/templates/manager/public-configmap.yaml
+index 46f7ba6..84889ea 100644
+--- a/templates/manager/public-configmap.yaml
++++ b/templates/manager/public-configmap.yaml
+@@ -1,3 +1,4 @@
++{{- if include "kubeflow-trainer.installsTrainer" . }}
+ {{- /*
+ Copyright 2025 The Kubeflow Authors.
+ 
+@@ -23,3 +24,4 @@ metadata:
+     {{- include "trainer.manager.labels" . | nindent 4 }}
+ data:
+   kubeflow_trainer_version: {{ include "trainer.version" . | quote }}
++{{- end }}
+diff --git a/templates/manager/service.yaml b/templates/manager/service.yaml
+index 5cca57e..8f66a2d 100644
+--- a/templates/manager/service.yaml
++++ b/templates/manager/service.yaml
+@@ -1,3 +1,4 @@
++{{- if include "kubeflow-trainer.installsTrainer" . }}
+ {{- /*
+ Copyright 2025 The Kubeflow Authors.
+ 
+@@ -36,3 +37,4 @@ spec:
+     port: 10443
+     targetPort: status-server
+     protocol: TCP
++{{- end }}
+diff --git a/templates/prometheus/servicemonitor.yaml b/templates/prometheus/servicemonitor.yaml
+index b390971..2ab44fc 100644
+--- a/templates/prometheus/servicemonitor.yaml
++++ b/templates/prometheus/servicemonitor.yaml
+@@ -1,3 +1,4 @@
++{{- if include "kubeflow-trainer.installsTrainer" . }}
+ {{- /*
+ Copyright The Kubeflow Authors.
+ 
+@@ -52,3 +53,4 @@ spec:
+         serverName: {{ .Values.prometheus.tlsConfig.serverName | default (printf "%s.%s.svc" (.Values.manager.config.certManagement.serviceName | default (include "trainer.webhook.service.name" .)) .Release.Namespace) }}
+       {{- end }}
+ {{- end }}
++{{- end }}
+diff --git a/templates/rbac/clusterrole.yaml b/templates/rbac/clusterrole.yaml
+index 99738cf..74b9713 100644
+--- a/templates/rbac/clusterrole.yaml
++++ b/templates/rbac/clusterrole.yaml
+@@ -1,3 +1,4 @@
++{{- if include "kubeflow-trainer.installsTrainer" . }}
+ {{- /*
+ Copyright The Kubeflow Authors.
+ 
+@@ -205,3 +206,4 @@ rules:
+   - patch
+   - update
+   - watch
++{{- end }}
+diff --git a/templates/rbac/clusterrole_binding.yaml b/templates/rbac/clusterrole_binding.yaml
+index 6a774a5..345356e 100644
+--- a/templates/rbac/clusterrole_binding.yaml
++++ b/templates/rbac/clusterrole_binding.yaml
+@@ -1,3 +1,4 @@
++{{- if include "kubeflow-trainer.installsTrainer" . }}
+ {{- /*
+ Copyright 2025 The Kubeflow Authors.
+ 
+@@ -28,3 +29,4 @@ subjects:
+ - kind: ServiceAccount
+   name: {{ include "trainer.manager.serviceAccount.name" . }}
+   namespace: {{ .Release.Namespace }}
++{{- end }}
+diff --git a/templates/rbac/public_configmap_role.yaml b/templates/rbac/public_configmap_role.yaml
+index b548c9e..49ba852 100644
+--- a/templates/rbac/public_configmap_role.yaml
++++ b/templates/rbac/public_configmap_role.yaml
+@@ -1,3 +1,4 @@
++{{- if include "kubeflow-trainer.installsTrainer" . }}
+ {{- /*
+ Copyright 2025 The Kubeflow Authors.
+ 
+@@ -31,3 +32,4 @@ rules:
+   - get
+   - list
+   - watch
++{{- end }}
+diff --git a/templates/rbac/public_configmap_role_binding.yaml b/templates/rbac/public_configmap_role_binding.yaml
+index fc495a3..281675d 100644
+--- a/templates/rbac/public_configmap_role_binding.yaml
++++ b/templates/rbac/public_configmap_role_binding.yaml
+@@ -1,3 +1,4 @@
++{{- if include "kubeflow-trainer.installsTrainer" . }}
+ {{- /*
+ Copyright 2025 The Kubeflow Authors.
+ 
+@@ -28,3 +29,4 @@ subjects:
+ - kind: Group
+   apiGroup: rbac.authorization.k8s.io
+   name: system:authenticated
++{{- end }}
+diff --git a/templates/rbac/service_account.yaml b/templates/rbac/service_account.yaml
+index dabdd7b..1eea25e 100644
+--- a/templates/rbac/service_account.yaml
++++ b/templates/rbac/service_account.yaml
+@@ -1,3 +1,4 @@
++{{- if include "kubeflow-trainer.installsTrainer" . }}
+ {{- /*
+ Copyright 2025 The Kubeflow Authors.
+ 
+@@ -21,3 +22,4 @@ metadata:
+   namespace: {{ .Release.Namespace }}
+   labels:
+     {{- include "trainer.manager.labels" . | nindent 4 }}
++{{- end }}
+diff --git a/templates/webhook/mutating_webhook_configuration.yaml b/templates/webhook/mutating_webhook_configuration.yaml
+index 78b23f6..da40936 100644
+--- a/templates/webhook/mutating_webhook_configuration.yaml
++++ b/templates/webhook/mutating_webhook_configuration.yaml
+@@ -1,3 +1,4 @@
++{{- if include "kubeflow-trainer.installsTrainer" . }}
+ {{- /*
+ Copyright 2025 The Kubeflow Authors.
+ 
+@@ -43,3 +44,4 @@ webhooks:
+     operations:
+     - CREATE
+     - UPDATE
++{{- end }}
+diff --git a/templates/webhook/secret.yaml b/templates/webhook/secret.yaml
+index 9dab0e3..a35acc2 100644
+--- a/templates/webhook/secret.yaml
++++ b/templates/webhook/secret.yaml
+@@ -1,3 +1,4 @@
++{{- if include "kubeflow-trainer.installsTrainer" . }}
+ {{- /*
+ Copyright 2025 The Kubeflow Authors.
+ 
+@@ -21,3 +22,4 @@ metadata:
+   namespace: {{ .Release.Namespace }}
+   labels:
+     {{- include "trainer.webhook.labels" . | nindent 4 }}
++{{- end }}
+diff --git a/templates/webhook/validating_webhook_configuration.yaml b/templates/webhook/validating_webhook_configuration.yaml
+index 39853a1..8ac79a8 100644
+--- a/templates/webhook/validating_webhook_configuration.yaml
++++ b/templates/webhook/validating_webhook_configuration.yaml
+@@ -1,3 +1,4 @@
++{{- if include "kubeflow-trainer.installsTrainer" . }}
+ {{- /*
+ Copyright 2025 The Kubeflow Authors.
+ 
+@@ -120,3 +121,4 @@ webhooks:
+     - optimizationjobs
+     operations:
+     - CREATE
++{{- end }}

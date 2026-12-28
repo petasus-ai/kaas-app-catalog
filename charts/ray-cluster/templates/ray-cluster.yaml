@@ -1,0 +1,132 @@
+{{- /*
+A Ray cluster, which the KubeRay operator runs: the RayCluster <release>, whose head has the Service
+<release>-head-svc. Its state is in the head's memory: a head that restarts, and a deleted release,
+lose the actors and jobs. Only the token stays (keep, read back by every upgrade).
+
+Ray runs whatever code reaches it, so it asks for the token on the dashboard, the client and the
+job address alike.
+*/ -}}
+{{- if and (lookup "v1" "Namespace" "" "default") (not (lookup "apiextensions.k8s.io/v1" "CustomResourceDefinition" "" "rayclusters.ray.io")) }}
+{{- fail "the cluster has no KubeRay operator: install the app kuberay-operator first" }}
+{{- end }}
+{{- $name := .Release.Name }}
+{{- $head := printf "%s-head-svc.%s.svc" $name .Release.Namespace }}
+{{- $w := .Values.workers }}
+{{- $gpus := int $w.gpu.count }}
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "ray-cluster.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  # The key the operator reads.
+  auth_token: {{ include "ray-cluster.token" . | quote }}
+---
+# How to connect, without the token: what a stack's next task reads as outputs (an output cannot
+# read a Secret), the token's Secret by its name.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-connection
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "ray-cluster.labels" . | nindent 4 }}
+data:
+  host: {{ $head | quote }}
+  dashboardPort: "8265"
+  clientPort: "10001"
+  dashboardURL: {{ printf "http://%s:8265" $head | quote }}
+  # RAY_ADDRESS of ray job submit.
+  jobAddress: {{ printf "http://%s:8265" $head | quote }}
+  # The address of ray.init.
+  clientAddress: {{ printf "ray://%s:10001" $head | quote }}
+  # The Secret whose key auth_token has the token, for RAY_AUTH_TOKEN.
+  tokenSecret: {{ $name | quote }}
+---
+apiVersion: ray.io/v1
+kind: RayCluster
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "ray-cluster.labels" . | nindent 4 }}
+    {{- with .Values.queueName }}
+    kueue.x-k8s.io/queue-name: {{ . }}
+    {{- end }}
+spec:
+  rayVersion: {{ .Values.rayVersion | quote }}
+  authOptions:
+    mode: token
+    secretName: {{ $name }}
+  enableInTreeAutoscaling: {{ $w.autoscaling }}
+  {{- if $w.autoscaling }}
+  autoscalerOptions:
+    resources:
+      requests: {cpu: 100m, memory: 256Mi}
+      limits: {memory: 512Mi}
+    securityContext:
+      {{- include "ray-cluster.containerSecurityContext" . | nindent 6 }}
+  {{- end }}
+  headGroupSpec:
+    serviceType: ClusterIP
+    rayStartParams:
+      dashboard-host: 0.0.0.0
+      num-cpus: {{ .Values.head.numCpus | quote }}
+    template:
+      metadata:
+        labels:
+          {{- include "ray-cluster.selectorLabels" . | nindent 10 }}
+      spec:
+        {{- include "ray-cluster.pod" . | nindent 8 }}
+        containers:
+        - name: ray-head
+          image: {{ include "ray-cluster.image" .Values.image }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          env:
+          - {name: RAY_USAGE_STATS_ENABLED, value: "0"}
+          ports:
+          - {name: gcs-server, containerPort: 6379}
+          - {name: dashboard, containerPort: 8265}
+          - {name: client, containerPort: 10001}
+          resources:
+            {{- toYaml .Values.head.resources | nindent 12 }}
+          securityContext:
+            {{- include "ray-cluster.containerSecurityContext" . | nindent 12 }}
+  workerGroupSpecs:
+  - groupName: workers
+    replicas: {{ $w.replicas }}
+    minReplicas: {{ ternary $w.minReplicas $w.replicas $w.autoscaling }}
+    maxReplicas: {{ ternary $w.maxReplicas $w.replicas $w.autoscaling }}
+    rayStartParams: {}
+    template:
+      metadata:
+        labels:
+          {{- include "ray-cluster.selectorLabels" . | nindent 10 }}
+      spec:
+        {{- include "ray-cluster.pod" . | nindent 8 }}
+        containers:
+        - name: ray-worker
+          image: {{ include "ray-cluster.image" (ternary $w.gpu.image .Values.image (gt $gpus 0)) }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          env:
+          - {name: RAY_USAGE_STATS_ENABLED, value: "0"}
+          resources:
+            {{- $res := deepCopy $w.resources }}
+            {{- if gt $gpus 0 }}
+            {{- $_ := set $res "limits" (merge (dict $w.gpu.resourceName $gpus) $res.limits) }}
+            {{- end }}
+            {{- toYaml $res | nindent 12 }}
+          securityContext:
+            {{- include "ray-cluster.containerSecurityContext" . | nindent 12 }}
+          volumeMounts:
+          - {name: shm, mountPath: /dev/shm}
+        volumes:
+        - name: shm
+          emptyDir:
+            medium: Memory
+            sizeLimit: {{ $w.sharedMemory }}
