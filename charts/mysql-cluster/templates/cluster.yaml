@@ -1,0 +1,157 @@
+{{- /*
+MySQL's nodes and MySQL Router, as one InnoDBCluster of MySQL Operator: a primary, and secondaries
+that vote on each commit (Group Replication). The operator makes a StatefulSet, the router's
+Deployment and the Service <release> of the router, which sends a connection to the right node.
+
+The InnoDBCluster stays when the release goes (keep), and the database runs on: only the operator can
+take one down, and a deletion without it hangs. Installed again under the same name in the
+same project, the release takes it back as it is.
+*/ -}}
+{{- $name := .Release.Name }}
+{{- $image := .Values.image }}
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "mysql-cluster.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  username: {{ .Values.auth.username | quote }}
+  password: {{ include "mysql-cluster.password" (list . "password") | quote }}
+  # The administrator, under the keys the operator reads.
+  rootUser: root
+  rootHost: "%"
+  rootPassword: {{ include "mysql-cluster.password" (list . "rootPassword") | quote }}
+---
+# How to connect, without the password: what a stack's next task reads as outputs (an output
+# cannot read a Secret), the password Secret by its name. host is MySQL Router's, which sends
+# port to the node that takes the writes, and follows a failover.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-connection
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "mysql-cluster.labels" . | nindent 4 }}
+data:
+  host: {{ printf "%s.%s.svc" $name .Release.Namespace | quote }}
+  port: "3306"
+  # The other nodes, for reading only: the same host on another port.
+  readOnlyHost: {{ printf "%s.%s.svc" $name .Release.Namespace | quote }}
+  readOnlyPort: "6447"
+  database: {{ .Values.auth.database | quote }}
+  username: {{ .Values.auth.username | quote }}
+  passwordSecret: {{ $name | quote }}
+---
+apiVersion: mysql.oracle.com/v2
+kind: InnoDBCluster
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "mysql-cluster.labels" . | nindent 4 }}
+  annotations:
+    {{- if .Values.keepOnDelete }}
+    helm.sh/resource-policy: keep
+    {{- end }}
+    # The image that the operator puts together from the fields below, for the list of images to
+    # mirror. Nothing reads it.
+    router-image: {{ .Values.routerImage.registry }}/{{ .Values.routerImage.repository }}:{{ .Values.routerImage.tag }}
+spec:
+  secretName: {{ $name }}
+  instances: {{ .Values.instances }}
+  version: {{ $image.tag | quote }}
+  imageRepository: {{ $image.registry }}/{{ dir $image.repository }}
+  imagePullPolicy: {{ $image.pullPolicy }}
+  {{- with .Values.imagePullSecrets }}
+  imagePullSecrets:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  # The operator makes the certificates.
+  tlsUseSelfSigned: true
+  mycnf: |
+    [mysqld]
+    {{- .Values.config | nindent 4 }}
+  datadirVolumeClaimTemplate:
+    accessModes: [ReadWriteOnce]
+    resources:
+      requests:
+        storage: {{ .Values.persistence.size }}
+    {{- with .Values.persistence.storageClass }}
+    storageClassName: {{ . }}
+    {{- end }}
+  # The volumes come writable for the pods' group (fsGroup). The operator's other way is a container that
+  # runs as root.
+  datadirPermissions:
+    setRightsUsingInitContainer: false
+    fsGroupChangePolicy: OnRootMismatch
+  # Merged into the operator's own pods: a container is found by its name.
+  podSpec:
+    securityContext:
+      {{- include "mysql-cluster.podSecurityContext" . | nindent 6 }}
+    initContainers:
+    # Does nothing. The operator puts its image into a container of this name when MySQL's version
+    # changes, and makes one, with no security settings, where there is none.
+    - name: fixdatadir
+      image: {{ .Values.operatorImage.registry }}/{{ .Values.operatorImage.repository }}:{{ .Values.operatorImage.tag }}
+      command: ["true"]
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop: [ALL]
+      resources:
+        {{- include "mysql-cluster.sidecarResources" . | nindent 8 }}
+    - name: initconf
+      resources:
+        {{- include "mysql-cluster.sidecarResources" . | nindent 8 }}
+    - name: initmysql
+      resources:
+        {{- toYaml .Values.resources | nindent 8 }}
+    containers:
+    - name: sidecar
+      resources:
+        {{- include "mysql-cluster.sidecarResources" . | nindent 8 }}
+    - name: mysql
+      resources:
+        {{- toYaml .Values.resources | nindent 8 }}
+    affinity:
+      podAntiAffinity:
+        preferredDuringSchedulingIgnoredDuringExecution:
+        - weight: 100
+          podAffinityTerm:
+            labelSelector:
+              matchLabels:
+                component: mysqld
+                mysql.oracle.com/cluster: {{ $name }}
+            topologyKey: kubernetes.io/hostname
+    {{- include "mysql-cluster.scheduling" . | nindent 4 }}
+  router:
+    instances: {{ .Values.router.instances }}
+    version: {{ .Values.routerImage.tag | quote }}
+    podSpec:
+      securityContext:
+        {{- include "mysql-cluster.podSecurityContext" . | nindent 8 }}
+      containers:
+      - name: router
+        resources:
+          requests:
+            cpu: 20m
+            memory: 64Mi
+          limits:
+            memory: 256Mi
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - weight: 100
+            podAffinityTerm:
+              labelSelector:
+                matchLabels:
+                  component: mysqlrouter
+                  mysql.oracle.com/cluster: {{ $name }}
+              topologyKey: kubernetes.io/hostname
+      {{- include "mysql-cluster.scheduling" . | nindent 6 }}

@@ -66,6 +66,8 @@ restore:
 
 # Whether the database and its volumes stay, running, when the app is deleted. To delete them after:
 #   kubectl -n <project> delete clusters.postgresql.cnpg.io <release>
+# and, where there were backups, objectstores.barmancloud.cnpg.io and scheduledbackups.postgresql.cnpg.io
+# of that name. The files in the S3 store stay.
 # false deletes them with the app. It holds from the next upgrade on.
 keepOnDelete: true
 
