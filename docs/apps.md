@@ -13,6 +13,7 @@ uses an operator needs the operator there first, and the `admin` role in its pro
 
 | App | What it is | Level | Chart | App version | License |
 |---|---|---|---|---|---|
+| `dify` | Dify, a platform to build AI applications: chatbots, agents, workflows and knowledge bases that answer from your documents (RAG). | `standard` | 1.0.0 | 1.21.1 | Dify Open Source License (Apache-2.0 with conditions): no multi-tenant service without Dify's written consent, one workspace being one tenant, and its logo and copyright notice may not be removed; plugin daemon and sandbox Apache-2.0; Squid GPL-2.0-or-later; nginx BSD-2-Clause; PostgreSQL License; Valkey BSD-3-Clause; Qdrant Apache-2.0 |
 | `dynamo` | NVIDIA Dynamo, which serves large language models on many GPUs: it splits the work on a prompt from the answer's and sends each request to the best worker. Needs a GPU. | `standard` | 1.0.0 | 1.8.0 | Apache-2.0; its images, under the NVIDIA Software License Agreement |
 | `grove` | Grove, which runs AI models made of several kinds of pods as one unit: it starts, scales and schedules them together. Needs a GPU. | `standard` | 1.0.0 | 0.2.1-beta1 | Apache-2.0 |
 | `jupyterhub` | JupyterHub, notebook servers for many users: each signs in and gets a JupyterLab of their own, with a volume. | `standard` | 1.0.0 | 5.5.5 | BSD-3-Clause; MLflow Apache-2.0 |
@@ -23,6 +24,7 @@ uses an operator needs the operator there first, and the `admin` role in its pro
 | `label-studio` | Label Studio, where people label images, text, audio, video and model answers for training and evaluation. | `standard` | 1.0.0 | 1.23.2 | Apache-2.0; PostgreSQL License |
 | `litellm` | LiteLLM, a gateway that puts language models behind one OpenAI-compatible API with keys, limits and usage records. | `minimal` | 1.0.0 | 1.115.1 | MIT, but for the image's enterprise directory, under a license of its own |
 | `mlflow` | MLflow, a tracking server for machine learning and LLM work: runs, metrics, traces, models and their files. | `standard` | 1.0.0 | 3.19.0 | Apache-2.0 |
+| `ollama` | Ollama, which runs language and embedding models inside the cluster, on processors alone or on GPUs. | `standard` | 1.0.0 | 0.40.26 | MIT; the image holds NVIDIA's CUDA libraries, under NVIDIA's terms |
 | `open-webui` | Open WebUI, a chat page for language models behind an OpenAI-compatible API, with users, history and documents. | `minimal` | 1.0.0 | 0.14.3 | Open WebUI License: its name and logo may not be changed where more than 50 people use it in 30 days |
 | `ray-cluster` | A Ray cluster, for distributed Python and AI work, with a head and a group of workers. | `standard` | 1.0.0 | 2.61.0 | Apache-2.0, NVIDIA CUDA EULA |
 | `vllm` | vLLM serving one language model on GPUs, behind an OpenAI-compatible API inside the cluster. Needs a GPU. | `minimal` | 1.0.0 | 0.36.0 | Apache-2.0; the image holds NVIDIA's CUDA libraries, under NVIDIA's terms |
@@ -68,12 +70,14 @@ uses an operator needs the operator there first, and the `admin` role in its pro
 |---|---|---|---|---|---|
 | `clickhouse` | ClickHouse, a column database for fast queries over many rows, with one replica, from the official image. | `standard` | 1.0.0 | 26.8.79.8 | Apache-2.0 |
 | `mariadb` | MariaDB, a database that speaks MySQL's protocol, with one replica, from the official image. | `minimal` | 1.0.0 | 11.8.10 | GPL-2.0 |
+| `milvus-operator` | The operator of Milvus, a vector database for very large collections: it runs a Milvus for each Milvus resource, in any project. | `standard` | 1.0.0 | 1.3.15 | Apache-2.0 |
 | `mongodb-cluster` | MongoDB, a document database, as a replica set of three members that takes over by itself when one fails: Percona Server for MongoDB, run by the app mongodb-operator, which has to be there first. | `standard` | 1.0.0 | 8.3.17 | SSPL-1.0, Apache-2.0 |
 | `mongodb-operator` | Percona's operator for MongoDB, which runs MongoDB clusters, the app mongodb-cluster, in every project. | `standard` | 1.0.0 | 1.24.0 | Apache-2.0 |
 | `opensearch-cluster` | OpenSearch, a search and analytics engine, as a cluster of three nodes with OpenSearch Dashboards, its web UI. | `standard` | 1.0.0 | 3.10.1 | Apache-2.0 |
 | `opensearch-operator` | The OpenSearch project's operator, which runs OpenSearch clusters, the app opensearch-cluster, in every project. | `standard` | 1.0.0 | 3.0.0 | Apache-2.0 |
 | `pgadmin` | pgAdmin, a web page to work with PostgreSQL databases: look at tables, run queries, make backups. | `standard` | 1.0.0 | 9.20 | PostgreSQL License |
 | `postgresql` | PostgreSQL with one replica, from the official image. | `minimal` | 1.0.0 | 18 | PostgreSQL License |
+| `qdrant` | Qdrant, a vector database for semantic search and RAG, with one replica and an API key. | `standard` | 1.0.0 | 1.21.0 | Apache-2.0 |
 | `valkey` | Valkey, a key-value store that speaks the Redis protocol, with one replica, from the official image. | `minimal` | 1.0.0 | 9.2.2 | BSD-3-Clause |
 
 ## Message Queueing

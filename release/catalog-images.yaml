@@ -21,6 +21,16 @@ images:
   - docker.io/clickhouse/clickhouse-server:26.8.79.8-alpine
   collabora-online-1.0.0:
   - docker.io/collabora/code:26.04.7.1.1
+  dify-1.0.0:
+  - docker.io/langgenius/dify-api:1.21.1
+  - docker.io/langgenius/dify-plugin-daemon:0.6.17-local
+  - docker.io/langgenius/dify-sandbox:0.2.15
+  - docker.io/langgenius/dify-web:1.21.1
+  - docker.io/library/nginx:1.30.9-alpine
+  - docker.io/qdrant/qdrant:v1.21.0-unprivileged
+  - docker.io/ubuntu/squid:7.2-26.04_stable
+  - docker.io/valkey/valkey:9.2.2-alpine
+  - quay.io/edgestack/postgres:18-alpine
   dynamo-1.0.0:
   - docker.io/alpine/kubectl:1.37.4
   - docker.io/library/python:3.12.16-slim
@@ -90,6 +100,10 @@ images:
   metabase-1.0.0:
   - docker.io/metabase/metabase:v0.66.3
   - quay.io/edgestack/postgres:18-alpine
+  milvus-operator-1.0.0:
+  - docker.io/milvusdb/milvus-operator:v1.3.15
+  - docker.io/milvusdb/milvus:v2.6.27
+  - quay.io/coreos/etcd:v3.5.37
   mlflow-1.0.0:
   - ghcr.io/mlflow/mlflow:v3.19.0-full
   mongodb-cluster-1.0.0:
@@ -103,6 +117,8 @@ images:
   - docker.io/library/nginx:1.30.9-alpine
   - docker.io/valkey/valkey:9.2.2-alpine
   - quay.io/edgestack/postgres:18-alpine
+  ollama-1.0.0:
+  - docker.io/ollama/ollama:0.40.26
   open-webui-1.0.0:
   - ghcr.io/open-webui/open-webui:v0.14.3
   openbao-1.0.0:
@@ -127,6 +143,8 @@ images:
   - quay.io/edgestack/postgres:18-alpine
   postgresql-1.0.0:
   - quay.io/edgestack/postgres:18-alpine
+  qdrant-1.0.0:
+  - docker.io/qdrant/qdrant:v1.21.0-unprivileged
   rabbitmq-operator-1.0.0:
   - docker.io/library/rabbitmq:4.4.2-management
   - ghcr.io/rabbitmq/cluster-operator:2.23.3
@@ -182,6 +200,7 @@ levels:
   argo-workflows-1.0.0: standard
   clickhouse-1.0.0: standard
   collabora-online-1.0.0: standard
+  dify-1.0.0: standard
   dynamo-1.0.0: standard
   external-secrets-1.0.0: standard
   flink-operator-1.0.0: standard
@@ -201,10 +220,12 @@ levels:
   mariadb-1.0.0: minimal
   mattermost-1.0.0: standard
   metabase-1.0.0: standard
+  milvus-operator-1.0.0: standard
   mlflow-1.0.0: standard
   mongodb-cluster-1.0.0: standard
   mongodb-operator-1.0.0: standard
   nextcloud-1.0.0: standard
+  ollama-1.0.0: standard
   open-webui-1.0.0: minimal
   openbao-1.0.0: standard
   openproject-1.0.0: standard
@@ -214,6 +235,7 @@ levels:
   pgadmin-1.0.0: standard
   polaris-1.0.0: standard
   postgresql-1.0.0: minimal
+  qdrant-1.0.0: standard
   rabbitmq-operator-1.0.0: standard
   ray-cluster-1.0.0: standard
   seaweedfs-1.0.0: standard
