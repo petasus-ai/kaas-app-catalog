@@ -1,0 +1,115 @@
+# Grafana of the Petasus KaaS App Catalog: the community's chart (charts/grafana), with one replica,
+# its data on a volume, and nothing fetched from the Internet.
+
+# The administrator, made at the first install: the Secret <release>-admin has the name and a random
+# password, and stays when the release goes, as the volume does. A password changed in Grafana
+# is not written back to it.
+admin:
+  username: admin
+
+# The community's chart. The data sources a Grafana has from the start go here, such as Tempo:
+#   grafana:
+#     datasources:
+#       datasources.yaml:
+#         apiVersion: 1
+#         datasources:
+#         - name: Tempo
+#           type: tempo
+#           uid: tempo
+#           url: http://<host>:3200
+#           isDefault: true
+# and the address people open it at:
+#   grafana:
+#     grafana.ini:
+#       server: {root_url: <scheme>://<host>/}
+grafana:
+  # The official image without a shell, which runs as 472. It has the data source plugins Grafana
+  # ships: Prometheus, Loki, Tempo, Jaeger, Zipkin, Elasticsearch, PostgreSQL, MySQL
+  # and more. A site that mirrors the catalog's images has its mirror put before the registry
+  # when the catalog puts the chart in the App Store.
+  image:
+    registry: docker.io
+    repository: grafana/grafana
+    tag: 13.4.1-distroless
+
+  # Its own database is a file on the volume, which is one pod's.
+  replicas: 1
+  deploymentStrategy:
+    type: Recreate
+
+  # Kept when the release goes. A storage class that cannot grow a volume refuses a new size.
+  persistence:
+    enabled: true
+    size: 5Gi
+    annotations:
+      helm.sh/resource-policy: keep
+
+  # The Secret that this chart makes. The key that encrypts the passwords of data sources in
+  # Grafana's database is in it too: Grafana's own default is the same everywhere.
+  admin:
+    existingSecret: "{{ .Release.Name }}-admin"
+    userKey: username
+    passwordKey: password
+  envValueFrom:
+    GF_SECURITY_SECRET_KEY:
+      secretKeyRef:
+        name: "{{ .Release.Name }}-admin"
+        key: secretKey
+
+  grafana.ini:
+    # Nothing to and from the Internet: no reports, no look for updates, no news, no pictures of
+    # users, no snapshots to a public server. Grafana would fetch some plugins at its first start;
+    # those that are data sources are in the image. An administrator may still install one by hand.
+    analytics:
+      reporting_enabled: false
+      check_for_updates: false
+      check_for_plugin_updates: false
+      feedback_links_enabled: false
+    news:
+      news_feed_enabled: false
+    plugins:
+      preinstall_disabled: true
+      public_key_retrieval_disabled: true
+    security:
+      disable_gravatar: true
+    snapshots:
+      external_enabled: false
+
+  resources:
+    requests:
+      cpu: 50m
+      memory: 256Mi
+    limits:
+      memory: 1Gi
+
+  # The restricted Pod Security profile; the community's chart sets the container's.
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 472
+    runAsGroup: 472
+    fsGroup: 472
+    seccompProfile:
+      type: RuntimeDefault
+
+  # Grafana reads nothing from the Kubernetes API. A sidecar that does (grafana.sidecar) needs both.
+  rbac:
+    create: false
+  automountServiceAccountToken: false
+  enableServiceLinks: false
+
+  # fsGroup gives Grafana its volume; this one would run as root.
+  initChownData:
+    enabled: false
+
+  # Off, and here so that a site's mirror reaches their images too: a pod that loads dashboards and data
+  # sources from ConfigMaps, one that downloads dashboards, and one that makes pictures of them.
+  # A closed site mirrors these images itself, as the catalog's image list does not have them.
+  sidecar:
+    image:
+      registry: quay.io
+      repository: kiwigrid/k8s-sidecar
+      tag: 2.20.0
+  downloadDashboardsImage:
+    registry: docker.io
+    repository: curlimages/curl
+    tag: 8.24.0
