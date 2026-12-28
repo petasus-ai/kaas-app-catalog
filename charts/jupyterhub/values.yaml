@@ -1,0 +1,197 @@
+# JupyterHub of the Petasus KaaS App Catalog: the JupyterHub project's chart (charts/jupyterhub),
+# set for a small cluster and the restricted Pod Security level.
+
+# The first administrator, whose password the Secret jupyterhub-admin has, made at random at the
+# first install and kept. The account is made from it once: a password changed on the page stays.
+admin:
+  username: admin
+
+# The JupyterHub project's chart, as its own documentation has it: https://z2jh.jupyter.org.
+jupyterhub:
+  # What the names begin with, such as the Service jupyterhub-proxy-public. The users' pods and volumes
+  # are named after the users alone: one JupyterHub in a project.
+  fullnameOverride: jupyterhub
+
+  hub:
+    # A site that mirrors the catalog's images has its mirror put before each image's name when the
+    # catalog puts the chart in the App Store.
+    image:
+      name: quay.io/jupyterhub/k8s-hub
+      tag: "4.5.0"
+
+    # How people sign in. native: they sign up on the page with a name and a password, and wait until an
+    # administrator lets them in (/hub/authorize). For the accounts of your organization, give
+    # another class and its settings, such as for OpenID Connect:
+    #   JupyterHub: {authenticator_class: generic-oauth}
+    #   GenericOAuthenticator: {client_id: ..., oauth_callback_url: ..., allowed_groups: [...]}
+    # Never dummy, which takes any name with any password.
+    config:
+      JupyterHub:
+        authenticator_class: native
+        # An administrator starts and stops the servers of others, and does not open them.
+        admin_access: false
+      # Administrators beside the first. With native, name here only who has signed up already: whoever
+      # signs up under a name of this list is let in at once, as an administrator.
+      Authenticator:
+        admin_users: []
+      NativeAuthenticator:
+        check_common_password: true
+        minimum_password_length: 10
+        # Ten wrong passwords, and the account waits a minute.
+        allowed_failed_logins: 10
+        seconds_before_next_try: 60
+      # The restricted Pod Security level, for the users' pods too.
+      KubeSpawner:
+        pod_security_context:
+          runAsNonRoot: true
+          seccompProfile:
+            type: RuntimeDefault
+        container_security_context:
+          capabilities:
+            drop: [ALL]
+
+    # What the catalog adds: the first administrator and MLflow (files/ in the chart).
+    extraEnv:
+      ADMIN_USERNAME:
+        valueFrom:
+          secretKeyRef:
+            name: jupyterhub-admin
+            key: username
+      ADMIN_PASSWORD:
+        valueFrom:
+          secretKeyRef:
+            name: jupyterhub-admin
+            key: password
+    extraVolumes:
+    - name: catalog
+      configMap:
+        name: jupyterhub-catalog
+    extraVolumeMounts:
+    - name: catalog
+      mountPath: /usr/local/etc/jupyterhub/jupyterhub_config.d
+
+    # The users' accounts, in SQLite. The volume stays when the release goes.
+    db:
+      pvc:
+        storage: 1Gi
+        annotations:
+          helm.sh/resource-policy: keep
+    resources:
+      requests:
+        cpu: 50m
+        memory: 256Mi
+      limits:
+        memory: 1Gi
+
+  proxy:
+    # Inside the cluster alone; a route goes to it.
+    service:
+      type: ClusterIP
+    chp:
+      image:
+        name: quay.io/jupyterhub/configurable-http-proxy
+        tag: "5.4.0"
+      resources:
+        requests:
+          cpu: 20m
+          memory: 64Mi
+        limits:
+          memory: 512Mi
+    # The two images of proxy.https, which is off: the shared gateway has the certificate.
+    traefik:
+      image:
+        name: docker.io/library/traefik
+        tag: v3.6.12
+    secretSync:
+      image:
+        name: quay.io/jupyterhub/k8s-secret-sync
+        tag: "4.5.0"
+
+  # A user's server.
+  singleuser:
+    # JupyterLab with pandas, scikit-learn, matplotlib and more, 1.3 GB to pull. Another image must have
+    # JupyterHub 5, as this one: the later images of Jupyter have JupyterHub 6, and this hub is 5.
+    image:
+      name: quay.io/jupyter/scipy-notebook
+      tag: "2026-09-01"
+    # The first server on a node waits for the image.
+    startTimeout: 1200
+    cpu:
+      guarantee: 0.1
+    memory:
+      guarantee: 1G
+      limit: 4G
+    # Each user's home, on the claim claim-<user>, which stays when the server stops and when the release
+    # goes. What is outside /home/jovyan, such as an installed package, goes with the server.
+    storage:
+      capacity: 10Gi
+    # A server reaches the Internet and what runs in its own project. Another project, the cluster's
+    # nodes and the Kubernetes API are closed to it: add a rule here for what it needs there.
+    networkPolicy:
+      egress:
+      - to:
+        - podSelector: {}
+    # That policy keeps the cloud's metadata server from the users too, without the privileged
+    # container this would add.
+    cloudMetadata:
+      blockWithIptables: false
+    networkTools:
+      image:
+        name: quay.io/jupyterhub/k8s-network-tools
+        tag: "4.5.0"
+    extraFiles:
+      # JupyterLab looks for no news and no newer version of itself on the Internet.
+      page_config.json:
+        mountPath: /etc/jupyter/labconfig/page_config.json
+        data:
+          disabledExtensions:
+            "@jupyterlab/apputils-extension:announcements": true
+
+  # A server nobody uses for eight hours stops; the files stay. Work that prints nothing, with no page
+  # open, counts as unused.
+  cull:
+    timeout: 28800
+
+  # Off, for a small cluster: a scheduler of its own with rights in the whole cluster, which packs the
+  # users' pods onto few nodes, and pods that pull the notebook image to every node before anyone
+  # asks, which an install would wait for.
+  scheduling:
+    userScheduler:
+      enabled: false
+      image:
+        name: registry.k8s.io/kube-scheduler
+        tag: v1.30.14
+    userPlaceholder:
+      enabled: false
+      image:
+        name: registry.k8s.io/pause
+        tag: "3.10.1"
+  prePuller:
+    hook:
+      enabled: false
+      image:
+        name: quay.io/jupyterhub/k8s-image-awaiter
+        tag: "4.5.0"
+    continuous:
+      enabled: false
+    pause:
+      image:
+        name: registry.k8s.io/pause
+        tag: "3.10.1"
+
+  custom:
+    # An MLflow for every notebook. With a url, each server has it as MLFLOW_TRACKING_URI, and MLflow's
+    # Python client: a container copies it from MLflow's image when the server starts, and nothing is
+    # downloaded. A package that the notebook image has itself is used as it is there; a notebook image
+    # of another kind needs numpy, pandas, pyarrow, protobuf, pydantic, SQLAlchemy and cryptography.
+    mlflow:
+      # Such as http://mlflow.my-project.svc:5000.
+      url: ""
+      # The Secret, in the release's project, with the username and password of MLflow's administrator, for
+      # an MLflow with sign-in. The hub makes an account in MLflow for each user with it, jupyter-<user>,
+      # whose password the user finds in their server as MLFLOW_TRACKING_PASSWORD.
+      adminSecret: ""
+      image:
+        registry: ghcr.io
+        repository: mlflow/mlflow
+        tag: v3.19.0-full
