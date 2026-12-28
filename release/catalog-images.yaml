@@ -19,12 +19,33 @@ images:
   - quay.io/argoproj/workflow-controller:v4.1.8
   collabora-online-1.0.0:
   - docker.io/collabora/code:26.04.7.1.1
+  distributed-inference-1.0.0:
+  - nvcr.io/nvidia/ai-dynamo/vllm-runtime:1.8.0
+  dynamo-1.0.0:
+  - docker.io/alpine/kubectl:1.37.4
+  - docker.io/library/python:3.12.16-slim
+  - nvcr.io/nvidia/ai-dynamo/dynamo-planner:1.8.0
+  - nvcr.io/nvidia/ai-dynamo/kubernetes-operator:1.8.0
   external-secrets-1.0.0:
   - ghcr.io/external-secrets/external-secrets:v3.0.0
   gitea-1.0.0:
   - docker.gitea.com/gitea:1.27.0-rootless
   grafana-1.0.0:
   - docker.io/grafana/grafana:13.4.1-distroless
+  grove-1.0.0:
+  - ghcr.io/ai-dynamo/grove/grove-initc:v0.2.1-beta1
+  - ghcr.io/ai-dynamo/grove/grove-install-crds:v0.2.1-beta1
+  - ghcr.io/ai-dynamo/grove/grove-operator:v0.2.1-beta1
+  kai-scheduler-1.0.0:
+  - ghcr.io/kai-scheduler/kai-scheduler/admission:v0.19.1
+  - ghcr.io/kai-scheduler/kai-scheduler/binder:v0.19.1
+  - ghcr.io/kai-scheduler/kai-scheduler/helm-hooks:v0.19.1
+  - ghcr.io/kai-scheduler/kai-scheduler/operator:v0.19.1
+  - ghcr.io/kai-scheduler/kai-scheduler/podgroupcontroller:v0.19.1
+  - ghcr.io/kai-scheduler/kai-scheduler/podgrouper:v0.19.1
+  - ghcr.io/kai-scheduler/kai-scheduler/queuecontroller:v0.19.1
+  - ghcr.io/kai-scheduler/kai-scheduler/scheduler:v0.19.1
+  - registry.k8s.io/kubectl:v1.37.4
   keda-1.0.0:
   - ghcr.io/kedacore/keda-admission-webhooks:2.21.2
   - ghcr.io/kedacore/keda-metrics-apiserver:2.21.2
@@ -134,9 +155,13 @@ levels:
   argo-events-1.0.0: standard
   argo-workflows-1.0.0: standard
   collabora-online-1.0.0: standard
+  distributed-inference-1.0.0: standard
+  dynamo-1.0.0: standard
   external-secrets-1.0.0: standard
   gitea-1.0.0: minimal
   grafana-1.0.0: standard
+  grove-1.0.0: standard
+  kai-scheduler-1.0.0: standard
   keda-1.0.0: standard
   kubeflow-trainer-1.0.0: standard
   kuberay-operator-1.0.0: standard
