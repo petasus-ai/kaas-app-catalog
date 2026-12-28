@@ -1,0 +1,41 @@
+# Kueue of the Petasus KaaS App Catalog: Kueue's official chart (charts/kueue), set for one
+# replica.
+#
+# Kueue manages the jobs of every project but its own, kube-system and the platform's (those of the
+# system-workspace). While it is down, no job of the kinds below can be made in the projects it
+# manages, whether the job names a queue or not.
+kueue:
+  controllerManager:
+    replicas: 1
+    manager:
+      # The official image. A site that mirrors the catalog's images has its mirror put before the
+      # repository when the catalog puts the chart in the App Store.
+      image:
+        repository: registry.k8s.io/kueue/kueue
+        tag: v0.21.2
+      resources:
+        requests:
+          cpu: 100m
+          memory: 256Mi
+        limits:
+          cpu: null
+          memory: 512Mi
+    featureGates:
+    # The API that tells a job's place in the queue is not in this package
+    # (hack/vendor/charts/kueue.yaml); kubectl get workloads tells which jobs wait, and why.
+    - name: VisibilityOnDemand
+      enabled: false
+
+  managerConfig:
+    structuredOverrides:
+      integrations:
+        # The kinds Kueue manages. Left out are pods, Deployments, StatefulSets and
+        # LeaderWorkerSets: with them, a cluster could start none while Kueue is down.
+        frameworks:
+        - batch/job
+        - jobset.x-k8s.io/jobset
+        - trainer.kubeflow.org/trainjob
+        - kubeflow.org/mpijob
+        - ray.io/raycluster
+        - ray.io/rayjob
+        - ray.io/rayservice
