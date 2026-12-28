@@ -46,7 +46,9 @@ uses an operator needs the operator there first, and the `admin` role in its pro
 
 | App | What it is | Level | Chart | App version | License |
 |---|---|---|---|---|---|
+| `collabora-online` | Collabora Online (CODE), an office suite in the browser for text documents, spreadsheets and presentations, which opens the files of a server such as the app nextcloud. | `standard` | 1.0.0 | 26.04.7.1.1 | MPL-2.0 |
 | `mattermost` | Mattermost Team Edition, a team chat server with channels, threads and files, with its PostgreSQL. | `standard` | 1.0.0 | 12.2.1 | Mattermost Team Edition MIT (source AGPL-3.0), some plugins Mattermost Source Available License; PostgreSQL PostgreSQL License |
+| `nextcloud` | Nextcloud, a place for a team's files, calendars and contacts, in the browser, on phones and as a folder of the desktop, run by nginx and PHP-FPM with a PostgreSQL and a Valkey of its own or others. | `standard` | 1.0.0 | 35.0.4 | Nextcloud and its app richdocuments AGPL-3.0-or-later, PHP License; nginx BSD-2-Clause; PostgreSQL License; Valkey BSD-3-Clause |
 | `openproject` | OpenProject Community Edition, project management with work packages, Gantt charts and boards, with its PostgreSQL. | `standard` | 1.0.0 | 18.0.3 | OpenProject GPL-3.0; memcached BSD-3-Clause; PostgreSQL PostgreSQL License |
 | `wikijs` | Wiki.js, a wiki with a visual and a Markdown editor, with its PostgreSQL. | `standard` | 1.0.0 | 3.13.0 | Wiki.js AGPL-3.0; PostgreSQL PostgreSQL License |
 

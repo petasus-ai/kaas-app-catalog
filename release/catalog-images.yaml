@@ -17,6 +17,8 @@ images:
   - quay.io/argoproj/argocli:v4.1.8
   - quay.io/argoproj/argoexec:v4.1.8-nonroot
   - quay.io/argoproj/workflow-controller:v4.1.8
+  collabora-online-1.0.0:
+  - docker.io/collabora/code:26.04.7.1.1
   external-secrets-1.0.0:
   - ghcr.io/external-secrets/external-secrets:v3.0.0
   gitea-1.0.0:
@@ -60,6 +62,11 @@ images:
   - docker.io/percona/percona-server-mongodb:8.3.17-5
   mongodb-operator-1.0.0:
   - docker.io/percona/percona-server-mongodb-operator:1.24.0
+  nextcloud-1.0.0:
+  - docker.io/library/nextcloud:35.0.4-fpm
+  - docker.io/library/nginx:1.30.9-alpine
+  - docker.io/valkey/valkey:9.2.2-alpine
+  - quay.io/edgestack/postgres:18-alpine
   open-webui-1.0.0:
   - ghcr.io/open-webui/open-webui:v0.14.3
   openbao-1.0.0:
@@ -114,6 +121,7 @@ levels:
   airflow-1.0.0: standard
   argo-events-1.0.0: standard
   argo-workflows-1.0.0: standard
+  collabora-online-1.0.0: standard
   external-secrets-1.0.0: standard
   gitea-1.0.0: minimal
   grafana-1.0.0: standard
@@ -128,6 +136,7 @@ levels:
   mlflow-1.0.0: standard
   mongodb-cluster-1.0.0: standard
   mongodb-operator-1.0.0: standard
+  nextcloud-1.0.0: standard
   open-webui-1.0.0: minimal
   openbao-1.0.0: standard
   openproject-1.0.0: standard
