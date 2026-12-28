@@ -1,0 +1,54 @@
+# The RabbitMQ Cluster Operator of the Petasus KaaS App Catalog. One per Kubernetes cluster: it
+# watches every project.
+#
+# To make a RabbitMQ cluster, apply this in a project:
+#
+#   apiVersion: rabbitmq.com/v1beta1
+#   kind: RabbitmqCluster
+#   metadata:
+#     name: my-rabbit
+#   spec:
+#     replicas: 1          # 3 for one that outlives a node
+#     persistence:
+#       storage: 10Gi
+#     resources:           # the operator's own defaults are 1 to 2 CPU and 2Gi of memory a pod
+#       requests: {cpu: 100m, memory: 512Mi}
+#       limits: {memory: 1Gi}
+#
+# Applications connect to the Service my-rabbit, on port 5672 (AMQP) or 15672 (the management page),
+# with the username and password of the Secret my-rabbit-default-user.
+#
+# Delete the RabbitMQ clusters before the operator: without it, a deleted one waits for ever. A
+# cluster's volumes go with it. The clusters go on running when the operator alone is deleted.
+
+# The operator. A site that mirrors the catalog's images has its mirror put before the registries
+# when the catalog puts the chart in the App Store.
+image:
+  registry: ghcr.io
+  repository: rabbitmq/cluster-operator
+  tag: 2.23.3
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# What the operator starts for a RabbitmqCluster that names no image: RabbitMQ, the official image,
+# and, for one that keeps its default user in Vault, the sidecar that follows it. A cluster keeps the
+# image it was made with: change its spec.image to upgrade it.
+clusterImages:
+  rabbitmq:
+    registry: docker.io
+    repository: library/rabbitmq
+    tag: 4.4.2-management
+  userUpdater:
+    registry: ghcr.io
+    repository: rabbitmq/default-user-credential-updater
+    tag: 1.0.14
+
+resources:
+  requests:
+    cpu: 20m
+    memory: 64Mi
+  limits:
+    memory: 500Mi
+
+nodeSelector: {}
+tolerations: []

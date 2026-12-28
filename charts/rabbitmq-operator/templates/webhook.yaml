@@ -1,0 +1,72 @@
+{{- /*
+The webhooks, which fill in a RabbitmqCluster's image and refuse one that asks for the host. Their
+certificate is made here, for ten years, and read back by every upgrade, so that the operator needs
+no cert-manager. To have a new one, delete the Secret and upgrade the release.
+*/ -}}
+{{- $service := printf "%s-webhook" .Release.Name }}
+{{- $host := printf "%s.%s.svc" $service .Release.Namespace }}
+{{- $ca := "" }}{{ $crt := "" }}{{ $key := "" }}
+{{- $existing := lookup "v1" "Secret" .Release.Namespace $service }}
+{{- if and $existing $existing.data (index $existing.data "ca.crt") }}
+{{- $ca = index $existing.data "ca.crt" }}
+{{- $crt = index $existing.data "tls.crt" }}
+{{- $key = index $existing.data "tls.key" }}
+{{- else }}
+{{- $made := genCA (printf "%s-ca" $service) 3650 }}
+{{- $cert := genSignedCert $host nil (list $host (printf "%s.cluster.local" $host)) 3650 $made }}
+{{- $ca = b64enc $made.Cert }}
+{{- $crt = b64enc $cert.Cert }}
+{{- $key = b64enc $cert.Key }}
+{{- end }}
+apiVersion: v1
+kind: Secret
+type: kubernetes.io/tls
+metadata:
+  name: {{ $service }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "rabbitmq-operator.labels" . | nindent 4 }}
+data:
+  ca.crt: {{ $ca }}
+  tls.crt: {{ $crt }}
+  tls.key: {{ $key }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $service }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "rabbitmq-operator.labels" . | nindent 4 }}
+spec:
+  selector:
+    {{- include "rabbitmq-operator.selectorLabels" . | nindent 4 }}
+  ports:
+  - name: webhook
+    port: 443
+    targetPort: webhook
+{{- range $kind, $path := dict "Mutating" "mutate" "Validating" "validate" }}
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: {{ $kind }}WebhookConfiguration
+metadata:
+  name: {{ $.Release.Name }}
+  labels:
+    {{- include "rabbitmq-operator.labels" $ | nindent 4 }}
+webhooks:
+- name: {{ substr 0 1 $path }}rabbitmqcluster-v1beta1.kb.io
+  admissionReviewVersions: [v1]
+  sideEffects: None
+  failurePolicy: Fail
+  clientConfig:
+    caBundle: {{ $ca }}
+    service:
+      name: {{ $service }}
+      namespace: {{ $.Release.Namespace }}
+      path: /{{ $path }}-rabbitmq-com-v1beta1-rabbitmqcluster
+  rules:
+  - apiGroups: [rabbitmq.com]
+    apiVersions: [v1beta1]
+    operations: [CREATE, UPDATE]
+    resources: [rabbitmqclusters]
+{{- end }}
