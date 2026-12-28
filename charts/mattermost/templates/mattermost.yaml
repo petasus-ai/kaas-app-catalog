@@ -1,0 +1,268 @@
+{{- /*
+Mattermost, one pod. The messages and settings are in the database, the files on the claim
+<release>-files, which stays when the release goes, and so does the Secret <release>-admin with the
+first administrator (keep, read back by every upgrade).
+
+A claim cannot shrink, and not every storage class lets one grow, so an upgrade keeps the size it
+has, whatever persistence.size says: a larger volume is the claim's to grow, where its storage
+class allows it (kubectl edit pvc <release>-files).
+*/ -}}
+{{- $name := .Release.Name }}
+{{- $admin := printf "%s-admin" $name }}
+{{- $size := .Values.persistence.size }}
+{{- with lookup "v1" "PersistentVolumeClaim" .Release.Namespace (printf "%s-files" $name) }}
+{{- $size = .spec.resources.requests.storage }}
+{{- end }}
+{{- $db := include "mattermost.database" . | fromYaml }}
+{{- $setup := (.Files.Glob "files/*").AsConfig }}
+# The first administrator, as it was made: a password changed in Mattermost is not written back.
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $admin }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "mattermost.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  username: {{ include "mattermost.keep" (list . "username" .Values.admin.username) | quote }}
+  email: {{ include "mattermost.keep" (list . "email" .Values.admin.email) | quote }}
+  password: {{ include "mattermost.keep" (list . "password" (randAlphaNum 24)) | quote }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ $name }}-files
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "mattermost.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  accessModes: [ReadWriteOnce]
+  {{- with .Values.persistence.storageClass }}
+  storageClassName: {{ . }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ $size }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "mattermost.labels" . | nindent 4 }}
+data:
+  {{- $setup | nindent 2 }}
+---
+# What a stack reads as outputs: an output cannot read a Secret, so the administrator's is named.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-connection
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "mattermost.labels" . | nindent 4 }}
+data:
+  host: {{ printf "%s.%s.svc" $name .Release.Namespace | quote }}
+  port: "80"
+  url: {{ printf "http://%s.%s.svc" $name .Release.Namespace | quote }}
+  adminSecret: {{ $admin | quote }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "mattermost.labels" . | nindent 4 }}
+spec:
+  selector:
+    {{- include "mattermost.selectorLabels" . | nindent 4 }}
+  ports:
+  - name: http
+    port: 80
+    targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "mattermost.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  # The volume is one pod's.
+  strategy:
+    type: Recreate
+  progressDeadlineSeconds: 1200
+  selector:
+    matchLabels:
+      {{- include "mattermost.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "mattermost.selectorLabels" . | nindent 8 }}
+      annotations:
+        checksum/setup: {{ $setup | sha256sum }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      # The image's mattermost user.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 2000
+        runAsGroup: 2000
+        fsGroup: 2000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+      - name: database
+        image: {{ .Values.postgresql.image.registry }}/{{ .Values.postgresql.image.repository }}:{{ .Values.postgresql.image.tag }}
+        imagePullPolicy: {{ .Values.postgresql.image.pullPolicy | default "IfNotPresent" }}
+        command: [sh, /setup/database.sh]
+        env:
+        - name: PGHOST
+          value: {{ $db.host | quote }}
+        - name: PGPORT
+          value: {{ $db.port | quote }}
+        - name: PGDATABASE
+          value: {{ $db.name | quote }}
+        - name: PGUSER
+          value: {{ $db.username | quote }}
+        - name: PGSSLMODE
+          value: {{ $db.sslMode | quote }}
+        # A database that restarts may leave a connection without an answer.
+        - name: PGCONNECT_TIMEOUT
+          value: "5"
+        - name: PGPASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ $db.secret }}
+              key: {{ $db.key }}
+        resources:
+          requests:
+            cpu: 10m
+            memory: 32Mi
+          limits:
+            memory: 128Mi
+        securityContext:
+          {{- include "mattermost.containerSecurityContext" . | nindent 10 }}
+        volumeMounts:
+        - name: setup
+          mountPath: /setup
+          readOnly: true
+        - name: tools
+          mountPath: /tools
+      - name: admin
+        image: {{ .Values.image.registry }}/{{ .Values.image.repository }}:{{ .Values.image.tag }}
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        command: [/tools/ld.so, /tools/busybox, sh, /setup/admin.sh]
+        env:
+        {{- include "mattermost.env" . | nindent 8 }}
+        - name: MM_SERVICESETTINGS_LISTENADDRESS
+          value: 127.0.0.1:8065
+        # The plugins start with the server itself.
+        - name: MM_PLUGINSETTINGS_ENABLE
+          value: "false"
+        - name: ADMIN_USERNAME
+          valueFrom:
+            secretKeyRef:
+              name: {{ $admin }}
+              key: username
+        - name: ADMIN_EMAIL
+          valueFrom:
+            secretKeyRef:
+              name: {{ $admin }}
+              key: email
+        - name: ADMIN_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ $admin }}
+              key: password
+        {{- with .Values.envSecret }}
+        envFrom:
+        - secretRef:
+            name: {{ . }}
+        {{- end }}
+        resources:
+          {{- toYaml .Values.resources | nindent 10 }}
+        securityContext:
+          {{- include "mattermost.containerSecurityContext" . | nindent 10 }}
+        volumeMounts:
+        - name: files
+          mountPath: /mattermost/data
+        - name: setup
+          mountPath: /setup
+          readOnly: true
+        - name: tools
+          mountPath: /tools
+          readOnly: true
+      containers:
+      - name: mattermost
+        image: {{ .Values.image.registry }}/{{ .Values.image.repository }}:{{ .Values.image.tag }}
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        env:
+        {{- include "mattermost.env" . | nindent 8 }}
+        {{- with .Values.envSecret }}
+        envFrom:
+        - secretRef:
+            name: {{ . }}
+        {{- end }}
+        ports:
+        - name: http
+          containerPort: 8065
+        startupProbe:
+          httpGet:
+            path: /api/v4/system/ping
+            port: http
+          periodSeconds: 5
+          timeoutSeconds: 5
+          failureThreshold: 120
+        readinessProbe:
+          httpGet:
+            path: /api/v4/system/ping
+            port: http
+          periodSeconds: 10
+          timeoutSeconds: 5
+        livenessProbe:
+          httpGet:
+            path: /api/v4/system/ping
+            port: http
+          periodSeconds: 20
+          timeoutSeconds: 10
+          failureThreshold: 6
+        resources:
+          {{- toYaml .Values.resources | nindent 10 }}
+        securityContext:
+          {{- include "mattermost.containerSecurityContext" . | nindent 10 }}
+        volumeMounts:
+        - name: files
+          mountPath: /mattermost/data
+      volumes:
+      - name: files
+        persistentVolumeClaim:
+          claimName: {{ $name }}-files
+      - name: setup
+        configMap:
+          name: {{ $name }}
+      - name: tools
+        emptyDir: {}
