@@ -24,6 +24,12 @@ images:
   - docker.io/altinity/metrics-exporter:0.28.1
   - docker.io/clickhouse/clickhouse-server:26.8.79.8-alpine
   - registry.k8s.io/kubectl:v1.36.3
+  cloudnative-pg-1.0.0:
+  - ghcr.io/cloudnative-pg/cloudnative-pg:1.31.0
+  - ghcr.io/cloudnative-pg/pgbouncer:1.26.2-202612211230-trixie
+  - ghcr.io/cloudnative-pg/plugin-barman-cloud-sidecar:v0.16.0
+  - ghcr.io/cloudnative-pg/plugin-barman-cloud:v0.16.0
+  - ghcr.io/cloudnative-pg/postgresql:18.7-202612280809-standard-trixie
   coder-1.0.0:
   - ghcr.io/coder/coder:v2.40.4
   - quay.io/edgestack/postgres:18-alpine
@@ -119,6 +125,13 @@ images:
   - ghcr.io/berriai/litellm:v1.115.1
   mariadb-1.1.0:
   - docker.io/library/mariadb:11.8.10
+  mariadb-cluster-1.0.0:
+  - docker.io/library/mariadb:11.8.10
+  - ghcr.io/mariadb-operator/mariadb-operator:26.10.2
+  mariadb-operator-1.0.0:
+  - docker.io/library/mariadb:11.8.10
+  - docker.io/prom/mysqld-exporter:v0.15.1
+  - ghcr.io/mariadb-operator/mariadb-operator:26.10.2
   mattermost-1.0.0:
   - docker.io/mattermost/mattermost-team-edition:12.2.1
   - quay.io/edgestack/postgres:18-alpine
@@ -137,6 +150,14 @@ images:
   - docker.io/percona/percona-server-mongodb:8.3.17-5
   mongodb-operator-1.0.0:
   - docker.io/percona/percona-server-mongodb-operator:1.24.0
+  mysql-cluster-1.0.0:
+  - container-registry.oracle.com/mysql/community-operator:26.10.0-2.3.2
+  - container-registry.oracle.com/mysql/community-router:26.10.0.1
+  - container-registry.oracle.com/mysql/community-server:9.7.4.1
+  mysql-operator-1.0.0:
+  - container-registry.oracle.com/mysql/community-operator:26.10.0-2.3.2
+  - container-registry.oracle.com/mysql/community-router:26.10.0
+  - container-registry.oracle.com/mysql/community-server:26.10.0
   nextcloud-1.0.0:
   - docker.io/library/nextcloud:35.0.4-fpm
   - docker.io/library/nginx:1.30.9-alpine
@@ -168,6 +189,8 @@ images:
   - quay.io/edgestack/postgres:18-alpine
   postgresql-1.0.0:
   - quay.io/edgestack/postgres:18-alpine
+  postgresql-cluster-1.0.0:
+  - ghcr.io/cloudnative-pg/postgresql:18.7-202612280809-standard-trixie
   qdrant-1.0.0:
   - docker.io/qdrant/qdrant:v1.21.0-unprivileged
   rabbitmq-operator-1.0.0:
@@ -237,6 +260,7 @@ levels:
   argo-workflows-1.0.0: standard
   clickhouse-1.0.0: standard
   clickhouse-operator-1.0.0: standard
+  cloudnative-pg-1.0.0: standard
   coder-1.0.0: standard
   collabora-online-1.0.0: standard
   dify-1.0.0: standard
@@ -261,12 +285,16 @@ levels:
   langfuse-1.0.0: standard
   litellm-1.0.0: minimal
   mariadb-1.1.0: minimal
+  mariadb-cluster-1.0.0: standard
+  mariadb-operator-1.0.0: standard
   mattermost-1.0.0: standard
   metabase-1.0.0: standard
   milvus-operator-1.0.0: standard
   mlflow-1.0.0: standard
   mongodb-cluster-1.0.0: standard
   mongodb-operator-1.0.0: standard
+  mysql-cluster-1.0.0: standard
+  mysql-operator-1.0.0: standard
   nextcloud-1.0.0: standard
   ollama-1.0.0: standard
   open-webui-1.0.0: minimal
@@ -278,6 +306,7 @@ levels:
   pgadmin-1.0.0: standard
   polaris-1.0.0: standard
   postgresql-1.0.0: minimal
+  postgresql-cluster-1.0.0: standard
   qdrant-1.0.0: standard
   rabbitmq-operator-1.0.0: standard
   ray-cluster-1.0.0: standard
