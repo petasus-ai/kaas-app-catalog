@@ -3,10 +3,10 @@
 What the catalog should hold next, as a stack template or as a Helm app, and at which level a
 cluster gets it.
 
-This is a list of candidates, not a promise. The entries marked "In the catalog" exist, which is
-all of `minimal`. The other chart versions are the newest that the public repositories listed on
-2026-12-28. None of those candidates has been installed for this list, and the values that
-templates pass are the design to build and test.
+The entries marked "In the catalog" exist, which is all of `minimal` and `standard`. The others are
+candidates, not a promise: their chart versions are the newest that the public repositories listed on
+2026-12-28, none of them has been installed for this list, and the values that templates pass are the
+design to build and test.
 
 ## Template or Helm app
 
@@ -17,7 +17,7 @@ A template has to do what the App Store cannot: install several charts in order 
 |---|---|
 | A **stack template** | It installs two or more charts, and at least one passes a value the next one needs, such as an address or the name of a Secret. |
 | A **Helm app** | It is one chart, or an app with a database that only it uses. Bundle that database in the chart, with a switch for an external one. |
-| A **Helm app for an operator** | It is an operator that several templates or users share. A cluster has one. An operator that only one template needs is a task of that template. |
+| A **Helm app for an operator** | It is an operator that several templates or users share. A cluster has one: the chart says so with the annotation `catalog.petasus.io/single-instance`. An operator that only one template needs is also a task of that template. |
 
 Helm apps also do what a template cannot. A template fixes its project and release names, so a
 cluster takes one stack of it. A Helm app can go into any number of projects, which databases and
@@ -40,7 +40,8 @@ A cluster gets one level, chosen when it is created. Each level holds the ones b
 - **The templates make the level.** A chart that templates install is at the lowest level of those
   templates. A Helm app that no template installs is never `minimal`: it is `standard` when many
   clusters want it, else `full`.
-- The counts include the levels before, and the entries that need a GPU.
+- The counts include the levels before, and the entries that need a GPU. An app is one row of the
+  tables below, and a row may have two charts, such as an operator and what it runs.
 - GPU stays a switch of its own: a cluster without GPUs leaves out the entries marked GPU at every
   level.
 - A level puts apps and templates in the App Store. It installs none of them.
@@ -59,18 +60,18 @@ A cluster gets one level, chosen when it is created. Each level holds the ones b
 | Three-tier web app | `minimal` | Web | `postgresql`, `valkey`, `web-app` |  | Database and cache addresses, Secret names → web app | In the catalog. The example to copy for your own apps |
 | Private LLM chat | `minimal` | AI | `vllm`, `postgresql`, `valkey`, `litellm`, `open-webui` |  | vLLM URL → LiteLLM; LiteLLM URL and key Secret → Open WebUI; database and cache → both | In the catalog. GPU |
 | WordPress | `minimal` | Web | `mariadb`, `wordpress` |  | Database address and Secret name → WordPress | In the catalog. nginx and PHP-FPM. Needs no GPU, shared gateway or domain, so it is the one to try a new cluster with |
-| LLM gateway with tracing | `standard` | AI | `postgresql`, `valkey`, `seaweedfs`, `clickhouse`, `langfuse`, `litellm` | ClickHouse | Database, cache, S3 and ClickHouse addresses → Langfuse; Langfuse URL and key Secret → LiteLLM |  |
-| RAG app platform | `standard` | AI | `postgresql`, `valkey`, `qdrant`, `seaweedfs`, `dify` |  | Database, cache, vector store and S3 addresses → Dify | License |
-| ML workbench | `standard` | AI | `postgresql`, `seaweedfs`, `mlflow`, `jupyterhub` |  | Database and S3 → MLflow; MLflow URL → every notebook |  |
-| Training platform | `standard` | AI | `kueue`, `kubeflow-trainer`, `postgresql`, `seaweedfs`, `mlflow` |  | Queue name → training runtimes; MLflow URL and S3 → training jobs | GPU |
-| Distributed inference | `standard` | AI | `kai-scheduler`, `grove-charts`, `dynamo-platform` |  | Queue and scheduler names → Dynamo; the model is a manifest task | GPU. Pin KAI 0.19.1 and Grove 0.2.1-beta1, which Dynamo 1.8.0 names |
-| Slurm cluster | `standard` | AI | `mariadb-cluster`, `slurm-operator-crds`, `slurm-operator`, `slurm` | MariaDB HA | Accounting database address and Secret name → Slurm | Slinky, the Slurm project for Kubernetes |
-| Lakehouse | `standard` | Data | `postgresql`, `seaweedfs`, `polaris`, `trino`, `metabase` |  | S3 → Polaris and Trino; catalog URL → Trino; Trino URL → Metabase |  |
-| Streaming analytics | `standard` | Data | `kafka-ui`, `clickhouse` | Kafka, Flink, ClickHouse | Kafka bootstrap servers → Kafka UI and Flink; ClickHouse address → Flink | A Kafka cluster is a manifest task |
-| CI/CD suite | `standard` | DevOps | `postgresql`, `gitea`, `actions`, `sonarqube` |  | Database → Gitea and SonarQube; Gitea URL and runner token Secret → runner; SonarQube URL → pipelines | Holds the Git server: a cluster takes one of the two |
-| Secret management | `standard` | Security | `openbao`, `external-secrets` |  | OpenBao address and role → the cluster secret store (manifest) | OpenBao must be initialized and unsealed |
-| Distributed tracing | `standard` | Observability | `seaweedfs`, `tempo`, `opentelemetry-collector`, `grafana` |  | S3 → Tempo; Tempo address → collector and Grafana |  |
-| File sharing and office | `standard` | Collaboration | `postgresql`, `valkey`, `seaweedfs`, `collabora-online`, `nextcloud` |  | Database, cache and S3 → Nextcloud; Collabora URL → Nextcloud |  |
+| LLM gateway with tracing | `standard` | AI | `postgresql` (twice), `valkey`, `seaweedfs`, `clickhouse`, `langfuse`, `litellm` |  | Database, cache, S3 and ClickHouse addresses → Langfuse; Langfuse URL and key Secret → LiteLLM | In the catalog. `clickhouse` is one server and needs no operator |
+| RAG app platform | `standard` | AI | `postgresql`, `valkey`, `qdrant`, `seaweedfs`, `dify` |  | Database, cache, vector store and S3 addresses → Dify | In the catalog. License |
+| ML workbench | `standard` | AI | `postgresql`, `seaweedfs`, `mlflow`, `jupyterhub` |  | Database and S3 → MLflow; MLflow URL → every notebook | In the catalog |
+| Training platform | `standard` | AI | `kueue`, `kubeflow-trainer`, `postgresql`, `seaweedfs`, `mlflow` |  | Queue name → training runtimes; MLflow URL and S3 → training jobs | In the catalog. GPU |
+| Distributed inference | `standard` | AI | `kai-scheduler`, `grove`, `dynamo`, `dynamo-model`, `postgresql`, `litellm` |  | Queue and scheduler names → Dynamo and the model; model address → LiteLLM | In the catalog. GPU. KAI 0.19.1 and Grove 0.2.1-beta1, which Dynamo 1.8.0 names |
+| Slurm cluster | `standard` | AI | `mariadb`, `slurm-operator`, `slurm` |  | Accounting database address and Secret name → Slurm | In the catalog. Slinky, the Slurm project for Kubernetes. Takes the single MariaDB, so it needs no operator first |
+| Lakehouse | `standard` | Data | `postgresql` (twice), `seaweedfs`, `polaris`, `trino`, `metabase` |  | S3 → Polaris and Trino; catalog URL → Trino; Trino URL → Metabase | In the catalog |
+| Streaming analytics | `standard` | Data | `kafka-ui`, `clickhouse` | Kafka, Flink | Kafka bootstrap servers → Kafka UI, Flink and ClickHouse; ClickHouse address → the job that makes its tables | In the catalog. The Kafka cluster and the Flink job are manifest tasks |
+| CI/CD suite | `standard` | DevOps | `postgresql`, `sonarqube`, `gitea`, `gitea-actions` |  | Database → Gitea and SonarQube; Gitea URL and runner token Secret → runner; SonarQube URL → pipelines | In the catalog. Holds the Git server: a cluster takes one of the two |
+| Secret management | `standard` | Security | `openbao`, `external-secrets` |  | OpenBao address and role → the cluster secret store (manifest) | In the catalog. OpenBao initializes and unseals itself; the guide says how to move to a seal outside the cluster |
+| Distributed tracing | `standard` | Observability | `seaweedfs`, `tempo`, `opentelemetry-collector`, `grafana` |  | S3 → Tempo; Tempo address → collector and Grafana | In the catalog |
+| File sharing and office | `standard` | Collaboration | `postgresql`, `valkey`, `seaweedfs`, `collabora-online`, `nextcloud` |  | Database, cache and S3 → Nextcloud; Collabora URL → Nextcloud | In the catalog |
 | Agent builder | `full` | AI | `postgresql`, `valkey`, `qdrant`, `litellm`, `langflow-ide` |  | Database → LiteLLM and Langflow; LiteLLM URL and Qdrant address → Langflow |  |
 | ML pipelines | `full` | AI | `postgresql`, `seaweedfs`, `mlflow`, `argo-workflows` |  | S3 → artifact store of Argo Workflows and MLflow; MLflow URL → workflows |  |
 | Data pipelines | `full` | Data | `postgresql`, `valkey`, `seaweedfs`, `polaris`, `airflow` | Spark | Database and cache → Airflow; S3 and catalog URL → Airflow and Spark jobs |  |
@@ -86,6 +87,8 @@ Notes:
 
 - **Bitnami**: the chart depends on Bitnami charts, which the catalog does not carry. Take them out
   and use `postgresql` or `valkey`.
+- For an app in the catalog, **Version** is that of the catalog's own chart. The version of the software
+  is in [Helm apps](apps.md), and that of the chart of others in it in `NOTICE`.
 - **License**: the license, or part of it, may limit offering the software as a service. Have it
   reviewed before adding it.
 - **AGPL**, **GPL**: check the duty to offer the source.
@@ -101,11 +104,11 @@ Notes:
 | vLLM | `minimal` | `vllm` | 1.0.0 | In the catalog. GPU |
 | LiteLLM gateway | `minimal` | `litellm` | 1.0.0 | In the catalog |
 | Open WebUI | `minimal` | `open-webui` | 1.0.0 | In the catalog. Its name and logo may not be changed |
-| Ollama | `standard` | `ollama` | 1.98.0 | GPU |
-| Ray | `standard` | `kuberay-operator`, `ray-cluster` | 1.8.0 | GPU |
-| KAI Scheduler | `standard` | `kai-scheduler` | 0.22.0 | GPU |
-| Grove | `standard` | `grove-charts` | 0.2.2-beta1 | GPU, Beta |
-| NVIDIA Dynamo | `standard` | `dynamo-platform` | 1.8.0 | GPU, Bitnami |
+| Ollama | `standard` | `ollama` | 1.0.0 | In the catalog. GPU, but runs without one |
+| Ray | `standard` | `kuberay-operator`, `ray-cluster` | 1.0.0 | In the catalog. Operator. GPU, but runs without one |
+| KAI Scheduler | `standard` | `kai-scheduler` | 1.0.0 | In the catalog. GPU |
+| Grove | `standard` | `grove` | 1.0.0 | In the catalog. GPU, Beta |
+| NVIDIA Dynamo | `standard` | `dynamo`, `dynamo-model` | 1.0.0 | In the catalog. GPU, Operator |
 | KServe | `full` | `kserve-crd`, `kserve-resources` | 0.21.0 | Needs cert-manager |
 | NVIDIA NIM Operator | `full` | `k8s-nim-operator` | 3.1.4 | GPU, License |
 | llm-d | `full` | `llm-d-infra`, `llm-d-modelservice`, `inferencepool` | 1.4.0, 0.5.10, 1.5.0 | GPU, Bitnami |
@@ -118,10 +121,10 @@ Notes:
 
 | App | Level | Charts | Version | Notes |
 |---|---|---|---|---|
-| Dify | `standard` | `dify` | 0.41.0 | Bitnami, License |
-| Qdrant | `standard` | `qdrant` | 1.21.0 |  |
-| Milvus | `standard` | `milvus-operator` | 1.3.15 | Operator |
-| Langfuse | `standard` | `langfuse` | 2.4.3 |  |
+| Dify | `standard` | `dify` | 1.0.0 | In the catalog. License |
+| Qdrant | `standard` | `qdrant` | 1.0.0 | In the catalog |
+| Milvus | `standard` | `milvus-operator` | 1.0.0 | In the catalog. Operator |
+| Langfuse | `standard` | `langfuse` | 1.0.0 | In the catalog. License: the images hold enterprise code, off without a key |
 | Weaviate | `full` | `weaviate` | 17.9.1 | License |
 | Chroma | `full` | `chromadb` | 0.2.2 |  |
 | RAGFlow | `full` | `ragflow` |  | New chart |
@@ -136,12 +139,12 @@ Notes:
 
 | App | Level | Charts | Version | Notes |
 |---|---|---|---|---|
-| JupyterHub | `standard` | `jupyterhub` | 4.5.0 |  |
-| MLflow | `standard` | `mlflow` | 3.19.0 |  |
-| Kubeflow Trainer | `standard` | `kubeflow-trainer` | 2.4.0 | GPU, Overlaps the GPU validation add-on |
-| Kueue | `standard` | `kueue` | 0.21.2 |  |
-| Slurm (Slinky) | `standard` | `slurm-operator-crds`, `slurm-operator`, `slurm` | 1.3.1 | Needs cert-manager |
-| Label Studio | `standard` | `label-studio` | 2.0.15 | Bitnami |
+| JupyterHub | `standard` | `jupyterhub` | 1.0.0 | In the catalog |
+| MLflow | `standard` | `mlflow` | 1.0.0 | In the catalog |
+| Kubeflow Trainer | `standard` | `kubeflow-trainer` | 1.0.0 | In the catalog. Overlaps the GPU validation add-on |
+| Kueue | `standard` | `kueue` | 1.0.0 | In the catalog |
+| Slurm (Slinky) | `standard` | `slurm-operator`, `slurm` | 1.0.0 | In the catalog. Operator |
+| Label Studio | `standard` | `label-studio` | 1.0.0 | In the catalog |
 | Volcano | `full` | `volcano` | 1.16.1 |  |
 | Flyte | `full` | `flyte-binary` | 2.0.60 |  |
 | Katib | `full` | `katib` |  | New chart |
@@ -157,14 +160,14 @@ Notes:
 |---|---|---|---|---|
 | PostgreSQL | `minimal` | `postgresql` | 1.0.0 | In the catalog |
 | Valkey (Redis-compatible) | `minimal` | `valkey` | 1.0.0 | In the catalog |
-| PostgreSQL HA | `standard` | `cloudnative-pg`, `cluster` | 0.30.0, 0.9.0 | Operator |
-| MySQL HA | `standard` | `mysql-operator`, `mysql-innodbcluster` | 2.3.2 | Operator |
+| PostgreSQL HA | `standard` | `cloudnative-pg`, `postgresql-cluster` | 1.0.0 | In the catalog. Operator |
+| MySQL HA | `standard` | `mysql-operator`, `mysql-cluster` | 1.0.0 | In the catalog. Operator |
 | MariaDB | `minimal` | `mariadb` | 1.1.0 | In the catalog |
-| MariaDB HA | `standard` | `mariadb-operator-crds`, `mariadb-operator`, `mariadb-cluster` | 26.10.2 | Operator |
-| MongoDB | `standard` | `psmdb-operator`, `psmdb-db` | 1.24.0 | Operator, License |
-| ClickHouse | `standard` | `altinity-clickhouse-operator`, `clickhouse` | 0.28.1, 0.3.13 | Operator |
-| OpenSearch | `standard` | `opensearch-operator`, `opensearch-cluster` | 3.0.14, 3.3.5 | Operator |
-| pgAdmin | `standard` | `pgadmin4` | 1.72.0 |  |
+| MariaDB HA | `standard` | `mariadb-operator`, `mariadb-cluster` | 1.0.0 | In the catalog. Operator |
+| MongoDB | `standard` | `mongodb-operator`, `mongodb-cluster` | 1.0.0 | In the catalog. Operator, License |
+| ClickHouse | `standard` | `clickhouse`, `clickhouse-operator` | 1.0.0 | In the catalog. `clickhouse` is one server, without the operator |
+| OpenSearch | `standard` | `opensearch-operator`, `opensearch-cluster` | 1.0.0 | In the catalog. Operator |
+| pgAdmin | `standard` | `pgadmin` | 1.0.0 | In the catalog |
 | Elastic Stack | `full` | `eck-operator`, `eck-stack` | 3.6.0, 0.21.0 | Operator, License |
 | Neo4j | `full` | `neo4j` | 2026.11.0 | AGPL |
 | Cassandra | `full` | `k8ssandra-operator` | 1.35.0 | Operator, Bitnami |
@@ -177,10 +180,10 @@ Notes:
 
 | App | Level | Charts | Version | Notes |
 |---|---|---|---|---|
-| Kafka | `standard` | `strimzi-kafka-operator` | 1.4.0 | Operator |
-| Kafka UI | `standard` | `kafka-ui` | 1.6.6 |  |
-| RabbitMQ | `standard` | `cluster-operator` | 2.23.3 | Operator |
-| SeaweedFS (S3) | `standard` | `seaweedfs` | 4.59.0 |  |
+| Kafka | `standard` | `strimzi-kafka-operator` | 1.0.0 | In the catalog. Operator |
+| Kafka UI | `standard` | `kafka-ui` | 1.0.0 | In the catalog |
+| RabbitMQ | `standard` | `rabbitmq-operator` | 1.0.0 | In the catalog. Operator |
+| SeaweedFS (S3) | `standard` | `seaweedfs` | 1.0.0 | In the catalog |
 | NATS | `full` | `nats` | 2.15.4 |  |
 | Pulsar | `full` | `pulsar` | 4.8.0 |  |
 | Debezium | `full` | `debezium-operator`, `debezium-platform` | 3.8.0 | Operator |
@@ -191,13 +194,13 @@ Notes:
 
 | App | Level | Charts | Version | Notes |
 |---|---|---|---|---|
-| Airflow | `standard` | `airflow` | 1.22.0 | Bitnami |
-| Argo Workflows | `standard` | `argo-workflows`, `argo-events` | 2.0.23, 2.5.1 |  |
-| Spark | `standard` | `spark-operator` | 2.6.1 | Operator |
-| Flink | `standard` | `flink-kubernetes-operator` | 1.14.0 | Operator, Needs cert-manager |
-| Trino | `standard` | `trino` | 1.45.0 |  |
-| Polaris (Iceberg catalog) | `standard` | `polaris` | 1.10.0 |  |
-| Metabase | `standard` | `metabase` | 2.27.8 | AGPL |
+| Airflow | `standard` | `airflow` | 1.0.0 | In the catalog |
+| Argo Workflows | `standard` | `argo-workflows`, `argo-events` | 1.0.0 | In the catalog |
+| Spark | `standard` | `spark-operator` | 1.0.0 | In the catalog. Operator |
+| Flink | `standard` | `flink-operator` | 1.0.0 | In the catalog. Operator. Its webhook, which needs cert-manager, is off |
+| Trino | `standard` | `trino` | 1.0.0 | In the catalog |
+| Polaris (Iceberg catalog) | `standard` | `polaris` | 1.0.0 | In the catalog |
+| Metabase | `standard` | `metabase` | 1.0.0 | In the catalog. AGPL |
 | StarRocks | `full` | `kube-starrocks` | 1.11.8 | Operator |
 | Superset | `full` | `superset` |  | New chart, The upstream chart is deprecated |
 | Redash | `full` | `redash` | 5.0.0 |  |
@@ -212,10 +215,10 @@ Notes:
 | App | Level | Charts | Version | Notes |
 |---|---|---|---|---|
 | Gitea | `minimal` | `gitea` | 1.0.0 | In the catalog |
-| Gitea Actions runner | `standard` | `actions` | 0.1.4 |  |
-| Jenkins | `standard` | `jenkins` | 5.16.3 |  |
-| SonarQube | `standard` | `sonarqube` | 2026.6.1001 |  |
-| Coder | `standard` | `coder` | 2.40.4 | AGPL |
+| Gitea Actions runner | `standard` | `gitea-actions` | 1.0.0 | In the catalog |
+| Jenkins | `standard` | `jenkins` | 1.0.0 | In the catalog |
+| SonarQube | `standard` | `sonarqube` | 1.0.0 | In the catalog. License: the image's code analyzers |
+| Coder | `standard` | `coder` | 1.0.0 | In the catalog. AGPL, License: the image holds enterprise code |
 | GitLab | `full` | `gitlab`, `gitlab-runner` | 10.7.0, 0.96.0 |  |
 | GitHub Actions runners | `full` | `gha-runner-scale-set-controller`, `gha-runner-scale-set` | 0.15.1 |  |
 | Nexus Repository | `full` | `nexus` |  | New chart |
@@ -232,15 +235,15 @@ Notes:
 | App | Level | Charts | Version | Notes |
 |---|---|---|---|---|
 | Web app | `minimal` | `web-app` | 1.0.0 | In the catalog |
-| KEDA | `standard` | `keda` | 2.21.2 |  |
-| OpenBao | `standard` | `openbao` | 0.30.9 |  |
-| External Secrets | `standard` | `external-secrets` | 3.0.0 | Operator |
-| Kyverno | `standard` | `kyverno`, `kyverno-policies` | 3.10.0 |  |
-| Trivy Operator | `standard` | `trivy-operator` | 0.39.0 | Operator |
-| OpenTelemetry Collector | `standard` | `opentelemetry-collector` | 0.185.0 |  |
-| Tempo | `standard` | `tempo` | 3.2.2 | AGPL |
-| Grafana | `standard` | `grafana` | 15.7.0 | AGPL |
-| Uptime Kuma | `standard` | `uptime-kuma` | 4.3.0 |  |
+| KEDA | `standard` | `keda` | 1.0.0 | In the catalog. Operator |
+| OpenBao | `standard` | `openbao` | 1.0.0 | In the catalog |
+| External Secrets | `standard` | `external-secrets` | 1.0.0 | In the catalog. Operator |
+| Kyverno | `standard` | `kyverno`, `kyverno-policies` | 1.0.0 | In the catalog. Operator |
+| Trivy Operator | `standard` | `trivy-operator` | 1.0.0 | In the catalog. Operator |
+| OpenTelemetry Collector | `standard` | `opentelemetry-collector` | 1.0.0 | In the catalog |
+| Tempo | `standard` | `tempo` | 1.0.0 | In the catalog. AGPL |
+| Grafana | `standard` | `grafana` | 1.0.0 | In the catalog. AGPL |
+| Uptime Kuma | `standard` | `uptime-kuma` | 1.0.0 | In the catalog |
 | Knative | `full` | `knative-operator` | 1.24.2 | Operator |
 | Kong | `full` | `kong` | 3.4.2 | Bitnami |
 | Temporal | `full` | `temporal` | 1.10.0 |  |
@@ -255,11 +258,11 @@ Notes:
 | App | Level | Charts | Version | Notes |
 |---|---|---|---|---|
 | WordPress | `minimal` | `wordpress` | 1.0.0 | In the catalog |
-| Nextcloud | `standard` | `nextcloud` | 9.4.7 | AGPL, Bitnami |
-| Collabora Online | `standard` | `collabora-online` | 1.3.10 |  |
-| Mattermost | `standard` | `mattermost` | 2.8.2 | AGPL |
-| Wiki.js | `standard` | `wiki` | 3.0.0 | AGPL |
-| OpenProject | `standard` | `openproject` | 15.0.5 | GPL, Bitnami |
+| Nextcloud | `standard` | `nextcloud` | 1.0.0 | In the catalog. AGPL |
+| Collabora Online | `standard` | `collabora-online` | 1.0.0 | In the catalog. CODE, which its makers do not advise for production |
+| Mattermost | `standard` | `mattermost` | 1.0.0 | In the catalog. AGPL. At most 250 users |
+| Wiki.js | `standard` | `wikijs` | 1.0.0 | In the catalog. AGPL |
+| OpenProject | `standard` | `openproject` | 1.0.0 | In the catalog. GPL |
 | Zammad | `full` | `zammad` | 20.0.2 | AGPL |
 | ERPNext | `full` | `erpnext` | 8.0.98 | GPL, Bitnami |
 | Jitsi Meet | `full` | `jitsi-meet` | 3.17.0 | Needs UDP exposure |
@@ -286,5 +289,5 @@ Notes:
 
 ## Order of work
 
-1. `standard`: first the Helm apps that templates install, then the templates.
-2. `full`, one area at a time, as users ask for it.
+`minimal` and `standard` are done. `full` comes one area at a time, as users ask for it: first the
+Helm apps that templates install, then the templates.
