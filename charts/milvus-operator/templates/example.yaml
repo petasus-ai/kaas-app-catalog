@@ -1,0 +1,133 @@
+{{- $image := .Values.example.image }}
+{{- $etcd := .Values.example.etcd.image }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-example
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "catalog-milvus.labels" . | nindent 4 }}
+data:
+  milvus.yaml: |
+    # A small standalone Milvus. Its vectors and its message queue (Woodpecker) are in the bucket
+    # milvus of the app seaweedfs, its metadata in etcd. Programs of the project reach it at
+    # milvus-milvus:19530, as the user root with the password Milvus: change that at once.
+    # PROJECT is the project it is in: the operator, which checks both addresses, is in another.
+    apiVersion: milvus.io/v1beta1
+    kind: Milvus
+    metadata:
+      name: milvus
+    spec:
+      mode: standalone
+      components:
+        image: {{ $image.registry }}/{{ $image.repository }}:{{ $image.tag }}
+        # The restricted Pod Security profile: the user 1000, and a writable place for its files.
+        runAsNonRoot: true
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities: {drop: [ALL]}
+          seccompProfile: {type: RuntimeDefault}
+        volumes:
+        - name: data
+          emptyDir: {}
+        volumeMounts:
+        - name: data
+          mountPath: /milvus/data
+        resources:
+          requests: {cpu: 200m, memory: 1Gi}
+          limits: {memory: 4Gi}
+      dependencies:
+        msgStreamType: woodpecker
+        etcd:
+          external: true
+          endpoints: ["milvus-etcd.PROJECT.svc:2379"]
+        storage:
+          external: true
+          type: S3
+          endpoint: {{ .Values.example.storageRelease }}.PROJECT.svc:8333
+          # The Secret of the app seaweedfs, which has the release's name.
+          secretRef: {{ .Values.example.storageRelease }}
+      config:
+        localStorage: {path: /milvus/data}
+        common: {security: {authorizationEnabled: true}}
+        minio: {bucketName: milvus, useSSL: false}
+    ---
+    apiVersion: v1
+    kind: Service
+    metadata:
+      name: milvus-etcd
+    spec:
+      selector: {app: milvus-etcd}
+      ports:
+      - {name: client, port: 2379}
+    ---
+    # This etcd asks for no password: only the project and the operator reach it.
+    apiVersion: networking.k8s.io/v1
+    kind: NetworkPolicy
+    metadata:
+      name: milvus-etcd
+    spec:
+      podSelector:
+        matchLabels: {app: milvus-etcd}
+      policyTypes: [Ingress]
+      ingress:
+      - from:
+        - podSelector: {}
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: {{ .Release.Namespace }}}
+        ports:
+        - port: 2379
+    ---
+    apiVersion: apps/v1
+    kind: StatefulSet
+    metadata:
+      name: milvus-etcd
+    spec:
+      serviceName: milvus-etcd
+      replicas: 1
+      selector:
+        matchLabels: {app: milvus-etcd}
+      template:
+        metadata:
+          labels: {app: milvus-etcd}
+        spec:
+          automountServiceAccountToken: false
+          enableServiceLinks: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            fsGroup: 1000
+            seccompProfile: {type: RuntimeDefault}
+          containers:
+          - name: etcd
+            image: {{ $etcd.registry }}/{{ $etcd.repository }}:{{ $etcd.tag }}
+            command:
+            - etcd
+            - --data-dir=/data/etcd
+            - --listen-client-urls=http://0.0.0.0:2379
+            - --advertise-client-urls=http://milvus-etcd:2379
+            - --auto-compaction-mode=revision
+            - --auto-compaction-retention=1000
+            - --quota-backend-bytes=4294967296
+            ports:
+            - {name: client, containerPort: 2379}
+            readinessProbe:
+              httpGet: {path: /health, port: client}
+            livenessProbe:
+              httpGet: {path: /health, port: client}
+              periodSeconds: 20
+              failureThreshold: 6
+            resources:
+              requests: {cpu: 50m, memory: 128Mi}
+              limits: {memory: 1Gi}
+            securityContext:
+              allowPrivilegeEscalation: false
+              capabilities: {drop: [ALL]}
+            volumeMounts:
+            - {name: data, mountPath: /data}
+      volumeClaimTemplates:
+      - metadata: {name: data}
+        spec:
+          accessModes: [ReadWriteOnce]
+          resources: {requests: {storage: 10Gi}}

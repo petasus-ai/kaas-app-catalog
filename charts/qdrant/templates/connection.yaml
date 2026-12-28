@@ -1,0 +1,55 @@
+{{- /*
+The API key, which Qdrant's own chart gives the server from this Secret
+(qdrant.env), and how to connect. The key is the Secret's when there is one, so an upgrade keeps it,
+else a new one, and the Secret stays when the release goes (keep), like the StatefulSet's claims.
+Helm's lookup reads with the rights of whoever installs; the console's project roles that may
+install an app may read the project's Secrets.
+*/ -}}
+{{- $name := include "qdrant.fullname" .Subcharts.qdrant }}
+{{- $secret := printf "%s-apikey" $name }}
+{{- $key := randAlphaNum 32 }}
+{{- with lookup "v1" "Secret" .Release.Namespace $secret }}
+{{- with .data }}
+{{- with index . "api-key" }}
+{{- $key = b64dec . }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- $host := printf "%s.%s.svc" $name .Release.Namespace }}
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $secret }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version | replace "+" "_" | trunc 63 | trimSuffix "-" }}
+    app.kubernetes.io/name: {{ .Chart.Name }}
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/version: {{ .Chart.AppVersion | quote }}
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  api-key: {{ $key | quote }}
+---
+# How to connect, without the key: what a stack's next task reads as outputs (an output cannot read
+# a Secret), the key's Secret by its name.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}{{ .Values.nameSuffix }}-connection
+  namespace: {{ .Release.Namespace }}
+  labels:
+    helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version | replace "+" "_" | trunc 63 | trimSuffix "-" }}
+    app.kubernetes.io/name: {{ .Chart.Name }}
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/version: {{ .Chart.AppVersion | quote }}
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+data:
+  host: {{ $host | quote }}
+  httpPort: "6333"
+  grpcPort: "6334"
+  url: {{ printf "http://%s:6333" $host | quote }}
+  # The key api-key of this Secret.
+  apiKeySecret: {{ $secret | quote }}

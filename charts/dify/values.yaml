@@ -1,0 +1,244 @@
+# Dify of the Petasus KaaS App Catalog.
+#
+# Its license, Apache-2.0 with conditions, has two that matter here. Without a written consent of its
+# makers nobody may run a multi-tenant service with it, and one workspace is one tenant: this chart
+# leaves the making of more workspaces off, as Dify has it. And its logo and copyright notice may not
+# be removed or changed: do not put files of your own over the web image.
+
+# Dify's official images. A site that mirrors the catalog's images has its mirror put before the
+# registry when the catalog puts the chart in the App Store.
+images:
+  # The API, and the worker and the scheduler, which are the same program.
+  api:
+    registry: docker.io
+    repository: langgenius/dify-api
+    tag: 1.21.1
+  web:
+    registry: docker.io
+    repository: langgenius/dify-web
+    tag: 1.21.1
+  # Installs and runs the plugins: the model providers are plugins too.
+  pluginDaemon:
+    registry: docker.io
+    repository: langgenius/dify-plugin-daemon
+    tag: 0.6.17-local
+  # Runs the code that users write in workflows.
+  sandbox:
+    registry: docker.io
+    repository: langgenius/dify-sandbox
+    tag: 0.2.15
+  # The proxy that keeps the requests of workflows and of their code out of the cluster's network.
+  squid:
+    registry: docker.io
+    repository: ubuntu/squid
+    tag: 7.2-26.04_stable
+  # One address for the pages and the API.
+  nginx:
+    registry: docker.io
+    repository: library/nginx
+    tag: 1.30.9-alpine
+imagePullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# The address people open in the browser, such as https://dify.example.com, without a path. Empty:
+# whatever address leads to the Service <release>, such as a port-forward; the addresses that Dify
+# shows for its API and its webhooks are then the Service's, and people who edit a workflow together
+# do not see each other's changes live.
+url: ""
+
+# The first visitor makes the administrator's account, with the password in the Secret <release>, key
+# init-password, which proves that they may. Nobody can sign up after: the administrator invites people.
+
+# Calls outside. Dify's marketplace is where its plugins come from, the model providers too. On, the
+# console shows it, and the cluster and the browsers need the Internet (marketplace.dify.ai). Off,
+# plugins are installed from files.
+marketplace: false
+
+plugins:
+  # Where the Python packages of a plugin come from when it is installed. Empty: the Internet
+  # (pypi.org). A cluster without it needs a mirror of its own, such as
+  # https://nexus.example.com/repository/pypi/simple, or plugins that hold their packages.
+  pipIndexURL: ""
+  # Off, plugins without the signature of Dify's marketplace may be installed: ones of your own, and
+  # ones packed again with their Python packages. A plugin is a program that runs in the cluster:
+  # install only those you trust.
+  verifySignature: true
+  # The volume: the plugins and their Python packages, about 100 MB for each.
+  persistence:
+    size: 10Gi
+    # Empty: the cluster's default storage class.
+    storageClass: ""
+
+# The database: this chart's own PostgreSQL, or, with enabled false, the one under database.
+postgresql:
+  enabled: true
+  nameSuffix: -db
+  image:
+    registry: quay.io
+    repository: edgestack/postgres
+    tag: 18-alpine
+  auth:
+    database: dify
+    username: dify
+  persistence:
+    size: 10Gi
+    storageClass: ""
+
+# A PostgreSQL that is there, for postgresql.enabled false.
+database:
+  host: ""
+  port: 5432
+  name: dify
+  # The plugin daemon's own database, on the same server. It makes it at its first start if the user
+  # may make databases, as the user of the app postgresql may; else make both before the install.
+  pluginName: dify_plugin
+  username: dify
+  passwordSecret:
+    name: ""
+    key: password
+
+# The queue and the cache: this chart's own Valkey, or, with enabled false, the one under cache.
+valkey:
+  enabled: true
+  nameSuffix: -cache
+  image:
+    registry: docker.io
+    repository: valkey/valkey
+    tag: 9.2.2-alpine
+  # The queue of the work to do is in it: nothing may be thrown out, and it stays over a restart.
+  maxmemoryPolicy: noeviction
+  persistence:
+    enabled: true
+    size: 2Gi
+    storageClass: ""
+
+# A Valkey or Redis that is there, for valkey.enabled false. Dify uses its databases 0 and 1.
+cache:
+  host: ""
+  port: 6379
+  # The password goes into a URL as it is: letters and digits alone.
+  passwordSecret:
+    name: ""
+    key: password
+
+# The vectors of the knowledge bases: this chart's own Qdrant, or, with enabled false, the one under
+# vectorStore.
+qdrant:
+  enabled: true
+  nameSuffix: -qdrant
+  qdrant:
+    image:
+      repository: docker.io/qdrant/qdrant
+      tag: v1.21.0
+    persistence:
+      size: 10Gi
+
+# A Qdrant that is there, for qdrant.enabled false, such as http://qdrant.vectors.svc:6333.
+vectorStore:
+  url: ""
+  apiKeySecret:
+    name: ""
+    key: api-key
+
+# The files people upload. With an endpoint they are in S3 storage, such as the app seaweedfs;
+# without one, on a volume, which keeps the API and the worker on one node.
+s3:
+  endpoint: ""
+  region: us-east-1
+  bucket: dify
+  secret:
+    name: ""
+    accessKey: accessKey
+    secretKey: secretKey
+files:
+  persistence:
+    size: 10Gi
+    storageClass: ""
+
+# The largest file to upload, in MB: for the documents of a knowledge base, and for the rest.
+uploadLimitMB: 50
+
+sandbox:
+  # The code and template steps of workflows run in it, and without it they fail. It locks each run
+  # into a directory and a user of its own, for which it starts as root with six capabilities: the
+  # Pod Security level baseline allows that, and restricted does not. In a project with that level,
+  # turn it off.
+  enabled: true
+  # Seconds a run may take.
+  timeoutSeconds: 15
+  # The code may reach the Internet through the proxy, and nothing in the cluster.
+  network: true
+  resources:
+    requests:
+      cpu: 20m
+      memory: 64Mi
+    limits:
+      memory: 1Gi
+
+# The proxy refuses private addresses, the cluster's own too, so that a workflow cannot reach what its
+# author may not. List the networks (CIDR) or domains that workflows need, such as 10.0.0.0/8 or
+# .example.internal. (Dify's own words for the two, in the error a workflow shows, are
+# SSRF_PROXY_ALLOW_PRIVATE_IPS and _DOMAINS.) Plugins, and so models, do not go through it.
+ssrfProxy:
+  allowNetworks: []
+  allowDomains: []
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      memory: 512Mi
+
+# How much the worker does at once: documents to index, workflows that run in the background.
+workerConcurrency: 4
+
+api:
+  resources:
+    requests:
+      cpu: 100m
+      memory: 768Mi
+    limits:
+      memory: 3Gi
+worker:
+  resources:
+    requests:
+      cpu: 100m
+      memory: 768Mi
+    limits:
+      memory: 3Gi
+beat:
+  resources:
+    requests:
+      cpu: 20m
+      memory: 640Mi
+    limits:
+      memory: 1Gi
+web:
+  resources:
+    requests:
+      cpu: 20m
+      memory: 192Mi
+    limits:
+      memory: 1Gi
+# Each plugin is a process of its own in it, of about 100 MB.
+pluginDaemon:
+  resources:
+    requests:
+      cpu: 50m
+      memory: 256Mi
+    limits:
+      memory: 4Gi
+nginx:
+  resources:
+    requests:
+      cpu: 10m
+      memory: 16Mi
+    limits:
+      memory: 256Mi
+
+# More settings of the API, the worker and the scheduler, such as those of a mail server:
+# https://docs.dify.ai/en/self-host/configuration/environments. A password belongs in a Secret (valueFrom).
+extraEnv: []
+
+nodeSelector: {}
+tolerations: []

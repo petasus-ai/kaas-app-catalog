@@ -1,0 +1,77 @@
+# Qdrant of the Petasus KaaS App Catalog: Qdrant's own chart (charts/qdrant), set for one replica
+# with an API key.
+
+# Added to the release's name, in the name of the ConfigMap <release>-connection. It is for a chart
+# that holds this one as a subchart and has a ConfigMap of that name itself, such as -qdrant.
+nameSuffix: ""
+
+# Qdrant's own chart. What it makes is named <release>, or <release>-qdrant when the release's name
+# does not have qdrant in it.
+qdrant:
+  # The official image, the one that runs without root (<tag>-unprivileged). A site that mirrors the
+  # catalog's images has its mirror put before the registry when the catalog puts the chart in the
+  # App Store.
+  image:
+    repository: docker.io/qdrant/qdrant
+    tag: v1.21.0
+    useUnprivilegedImage: true
+
+  # For more, set it to 3 or more, and give each collection a replication factor: Qdrant copies
+  # only what a collection says.
+  replicaCount: 1
+
+  # The API key is in the Secret <name>-apikey (key api-key), made at random at the first install.
+  # The chart's own apiKey stays off: its Secret goes with the release, and the data would then be
+  # behind a new key. The names here are templates.
+  env:
+  - name: QDRANT__SERVICE__API_KEY
+    valueFrom:
+      secretKeyRef:
+        name: '{{ include "qdrant.fullname" . }}-apikey'
+        key: api-key
+  # Qdrant reports its use to its makers otherwise.
+  - name: QDRANT__TELEMETRY_DISABLED
+    value: "true"
+
+  # The volume of the collections, which stays when the release goes. Set the size at the install: a
+  # StatefulSet's volumes cannot change after, and an upgrade with another size is refused. A larger
+  # volume is the claim's to grow, where its storage class allows it
+  # (kubectl edit pvc qdrant-storage-<name>-0).
+  persistence:
+    size: 10Gi
+
+  # Qdrant keeps vectors in memory unless a collection says on_disk: about 1.5 times their size (a
+  # million vectors of 1,024 numbers take 6 GiB). Raise the limit with the data.
+  resources:
+    requests:
+      cpu: 50m
+      memory: 256Mi
+    limits:
+      memory: 2Gi
+
+  # The restricted Pod Security profile.
+  podSecurityContext:
+    fsGroup: 3000
+    fsGroupChangePolicy: OnRootMismatch
+    seccompProfile:
+      type: RuntimeDefault
+  containerSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 2000
+    allowPrivilegeEscalation: false
+    privileged: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop: [ALL]
+
+  # A start with many collections takes longer than the readiness probe allows; until then the other
+  # probes wait.
+  startupProbe:
+    enabled: true
+    periodSeconds: 5
+    failureThreshold: 120
+  livenessProbe:
+    enabled: true
+    periodSeconds: 20
+    timeoutSeconds: 5
