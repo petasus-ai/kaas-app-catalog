@@ -251,6 +251,8 @@ spec:
     dependsOn: [gitea, sonarqube]
     manifest:
       project: cicd-suite
+      # A clone of a large repository takes minutes, longer than a gateway waits by itself, so the
+      # route has no time limit.
       manifest: |
         apiVersion: gateway.networking.k8s.io/v1
         kind: HTTPRoute
@@ -261,7 +263,9 @@ spec:
           rules:
           - matches: [{path: {type: PathPrefix, value: /sonarqube}}]
             backendRefs: [{name: sonarqube, port: 9000}]
+            timeouts: {request: 0s}
           - backendRefs: [{name: gitea-http, port: 3000}]
+            timeouts: {request: 0s}
   outputs:
   - name: url
     description: Gitea's address.
