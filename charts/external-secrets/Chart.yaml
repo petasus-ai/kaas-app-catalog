@@ -1,0 +1,42 @@
+apiVersion: v2
+name: external-secrets
+description: >-
+  External Secrets Operator, which copies secrets from an outside store, such as OpenBao, Vault or a
+  cloud's secret manager, into Kubernetes Secrets and keeps them up to date. An operator: one per
+  cluster, for all its projects. Its resources, and the Secrets it made, stay when the app is deleted.
+type: application
+# The catalog's own version of the chart; the operator's is appVersion, and the official chart's the
+# dependency's. A change of either is a new version: a released stack template names this one
+# for good.
+version: 1.0.0
+appVersion: "3.0.0"
+kubeVersion: ">=1.30.0-0"
+home: https://external-secrets.io
+sources:
+- https://github.com/petasus-ai/kaas-app-catalog
+- https://github.com/external-secrets/external-secrets
+keywords:
+- external-secrets
+- secrets
+- operator
+- security
+annotations:
+  # The licenses of what it installs, for docs/apps.md.
+  catalog.petasus.io/license: "Apache-2.0"
+  # The images without a registry of their own, which a site's mirror goes before.
+  catalog.petasus.io/image-paths: |
+    external-secrets/image/repository
+    external-secrets/webhook/image/repository
+    external-secrets/certController/image/repository
+maintainers:
+- name: Petasus
+  url: https://github.com/petasus-ai/kaas-app-catalog
+# External Secrets' logo, from catalog/icons (make icons).
+icon: data:image/webp;base64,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
+
+# The official chart (Apache-2.0), vendored unpacked in charts/external-secrets
+# (hack/vendor/charts/external-secrets.yaml); the dependency names no repository, so Helm takes it
+# from charts/.
+dependencies:
+- name: external-secrets
+  version: 3.0.0

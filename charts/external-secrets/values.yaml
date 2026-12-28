@@ -1,0 +1,59 @@
+# External Secrets Operator of the Petasus KaaS App Catalog: the official chart
+# (charts/external-secrets), with its CRDs. One per cluster: it watches all projects.
+#
+# A SecretStore serves its own project, and a ClusterSecretStore every project, unless its conditions
+# name some. An ExternalSecret then names what to copy. The template Secret Management makes a
+# ClusterSecretStore for OpenBao.
+external-secrets:
+  # The CRDs stay when the app is deleted, and with them the users' stores and ExternalSecrets.
+  # Without them Kubernetes would delete every Secret the operator made.
+  installCRDs: true
+  crds:
+    annotations:
+      helm.sh/resource-policy: keep
+
+  # The operator. The three images are the same one. The official chart takes an image's registry
+  # and repository as one value; a site that mirrors the catalog's images has its mirror put
+  # before it when the catalog puts the chart in the App Store.
+  replicaCount: 1
+  image:
+    repository: ghcr.io/external-secrets/external-secrets
+    tag: v3.0.0
+  livenessProbe:
+    enabled: true
+  readinessProbe:
+    enabled: true
+  resources:
+    requests:
+      cpu: 20m
+      memory: 64Mi
+    limits:
+      memory: 256Mi
+
+  # Checks the stores and the ExternalSecrets when they are written, and nothing else.
+  webhook:
+    image:
+      repository: ghcr.io/external-secrets/external-secrets
+      tag: v3.0.0
+    readinessProbe:
+      initialDelaySeconds: 5
+    resources:
+      requests:
+        cpu: 10m
+        memory: 32Mi
+      limits:
+        memory: 128Mi
+
+  # Makes the webhook's certificate, and renews it.
+  certController:
+    image:
+      repository: ghcr.io/external-secrets/external-secrets
+      tag: v3.0.0
+    readinessProbe:
+      initialDelaySeconds: 5
+    resources:
+      requests:
+        cpu: 10m
+        memory: 64Mi
+      limits:
+        memory: 256Mi
