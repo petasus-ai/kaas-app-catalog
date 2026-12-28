@@ -333,7 +333,7 @@ func TestTheJobAndTheCronJobOnAKaaSCluster(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(res.Made) != 1 || res.Made[0] != "wordpress-1.0.0" || !strings.Contains(res.Skipped[template], "shared Gateway") {
+	if len(res.Made) != 1 || res.Made[0] != "wordpress-1.0.1" || !strings.Contains(res.Skipped[template], "shared Gateway") {
 		t.Fatalf("the hook job without the Gateway: %+v", res)
 	}
 

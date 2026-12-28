@@ -159,7 +159,7 @@ Notes:
 | Valkey (Redis-compatible) | `minimal` | `valkey` | 1.0.0 | In the catalog |
 | PostgreSQL HA | `standard` | `cloudnative-pg`, `cluster` | 0.30.0, 0.9.0 | Operator |
 | MySQL HA | `standard` | `mysql-operator`, `mysql-innodbcluster` | 2.3.2 | Operator |
-| MariaDB | `minimal` | `mariadb` | 1.0.0 | In the catalog |
+| MariaDB | `minimal` | `mariadb` | 1.1.0 | In the catalog |
 | MariaDB HA | `standard` | `mariadb-operator-crds`, `mariadb-operator`, `mariadb-cluster` | 26.10.2 | Operator |
 | MongoDB | `standard` | `psmdb-operator`, `psmdb-db` | 1.24.0 | Operator, License |
 | ClickHouse | `standard` | `altinity-clickhouse-operator`, `clickhouse` | 0.28.1, 0.3.13 | Operator |
