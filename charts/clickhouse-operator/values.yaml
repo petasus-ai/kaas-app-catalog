@@ -1,0 +1,127 @@
+# Altinity's ClickHouse operator of the Petasus KaaS App Catalog: Altinity's chart
+# (charts/altinity-clickhouse-operator), set to watch every project, with a password of its own and
+# with images that a site can mirror.
+#
+# Before you delete the app, delete the ClickHouseInstallations you do not need: one deleted without
+# an operator waits for it, as the operator is what takes it apart.
+
+altinity-clickhouse-operator:
+  # The names of what it makes: the release's, with -clickhouse-operator unless it has that already.
+  nameOverride: clickhouse-operator
+
+  # The images. A site that mirrors the catalog's images has its mirror put before each registry when
+  # the catalog puts the chart in the App Store.
+  operator:
+    image:
+      registry: docker.io
+      repository: altinity/clickhouse-operator
+      tag: 0.28.1
+    resources:
+      requests:
+        cpu: 20m
+        memory: 64Mi
+      limits:
+        memory: 512Mi
+    readinessProbe:
+      httpGet:
+        path: /metrics
+        port: op-metrics
+      periodSeconds: 10
+  # Serves the metrics of the ClickHouse servers on port 8888.
+  metrics:
+    enabled: true
+    image:
+      registry: docker.io
+      repository: altinity/metrics-exporter
+      tag: 0.28.1
+    resources:
+      requests:
+        cpu: 10m
+        memory: 32Mi
+      limits:
+        memory: 256Mi
+  # The job that puts in the CRDs, before an install and an upgrade: Helm by itself never updates
+  # them.
+  crdHook:
+    enabled: true
+    image:
+      repository: registry.k8s.io/kubectl
+      tag: v1.36.3
+    resources:
+      requests:
+        cpu: 10m
+        memory: 32Mi
+      limits:
+        memory: 256Mi
+
+  # What a ClickHouse server runs when its ClickHouseInstallation names no pod template: read by the
+  # template below. Without it the operator takes clickhouse/clickhouse-server:latest.
+  clickhouse:
+    image:
+      registry: docker.io
+      repository: clickhouse/clickhouse-server
+      tag: 26.8.79.8-alpine
+
+  configs:
+    templatesdFiles:
+      # The operator puts this under every ClickHouseInstallation: the image, and what the restricted
+      # Pod Security level asks for. An installation that names a pod template of its own names its
+      # image, resources and security context there. This one gives no resources: the operator cannot
+      # read them from a file.
+      #
+      # The names within the pod's spec are in small letters because the operator reads the file so. It
+      # leaves out what is written as in Kubernetes, such as securityContext, without a word.
+      #
+      # The operator has no such template for the rest. Name an image, in a pod template:
+      # - in every ClickHouseKeeperInstallation, or it is clickhouse/clickhouse-keeper:latest;
+      # - with a logVolumeClaimTemplate, for the container clickhouse-log, or it is
+      #   registry.access.redhat.com/ubi8/ubi-minimal:latest;
+      # - for the container clickhouse-backup, if you turn on backups, which are experimental, or it is
+      #   altinity/clickhouse-backup:stable.
+      50-catalog.yaml: |
+        apiVersion: clickhouse.altinity.com/v1
+        kind: ClickHouseInstallationTemplate
+        metadata:
+          name: catalog-default
+        spec:
+          templating:
+            policy: Auto
+          defaults:
+            templates:
+              podTemplate: catalog-default
+          templates:
+            podTemplates:
+            - name: catalog-default
+              spec:
+                securitycontext:
+                  runasnonroot: true
+                  runasuser: 101
+                  runasgroup: 101
+                  fsgroup: 101
+                  seccompprofile:
+                    type: RuntimeDefault
+                containers:
+                - name: clickhouse
+                  image: {{ .Values.clickhouse.image.registry }}/{{ .Values.clickhouse.image.repository }}:{{ .Values.clickhouse.image.tag }}
+                  securitycontext:
+                    allowprivilegeescalation: false
+                    capabilities:
+                      drop: [ALL]
+    configdFiles:
+      # ClickHouse would send reports of its crashes to its makers.
+      02-catalog-no-crash-reports.xml: |
+        <clickhouse>
+            <send_crash_reports>
+                <enabled>false</enabled>
+                <send_logical_errors>false</send_logical_errors>
+                <endpoint></endpoint>
+            </send_crash_reports>
+        </clickhouse>
+
+  # Every project. Regular expressions.
+  watchNamespaces: [".*"]
+
+  # The password the operator signs in to ClickHouse with is made at random, by our own template.
+  secret:
+    create: false
+    username: clickhouse_operator

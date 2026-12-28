@@ -1,0 +1,51 @@
+# ClickHouse of the Petasus KaaS App Catalog.
+
+# The official image, of a version with long-term support. A site that mirrors the catalog's images
+# has its mirror put before the registry when the catalog puts the chart in the App Store. Its user,
+# clickhouse, is uid 101.
+image:
+  registry: docker.io
+  repository: clickhouse/clickhouse-server
+  tag: 26.8.79.8-alpine
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# Added to the release's name, in the names of what the chart makes. It is for a chart that holds this
+# one as a subchart, beside others that are named after the release too, such as -clickhouse.
+nameSuffix: ""
+
+# The database, made at each start when it is not there, and the user, who may do anything in
+# ClickHouse, such as make other users and databases. Another username replaces the user; another
+# database is made beside the old one. Letters, digits and underscores.
+auth:
+  database: app
+  username: app
+
+# How long ClickHouse keeps its records of its own queries and parts, in the database system. The
+# records that grow fast (traces, metrics and its own log as tables) are off.
+systemLogDays: 7
+
+# More of ClickHouse's server configuration, put over the chart's own
+# (https://clickhouse.com/docs/operations/server-configuration-parameters/settings), such as
+# {max_concurrent_queries: 200}. It is a single server without a Keeper: ReplicatedMergeTree tables
+# and ON CLUSTER do not work.
+config: {}
+# Settings of every query (https://clickhouse.com/docs/operations/settings/settings), such as
+# {max_execution_time: 600}.
+settings: {}
+
+persistence:
+  size: 20Gi
+  # Empty: the cluster's default storage class.
+  storageClass: ""
+
+# ClickHouse takes up to nine tenths of the memory limit, and refuses a query that needs more.
+resources:
+  requests:
+    cpu: 100m
+    memory: 1Gi
+  limits:
+    memory: 4Gi
+
+nodeSelector: {}
+tolerations: []

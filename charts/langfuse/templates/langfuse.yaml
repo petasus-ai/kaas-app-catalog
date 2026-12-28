@@ -1,0 +1,266 @@
+{{- /*
+Langfuse: the web server and the worker. Users, projects and prompts are in PostgreSQL, the traces
+in ClickHouse, the events as they came in the object storage, and the queue between in Valkey.
+
+Two Secrets stay when the release goes (keep, read back by every upgrade), as the databases do:
+
+  <release>          admin-password: the first user's. nextauth-secret signs sessions, salt is for
+                     the hashes of the API keys, and encryption-key for what is encrypted in the
+                     database: with others, the keys and connections there are of no use.
+  <release>-api-key  public-key and secret-key: the first project's, for programs that send traces.
+*/ -}}
+{{- $name := .Release.Name }}
+{{- $keys := printf "%s-api-key" $name }}
+{{- $d := include "langfuse.databases" . | fromYaml }}
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "langfuse.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  admin-password: {{ include "langfuse.keep" (list . $name "admin-password" (randAlphaNum 24)) | quote }}
+  nextauth-secret: {{ include "langfuse.keep" (list . $name "nextauth-secret" (randAlphaNum 48)) | quote }}
+  salt: {{ include "langfuse.keep" (list . $name "salt" (randAlphaNum 48)) | quote }}
+  # 256 bits in hexadecimal.
+  encryption-key: {{ include "langfuse.keep" (list . $name "encryption-key" (randAlphaNum 64 | sha256sum)) | quote }}
+---
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $keys }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "langfuse.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  public-key: {{ include "langfuse.keep" (list . $keys "public-key" (printf "pk-lf-%s" (uuidv4))) | quote }}
+  secret-key: {{ include "langfuse.keep" (list . $keys "secret-key" (printf "sk-lf-%s" (uuidv4))) | quote }}
+---
+# How to connect, without the keys: what a stack's next task reads as outputs (an output cannot
+# read a Secret), the Secrets by their names.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-connection
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "langfuse.labels" . | nindent 4 }}
+data:
+  host: {{ printf "%s.%s.svc" $name .Release.Namespace | quote }}
+  port: "3000"
+  baseURL: {{ printf "http://%s.%s.svc:3000" $name .Release.Namespace | quote }}
+  apiKeySecret: {{ $keys | quote }}
+  projectID: {{ .Values.init.project.id | quote }}
+  adminEmail: {{ .Values.init.user.email | quote }}
+  adminPasswordSecret: {{ $name | quote }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "langfuse.labels" . | nindent 4 }}
+spec:
+  selector:
+    {{- include "langfuse.selectorLabels" (list . "web") | nindent 4 }}
+  ports:
+  - name: http
+    port: 3000
+    targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "langfuse.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  # One version at a time on the databases: the migrations of a new one may change what the old
+  # one reads.
+  strategy:
+    type: Recreate
+  progressDeadlineSeconds: 1800
+  selector:
+    matchLabels:
+      {{- include "langfuse.selectorLabels" (list . "web") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "langfuse.selectorLabels" (list . "web") | nindent 8 }}
+    spec:
+      {{- include "langfuse.podSettings" . | nindent 6 }}
+      initContainers:
+      # The schemas of PostgreSQL and ClickHouse, with the image's own script, which then runs the
+      # command true in place of the server. It fails and runs again until both answer.
+      - name: migrations
+        image: {{ .Values.image.registry }}/{{ .Values.image.repository }}:{{ .Values.image.tag }}
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        args: ["true"]
+        env:
+        {{- include "langfuse.env" . | nindent 8 }}
+        {{- with .Values.extraEnv }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+        resources:
+          {{- toYaml .Values.web.resources | nindent 10 }}
+        securityContext:
+          {{- include "langfuse.containerSecurityContext" . | nindent 10 }}
+      containers:
+      - name: web
+        image: {{ .Values.image.registry }}/{{ .Values.image.repository }}:{{ .Values.image.tag }}
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        env:
+        {{- include "langfuse.env" . | nindent 8 }}
+        # The init container has done them.
+        - name: LANGFUSE_AUTO_POSTGRES_MIGRATION_DISABLED
+          value: "true"
+        - name: LANGFUSE_AUTO_CLICKHOUSE_MIGRATION_DISABLED
+          value: "true"
+        # Listen on every address, not the one of the pod's name.
+        - name: HOSTNAME
+          value: 0.0.0.0
+        {{- include "langfuse.secretEnv" (list "NEXTAUTH_SECRET" $name "nextauth-secret") | nindent 8 }}
+        - name: AUTH_DISABLE_SIGNUP
+          value: {{ ne (toString .Values.signUp) "true" | quote }}
+        # Exports as files go to the storage, and the browser fetches them there, which it cannot.
+        - name: LANGFUSE_S3_BATCH_EXPORT_ENABLED
+          value: "false"
+        - name: LANGFUSE_INIT_ORG_ID
+          value: {{ .Values.init.organization.id | quote }}
+        - name: LANGFUSE_INIT_ORG_NAME
+          value: {{ .Values.init.organization.name | quote }}
+        - name: LANGFUSE_INIT_PROJECT_ID
+          value: {{ .Values.init.project.id | quote }}
+        - name: LANGFUSE_INIT_PROJECT_NAME
+          value: {{ .Values.init.project.name | quote }}
+        {{- include "langfuse.secretEnv" (list "LANGFUSE_INIT_PROJECT_PUBLIC_KEY" $keys "public-key") | nindent 8 }}
+        {{- include "langfuse.secretEnv" (list "LANGFUSE_INIT_PROJECT_SECRET_KEY" $keys "secret-key") | nindent 8 }}
+        - name: LANGFUSE_INIT_USER_EMAIL
+          value: {{ .Values.init.user.email | quote }}
+        - name: LANGFUSE_INIT_USER_NAME
+          value: {{ .Values.init.user.name | quote }}
+        {{- include "langfuse.secretEnv" (list "LANGFUSE_INIT_USER_PASSWORD" $name "admin-password") | nindent 8 }}
+        {{- with .Values.extraEnv }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+        ports:
+        - name: http
+          containerPort: 3000
+        startupProbe:
+          httpGet:
+            path: /api/public/ready
+            port: http
+          periodSeconds: 5
+          timeoutSeconds: 5
+          failureThreshold: 120
+        readinessProbe:
+          httpGet:
+            path: /api/public/ready
+            port: http
+          periodSeconds: 10
+          timeoutSeconds: 5
+        livenessProbe:
+          httpGet:
+            path: /api/public/health
+            port: http
+          periodSeconds: 20
+          timeoutSeconds: 10
+          failureThreshold: 6
+        resources:
+          {{- toYaml .Values.web.resources | nindent 10 }}
+        securityContext:
+          {{- include "langfuse.containerSecurityContext" . | nindent 10 }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}-worker
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "langfuse.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  progressDeadlineSeconds: 1800
+  selector:
+    matchLabels:
+      {{- include "langfuse.selectorLabels" (list . "worker") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "langfuse.selectorLabels" (list . "worker") | nindent 8 }}
+    spec:
+      {{- include "langfuse.podSettings" . | nindent 6 }}
+      # What is in work when the pod stops is finished first.
+      terminationGracePeriodSeconds: 120
+      initContainers:
+      # The schemas are the web server's to make: the worker starts once it answers.
+      - name: wait-for-web
+        image: {{ .Values.workerImage.registry }}/{{ .Values.workerImage.repository }}:{{ .Values.workerImage.tag }}
+        imagePullPolicy: {{ .Values.workerImage.pullPolicy }}
+        command:
+        - node
+        - -e
+        - |
+          const wait = () => fetch(process.env.READY_URL, { signal: AbortSignal.timeout(5000) })
+            .then((r) => { if (!r.ok) throw new Error(`status ${r.status}`); })
+            .catch((e) => { console.log(`${e.message}, again in 3 s`); setTimeout(wait, 3000); });
+          wait();
+        env:
+        - name: READY_URL
+          value: {{ printf "http://%s.%s.svc:3000/api/public/ready" $name .Release.Namespace | quote }}
+        resources:
+          requests:
+            cpu: 10m
+            memory: 64Mi
+          limits:
+            memory: 256Mi
+        securityContext:
+          {{- include "langfuse.containerSecurityContext" . | nindent 10 }}
+      containers:
+      - name: worker
+        image: {{ .Values.workerImage.registry }}/{{ .Values.workerImage.repository }}:{{ .Values.workerImage.tag }}
+        imagePullPolicy: {{ .Values.workerImage.pullPolicy }}
+        env:
+        {{- include "langfuse.env" . | nindent 8 }}
+        {{- with .Values.extraEnv }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+        ports:
+        - name: http
+          containerPort: 3030
+        startupProbe:
+          httpGet:
+            path: /api/health
+            port: http
+          periodSeconds: 5
+          timeoutSeconds: 5
+          failureThreshold: 60
+        readinessProbe:
+          httpGet:
+            path: /api/ready
+            port: http
+          periodSeconds: 10
+          timeoutSeconds: 5
+        livenessProbe:
+          httpGet:
+            path: /api/health
+            port: http
+          periodSeconds: 20
+          timeoutSeconds: 10
+          failureThreshold: 6
+        resources:
+          {{- toYaml .Values.worker.resources | nindent 10 }}
+        securityContext:
+          {{- include "langfuse.containerSecurityContext" . | nindent 10 }}
