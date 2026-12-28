@@ -25,6 +25,8 @@ keywords:
 annotations:
   # The licenses of what it installs, for docs/apps.md.
   catalog.petasus.io/license: "Apache-2.0"
+  # A cluster takes one release of it.
+  catalog.petasus.io/single-instance: "true"
   # The official chart puts this registry before every image: the operator's own and those it
   # starts.
   catalog.petasus.io/image-paths: strimzi-kafka-operator/defaultImageRegistry
