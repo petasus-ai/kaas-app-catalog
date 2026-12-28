@@ -1,0 +1,20 @@
+# NVIDIA Dynamo's official chart, the operator alone. Out go Bitnami's etcd and NATS, neither of which
+# Dynamo needs when it finds its workers through Kubernetes; KAI Scheduler and Grove, which are apps of
+# the catalog; and the snapshot agent, which runs privileged. kai.yaml deletes KAI's queues and makes
+# them again at every upgrade, which KAI refuses: templates/queues.yaml of ours has them.
+# renovate: registryUrl=https://helm.ngc.nvidia.com/nvidia/ai-dynamo
+- name: dynamo-platform
+  version: 1.8.0
+  url: https://helm.ngc.nvidia.com/nvidia/ai-dynamo/charts/dynamo-platform-1.8.0.tgz
+  sha256: 89933e196b62f83bb3871270a1f2cd9d118438ea0f6e9a03d53773f6fd82a31b
+  drop: [etcd, nats, kai-scheduler, grove-charts, snapshot]
+  remove:
+  - AGENTS.md
+  - CLAUDE.md
+  - README.md
+  - README.md.gotmpl
+  - templates/kai.yaml
+  - templates/kai-queue-wait.yaml
+  # The settings of the dropped etcd named a Bitnami image, and the container that puts in the
+  # CustomResourceDefinitions had no memory limit.
+  patches: [dynamo-platform.patch]
