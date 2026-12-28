@@ -17,7 +17,7 @@ roles that may install an app may read the project's Secrets.
 */ -}}
 {{- define "mariadb.password" -}}
 {{- $root := index . 0 -}}
-{{- $existing := lookup "v1" "Secret" $root.Release.Namespace $root.Release.Name -}}
+{{- $existing := lookup "v1" "Secret" $root.Release.Namespace (printf "%s%s" $root.Release.Name $root.Values.nameSuffix) -}}
 {{- if and $existing $existing.data (index $existing.data (index . 1)) -}}
 {{- index $existing.data (index . 1) | b64dec -}}
 {{- else -}}
