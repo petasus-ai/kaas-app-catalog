@@ -1,0 +1,269 @@
+{{- /*
+Coder, one pod: the server, and a small container that makes the first administrator. Its data is in the database;
+the Secret <release>-admin with that administrator stays when the release goes (keep, read back
+by every upgrade), as the database does. A password changed in Coder is not written back.
+*/ -}}
+{{- $name := .Release.Name }}
+{{- $admin := printf "%s-admin" $name }}
+{{- $db := include "coder.database" . | fromYaml }}
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $admin }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "coder.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  username: {{ include "coder.keep" (list . $admin "username" .Values.admin.username) | quote }}
+  # Coder's page signs in with this.
+  email: {{ include "coder.keep" (list . $admin "email" .Values.admin.email) | quote }}
+  password: {{ include "coder.keep" (list . $admin "password" (randAlphaNum 24)) | quote }}
+---
+# How to connect, without the password: what a stack's next task reads as outputs (an output cannot
+# read a Secret), the administrator's Secret by its name.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-connection
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "coder.labels" . | nindent 4 }}
+data:
+  host: {{ printf "%s.%s.svc" $name .Release.Namespace | quote }}
+  port: "80"
+  url: {{ printf "http://%s.%s.svc" $name .Release.Namespace | quote }}
+  passwordSecret: {{ $admin | quote }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "coder.labels" . | nindent 4 }}
+data:
+  {{- include "coder.files" . | nindent 2 }}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "coder.labels" . | nindent 4 }}
+automountServiceAccountToken: false
+{{- if .Values.workspaces.enabled }}
+---
+# What Terraform makes a workspace of, as Coder's own chart grants it.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "coder.labels" . | nindent 4 }}
+rules:
+- apiGroups: [""]
+  resources: [pods, persistentvolumeclaims]
+  verbs: [create, delete, deletecollection, get, list, patch, update, watch]
+- apiGroups: [apps]
+  resources: [deployments]
+  verbs: [create, delete, deletecollection, get, list, patch, update, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "coder.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ $name }}
+subjects:
+- kind: ServiceAccount
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+{{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "coder.labels" . | nindent 4 }}
+spec:
+  selector:
+    {{- include "coder.selectorLabels" . | nindent 4 }}
+  ports:
+  - name: http
+    port: 80
+    targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "coder.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  # More than one replica is a paid feature, and a new version changes the database for itself.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "coder.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "coder.selectorLabels" . | nindent 8 }}
+      annotations:
+        checksum/files: {{ include "coder.files" . | sha256sum }}
+    spec:
+      serviceAccountName: {{ $name }}
+      automountServiceAccountToken: {{ .Values.workspaces.enabled }}
+      enableServiceLinks: false
+      # The image's user coder.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      # Coder lets workspaces that are being built end.
+      terminationGracePeriodSeconds: 60
+      containers:
+      - name: coder
+        image: {{ .Values.image.registry }}/{{ .Values.image.repository }}:{{ .Values.image.tag }}
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        # After the image's own "coder server". A flag, as Coder 2.40.4 does not start with this one's
+        # variable: it takes CODER_EXTERNAL_AUTH_* for the settings of numbered providers.
+        args: [--external-auth-github-default-provider-enable=false]
+        env:
+        - name: CODER_HTTP_ADDRESS
+          value: 0.0.0.0:8080
+        - name: CODER_ACCESS_URL
+          value: {{ include "coder.url" . | quote }}
+        - name: DATABASE_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ $db.passwordSecret.name | quote }}
+              key: {{ $db.passwordSecret.key | quote }}
+        - name: CODER_PG_CONNECTION_URL
+          value: {{ printf "postgres://%s:$(DATABASE_PASSWORD)@%s:%v/%s?sslmode=%s" $db.username $db.host $db.port $db.name $db.sslMode | quote }}
+        {{- if hasPrefix "https://" .Values.url }}
+        - name: CODER_SECURE_AUTH_COOKIE
+          value: "true"
+        {{- end }}
+        # No calls outside.
+        - name: CODER_TELEMETRY_ENABLE
+          value: "false"
+        - name: CODER_UPDATE_CHECK
+          value: "false"
+        - name: CODER_DERP_SERVER_STUN_ADDRESSES
+          value: disable
+        - name: CODER_OAUTH2_GITHUB_DEFAULT_PROVIDER_ENABLE
+          value: "false"
+        {{- if .Values.terraformConfig }}
+        - name: TF_CLI_CONFIG_FILE
+          value: /etc/coder/terraform.rc
+        {{- end }}
+        {{- with .Values.extraEnv }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+        ports:
+        - name: http
+          containerPort: 8080
+        # The database's schema is made or changed first.
+        startupProbe:
+          httpGet:
+            path: /healthz
+            port: http
+          periodSeconds: 5
+          failureThreshold: 120
+        readinessProbe:
+          httpGet:
+            path: /healthz
+            port: http
+          periodSeconds: 10
+          timeoutSeconds: 5
+        livenessProbe:
+          httpGet:
+            path: /healthz
+            port: http
+          periodSeconds: 20
+          timeoutSeconds: 10
+          failureThreshold: 6
+        resources:
+          {{- toYaml .Values.resources | nindent 10 }}
+        securityContext:
+          {{- include "coder.containerSecurityContext" . | nindent 10 }}
+        volumeMounts:
+        # Terraform's providers, downloaded again after a restart.
+        - name: home
+          mountPath: /home/coder
+        - name: tmp
+          mountPath: /tmp
+          subPath: coder
+        - name: files
+          mountPath: /etc/coder
+          readOnly: true
+      - name: setup
+        image: {{ .Values.image.registry }}/{{ .Values.image.repository }}:{{ .Values.image.tag }}
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        command: [bash, /etc/coder/setup.sh]
+        env:
+        {{- range $variable, $key := dict "ADMIN_USERNAME" "username" "ADMIN_EMAIL" "email" "ADMIN_PASSWORD" "password" }}
+        - name: {{ $variable }}
+          valueFrom:
+            secretKeyRef:
+              name: {{ $admin }}
+              key: {{ $key }}
+        {{- end }}
+        readinessProbe:
+          exec:
+            command: [test, -f, /tmp/ready]
+          periodSeconds: 5
+        resources:
+          requests:
+            cpu: 10m
+            memory: 16Mi
+          limits:
+            memory: 64Mi
+        securityContext:
+          {{- include "coder.containerSecurityContext" . | nindent 10 }}
+        volumeMounts:
+        - name: files
+          mountPath: /etc/coder
+          readOnly: true
+        - name: tmp
+          mountPath: /tmp
+          subPath: setup
+      volumes:
+      - name: files
+        configMap:
+          name: {{ $name }}
+      - name: home
+        emptyDir: {}
+      - name: tmp
+        emptyDir: {}
