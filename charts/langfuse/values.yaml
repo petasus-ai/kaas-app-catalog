@@ -1,0 +1,174 @@
+# Langfuse of the Petasus KaaS App Catalog.
+
+# The official images: the web server, with the pages and the API, and the worker, which writes the
+# traces to ClickHouse. Both have one version, and run as uid 1001. A site that mirrors the
+# catalog's images has its mirror put before the registry when the catalog puts the chart in the
+# App Store.
+image:
+  registry: docker.io
+  repository: langfuse/langfuse
+  tag: 4.106.0
+  pullPolicy: IfNotPresent
+workerImage:
+  registry: docker.io
+  repository: langfuse/langfuse-worker
+  tag: 4.106.0
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# The address users open Langfuse at, such as https://langfuse.example.com, without a slash at the
+# end. Signing in works at this address alone. This one is for kubectl port-forward, with the
+# port 3000 at both ends.
+url: http://localhost:3000
+
+# Let anybody who reaches the page make an account. It sees a project once a member of it adds the
+# account's address, but may make projects of its own. Off, nobody can sign up, invited or not: turn
+# it on while people make their accounts.
+signUp: false
+
+# What Langfuse makes at its first start. What exists is left as it is, so a change here makes
+# another one beside it. The user's password and the project's keys are random, in the Secrets
+# <release> (key admin-password) and <release>-api-key (keys public-key and secret-key).
+init:
+  organization:
+    id: default
+    name: Default
+  project:
+    id: default
+    name: Default
+  user:
+    email: admin@example.com
+    name: Admin
+
+# The buckets' name and address in the object storage.
+s3:
+  # One bucket for all: the events as they came in, and the media of the traces.
+  bucket: langfuse
+  # The storage's address as browsers reach it, such as https://s3.example.com. Images and files
+  # in traces go between the browser and the storage directly, with signed addresses. Empty: the
+  # address in the cluster, so programs in the cluster can send them, and browsers do not show them.
+  publicEndpoint: ""
+
+# More environment of both (https://langfuse.com/self-hosting/configuration), such as:
+#   LANGFUSE_LLM_CONNECTION_WHITELISTED_HOST  a model server in the cluster, such as
+#       litellm.my-project.svc, for the playground: Langfuse refuses private addresses otherwise.
+#   LANGFUSE_MIGRATION_V4_WRITE_MODE  dual, for programs with an old Langfuse SDK (Python before 3,
+#       JavaScript before 4). Langfuse takes traces over OpenTelemetry alone unless it is set.
+extraEnv: []
+
+web:
+  resources:
+    requests:
+      cpu: 100m
+      memory: 768Mi
+    limits:
+      memory: 2Gi
+
+worker:
+  resources:
+    requests:
+      cpu: 100m
+      memory: 640Mi
+    limits:
+      memory: 2Gi
+
+nodeSelector: {}
+tolerations: []
+
+# The databases. Each is the catalog's own app of that name, installed with Langfuse, with its data
+# and password kept like Langfuse's. To use one that is there already, set enabled to false and
+# fill in external<Name>. Their other values are those of the apps.
+postgresql:
+  enabled: true
+  nameSuffix: -db
+  image:
+    registry: quay.io
+    repository: edgestack/postgres
+    tag: 18-alpine
+  auth:
+    database: langfuse
+    username: langfuse
+  persistence:
+    size: 8Gi
+
+valkey:
+  enabled: true
+  nameSuffix: -cache
+  image:
+    registry: docker.io
+    repository: valkey/valkey
+    tag: 9.2.2-alpine
+  # The queue of the events not written yet is in it: it must refuse, not forget.
+  maxmemoryPolicy: noeviction
+  persistence:
+    enabled: true
+    size: 2Gi
+
+# The traces.
+clickhouse:
+  enabled: true
+  nameSuffix: -clickhouse
+  image:
+    registry: docker.io
+    repository: clickhouse/clickhouse-server
+    tag: 26.8.79.8-alpine
+  auth:
+    database: langfuse
+    username: langfuse
+  persistence:
+    size: 20Gi
+
+# The object storage. Its buckets must have the one of s3.bucket.
+seaweedfs:
+  enabled: true
+  nameSuffix: -s3
+  image:
+    registry: docker.io
+    repository: chrislusf/seaweedfs
+    tag: "4.59"
+  buckets: [langfuse]
+  persistence:
+    size: 10Gi
+
+# The databases to use in place of those above. Passwords come from Secrets, and must be letters
+# and digits only: Langfuse puts them into addresses as they are. The names fit the catalog's
+# apps, whose Secrets have the same keys.
+externalPostgresql:
+  host: ""
+  port: 5432
+  # Nothing else may use the database: Langfuse's migrations own its schema.
+  database: langfuse
+  username: langfuse
+  passwordSecret:
+    name: ""
+    key: password
+
+externalValkey:
+  host: ""
+  port: 6379
+  # Without a name, no password is sent. Its maxmemory-policy must be noeviction.
+  passwordSecret:
+    name: ""
+    key: password
+
+externalClickhouse:
+  host: ""
+  httpPort: 8123
+  # For the migrations.
+  nativePort: 9000
+  database: langfuse
+  username: langfuse
+  passwordSecret:
+    name: ""
+    key: password
+  # A cluster of replicas, named default in ClickHouse's configuration, with a Keeper.
+  cluster: false
+
+externalS3:
+  # Such as http://seaweedfs.my-project.svc:8333. The bucket of s3.bucket must be there.
+  endpoint: ""
+  region: us-east-1
+  accessKeySecret:
+    name: ""
+    accessKey: accessKey
+    secretKey: secretKey
