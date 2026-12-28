@@ -7,12 +7,16 @@
 images:
   gitea-1.0.0:
   - docker.gitea.com/gitea:1.27.0-rootless
+  grafana-1.0.0:
+  - docker.io/grafana/grafana:13.4.1-distroless
   litellm-1.0.0:
   - ghcr.io/berriai/litellm:v1.115.1
   mariadb-1.0.0:
   - docker.io/library/mariadb:11.8.10
   open-webui-1.0.0:
   - ghcr.io/open-webui/open-webui:v0.14.3
+  opentelemetry-collector-1.0.0:
+  - ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-k8s:0.167.0
   postgresql-1.0.0:
   - quay.io/edgestack/postgres:18-alpine
   rabbitmq-operator-1.0.0:
@@ -21,6 +25,8 @@ images:
   - ghcr.io/rabbitmq/default-user-credential-updater:1.0.14
   seaweedfs-1.0.0:
   - docker.io/chrislusf/seaweedfs:4.59
+  tempo-1.0.0:
+  - docker.io/grafana/tempo:3.1.2
   uptime-kuma-1.0.0:
   - docker.io/louislam/uptime-kuma:2.5.13-slim-rootless
   valkey-1.0.0:
@@ -34,12 +40,15 @@ images:
   - docker.io/library/wordpress:7.2.0-php8.5-fpm
 levels:
   gitea-1.0.0: minimal
+  grafana-1.0.0: standard
   litellm-1.0.0: minimal
   mariadb-1.0.0: minimal
   open-webui-1.0.0: minimal
+  opentelemetry-collector-1.0.0: standard
   postgresql-1.0.0: minimal
   rabbitmq-operator-1.0.0: standard
   seaweedfs-1.0.0: standard
+  tempo-1.0.0: standard
   uptime-kuma-1.0.0: standard
   valkey-1.0.0: minimal
   vllm-1.0.0: minimal
