@@ -1,0 +1,7 @@
+# OpenBao's official chart, without its tests and its Grafana dashboard.
+# renovate: registryUrl=https://openbao.github.io/openbao-helm
+- name: openbao
+  version: 0.30.9
+  url: https://github.com/openbao/openbao-helm/releases/download/openbao-0.30.9/openbao-0.30.9.tgz
+  sha256: 02663a5937d32ed7ac30d1979c7c33104a0d4802d6148cda9c7bdb8b187b6bf1
+  remove: [tests, templates/tests, grafana, templates/grafana, values.openshift.yaml]

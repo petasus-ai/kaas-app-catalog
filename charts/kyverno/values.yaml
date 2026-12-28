@@ -1,0 +1,159 @@
+# Kyverno of the Petasus KaaS App Catalog: Kyverno's official chart (charts/kyverno), set so that it
+# cannot stop a cluster. One per cluster, and not in kube-system.
+#
+# Kyverno 1.20 runs the policies of policies.kyverno.io alone (ValidatingPolicy, MutatingPolicy,
+# GeneratingPolicy, DeletingPolicy, ImageValidatingPolicy). It no longer runs a ClusterPolicy, a
+# Policy or a CleanupPolicy of kyverno.io, so this chart leaves their CRDs out: the API server
+# refuses such a policy, rather than take one that does nothing.
+kyverno:
+  # The CRDs stay when the app is deleted, and with them the users' policies and reports.
+  crds:
+    groups:
+      kyverno:
+        cleanuppolicies: false
+        clustercleanuppolicies: false
+        clusterpolicies: false
+        policies: false
+    # A job after each upgrade, which moves the stored policies to the CRDs' new version.
+    migration:
+      image:
+        registry: reg.kyverno.io
+        repository: kyverno/kyverno-cli
+        tag: v1.20.0
+  kyverno-api:
+    annotations:
+      helm.sh/resource-policy: keep
+
+  # The chart itself refuses to install over an old Kyverno's policies, so the job that looks for
+  # them once more is off.
+  upgrade:
+    legacyPolicyCheck:
+      enabled: false
+      image:
+        registry: reg.kyverno.io
+        repository: kyverno/kyverno-cli
+        tag: v1.20.0
+
+  config:
+    webhooks:
+      # What Kyverno never sees: the system, the cluster's add-ons and the platform. The API server
+      # does not call it for them, so neither a wrong policy nor a Kyverno that is down reaches what
+      # the cluster runs on. The console gives its system projects the workspace system-workspace;
+      # the names are for a cluster where one has no such label yet. Kyverno adds its own namespace.
+      namespaceSelector:
+        matchExpressions:
+        - key: kubesphere.io/workspace
+          operator: NotIn
+          values: [system-workspace]
+        - key: kubernetes.io/metadata.name
+          operator: NotIn
+          values:
+          - kube-system
+          - kube-public
+          - kube-node-lease
+          - petasus-system
+          - petasus-gpu-validation
+          - controls-system
+          - monitoring-system
+          - monitoring-federated
+          - logging-system
+          - gitops-system
+          - harbor-system
+          - kubesphere-system
+          - kubesphere-controls-system
+          - kubesphere-monitoring-system
+          - kubesphere-monitoring-federated
+          - kubesphere-logging-system
+          - kubelb
+          - cert-manager
+          - kubeflow-system
+          - nvidia-system
+          - gpu-operator
+          - network-operator
+          - node-feature-discovery
+          - dra-driver-nvidia-gpu
+          - nvsentinel
+          - nvcre
+          - skyhook
+          - openebs
+          - exascaler-csi
+          - vast-csi
+          - trident
+          - nfs-csi
+          - kubevirt-csi-driver
+          - local-path-storage
+
+  features:
+    # When Kyverno does not answer, the API server goes on without it, whatever failurePolicy a
+    # policy has. With one replica the other choice would refuse every new pod of the cluster's users
+    # while Kyverno restarts. Where a policy must never be missed, set this to false and
+    # admissionController.replicas to 3.
+    forceFailurePolicyIgnore:
+      enabled: true
+
+  # A site that mirrors the catalog's images has its mirror put before each registry when the
+  # catalog puts the chart in the App Store.
+  admissionController:
+    replicas: 1
+    initContainer:
+      image:
+        registry: reg.kyverno.io
+        repository: kyverno/kyvernopre
+        tag: v1.20.0
+    container:
+      image:
+        registry: reg.kyverno.io
+        repository: kyverno/kyverno
+        tag: v1.20.0
+      resources:
+        requests:
+          cpu: 50m
+          memory: 128Mi
+        limits:
+          memory: 512Mi
+  # Generates resources, and changes those that are there already.
+  backgroundController:
+    replicas: 1
+    image:
+      registry: reg.kyverno.io
+      repository: kyverno/background-controller
+      tag: v1.20.0
+    resources:
+      requests:
+        cpu: 20m
+        memory: 64Mi
+      limits:
+        memory: 256Mi
+  # Deletes what a DeletingPolicy names.
+  cleanupController:
+    replicas: 1
+    image:
+      registry: reg.kyverno.io
+      repository: kyverno/cleanup-controller
+      tag: v1.20.0
+    resources:
+      requests:
+        cpu: 20m
+        memory: 64Mi
+      limits:
+        memory: 256Mi
+  # Writes the PolicyReports.
+  reportsController:
+    replicas: 1
+    image:
+      registry: reg.kyverno.io
+      repository: kyverno/reports-controller
+      tag: v1.20.0
+    resources:
+      requests:
+        cpu: 20m
+        memory: 64Mi
+      limits:
+        memory: 512Mi
+
+  # The job that takes Kyverno's webhooks out of the API server before the app is deleted.
+  webhooksCleanup:
+    image:
+      registry: ghcr.io
+      repository: kyverno/readiness-checker
+      tag: v1.20.0
