@@ -25,6 +25,8 @@ keywords:
 annotations:
   # The licenses of what it installs, for docs/apps.md.
   catalog.petasus.io/license: "Apache-2.0"
+  # A cluster takes one release of it.
+  catalog.petasus.io/single-instance: "true"
   catalog.petasus.io/badge: OP
   # Altinity's chart takes the image of the job that puts in the CRDs without a registry of its own.
   catalog.petasus.io/image-paths: |
