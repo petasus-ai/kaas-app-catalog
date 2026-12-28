@@ -1,0 +1,77 @@
+{{- /* The operator starts the scheduler and its webhooks after Helm is done, and until they answer
+a queue or a pod may be refused. This Job ends when they all run, so that an installation that says
+it is complete is, and a stack's next task finds KAI Scheduler ready. */}}
+{{- if .Values.waitUntilReady.enabled }}
+{{- $k := index .Values "kai-scheduler" }}
+{{- $w := .Values.waitUntilReady }}
+{{- $name := printf "%s-ready" .Release.Name }}
+{{- $role := printf "%s-%s-ready" .Release.Namespace .Release.Name }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $name }}
+  annotations:
+    helm.sh/hook: post-install,post-upgrade
+    helm.sh/hook-weight: "10"
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ $role }}
+  annotations:
+    helm.sh/hook: post-install,post-upgrade
+    helm.sh/hook-weight: "10"
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+rules:
+- apiGroups: [kai.scheduler]
+  resources: [configs]
+  verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ $role }}
+  annotations:
+    helm.sh/hook: post-install,post-upgrade
+    helm.sh/hook-weight: "10"
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ $role }}
+subjects:
+- kind: ServiceAccount
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ $name }}
+  annotations:
+    helm.sh/hook: post-install,post-upgrade
+    helm.sh/hook-weight: "20"
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  backoffLimit: 2
+  activeDeadlineSeconds: {{ $w.timeoutSeconds }}
+  template:
+    spec:
+      serviceAccountName: {{ $name }}
+      restartPolicy: Never
+      securityContext:
+        {{- toYaml $k.global.podSecurityContext | nindent 8 }}
+      containers:
+      - name: wait
+        image: {{ printf "%s/%s:%s" $w.image.registry $w.image.repository $w.image.tag | quote }}
+        args:
+        - wait
+        - --for=condition=Available
+        - --timeout={{ $w.timeoutSeconds }}s
+        - configs.kai.scheduler/kai-config
+        securityContext:
+          {{- toYaml $k.global.securityContext | nindent 10 }}
+        resources:
+          {{- toYaml $w.resources | nindent 10 }}
+{{- end }}
