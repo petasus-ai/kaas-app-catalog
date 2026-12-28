@@ -23,6 +23,8 @@ keywords:
 annotations:
   # The licenses of what it installs, for docs/apps.md.
   catalog.petasus.io/license: "Apache-2.0"
+  # A cluster takes one release of it.
+  catalog.petasus.io/single-instance: "true"
   # On the icon, as kyverno has the same logo.
   catalog.petasus.io/badge: POL
 maintainers:

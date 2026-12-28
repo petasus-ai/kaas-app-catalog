@@ -26,6 +26,8 @@ annotations:
   # The licenses of what it installs, for docs/apps.md: Trainer and JobSet, then PyTorch, whose
   # image has NVIDIA's CUDA libraries, under NVIDIA's own terms.
   catalog.petasus.io/license: "Apache-2.0, BSD-3-Clause, NVIDIA CUDA EULA"
+  # A cluster takes one release of it.
+  catalog.petasus.io/single-instance: "true"
   # The images the values give in another form than registry, repository and tag.
   catalog.petasus.io/image-paths: |
     kubeflow-trainer/jobset/image/repository

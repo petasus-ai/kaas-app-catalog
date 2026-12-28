@@ -191,6 +191,9 @@ one's organization. Published charts that bundle some, as Gitea's does, are vend
   the color of the app's category or of the template's `catalog.petasus.io/area`. `make icons` puts
   the files into the charts and templates. Apps that share a logo have a
   `catalog.petasus.io/badge`, up to four letters.
+- **An app a cluster takes once**, such as an operator with its custom resource definitions, has
+  `catalog.petasus.io/single-instance: "true"` in its `Chart.yaml`. The App Store then refuses a second
+  release, and says where the first one is. Its managers can change that for each app.
 - Then `make images` (`release/catalog-images.yaml`, the images a site mirrors), `make apps`
   (`docs/apps.md`) and `make check`.
 

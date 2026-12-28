@@ -455,6 +455,29 @@ func TestIcons(t *testing.T) {
 	}
 }
 
+// A chart with custom resource definitions, which are the cluster's, is an app a cluster has once.
+func TestChartsWithCRDsAreOnePerCluster(t *testing.T) {
+	for name, ch := range load(t).Charts {
+		mark, marked := ch.Metadata.Annotations[constants.SingleInstanceAnnotationKey]
+		if marked && mark != "true" {
+			t.Errorf("%s: %s is %q: true, or leave it out", name, constants.SingleInstanceAnnotationKey, mark)
+		}
+		objs, err := charts.Render(ch, name, "default", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		crds := len(ch.CRDObjects())
+		for _, o := range objs {
+			if o.Kind() == "CustomResourceDefinition" {
+				crds++
+			}
+		}
+		if crds > 0 && !marked {
+			t.Errorf("%s has %d custom resource definitions, and no annotation %s", name, crds, constants.SingleInstanceAnnotationKey)
+		}
+	}
+}
+
 // Helm keeps a release, its chart and values, in a Secret, which holds 1 MiB.
 func TestTheChartsFitInARelease(t *testing.T) {
 	for name, ch := range load(t).Charts {

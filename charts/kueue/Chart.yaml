@@ -24,6 +24,8 @@ keywords:
 annotations:
   # The licenses of what it installs, for docs/apps.md.
   catalog.petasus.io/license: "Apache-2.0"
+  # A cluster takes one release of it.
+  catalog.petasus.io/single-instance: "true"
   # The images the values give in another form than registry, repository and tag.
   catalog.petasus.io/image-paths: |
     kueue/controllerManager/manager/image/repository

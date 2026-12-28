@@ -233,6 +233,11 @@ func (im *Importer) ensureApp(ctx context.Context, chrt *chart.Chart) (*v1alpha1
 		}
 		labels[constants.CategoryIdLabelKey] = ctg.Name
 	}
+	// Only when the app is made: its store copy gets the label with the others, and from then on
+	// the App Store's managers may take it off, or put it on.
+	if chrt.Metadata.Annotations[constants.SingleInstanceAnnotationKey] == "true" {
+		labels[constants.SingleInstanceLabelKey] = "true"
+	}
 	annotations := map[string]string{constants.CreatorAnnotationKey: creator}
 	if look.badge != "" {
 		annotations[constants.BadgeAnnotationKey] = look.badge
