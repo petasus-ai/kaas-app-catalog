@@ -16,7 +16,7 @@ lookup reads with the rights of whoever installs; the console's project roles th
 an app may read the project's Secrets.
 */ -}}
 {{- define "valkey.password" -}}
-{{- $existing := lookup "v1" "Secret" .Release.Namespace .Release.Name -}}
+{{- $existing := lookup "v1" "Secret" .Release.Namespace (printf "%s%s" .Release.Name .Values.nameSuffix) -}}
 {{- if and $existing $existing.data (index $existing.data "password") -}}
 {{- index $existing.data "password" | b64dec -}}
 {{- else -}}
