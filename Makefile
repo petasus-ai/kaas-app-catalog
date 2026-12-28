@@ -5,7 +5,7 @@ ENVTEST_VERSION ?= v0.25.3
 CONTROLLER_GEN_VERSION ?= v0.20.1
 IMAGE ?= quay.io/edgestack/kaas-app-catalog:dev
 
-.PHONY: all build fmt vet generate vendor icons apps test test-integration images check-images package image check
+.PHONY: all build fmt vet generate vendor icons apps test test-integration images check-images mirror package image check
 
 all: check
 
@@ -52,6 +52,11 @@ images:
 
 check-images: images
 	git diff --exit-code release/catalog-images.yaml
+
+# The copies of Docker Hub's images at quay.io/edgestack/catalog (release/docker-hub-images.yaml), those
+# that are missing. It needs quay.io's docker login, and QUAY_API_TOKEN for a new repository.
+mirror:
+	go run ./hack/mirror
 
 # The charts as the image carries them, into dist/charts.
 package:
