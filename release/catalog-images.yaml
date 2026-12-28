@@ -9,6 +9,8 @@ images:
   - docker.gitea.com/gitea:1.27.0-rootless
   litellm-1.0.0:
   - ghcr.io/berriai/litellm:v1.115.1
+  mariadb-1.0.0:
+  - docker.io/library/mariadb:11.8.10
   open-webui-1.0.0:
   - ghcr.io/open-webui/open-webui:v0.14.3
   postgresql-1.0.0:
@@ -19,11 +21,16 @@ images:
   - docker.io/vllm/vllm-openai:v0.36.0
   web-app-1.0.0:
   - docker.io/oven/bun:1.5.0-alpine
+  wordpress-1.0.0:
+  - docker.io/library/nginx:1.30.9-alpine
+  - docker.io/library/wordpress:7.2.0-php8.5-fpm
 levels:
   gitea-1.0.0: minimal
   litellm-1.0.0: minimal
+  mariadb-1.0.0: minimal
   open-webui-1.0.0: minimal
   postgresql-1.0.0: minimal
   valkey-1.0.0: minimal
   vllm-1.0.0: minimal
   web-app-1.0.0: minimal
+  wordpress-1.0.0: minimal

@@ -11,15 +11,18 @@ categoryIcon:
   "CI/CD": abtest
   "Web Server": ip
   "AI/ML": ai
+  "CMS": record
 
 # Each chart's category, by chart name. The console shows a category by its name, translated
 # where it knows it (APP_CATE_DATABASE_CACHE); "CI/CD" and "AI/ML" read the same in every
 # language.
 appCategory:
   postgresql: "Database & Cache"
+  mariadb: "Database & Cache"
   valkey: "Database & Cache"
   gitea: "CI/CD"
   web-app: "Web Server"
+  wordpress: "CMS"
   vllm: "AI/ML"
   litellm: "AI/ML"
   open-webui: "AI/ML"

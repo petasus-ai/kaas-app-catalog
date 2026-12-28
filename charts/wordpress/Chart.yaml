@@ -1,0 +1,30 @@
+apiVersion: v2
+name: wordpress
+description: >-
+  WordPress, a content management system for websites and blogs, run by nginx and PHP-FPM on a
+  MySQL or MariaDB database, such as the app mariadb. The site is ready after the install: the
+  Secret <release>-admin has the administrator's name and password. The site's files and that
+  password stay when the app is deleted, so installing it again with the same name in the same
+  project picks them up.
+type: application
+# The catalog's own version of the chart; WordPress's is appVersion. A change, of the chart or an
+# image, is a new version: a released stack template names this one for good.
+version: 1.0.0
+appVersion: "7.2.0"
+kubeVersion: ">=1.30.0-0"
+home: https://wordpress.org
+sources:
+- https://github.com/petasus-ai/kaas-app-catalog
+- https://github.com/docker-library/wordpress
+- https://github.com/nginx/docker-nginx
+keywords:
+- wordpress
+- cms
+- blog
+- website
+maintainers:
+- name: Petasus
+  url: https://github.com/petasus-ai/kaas-app-catalog
+# A page drawn for the catalog: a data URI, as a closed site's browser may reach no address
+# outside it.
+icon: data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTIiIGZpbGw9IiMyMTc1OWIiLz48ZyBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iMy41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik0xOCAxNGgyMGw4IDh2MjhIMTh6Ii8+PHBhdGggZD0iTTM3IDE0djloOU0yNSAzMmgxNE0yNSA0MGgxNCIvPjwvZz48L3N2Zz4=

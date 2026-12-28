@@ -3,10 +3,10 @@
 What the catalog should hold next, as a stack template or as a Helm app, and at which level a
 cluster gets it.
 
-This is a list of candidates, not a promise. Only the Git server template and its two apps exist
-today. Chart versions are the newest that the public repositories listed on 2026-12-28. None of the
-candidates has been installed for this list, and the values that templates pass are the design to
-build and test.
+This is a list of candidates, not a promise. The entries marked "In the catalog" exist, which is
+all of `minimal`. The other chart versions are the newest that the public repositories listed on
+2026-12-28. None of those candidates has been installed for this list, and the values that
+templates pass are the design to build and test.
 
 ## Template or Helm app
 
@@ -33,10 +33,13 @@ A cluster gets one level, chosen when it is created. Each level holds the ones b
 
 | Level | For | Templates | Helm apps |
 |---|---|---|---|
-| `minimal` | Small or closed sites: the basics and one example of each kind | 3 | 8 |
-| `standard` | Most clusters, and the default | 14 | 56 |
-| `full` | Sites that want everything | 21 | 125 |
+| `minimal` | Small or closed sites: the basics and one example of each kind | 4 | 9 |
+| `standard` | Most clusters, and the default | 15 | 57 |
+| `full` | Sites that want everything | 22 | 126 |
 
+- **The templates make the level.** A chart that templates install is at the lowest level of those
+  templates. A Helm app that no template installs is never `minimal`: it is `standard` when many
+  clusters want it, else `full`.
 - The counts include the levels before, and the entries that need a GPU.
 - GPU stays a switch of its own: a cluster without GPUs leaves out the entries marked GPU at every
   level.
@@ -55,11 +58,12 @@ A cluster gets one level, chosen when it is created. Each level holds the ones b
 | Git server | `minimal` | DevOps | `postgresql`, `gitea` |  | Database address and Secret name → Gitea | In the catalog. By the rule above it could be a Helm app; it stays as the smallest example of a stack |
 | Three-tier web app | `minimal` | Web | `postgresql`, `valkey`, `web-app` |  | Database and cache addresses, Secret names → web app | In the catalog. The example to copy for your own apps |
 | Private LLM chat | `minimal` | AI | `vllm`, `postgresql`, `valkey`, `litellm`, `open-webui` |  | vLLM URL → LiteLLM; LiteLLM URL and key Secret → Open WebUI; database and cache → both | In the catalog. GPU |
+| WordPress | `minimal` | Web | `mariadb`, `wordpress` |  | Database address and Secret name → WordPress | In the catalog. nginx and PHP-FPM. Needs no GPU, shared gateway or domain, so it is the one to try a new cluster with |
 | LLM gateway with tracing | `standard` | AI | `postgresql`, `valkey`, `seaweedfs`, `clickhouse`, `langfuse`, `litellm` | ClickHouse | Database, cache, S3 and ClickHouse addresses → Langfuse; Langfuse URL and key Secret → LiteLLM |  |
 | RAG app platform | `standard` | AI | `postgresql`, `valkey`, `qdrant`, `seaweedfs`, `dify` |  | Database, cache, vector store and S3 addresses → Dify | License |
 | ML workbench | `standard` | AI | `postgresql`, `seaweedfs`, `mlflow`, `jupyterhub` |  | Database and S3 → MLflow; MLflow URL → every notebook |  |
 | Training platform | `standard` | AI | `kueue`, `kubeflow-trainer`, `postgresql`, `seaweedfs`, `mlflow` |  | Queue name → training runtimes; MLflow URL and S3 → training jobs | GPU |
-| Slurm cluster | `standard` | AI | `mariadb-cluster`, `slurm-operator-crds`, `slurm-operator`, `slurm` | MariaDB | Accounting database address and Secret name → Slurm | Slinky, the Slurm project for Kubernetes |
+| Slurm cluster | `standard` | AI | `mariadb-cluster`, `slurm-operator-crds`, `slurm-operator`, `slurm` | MariaDB HA | Accounting database address and Secret name → Slurm | Slinky, the Slurm project for Kubernetes |
 | Lakehouse | `standard` | Data | `postgresql`, `seaweedfs`, `polaris`, `trino`, `metabase` |  | S3 → Polaris and Trino; catalog URL → Trino; Trino URL → Metabase |  |
 | Streaming analytics | `standard` | Data | `kafka-ui`, `clickhouse` | Kafka, Flink, ClickHouse | Kafka bootstrap servers → Kafka UI and Flink; ClickHouse address → Flink | A Kafka cluster is a manifest task |
 | CI/CD suite | `standard` | DevOps | `postgresql`, `gitea`, `actions`, `sonarqube` |  | Database → Gitea and SonarQube; Gitea URL and runner token Secret → runner; SonarQube URL → pipelines | Holds the Git server: a cluster takes one of the two |
@@ -155,7 +159,8 @@ Notes:
 | Valkey (Redis-compatible) | `minimal` | `valkey` | 1.0.0 | In the catalog |
 | PostgreSQL HA | `standard` | `cloudnative-pg`, `cluster` | 0.30.0, 0.9.0 | Operator |
 | MySQL HA | `standard` | `mysql-operator`, `mysql-innodbcluster` | 2.3.2 | Operator |
-| MariaDB | `standard` | `mariadb-operator-crds`, `mariadb-operator`, `mariadb-cluster` | 26.10.2 | Operator |
+| MariaDB | `minimal` | `mariadb` | 1.0.0 | In the catalog |
+| MariaDB HA | `standard` | `mariadb-operator-crds`, `mariadb-operator`, `mariadb-cluster` | 26.10.2 | Operator |
 | MongoDB | `standard` | `psmdb-operator`, `psmdb-db` | 1.24.0 | Operator, License |
 | ClickHouse | `standard` | `altinity-clickhouse-operator`, `clickhouse` | 0.28.1, 0.3.13 | Operator |
 | OpenSearch | `standard` | `opensearch-operator`, `opensearch-cluster` | 3.0.14, 3.3.5 | Operator |
@@ -249,7 +254,7 @@ Notes:
 
 | App | Level | Charts | Version | Notes |
 |---|---|---|---|---|
-| WordPress | `minimal` | `wordpress` | 0.16.10 |  |
+| WordPress | `minimal` | `wordpress` | 1.0.0 | In the catalog |
 | Nextcloud | `standard` | `nextcloud` | 9.4.7 | AGPL, Bitnami |
 | Collabora Online | `standard` | `collabora-online` | 1.3.10 |  |
 | Mattermost | `standard` | `mattermost` | 2.8.2 | AGPL |
@@ -288,6 +293,5 @@ Notes:
 
 ## Order of work
 
-1. The rest of `minimal`: WordPress.
-2. `standard`: first the Helm apps that templates install, then the templates.
-3. `full`, one area at a time, as users ask for it.
+1. `standard`: first the Helm apps that templates install, then the templates.
+2. `full`, one area at a time, as users ask for it.

@@ -7,13 +7,16 @@
 charts:
   gitea: minimal
   litellm: minimal
+  mariadb: minimal
   open-webui: minimal
   postgresql: minimal
   valkey: minimal
   vllm: minimal
   web-app: minimal
+  wordpress: minimal
 
 templates:
   git-server: minimal
   llm-chat: minimal
   three-tier-web-app: minimal
+  wordpress: minimal

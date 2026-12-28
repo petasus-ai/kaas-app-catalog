@@ -1,0 +1,87 @@
+# WordPress of the Petasus KaaS App Catalog.
+
+# The official image: WordPress with PHP-FPM, run as www-data (33). A site that mirrors the
+# catalog's images has its mirror put before the registry when the catalog puts the chart in the
+# App Store. WordPress itself is copied to the volume at the first start and updates itself there:
+# a newer image brings a newer PHP, and leaves the site's WordPress as it is.
+image:
+  registry: docker.io
+  repository: library/wordpress
+  tag: 7.2.0-php8.5-fpm
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# The web server before PHP, in the same pod: the official image.
+nginx:
+  image:
+    registry: docker.io
+    repository: library/nginx
+    tag: 1.30.9-alpine
+    pullPolicy: IfNotPresent
+  resources:
+    requests:
+      cpu: 10m
+      memory: 16Mi
+    limits:
+      memory: 256Mi
+
+# The database, MySQL or MariaDB, which has to be there. The default is the app mariadb installed as
+# mariadb in the same project; for another, give what its ConfigMap <release>-connection says.
+database:
+  host: mariadb
+  port: 3306
+  name: app
+  username: app
+  # The Secret, in the release's project, that holds the password.
+  passwordSecret:
+    name: mariadb
+    key: password
+
+# How people outside the cluster reach the site: LoadBalancer, an IP address of its own, which the
+# Service Hub of the cluster gives; NodePort, a port of every node; ClusterIP, not at all, but for a
+# route. Auto: LoadBalancer on a cluster with a Service Hub, which has the shared gateway
+# kubelb/kubelb, else NodePort, looked up at each install and upgrade. A user who may not read that
+# gateway gets NodePort.
+service:
+  type: Auto
+
+# The address people open, such as https://blog.example.com, without a slash at the end. Set it
+# once the site has a name of its own: links and mails then always name it. Empty: the address of
+# each request.
+url: ""
+
+# The site and its first administrator, made at the first install; later, WordPress's own pages
+# are where to change them. The password is made at random, in the Secret <release>-admin.
+# WordPress sends no mail by itself in a container: a plugin for SMTP does.
+site:
+  title: My Site
+admin:
+  username: admin
+  email: admin@example.com
+
+# For a cluster without the Internet: WordPress looks for no updates, plugins and themes outside,
+# which its pages would wait for.
+offline: false
+
+# The largest file to upload, and PHP's memory for a page.
+maxUploadSize: 64M
+phpMemoryLimit: 256M
+# How many pages PHP makes at once; the requests above it wait. A plain page takes little memory, but
+# plugins may take up to phpMemoryLimit for each: with more workers, raise the memory below too.
+phpWorkers: 10
+
+# The volume of the site's files: WordPress, its plugins and themes, and what users upload.
+persistence:
+  size: 10Gi
+  # Empty: the cluster's default storage class.
+  storageClass: ""
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 256Mi
+  limits:
+    memory: 1Gi
+
+nodeSelector: {}
+tolerations: []

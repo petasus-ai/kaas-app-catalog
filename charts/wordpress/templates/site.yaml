@@ -1,0 +1,240 @@
+{{- /*
+WordPress, one pod: nginx, PHP-FPM and the timed work. Its files are on the claim <release>-site, which stays when the release goes,
+and so does the Secret <release>-admin with the first administrator (keep, read back by every
+upgrade).
+
+A claim cannot shrink, and not every storage class lets one grow, so an upgrade keeps the size it
+has, whatever persistence.size says: a larger volume is the claim's to grow, where its storage
+class allows it (kubectl edit pvc <release>-site).
+*/ -}}
+{{- $name := .Release.Name }}
+{{- $admin := printf "%s-admin" $name }}
+{{- $size := .Values.persistence.size }}
+{{- $type := include "wordpress.serviceType" . }}
+{{- with lookup "v1" "PersistentVolumeClaim" .Release.Namespace (printf "%s-site" $name) }}
+{{- $size = .spec.resources.requests.storage }}
+{{- end }}
+# The first administrator, as it was made: a password changed in WordPress is not written back.
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $admin }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "wordpress.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  username: {{ include "wordpress.keep" (list . "username" .Values.admin.username) | quote }}
+  password: {{ include "wordpress.keep" (list . "password" (randAlphaNum 24)) | quote }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ $name }}-site
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "wordpress.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  accessModes: [ReadWriteOnce]
+  {{- with .Values.persistence.storageClass }}
+  storageClassName: {{ . }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ $size }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "wordpress.labels" . | nindent 4 }}
+data:
+  {{- include "wordpress.setup" . | nindent 2 }}
+---
+# What a stack reads as outputs: an output cannot read a Secret, so the administrator's is named.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-connection
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "wordpress.labels" . | nindent 4 }}
+data:
+  host: {{ printf "%s.%s.svc" $name .Release.Namespace | quote }}
+  port: "80"
+  serviceType: {{ $type | quote }}
+  adminSecret: {{ $admin | quote }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "wordpress.labels" . | nindent 4 }}
+spec:
+  type: {{ $type }}
+  selector:
+    {{- include "wordpress.selectorLabels" . | nindent 4 }}
+  ports:
+  - name: http
+    port: 80
+    targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "wordpress.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  # The volume is one pod's.
+  strategy:
+    type: Recreate
+  progressDeadlineSeconds: 1200
+  selector:
+    matchLabels:
+      {{- include "wordpress.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "wordpress.selectorLabels" . | nindent 8 }}
+      annotations:
+        checksum/setup: {{ include "wordpress.setup" . | sha256sum }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      # WordPress's image's www-data, for nginx too: they share the site's files.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 33
+        runAsGroup: 33
+        fsGroup: 33
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+      # The image's entrypoint copies WordPress to an empty volume when it is to start PHP-FPM, whose
+      # version is asked for here; then the site is made, if there is none.
+      - name: install
+        {{- include "wordpress.phpContainer" . | nindent 8 }}
+        - name: SITE_TITLE
+          value: {{ .Values.site.title | quote }}
+        - name: ADMIN_EMAIL
+          value: {{ .Values.admin.email | quote }}
+        - name: ADMIN_USERNAME
+          valueFrom:
+            secretKeyRef:
+              name: {{ $admin }}
+              key: username
+        - name: ADMIN_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ $admin }}
+              key: password
+        command: [sh, -ec]
+        args: ['docker-entrypoint.sh php-fpm -v && exec php /setup/install.php']
+        resources:
+          {{- toYaml .Values.resources | nindent 10 }}
+        securityContext:
+          {{- include "wordpress.containerSecurityContext" . | nindent 10 }}
+        {{- include "wordpress.phpMounts" . | nindent 8 }}
+      containers:
+      - name: nginx
+        image: {{ .Values.nginx.image.registry }}/{{ .Values.nginx.image.repository }}:{{ .Values.nginx.image.tag }}
+        imagePullPolicy: {{ .Values.nginx.image.pullPolicy }}
+        command: [nginx, -g, 'daemon off;']
+        ports:
+        - name: http
+          containerPort: 8080
+        # A page of PHP that needs the database.
+        startupProbe:
+          httpGet:
+            path: /wp-login.php
+            port: http
+          periodSeconds: 5
+          timeoutSeconds: 10
+          failureThreshold: 60
+        # With many visitors the page waits its turn, and there is no other pod to send them to.
+        readinessProbe:
+          httpGet:
+            path: /wp-login.php
+            port: http
+          periodSeconds: 10
+          timeoutSeconds: 10
+          failureThreshold: 6
+        # A file, without PHP and the database: a restart of nginx would not bring those back.
+        livenessProbe:
+          httpGet:
+            path: /wp-includes/images/blank.gif
+            port: http
+          periodSeconds: 20
+          timeoutSeconds: 10
+          failureThreshold: 6
+        resources:
+          {{- toYaml .Values.nginx.resources | nindent 10 }}
+        securityContext:
+          {{- include "wordpress.containerSecurityContext" . | nindent 10 }}
+        volumeMounts:
+        - name: site
+          mountPath: /var/www/html
+          readOnly: true
+        - name: setup
+          mountPath: /etc/nginx/nginx.conf
+          subPath: nginx.conf
+          readOnly: true
+        - name: tmp-nginx
+          mountPath: /tmp
+      - name: php
+        {{- include "wordpress.phpContainer" . | nindent 8 }}
+        resources:
+          {{- toYaml .Values.resources | nindent 10 }}
+        securityContext:
+          {{- include "wordpress.containerSecurityContext" . | nindent 10 }}
+        {{- include "wordpress.phpMounts" . | nindent 8 }}
+      # WordPress's timed work: posts to publish later, and its own updates. By itself it does that
+      # when a visitor comes, with a request to its own address, which a pod may not reach.
+      - name: cron
+        {{- include "wordpress.phpContainer" . | nindent 8 }}
+        command: [sh, -c]
+        args: ['trap "exit 0" TERM QUIT; while :; do php /var/www/html/wp-cron.php; sleep 60 & wait $!; done']
+        resources:
+          requests:
+            cpu: 10m
+            memory: 32Mi
+          limits:
+            memory: 512Mi
+        securityContext:
+          {{- include "wordpress.containerSecurityContext" . | nindent 10 }}
+        {{- include "wordpress.phpMounts" . | nindent 8 }}
+      volumes:
+      - name: site
+        persistentVolumeClaim:
+          claimName: {{ $name }}-site
+      - name: setup
+        configMap:
+          name: {{ $name }}
+      - name: tmp
+        emptyDir: {}
+      - name: tmp-nginx
+        emptyDir: {}
