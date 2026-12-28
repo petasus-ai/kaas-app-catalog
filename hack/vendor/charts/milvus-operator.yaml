@@ -1,0 +1,14 @@
+# The Milvus operator's own chart, without cert-manager: the cluster has its own, and the operator
+# needs none without its webhooks. The digest is the one the chart index gives:
+# https://zilliztech.github.io/milvus-operator/index.yaml.
+# renovate: registryUrl=https://zilliztech.github.io/milvus-operator
+- name: milvus-operator
+  version: 1.3.15
+  url: https://github.com/zilliztech/milvus-operator/releases/download/milvus-operator-1.3.15/milvus-operator-1.3.15.tgz
+  sha256: d6fc4ca105ddccd13b1a5ecd68c8bcbf0c65821373d154501b2eabf6cd81492e
+  drop: [cert-manager]
+  # The notes point to a sample whose etcd is a Bitnami chart.
+  remove: [ci, templates/NOTES.txt]
+  # The CRDs stay when the release goes (keep), or every Milvus would go with them; and the values'
+  # securityContext, which the chart has and does not use, reaches the container.
+  patches: [milvus-operator.patch]

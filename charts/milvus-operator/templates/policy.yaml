@@ -1,0 +1,51 @@
+{{- if .Values.refuseBitnami }}
+{{- /*
+Refuses a new Milvus whose etcd or Kafka the operator would install from the Bitnami charts in its
+image. Only new ones: the operator and a deletion must always be able to change the others.
+*/ -}}
+{{- $name := printf "%s-no-bitnami" .Release.Name }}
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "catalog-milvus.labels" . | nindent 4 }}
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+    - apiGroups: [milvus.io]
+      apiVersions: ["*"]
+      operations: [CREATE]
+      resources: [milvuses]
+  variables:
+  - name: dependencies
+    expression: "has(object.spec.dependencies) ? object.spec.dependencies : null"
+  validations:
+  - expression: >-
+      variables.dependencies != null && has(variables.dependencies.etcd) &&
+      has(variables.dependencies.etcd.external) && variables.dependencies.etcd.external
+    message: >-
+      The operator's own etcd is a Bitnami chart, which the catalog does not offer. Run an etcd,
+      and set spec.dependencies.etcd.external to true and spec.dependencies.etcd.endpoints: the
+      ConfigMap {{ .Release.Name }}-example in {{ .Release.Namespace }} has an example.
+  - expression: >-
+      variables.dependencies == null || !has(variables.dependencies.msgStreamType) ||
+      variables.dependencies.msgStreamType != 'kafka' ||
+      (has(variables.dependencies.kafka) && has(variables.dependencies.kafka.external) &&
+      variables.dependencies.kafka.external)
+    message: >-
+      The operator's own Kafka is a Bitnami chart, which the catalog does not offer. Set
+      spec.dependencies.msgStreamType to woodpecker, or spec.dependencies.kafka.external to true
+      with a Kafka of your own.
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "catalog-milvus.labels" . | nindent 4 }}
+spec:
+  policyName: {{ $name }}
+  validationActions: [Deny]
+{{- end }}
