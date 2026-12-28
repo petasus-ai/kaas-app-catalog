@@ -1,0 +1,56 @@
+# CloudNativePG of the Petasus KaaS App Catalog: the operator's official chart
+# (charts/cloudnative-pg), which watches all projects, and its Barman Cloud plugin
+# (charts/plugin-barman-cloud), which puts a cluster's backups and write-ahead log into an S3 store.
+#
+# The CustomResourceDefinitions stay when the release goes, and with them every database: deleting
+# them deletes the databases and their volumes. Helm takes them back only for a release of the same
+# name in the same project.
+cloudnative-pg:
+  # A site that mirrors the catalog's images has its mirror put before each registry when the catalog
+  # puts the chart in the App Store. Every PostgreSQL pod runs this image too, to copy the instance
+  # manager from it.
+  image:
+    repository: ghcr.io/cloudnative-pg/cloudnative-pg
+    tag: 1.31.0
+
+  config:
+    data:
+      # The images of a Cluster and a Pooler that name none. The app postgresql-cluster names its own.
+      POSTGRES_IMAGE_NAME: ghcr.io/cloudnative-pg/postgresql:18.7-202612280809-standard-trixie
+      PGBOUNCER_IMAGE_NAME: ghcr.io/cloudnative-pg/pgbouncer:1.26.2-202612211230-trixie
+
+  # Whoever may edit a project may make a cluster in it.
+  rbac:
+    aggregateClusterRoles: true
+
+  resources:
+    requests:
+      cpu: 20m
+      memory: 128Mi
+    limits:
+      memory: 512Mi
+
+plugin-barman-cloud:
+  image:
+    registry: ghcr.io
+    repository: cloudnative-pg/plugin-barman-cloud
+    tag: v0.16.0
+  # What a PostgreSQL pod with backups has beside it.
+  sidecarImage:
+    registry: ghcr.io
+    repository: cloudnative-pg/plugin-barman-cloud-sidecar
+    tag: v0.16.0
+
+  # The operator and the plugin know each other by two certificates, which upstream has cert-manager
+  # make. templates/plugin-certificates.yaml makes them here, as a cluster may have no cert-manager.
+  certificate:
+    createClientCertificate: false
+    createServerCertificate: false
+    createIssuer: false
+
+  resources:
+    requests:
+      cpu: 10m
+      memory: 64Mi
+    limits:
+      memory: 256Mi

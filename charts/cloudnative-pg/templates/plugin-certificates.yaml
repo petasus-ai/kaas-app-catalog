@@ -1,0 +1,31 @@
+{{- /*
+The certificates by which the operator and the Barman Cloud plugin know each other, for ten years:
+each side trusts the other's certificate itself, so there is no authority. An upgrade keeps them.
+Delete the two Secrets and upgrade the release to have new ones, then restart both Deployments.
+*/ -}}
+{{- $service := (index .Values "plugin-barman-cloud").service.name }}
+{{- range $secret, $name := dict "barman-cloud-server-tls" $service "barman-cloud-client-tls" (printf "%s-client" $service) }}
+{{- $existing := lookup "v1" "Secret" $.Release.Namespace $secret }}
+---
+apiVersion: v1
+kind: Secret
+type: kubernetes.io/tls
+metadata:
+  name: {{ $secret }}
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    app.kubernetes.io/name: plugin-barman-cloud
+    app.kubernetes.io/instance: {{ $.Release.Name }}
+    app.kubernetes.io/managed-by: {{ $.Release.Service }}
+    # The operator reads a plugin's Secret again when it changes.
+    cnpg.io/reload: "true"
+data:
+  {{- if $existing }}
+  tls.crt: {{ index $existing.data "tls.crt" }}
+  tls.key: {{ index $existing.data "tls.key" }}
+  {{- else }}
+  {{- $cert := genSelfSignedCert $name nil (list $name) 3650 }}
+  tls.crt: {{ $cert.Cert | b64enc }}
+  tls.key: {{ $cert.Key | b64enc }}
+  {{- end }}
+{{- end }}

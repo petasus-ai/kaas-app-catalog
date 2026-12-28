@@ -1,0 +1,83 @@
+{{- /*
+Backups by CloudNativePG's Barman Cloud plugin, which the app cloudnative-pg installs. The
+ObjectStore says where they go, and stays with the Cluster, whose nodes need it.
+*/ -}}
+{{- $name := .Release.Name }}
+{{- $b := .Values.backup }}
+{{- if or $b.enabled .Values.restore.from }}
+{{- if or (not $b.bucket) (not $b.secret) }}
+{{- fail "backup.bucket and backup.secret are needed for backups and for restoring one" }}
+{{- end }}
+{{- if eq .Values.restore.from $name }}
+{{- fail "restore.from is this release: give the new one another name, as its own backups go beside the old ones" }}
+{{- end }}
+apiVersion: barmancloud.cnpg.io/v1
+kind: ObjectStore
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "postgresql-cluster.labels" . | nindent 4 }}
+  {{- include "postgresql-cluster.keep" . | nindent 2 }}
+spec:
+  retentionPolicy: {{ $b.retention }}
+  configuration:
+    destinationPath: s3://{{ $b.bucket }}/
+    {{- with $b.endpoint }}
+    endpointURL: {{ . }}
+    {{- end }}
+    {{- with $b.caSecret }}
+    endpointCA:
+      name: {{ . }}
+      key: ca.crt
+    {{- end }}
+    s3Credentials:
+      accessKeyId:
+        name: {{ $b.secret }}
+        key: accessKey
+      secretAccessKey:
+        name: {{ $b.secret }}
+        key: secretKey
+    wal:
+      compression: gzip
+    data:
+      compression: gzip
+  instanceSidecarConfiguration:
+    env:
+    - name: AWS_DEFAULT_REGION
+      value: {{ $b.region | quote }}
+    # Checksums that stores other than AWS may not know.
+    - name: AWS_REQUEST_CHECKSUM_CALCULATION
+      value: when_required
+    - name: AWS_RESPONSE_CHECKSUM_VALIDATION
+      value: when_required
+    resources:
+      requests:
+        cpu: 20m
+        memory: 128Mi
+      limits:
+        memory: 512Mi
+{{- end }}
+{{- /* Backups turned off later: the schedule, which stays (keep), rests. */}}
+{{- if or $b.enabled (lookup "postgresql.cnpg.io/v1" "ScheduledBackup" .Release.Namespace $name) }}
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: ScheduledBackup
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "postgresql-cluster.labels" . | nindent 4 }}
+  {{- include "postgresql-cluster.keep" . | nindent 2 }}
+spec:
+  schedule: {{ $b.schedule | quote }}
+  suspend: {{ not $b.enabled }}
+  # The first copy at once: without one, the write-ahead log restores nothing.
+  immediate: true
+  backupOwnerReference: cluster
+  cluster:
+    name: {{ $name }}
+  method: plugin
+  pluginConfiguration:
+    name: barman-cloud.cloudnative-pg.io
+{{- end }}
