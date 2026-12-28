@@ -1,0 +1,6 @@
+# KubeRay's official operator chart, as it is.
+# renovate: registryUrl=https://ray-project.github.io/kuberay-helm/
+- name: kuberay-operator
+  version: 1.8.0
+  url: https://github.com/ray-project/kuberay-helm/releases/download/kuberay-operator-1.8.0/kuberay-operator-1.8.0.tgz
+  sha256: 5a52af6c4781fb2e85404cda7c88c759a7dfd3697fa1246e59a46768f17da29f
