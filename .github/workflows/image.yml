@@ -1,8 +1,9 @@
 name: Image
 
 # Builds quay.io/edgestack/kaas-app-catalog, the catalog: its charts, its stack templates and the
-# tool that puts them in a cluster. A pull request only checks that the image builds. A push to
-# main publishes :dev, which the chart's dev channel (0.0.0-dev, appVersion dev) runs, and the
+# tool that puts them in a cluster. A push to a branch copies the images of Docker Hub that are
+# missing (mirror.yml) and checks that the image builds; so does a fork's pull request, without the
+# copies. A push to main publishes :dev, which the chart's dev channel (0.0.0-dev, appVersion dev) runs, and the
 # commit's short SHA. A tag vX.Y.Z (or vX.Y.Z-rc.N) on release-X.Y publishes :vX.Y.Z after the
 # shared release tag guard, and latest when it is the newest final release. A published release
 # is never built again.
@@ -11,7 +12,7 @@ name: Image
 # manifest job joins the two into the tagged list.
 on:
   push:
-    branches: [main]
+    branches: ["**"]
     tags: ["v*"]
   pull_request: {}
   workflow_dispatch: {}
@@ -26,6 +27,8 @@ env:
 jobs:
   plan:
     name: Plan the image
+    # The push ran already for a pull request of a branch of this repository.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
     outputs:
       push: ${{ steps.plan.outputs.push }}

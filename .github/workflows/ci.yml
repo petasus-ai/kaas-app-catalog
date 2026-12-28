@@ -1,13 +1,13 @@
 name: CI
 
-# The catalog's checks on every pull request and push to main: vet, the unit tests and the
+# The catalog's checks on every push, and on the pull requests of forks: vet, the unit tests and the
 # catalog's checks (charts lint and package without Bitnami's, templates install on paper,
 # the image list is up to date, the import's prefix reaches every image), and the commands
 # against a real API server with the console's CRDs and the chart's RBAC.
 on:
   pull_request: {}
   push:
-    branches: [main]
+    branches: ["**"]
   workflow_dispatch: {}
 
 concurrency:
@@ -19,6 +19,8 @@ permissions:
 
 jobs:
   check:
+    # The push ran already for a pull request of a branch of this repository.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:

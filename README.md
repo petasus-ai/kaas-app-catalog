@@ -205,7 +205,7 @@ one's organization. Published charts that bundle some, as Gitea's does, are vend
   come from").
 - **An image of Docker Hub** needs its line in `release/docker-hub-images.yaml`, once its license is read.
   With `copy: true`, name it at `quay.io/petasus-ai/catalog/<repository>`. The workflow `mirror.yml`
-  copies it there on the pull request, or the push, before the catalog is published.
+  copies it there when the branch is pushed. A copy is public at once.
 - **A template** is a new file, `catalog/templates/<name>-<version>.yaml`; the file of the
   version before goes, as its app versions leave `charts/`. Clusters keep the versions they
   have. Write the display name, the description and the outputs' descriptions in English, and
