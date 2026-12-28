@@ -1,0 +1,131 @@
+{{- /*
+PostgreSQL's nodes, as one Cluster of the operator CloudNativePG. The operator makes a pod and a
+volume for each node, and the Services <release>-rw (the primary) and <release>-ro (the replicas).
+
+The volumes are the Cluster's: Kubernetes deletes them with it. So the Cluster stays when the
+release goes (keep), and the database runs on. Installed again under the same name in the same
+project, the release takes it back as it is.
+*/ -}}
+{{- $name := .Release.Name }}
+apiVersion: v1
+kind: Secret
+type: kubernetes.io/basic-auth
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "postgresql-cluster.labels" . | nindent 4 }}
+    # The operator sets the user's password again when the Secret changes.
+    cnpg.io/reload: "true"
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  username: {{ .Values.auth.username | quote }}
+  password: {{ include "postgresql-cluster.password" . | quote }}
+---
+# How to connect, without the password: what a stack's next task reads as outputs (an output
+# cannot read a Secret), the password Secret by its name. host is the primary's, and follows a
+# failover.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-connection
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "postgresql-cluster.labels" . | nindent 4 }}
+data:
+  host: {{ printf "%s-rw.%s.svc" $name .Release.Namespace | quote }}
+  # The replicas, for reading only. A node alone has none, and answers itself.
+  readOnlyHost: {{ printf "%s-%s.%s.svc" $name (ternary "ro" "r" (gt (int .Values.instances) 1)) .Release.Namespace | quote }}
+  port: "5432"
+  database: {{ .Values.auth.database | quote }}
+  username: {{ .Values.auth.username | quote }}
+  passwordSecret: {{ $name | quote }}
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "postgresql-cluster.labels" . | nindent 4 }}
+  {{- include "postgresql-cluster.keep" . | nindent 2 }}
+spec:
+  instances: {{ .Values.instances }}
+  imageName: {{ .Values.image.registry }}/{{ .Values.image.repository }}:{{ .Values.image.tag }}
+  imagePullPolicy: {{ .Values.image.pullPolicy }}
+  {{- with .Values.imagePullSecrets }}
+  imagePullSecrets:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  storage:
+    size: {{ .Values.persistence.size }}
+    {{- with .Values.persistence.storageClass }}
+    storageClass: {{ . }}
+    {{- end }}
+  bootstrap:
+    {{- if .Values.restore.from }}
+    recovery:
+      source: origin
+      database: {{ .Values.auth.database | quote }}
+      owner: {{ .Values.auth.username | quote }}
+      secret:
+        name: {{ $name }}
+      {{- with .Values.restore.targetTime }}
+      recoveryTarget:
+        targetTime: {{ . | quote }}
+      {{- end }}
+    {{- else }}
+    initdb:
+      database: {{ .Values.auth.database | quote }}
+      owner: {{ .Values.auth.username | quote }}
+      secret:
+        name: {{ $name }}
+      {{- with .Values.auth.extensions }}
+      postInitApplicationSQL:
+      {{- range . }}
+      - {{ printf "CREATE EXTENSION IF NOT EXISTS %q CASCADE" . | quote }}
+      {{- end }}
+      {{- end }}
+    {{- end }}
+  postgresql:
+    {{- if and .Values.synchronous (gt (int .Values.instances) 1) }}
+    synchronous:
+      method: any
+      number: 1
+      dataDurability: preferred
+    {{- end }}
+    {{- with .Values.parameters }}
+    parameters:
+      {{- range $key, $value := . }}
+      {{ $key }}: {{ $value | quote }}
+      {{- end }}
+    {{- end }}
+  {{- if .Values.backup.enabled }}
+  plugins:
+  - name: barman-cloud.cloudnative-pg.io
+    isWALArchiver: true
+    parameters:
+      barmanObjectName: {{ $name }}
+  {{- end }}
+  {{- with .Values.restore.from }}
+  externalClusters:
+  - name: origin
+    plugin:
+      name: barman-cloud.cloudnative-pg.io
+      parameters:
+        barmanObjectName: {{ $name }}
+        serverName: {{ . }}
+  {{- end }}
+  affinity:
+    topologyKey: kubernetes.io/hostname
+    {{- with .Values.nodeSelector }}
+    nodeSelector:
+      {{- toYaml . | nindent 6 }}
+    {{- end }}
+    {{- with .Values.tolerations }}
+    tolerations:
+      {{- toYaml . | nindent 6 }}
+    {{- end }}
+  resources:
+    {{- toYaml .Values.resources | nindent 4 }}
