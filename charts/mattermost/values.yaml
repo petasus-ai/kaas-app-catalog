@@ -1,0 +1,99 @@
+# Mattermost Team Edition of the Petasus KaaS App Catalog.
+
+# The address people open, such as https://chat.example.com, without a slash at the end. Give its
+# host name a route of the project's gateway to the Service <release>, port 80. Links, invitations
+# and the desktop and mobile apps use it, and a browser at another address gets no new messages until
+# it loads the page again. Empty: the administrator sets it in System Console > Web Server > Site URL.
+url: ""
+
+# The official image, amd64 only. A site that mirrors the catalog's images has its mirror put before
+# the registry when the catalog puts the chart in the App Store.
+image:
+  registry: docker.io
+  repository: mattermost/mattermost-team-edition
+  tag: "12.2.1"
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# The first administrator, made before Mattermost opens to anyone: whoever signs up first at a new
+# server becomes its administrator otherwise. The password is made at random, in the Secret
+# <release>-admin. Later, Mattermost's own pages are where to change them; a password changed there
+# is not written back. Others join by an invitation of the administrator.
+admin:
+  username: sysadmin
+  email: admin@example.com
+
+# Mattermost's settings, as environment variables (MM_<section>_<setting>, in upper case). What is
+# here cannot be changed in the System Console; everything else can, and is kept in the database.
+# These turn off what asks the Internet, for a cluster without it. Set one to "true" to have it.
+env:
+  # Reports to Mattermost, Inc., and its notices.
+  MM_LOGSETTINGS_ENABLEDIAGNOSTICS: "false"
+  MM_SERVICESETTINGS_ENABLESECURITYFIXALERT: "false"
+  MM_ANNOUNCEMENTSETTINGS_ADMINNOTICESENABLED: "false"
+  MM_ANNOUNCEMENTSETTINGS_USERNOTICESENABLED: "false"
+  # The marketplace has the plugins of the image alone, not those of Mattermost's site.
+  MM_PLUGINSETTINGS_ENABLEREMOTEMARKETPLACE: "false"
+  # Pictures from Giphy, and previews of the pages that messages link to.
+  MM_SERVICESETTINGS_ENABLEGIFPICKER: "false"
+  MM_SERVICESETTINGS_ENABLELINKPREVIEWS: "false"
+  # Notifications of the mobile apps, which go through a server of Mattermost, Inc.
+  # (MM_EMAILSETTINGS_PUSHNOTIFICATIONSERVER).
+  MM_EMAILSETTINGS_SENDPUSHNOTIFICATIONS: "false"
+  # The least a line of the pod's log is worth: DEBUG, INFO, WARN or ERROR.
+  MM_LOGSETTINGS_CONSOLELEVEL: INFO
+# A Secret of the project whose keys are more such variables, for passwords.
+envSecret: ""
+
+# Two plugins of the image are off in a new server, and System Console > Plugins turns them on: Calls,
+# whose sound goes over a port of its own (8443, UDP and TCP), which a route does not carry, and
+# Playbooks, which needs a license bought from Mattermost, Inc.
+
+# The files people upload, kept when the app is deleted.
+persistence:
+  size: 10Gi
+  # Empty: the cluster's default storage class.
+  storageClass: ""
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 512Mi
+  limits:
+    memory: 2Gi
+
+nodeSelector: {}
+tolerations: []
+
+# PostgreSQL, a copy of the app postgresql, named <release>-db: its data and its password (the Secret
+# <release>-db) stay when the app is deleted. Its image also makes the database ready for Mattermost
+# at each start, with an external database too.
+postgresql:
+  enabled: true
+  nameSuffix: -db
+  image:
+    registry: quay.io
+    repository: edgestack/postgres
+    tag: 18-alpine
+  auth:
+    database: mattermost
+    username: mattermost
+  persistence:
+    size: 10Gi
+    # Empty: the cluster's default storage class.
+    storageClass: ""
+
+# Another PostgreSQL, with postgresql.enabled false: version 14 or later, and a user who owns the
+# database. The app postgresql says these in its ConfigMap <release>-connection.
+externalDatabase:
+  host: ""
+  port: 5432
+  name: mattermost
+  username: mattermost
+  # The Secret, in the release's project, that holds the password. The password goes into an address:
+  # letters and digits, or percent-encoded.
+  passwordSecret:
+    name: ""
+    key: password
+  # disable, require, verify-ca or verify-full.
+  sslMode: disable
