@@ -1,0 +1,9 @@
+# The OpenSearch project's official chart of its operator, with a patch that keeps the CRDs when the
+# app is deleted, as the project does itself after 3.0.14. The digest is the one of the chart index:
+# https://opensearch-project.github.io/opensearch-k8s-operator/index.yaml.
+# renovate: registryUrl=https://opensearch-project.github.io/opensearch-k8s-operator/
+- name: opensearch-operator
+  version: 3.0.14
+  url: https://github.com/opensearch-project/opensearch-k8s-operator/releases/download/opensearch-operator-3.0.14/opensearch-operator-3.0.14.tgz
+  sha256: 0327d449ab61e112e0c13d54408bef396706c500cbf9211da965aa3ae94f9a68
+  patches: [opensearch-operator-keep-crds.patch]

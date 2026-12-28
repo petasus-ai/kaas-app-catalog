@@ -1,0 +1,247 @@
+{{- /*
+pgAdmin, one pod. Its users, their settings and files are on the claim <release>-data, which stays when
+the release goes, and so does the Secret <release>-admin with the first user (keep, read back by every
+upgrade).
+
+A claim cannot shrink, and not every storage class lets one grow, so an upgrade keeps the size it
+has, whatever persistence.size says: a larger volume is the claim's to grow, where its storage
+class allows it (kubectl edit pvc <release>-data).
+*/ -}}
+{{- $name := .Release.Name }}
+{{- $admin := printf "%s-admin" $name }}
+{{- $size := .Values.persistence.size }}
+{{- with lookup "v1" "PersistentVolumeClaim" .Release.Namespace (printf "%s-data" $name) }}
+{{- $size = .spec.resources.requests.storage }}
+{{- end }}
+# The first user, as it was made: a password changed in pgAdmin is not written back.
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $admin }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "pgadmin.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  username: {{ include "pgadmin.keep" (list . "username" .Values.admin.email) | quote }}
+  password: {{ include "pgadmin.keep" (list . "password" (randAlphaNum 24)) | quote }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ $name }}-data
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "pgadmin.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  accessModes: [ReadWriteOnce]
+  {{- with .Values.persistence.storageClass }}
+  storageClassName: {{ . }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ $size }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "pgadmin.labels" . | nindent 4 }}
+data:
+  {{- include "pgadmin.setup" . | nindent 2 }}
+---
+# What a stack reads as outputs: an output cannot read a Secret, so the first user's is named.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-connection
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "pgadmin.labels" . | nindent 4 }}
+data:
+  host: {{ printf "%s.%s.svc" $name .Release.Namespace | quote }}
+  port: "80"
+  url: {{ printf "http://%s.%s.svc" $name .Release.Namespace | quote }}
+  adminSecret: {{ $admin | quote }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "pgadmin.labels" . | nindent 4 }}
+spec:
+  selector:
+    {{- include "pgadmin.selectorLabels" . | nindent 4 }}
+  ports:
+  - name: http
+    port: 80
+    targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "pgadmin.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  # The volume, and pgAdmin's sessions, are one pod's.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "pgadmin.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "pgadmin.selectorLabels" . | nindent 8 }}
+      annotations:
+        checksum/setup: {{ include "pgadmin.setup" . | sha256sum }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 5050
+        runAsGroup: 5050
+        fsGroup: 5050
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+      - name: passwords
+        image: {{ .Values.image.registry }}/{{ .Values.image.repository }}:{{ .Values.image.tag }}
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        command: [/venv/bin/python3, /setup/pgpass.py]
+        env:
+        - name: PGADMIN_DEFAULT_EMAIL
+          valueFrom:
+            secretKeyRef:
+              name: {{ $admin }}
+              key: username
+        {{- range $i, $s := .Values.servers }}
+        {{- with $s.passwordSecret }}
+        - name: PASSWORD_{{ add1 $i }}
+          valueFrom:
+            secretKeyRef:
+              name: {{ required "a passwordSecret of servers has no name" .name | quote }}
+              key: {{ .key | default "password" | quote }}
+        {{- end }}
+        {{- end }}
+        resources:
+          requests:
+            cpu: 10m
+            memory: 32Mi
+          limits:
+            memory: 128Mi
+        securityContext:
+          {{- include "pgadmin.containerSecurityContext" . | nindent 10 }}
+        volumeMounts:
+        - name: data
+          mountPath: /var/lib/pgadmin
+        - name: setup
+          mountPath: /setup
+          readOnly: true
+      containers:
+      - name: pgadmin
+        image: {{ .Values.image.registry }}/{{ .Values.image.repository }}:{{ .Values.image.tag }}
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        env:
+        - name: PGADMIN_DEFAULT_EMAIL
+          valueFrom:
+            secretKeyRef:
+              name: {{ $admin }}
+              key: username
+        - name: PGADMIN_DEFAULT_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ $admin }}
+              key: password
+        - name: PGADMIN_LISTEN_PORT
+          value: "8080"
+        - name: PGADMIN_SERVER_JSON_FILE
+          value: /setup/servers.json
+        - name: PGADMIN_REPLACE_SERVERS_ON_STARTUP
+          value: {{ ternary "True" "False" .Values.replaceServers | quote }}
+        # The mail server of the image needs root.
+        - name: PGADMIN_DISABLE_POSTFIX
+          value: "True"
+        # The settings the image writes at its start go where it may write.
+        - name: PGADMIN_CUSTOM_CONFIG_DISTRO_FILE
+          value: /tmp/config_distro.py
+        # Nothing from the Internet: no look for a new version, no pictures of users, no AI services.
+        - name: PGADMIN_CONFIG_UPGRADE_CHECK_ENABLED
+          value: "False"
+        - name: PGADMIN_CONFIG_SHOW_GRAVATAR_IMAGE
+          value: "False"
+        - name: PGADMIN_CONFIG_LLM_ENABLED
+          value: "False"
+        ports:
+        - name: http
+          containerPort: 8080
+        startupProbe:
+          httpGet:
+            path: /misc/ping
+            port: http
+          periodSeconds: 5
+          timeoutSeconds: 5
+          failureThreshold: 60
+        readinessProbe:
+          httpGet:
+            path: /misc/ping
+            port: http
+          periodSeconds: 10
+          timeoutSeconds: 5
+        livenessProbe:
+          httpGet:
+            path: /misc/ping
+            port: http
+          periodSeconds: 20
+          timeoutSeconds: 10
+          failureThreshold: 6
+        resources:
+          {{- toYaml .Values.resources | nindent 10 }}
+        securityContext:
+          {{- include "pgadmin.containerSecurityContext" . | nindent 10 }}
+        volumeMounts:
+        - name: data
+          mountPath: /var/lib/pgadmin
+        - name: setup
+          mountPath: /setup
+          readOnly: true
+        - name: tmp
+          mountPath: /tmp
+        - name: run
+          mountPath: /run/pgadmin
+      volumes:
+      - name: data
+        persistentVolumeClaim:
+          claimName: {{ $name }}-data
+      - name: setup
+        configMap:
+          name: {{ $name }}
+      - name: tmp
+        emptyDir: {}
+      - name: run
+        emptyDir: {}

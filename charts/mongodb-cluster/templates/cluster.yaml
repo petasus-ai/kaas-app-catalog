@@ -1,0 +1,140 @@
+{{- /*
+A MongoDB replica set, rs0, which the operator makes of the PerconaServerMongoDB. What stays when
+the release goes, for an install under the same name in the same project to pick up: the members'
+claims mongod-data-<release>-rs0-<n>; the Secret <release> with the application's password (keep, read
+back by every upgrade); and two Secrets the operator makes and leaves: <release>-users, MongoDB's
+administrators, and <release>-mongodb-encryption-key, which the files of the data are encrypted with.
+Without the last one the data cannot be read.
+*/ -}}
+{{- $name := .Release.Name }}
+{{- if gt (len $name) 47 }}
+{{- fail "the release's name is longer than 47 characters, which the operator does not take" }}
+{{- end }}
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "mongodb-cluster.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  username: {{ .Values.auth.username | quote }}
+  password: {{ include "mongodb-cluster.password" . | quote }}
+---
+# How to connect, without the password: what a stack's next task reads as outputs (an output
+# cannot read a Secret), the password Secret by its name. The host is every member; with replicaSet a
+# driver finds the primary among them, and the new one after a failure.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-connection
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "mongodb-cluster.labels" . | nindent 4 }}
+data:
+  host: {{ printf "%s-rs0.%s.svc" $name .Release.Namespace | quote }}
+  port: "27017"
+  replicaSet: rs0
+  database: {{ .Values.auth.database | quote }}
+  username: {{ .Values.auth.username | quote }}
+  passwordSecret: {{ $name | quote }}
+  url: {{ printf "mongodb://%s-rs0.%s.svc:27017/%s?replicaSet=rs0" $name .Release.Namespace .Values.auth.database | quote }}
+---
+apiVersion: psmdb.percona.com/v1
+kind: PerconaServerMongoDB
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "mongodb-cluster.labels" . | nindent 4 }}
+spec:
+  crVersion: {{ .Values.initImage.tag | quote }}
+  image: {{ include "mongodb-cluster.image" .Values.image }}
+  imagePullPolicy: {{ .Values.image.pullPolicy }}
+  initImage: {{ include "mongodb-cluster.image" .Values.initImage }}
+  {{- with .Values.imagePullSecrets }}
+  imagePullSecrets:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  initContainerSecurityContext:
+    {{- include "mongodb-cluster.containerSecurityContext" . | nindent 4 }}
+  updateStrategy: SmartUpdate
+  # A new version of MongoDB comes with a new version of the chart, not from Percona's service.
+  upgradeOptions:
+    apply: disabled
+  secrets:
+    users: {{ $name }}-users
+    encryptionKey: {{ $name }}-mongodb-encryption-key
+  storageScaling:
+    enableVolumeScaling: true
+  users:
+  - name: {{ .Values.auth.username | quote }}
+    db: {{ .Values.auth.database | quote }}
+    passwordSecretRef:
+      name: {{ $name }}
+      key: password
+    roles:
+    - name: dbOwner
+      db: {{ .Values.auth.database | quote }}
+  sharding:
+    enabled: false
+  replsets:
+  - name: rs0
+    size: {{ .Values.replicas }}
+    # The members go to different nodes where there are enough.
+    affinity:
+      advanced:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - weight: 100
+            podAffinityTerm:
+              topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels:
+                  app.kubernetes.io/instance: {{ $name }}
+                  app.kubernetes.io/component: mongod
+    podDisruptionBudget:
+      maxUnavailable: 1
+    {{- with .Values.nodeSelector }}
+    nodeSelector:
+      {{- toYaml . | nindent 6 }}
+    {{- end }}
+    {{- with .Values.tolerations }}
+    tolerations:
+      {{- toYaml . | nindent 6 }}
+    {{- end }}
+    podSecurityContext:
+      runAsNonRoot: true
+      fsGroup: 1001
+      seccompProfile:
+        type: RuntimeDefault
+    containerSecurityContext:
+      {{- include "mongodb-cluster.containerSecurityContext" . | nindent 6 }}
+    resources:
+      {{- toYaml .Values.resources | nindent 6 }}
+    volumeSpec:
+      persistentVolumeClaim:
+        {{- with .Values.persistence.storageClass }}
+        storageClassName: {{ . }}
+        {{- end }}
+        resources:
+          requests:
+            storage: {{ .Values.persistence.size }}
+  backup:
+    enabled: {{ .Values.backup.enabled }}
+    image: {{ include "mongodb-cluster.image" .Values.backup.image }}
+    containerSecurityContext:
+      {{- include "mongodb-cluster.containerSecurityContext" . | nindent 6 }}
+    resources:
+      {{- toYaml .Values.backup.resources | nindent 6 }}
+    {{- with .Values.backup.storages }}
+    storages:
+      {{- toYaml . | nindent 6 }}
+    {{- end }}
+    {{- with .Values.backup.tasks }}
+    tasks:
+      {{- toYaml . | nindent 6 }}
+    {{- end }}

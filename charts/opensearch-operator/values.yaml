@@ -1,0 +1,46 @@
+# The OpenSearch operator of the Petasus KaaS App Catalog: the OpenSearch project's official chart,
+# which serves every project of the cluster.
+opensearch-operator:
+  manager:
+    # A site that mirrors the catalog's images has its mirror put before the registry when the
+    # catalog puts the chart in the App Store. The images of a cluster come with the app
+    # opensearch-cluster.
+    image:
+      repository: docker.io/opensearchproject/opensearch-operator
+      tag: 3.0.0
+      pullPolicy: IfNotPresent
+
+    # Without this, a container that runs as root gives each volume to OpenSearch's user at every
+    # start, which the restricted Pod Security profile refuses. The app opensearch-cluster has
+    # Kubernetes do it (fsGroup).
+    extraEnv:
+    - name: SKIP_INIT_CONTAINER
+      value: "true"
+
+    securityContext:
+      allowPrivilegeEscalation: false
+      readOnlyRootFilesystem: true
+      capabilities:
+        drop: [ALL]
+    resources:
+      requests:
+        cpu: 20m
+        memory: 128Mi
+      limits:
+        memory: 512Mi
+
+  # The restricted Pod Security profile.
+  securityContext:
+    runAsNonRoot: true
+    seccompProfile:
+      type: RuntimeDefault
+
+  # The old API group, opensearch.opster.io, is for clusters made by the operator's version 2.
+  legacyAPI:
+    enabled: false
+
+  # Checks an OpenSearch cluster's settings as they are written. It needs cert-manager for its
+  # certificate, which not every cluster has: turn it on where there is one. Without it, the operator
+  # finds a mistake only when it works on the cluster, and reports it in the cluster's status.
+  webhook:
+    enabled: false
