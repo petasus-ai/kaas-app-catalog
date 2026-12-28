@@ -25,6 +25,7 @@ import (
 	"github.com/petasus-ai/kaas-app-catalog/internal/catalog"
 	"github.com/petasus-ai/kaas-app-catalog/internal/charts"
 	"github.com/petasus-ai/kaas-app-catalog/internal/constants"
+	"github.com/petasus-ai/kaas-app-catalog/internal/dockerhub"
 	"github.com/petasus-ai/kaas-app-catalog/internal/icons"
 	"github.com/petasus-ai/kaas-app-catalog/internal/registry"
 	"github.com/petasus-ai/kaas-app-catalog/internal/requires"
@@ -146,6 +147,118 @@ func TestTheImportsPrefixReachesEveryImage(t *testing.T) {
 		}
 	}
 }
+
+// Each image of Docker Hub is in release/docker-hub-images.yaml, and named where the file says: at
+// quay.io/edgestack/catalog when its license lets the catalog keep a copy, at docker.io when not. Parts
+// of an app that are off by default count too, and what the file has the catalog uses.
+func TestImagesOfDockerHubAreCopied(t *testing.T) {
+	c := load(t)
+	hub, err := dockerhub.Load(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	list, err := c.ImageList("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	where := map[string][]string{}
+	for key, images := range list.Images {
+		for _, img := range images {
+			where[img] = append(where[img], key)
+		}
+	}
+	for name, ch := range c.Charts {
+		for _, img := range valuesImages(ch.Values) {
+			where[img] = append(where[img], name+"'s values.yaml")
+		}
+	}
+	all := make([]string, 0, len(where))
+	for img := range where {
+		all = append(all, img)
+	}
+	copies, err := hub.Copies(all)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Those hack/mirror makes: it does not see the images of parts that are off.
+	var rendered []string
+	for _, images := range list.Images {
+		rendered = append(rendered, images...)
+	}
+	made, err := hub.Copies(rendered)
+	if err != nil {
+		t.Fatal(err)
+	}
+	makes := map[string]bool{}
+	for _, m := range made {
+		makes[m.To] = true
+	}
+	for _, m := range copies {
+		if !makes[m.To] {
+			t.Errorf("%s, of %v, is off by default: give its tag in %s", m.To, where[m.To], dockerhub.File)
+		}
+	}
+
+	used := map[string]bool{}
+	for img, users := range where {
+		name, original := strings.CutPrefix(img, dockerhub.Host)
+		if !original {
+			var ok bool
+			if name, ok = strings.CutPrefix(img, dockerhub.Home); !ok {
+				continue
+			}
+		}
+		repository, tag, _ := strings.Cut(name, ":")
+		key, entry, ok := hub.For(repository, tag)
+		switch {
+		case !ok:
+			t.Errorf("%s, of %v, is not in %s: read its license and add it", img, users, dockerhub.File)
+		case entry.Copy == original:
+			t.Errorf("%s, of %v: %s has copy: %v", img, users, dockerhub.File, entry.Copy)
+		}
+		used[key] = true
+	}
+	for key := range hub.Images {
+		if !used[key] {
+			t.Errorf("%s has %s, which the catalog does not use", dockerhub.File, key)
+		}
+	}
+}
+
+// valuesImages are the images a chart's values.yaml names, whether the chart uses them by default or not:
+// maps of registry, repository and tag, a repository or name with its registry in it beside a tag, and
+// whole images.
+func valuesImages(v interface{}) []string {
+	var out []string
+	switch x := v.(type) {
+	case map[string]interface{}:
+		str := func(key string) string { s, _ := x[key].(string); return s }
+		repository := str("repository")
+		if repository == "" {
+			repository = str("name")
+		}
+		if r := str("registry"); r != "" {
+			repository = r + "/" + repository
+		}
+		if tag := str("tag"); tag != "" && strings.Contains(repository, "/") {
+			out = append(out, repository+":"+tag)
+		}
+		for _, item := range x {
+			out = append(out, valuesImages(item)...)
+		}
+	case []interface{}:
+		for _, item := range x {
+			out = append(out, valuesImages(item)...)
+		}
+	case string:
+		if wholeImage.MatchString(x) {
+			out = append(out, x)
+		}
+	}
+	return out
+}
+
+var wholeImage = regexp.MustCompile(`^(docker|quay)\.io/[a-z0-9._/-]+:[A-Za-z0-9._-]+$`)
 
 func TestTheImageListIsUpToDate(t *testing.T) {
 	list, err := load(t).ImageList("")

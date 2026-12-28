@@ -35,8 +35,8 @@ imagePullSecrets: []
 # image it was made with: change its spec.image to upgrade it.
 clusterImages:
   rabbitmq:
-    registry: docker.io
-    repository: library/rabbitmq
+    registry: quay.io
+    repository: edgestack/catalog/library/rabbitmq
     tag: 4.4.2-management
   userUpdater:
     registry: ghcr.io

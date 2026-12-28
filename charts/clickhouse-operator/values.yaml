@@ -13,8 +13,8 @@ altinity-clickhouse-operator:
   # the catalog puts the chart in the App Store.
   operator:
     image:
-      registry: docker.io
-      repository: altinity/clickhouse-operator
+      registry: quay.io
+      repository: edgestack/catalog/altinity/clickhouse-operator
       tag: 0.28.1
     resources:
       requests:
@@ -31,8 +31,8 @@ altinity-clickhouse-operator:
   metrics:
     enabled: true
     image:
-      registry: docker.io
-      repository: altinity/metrics-exporter
+      registry: quay.io
+      repository: edgestack/catalog/altinity/metrics-exporter
       tag: 0.28.1
     resources:
       requests:
@@ -58,8 +58,8 @@ altinity-clickhouse-operator:
   # template below. Without it the operator takes clickhouse/clickhouse-server:latest.
   clickhouse:
     image:
-      registry: docker.io
-      repository: clickhouse/clickhouse-server
+      registry: quay.io
+      repository: edgestack/catalog/clickhouse/clickhouse-server
       tag: 26.8.79.8-alpine
 
   configs:

@@ -5,8 +5,8 @@
 # App Store. The image's Nextcloud is copied to the volume at the first start, and a newer image
 # upgrades it there: one major version at a time, and never back.
 image:
-  registry: docker.io
-  repository: library/nextcloud
+  registry: quay.io
+  repository: edgestack/catalog/library/nextcloud
   tag: 35.0.4-fpm
   pullPolicy: IfNotPresent
 imagePullSecrets: []
@@ -14,8 +14,8 @@ imagePullSecrets: []
 # The web server before PHP, in the same pod: the official image.
 nginx:
   image:
-    registry: docker.io
-    repository: library/nginx
+    registry: quay.io
+    repository: edgestack/catalog/library/nginx
     tag: 1.30.9-alpine
     pullPolicy: IfNotPresent
   resources:
@@ -73,8 +73,8 @@ valkey:
   enabled: true
   nameSuffix: -cache
   image:
-    registry: docker.io
-    repository: valkey/valkey
+    registry: quay.io
+    repository: edgestack/catalog/valkey/valkey
     tag: 9.2.2-alpine
   maxmemoryPolicy: allkeys-lru
   # In memory alone: a restart signs everybody out, and loses nothing else.

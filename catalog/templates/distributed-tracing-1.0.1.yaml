@@ -11,7 +11,7 @@
 apiVersion: stacks.petasus.io/v1alpha1
 kind: StackTemplate
 metadata:
-  name: distributed-tracing-1.0.0
+  name: distributed-tracing-1.0.1
   annotations:
     # The color of its frame in the App Store, and its drawing, from catalog/icons (make icons).
     catalog.petasus.io/area: platform
@@ -20,7 +20,7 @@ metadata:
     catalog.petasus.io/requires: shared-gateway
 spec:
   name: distributed-tracing
-  version: 1.0.0
+  version: 1.0.1
   state: Released
   displayName: Distributed Tracing
   description: >-
@@ -97,7 +97,7 @@ spec:
   - name: storage
     helm:
       app: seaweedfs
-      version: 1.0.0
+      version: 1.0.1
       project: distributed-tracing
       releaseName: tracing-s3
       values: |
@@ -112,7 +112,7 @@ spec:
     dependsOn: [storage]
     helm:
       app: tempo
-      version: 1.0.0
+      version: 1.0.1
       project: distributed-tracing
       releaseName: tempo
       values: |
@@ -165,7 +165,7 @@ spec:
     dependsOn: [tempo]
     helm:
       app: grafana
-      version: 1.0.0
+      version: 1.0.1
       project: distributed-tracing
       releaseName: grafana
       values: |

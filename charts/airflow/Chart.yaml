@@ -10,7 +10,7 @@ type: application
 # The catalog's own version of the chart; Airflow's is appVersion, and the official chart's the
 # dependency's. A change of either is a new version: a released stack template names this one for
 # good.
-version: 1.0.0
+version: 1.0.1
 appVersion: "3.4.1"
 kubeVersion: ">=1.30.0-0"
 home: https://airflow.apache.org

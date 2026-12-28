@@ -12,7 +12,7 @@ qdrant:
   # catalog's images has its mirror put before the registry when the catalog puts the chart in the
   # App Store.
   image:
-    repository: docker.io/qdrant/qdrant
+    repository: quay.io/edgestack/catalog/qdrant/qdrant
     tag: v1.21.0
     useUnprivilegedImage: true
 

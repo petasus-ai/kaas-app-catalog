@@ -105,10 +105,10 @@ Notes:
 | LiteLLM gateway | `minimal` | `litellm` | 1.0.0 | In the catalog |
 | Open WebUI | `minimal` | `open-webui` | 1.0.0 | In the catalog. Its name and logo may not be changed |
 | Ollama | `standard` | `ollama` | 1.0.0 | In the catalog. GPU, but runs without one |
-| Ray | `standard` | `kuberay-operator`, `ray-cluster` | 1.0.0 | In the catalog. Operator. GPU, but runs without one |
+| Ray | `standard` | `kuberay-operator`, `ray-cluster` | 1.0.0, 1.0.1 | In the catalog. Operator. GPU, but runs without one |
 | KAI Scheduler | `standard` | `kai-scheduler` | 1.0.0 | In the catalog. GPU |
 | Grove | `standard` | `grove` | 1.0.0 | In the catalog. GPU, Beta |
-| NVIDIA Dynamo | `standard` | `dynamo`, `dynamo-model` | 1.0.0 | In the catalog. GPU, Operator |
+| NVIDIA Dynamo | `standard` | `dynamo`, `dynamo-model` | 1.0.1, 1.0.0 | In the catalog. GPU, Operator |
 | KServe | `full` | `kserve-crd`, `kserve-resources` | 0.21.0 | Needs cert-manager |
 | NVIDIA NIM Operator | `full` | `k8s-nim-operator` | 3.1.4 | GPU, License |
 | llm-d | `full` | `llm-d-infra`, `llm-d-modelservice`, `inferencepool` | 1.4.0, 0.5.10, 1.5.0 | GPU, Bitnami |
@@ -121,10 +121,10 @@ Notes:
 
 | App | Level | Charts | Version | Notes |
 |---|---|---|---|---|
-| Dify | `standard` | `dify` | 1.0.0 | In the catalog. License |
-| Qdrant | `standard` | `qdrant` | 1.0.0 | In the catalog |
-| Milvus | `standard` | `milvus-operator` | 1.0.0 | In the catalog. Operator |
-| Langfuse | `standard` | `langfuse` | 1.0.0 | In the catalog. License: the images hold enterprise code, off without a key |
+| Dify | `standard` | `dify` | 1.0.1 | In the catalog. License |
+| Qdrant | `standard` | `qdrant` | 1.0.1 | In the catalog |
+| Milvus | `standard` | `milvus-operator` | 1.0.1 | In the catalog. Operator |
+| Langfuse | `standard` | `langfuse` | 1.0.1 | In the catalog. License: the images hold enterprise code, off without a key |
 | Weaviate | `full` | `weaviate` | 17.9.1 | License |
 | Chroma | `full` | `chromadb` | 0.2.2 |  |
 | RAGFlow | `full` | `ragflow` |  | New chart |
@@ -139,12 +139,12 @@ Notes:
 
 | App | Level | Charts | Version | Notes |
 |---|---|---|---|---|
-| JupyterHub | `standard` | `jupyterhub` | 1.0.0 | In the catalog |
+| JupyterHub | `standard` | `jupyterhub` | 1.0.1 | In the catalog |
 | MLflow | `standard` | `mlflow` | 1.0.0 | In the catalog |
 | Kubeflow Trainer | `standard` | `kubeflow-trainer` | 1.0.0 | In the catalog. Overlaps the GPU validation add-on |
 | Kueue | `standard` | `kueue` | 1.0.0 | In the catalog |
 | Slurm (Slinky) | `standard` | `slurm-operator`, `slurm` | 1.0.0 | In the catalog. Operator |
-| Label Studio | `standard` | `label-studio` | 1.0.0 | In the catalog |
+| Label Studio | `standard` | `label-studio` | 1.0.1 | In the catalog |
 | Volcano | `full` | `volcano` | 1.16.1 |  |
 | Flyte | `full` | `flyte-binary` | 2.0.60 |  |
 | Katib | `full` | `katib` |  | New chart |
@@ -159,15 +159,15 @@ Notes:
 | App | Level | Charts | Version | Notes |
 |---|---|---|---|---|
 | PostgreSQL | `minimal` | `postgresql` | 1.0.0 | In the catalog |
-| Valkey (Redis-compatible) | `minimal` | `valkey` | 1.0.0 | In the catalog |
+| Valkey (Redis-compatible) | `minimal` | `valkey` | 1.0.1 | In the catalog |
 | PostgreSQL HA | `standard` | `cloudnative-pg`, `postgresql-cluster` | 1.0.0 | In the catalog. Operator |
 | MySQL HA | `standard` | `mysql-operator`, `mysql-cluster` | 1.0.0 | In the catalog. Operator |
-| MariaDB | `minimal` | `mariadb` | 1.1.0 | In the catalog |
-| MariaDB HA | `standard` | `mariadb-operator`, `mariadb-cluster` | 1.0.0 | In the catalog. Operator |
-| MongoDB | `standard` | `mongodb-operator`, `mongodb-cluster` | 1.0.0 | In the catalog. Operator, License |
-| ClickHouse | `standard` | `clickhouse`, `clickhouse-operator` | 1.0.0 | In the catalog. `clickhouse` is one server, without the operator |
-| OpenSearch | `standard` | `opensearch-operator`, `opensearch-cluster` | 1.0.0 | In the catalog. Operator |
-| pgAdmin | `standard` | `pgadmin` | 1.0.0 | In the catalog |
+| MariaDB | `minimal` | `mariadb` | 1.1.1 | In the catalog |
+| MariaDB HA | `standard` | `mariadb-operator`, `mariadb-cluster` | 1.0.1 | In the catalog. Operator |
+| MongoDB | `standard` | `mongodb-operator`, `mongodb-cluster` | 1.0.1 | In the catalog. Operator, License |
+| ClickHouse | `standard` | `clickhouse`, `clickhouse-operator` | 1.0.1 | In the catalog. `clickhouse` is one server, without the operator |
+| OpenSearch | `standard` | `opensearch-operator`, `opensearch-cluster` | 1.0.1 | In the catalog. Operator |
+| pgAdmin | `standard` | `pgadmin` | 1.0.1 | In the catalog |
 | Elastic Stack | `full` | `eck-operator`, `eck-stack` | 3.6.0, 0.21.0 | Operator, License |
 | Neo4j | `full` | `neo4j` | 2026.11.0 | AGPL |
 | Cassandra | `full` | `k8ssandra-operator` | 1.35.0 | Operator, Bitnami |
@@ -182,8 +182,8 @@ Notes:
 |---|---|---|---|---|
 | Kafka | `standard` | `strimzi-kafka-operator` | 1.0.0 | In the catalog. Operator |
 | Kafka UI | `standard` | `kafka-ui` | 1.0.0 | In the catalog |
-| RabbitMQ | `standard` | `rabbitmq-operator` | 1.0.0 | In the catalog. Operator |
-| SeaweedFS (S3) | `standard` | `seaweedfs` | 1.0.0 | In the catalog |
+| RabbitMQ | `standard` | `rabbitmq-operator` | 1.0.1 | In the catalog. Operator |
+| SeaweedFS (S3) | `standard` | `seaweedfs` | 1.0.1 | In the catalog |
 | NATS | `full` | `nats` | 2.15.4 |  |
 | Pulsar | `full` | `pulsar` | 4.8.0 |  |
 | Debezium | `full` | `debezium-operator`, `debezium-platform` | 3.8.0 | Operator |
@@ -194,13 +194,13 @@ Notes:
 
 | App | Level | Charts | Version | Notes |
 |---|---|---|---|---|
-| Airflow | `standard` | `airflow` | 1.0.0 | In the catalog |
-| Argo Workflows | `standard` | `argo-workflows`, `argo-events` | 1.0.0 | In the catalog |
+| Airflow | `standard` | `airflow` | 1.0.1 | In the catalog |
+| Argo Workflows | `standard` | `argo-workflows`, `argo-events` | 1.0.0, 1.0.1 | In the catalog |
 | Spark | `standard` | `spark-operator` | 1.0.0 | In the catalog. Operator |
 | Flink | `standard` | `flink-operator` | 1.0.0 | In the catalog. Operator. Its webhook, which needs cert-manager, is off |
-| Trino | `standard` | `trino` | 1.0.0 | In the catalog |
-| Polaris (Iceberg catalog) | `standard` | `polaris` | 1.0.0 | In the catalog |
-| Metabase | `standard` | `metabase` | 1.0.0 | In the catalog. AGPL |
+| Trino | `standard` | `trino` | 1.0.1 | In the catalog |
+| Polaris (Iceberg catalog) | `standard` | `polaris` | 1.0.1 | In the catalog |
+| Metabase | `standard` | `metabase` | 1.0.1 | In the catalog. AGPL |
 | StarRocks | `full` | `kube-starrocks` | 1.11.8 | Operator |
 | Superset | `full` | `superset` |  | New chart, The upstream chart is deprecated |
 | Redash | `full` | `redash` | 5.0.0 |  |
@@ -216,7 +216,7 @@ Notes:
 |---|---|---|---|---|
 | Gitea | `minimal` | `gitea` | 1.0.0 | In the catalog |
 | Gitea Actions runner | `standard` | `gitea-actions` | 1.0.0 | In the catalog |
-| Jenkins | `standard` | `jenkins` | 1.0.0 | In the catalog |
+| Jenkins | `standard` | `jenkins` | 1.0.1 | In the catalog |
 | SonarQube | `standard` | `sonarqube` | 1.0.0 | In the catalog. License: the image's code analyzers |
 | Coder | `standard` | `coder` | 1.0.0 | In the catalog. AGPL, License: the image holds enterprise code |
 | GitLab | `full` | `gitlab`, `gitlab-runner` | 10.7.0, 0.96.0 |  |
@@ -234,16 +234,16 @@ Notes:
 
 | App | Level | Charts | Version | Notes |
 |---|---|---|---|---|
-| Web app | `minimal` | `web-app` | 1.0.0 | In the catalog |
+| Web app | `minimal` | `web-app` | 1.0.1 | In the catalog |
 | KEDA | `standard` | `keda` | 1.0.0 | In the catalog. Operator |
-| OpenBao | `standard` | `openbao` | 1.0.0 | In the catalog |
+| OpenBao | `standard` | `openbao` | 1.0.1 | In the catalog |
 | External Secrets | `standard` | `external-secrets` | 1.0.0 | In the catalog. Operator |
 | Kyverno | `standard` | `kyverno`, `kyverno-policies` | 1.0.0 | In the catalog. Operator |
 | Trivy Operator | `standard` | `trivy-operator` | 1.0.0 | In the catalog. Operator |
 | OpenTelemetry Collector | `standard` | `opentelemetry-collector` | 1.0.0 | In the catalog |
-| Tempo | `standard` | `tempo` | 1.0.0 | In the catalog. AGPL |
-| Grafana | `standard` | `grafana` | 1.0.0 | In the catalog. AGPL |
-| Uptime Kuma | `standard` | `uptime-kuma` | 1.0.0 | In the catalog |
+| Tempo | `standard` | `tempo` | 1.0.1 | In the catalog. AGPL |
+| Grafana | `standard` | `grafana` | 1.0.1 | In the catalog. AGPL |
+| Uptime Kuma | `standard` | `uptime-kuma` | 1.0.1 | In the catalog |
 | Knative | `full` | `knative-operator` | 1.24.2 | Operator |
 | Kong | `full` | `kong` | 3.4.2 | Bitnami |
 | Temporal | `full` | `temporal` | 1.10.0 |  |
@@ -257,12 +257,12 @@ Notes:
 
 | App | Level | Charts | Version | Notes |
 |---|---|---|---|---|
-| WordPress | `minimal` | `wordpress` | 1.0.0 | In the catalog |
-| Nextcloud | `standard` | `nextcloud` | 1.0.0 | In the catalog. AGPL |
-| Collabora Online | `standard` | `collabora-online` | 1.0.0 | In the catalog. CODE, which its makers do not advise for production |
+| WordPress | `minimal` | `wordpress` | 1.0.1 | In the catalog |
+| Nextcloud | `standard` | `nextcloud` | 1.0.1 | In the catalog. AGPL |
+| Collabora Online | `standard` | `collabora-online` | 1.0.1 | In the catalog. CODE, which its makers do not advise for production |
 | Mattermost | `standard` | `mattermost` | 1.0.0 | In the catalog. AGPL. At most 250 users |
 | Wiki.js | `standard` | `wikijs` | 1.0.0 | In the catalog. AGPL |
-| OpenProject | `standard` | `openproject` | 1.0.0 | In the catalog. GPL |
+| OpenProject | `standard` | `openproject` | 1.0.1 | In the catalog. GPL |
 | Zammad | `full` | `zammad` | 20.0.2 | AGPL |
 | ERPNext | `full` | `erpnext` | 8.0.98 | GPL, Bitnami |
 | Jitsi Meet | `full` | `jitsi-meet` | 3.17.0 | Needs UDP exposure |

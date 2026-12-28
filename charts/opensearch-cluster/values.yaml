@@ -9,8 +9,8 @@
 # registry when the catalog puts the chart in the App Store. The tag is OpenSearch's version, which
 # the operator reads too. Its user, opensearch, is uid 1000.
 image:
-  registry: docker.io
-  repository: opensearchproject/opensearch
+  registry: quay.io
+  repository: edgestack/catalog/opensearchproject/opensearch
   tag: 3.10.1
   pullPolicy: IfNotPresent
 imagePullSecrets: []
@@ -43,8 +43,8 @@ mmap: false
 sysctl:
   set: false
   image:
-    registry: docker.io
-    repository: library/busybox
+    registry: quay.io
+    repository: edgestack/catalog/library/busybox
     tag: 1.38.0
 
 # More settings of opensearch.yml, such as {"action.auto_create_index": "false"}. Text values only.
@@ -54,8 +54,8 @@ config: {}
 dashboards:
   enabled: true
   image:
-    registry: docker.io
-    repository: opensearchproject/opensearch-dashboards
+    registry: quay.io
+    repository: edgestack/catalog/opensearchproject/opensearch-dashboards
     tag: 3.10.0
     pullPolicy: IfNotPresent
   # More settings of opensearch_dashboards.yml. Text values only, and only known keys: Dashboards

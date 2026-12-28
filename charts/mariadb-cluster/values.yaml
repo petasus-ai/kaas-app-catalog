@@ -4,8 +4,8 @@
 # The official image, a long-term release, with Galera in it. A site that mirrors the catalog's images
 # has its mirror put before the registry when the catalog puts the chart in the App Store.
 image:
-  registry: docker.io
-  repository: library/mariadb
+  registry: quay.io
+  repository: edgestack/catalog/library/mariadb
   tag: 11.8.10
   pullPolicy: IfNotPresent
 # The operator's own image, for its two small containers beside MariaDB. The operator puts its own

@@ -100,7 +100,7 @@ jupyterhub:
     # The two images of proxy.https, which is off: the shared gateway has the certificate.
     traefik:
       image:
-        name: docker.io/library/traefik
+        name: quay.io/edgestack/catalog/library/traefik
         tag: v3.6.12
     secretSync:
       image:

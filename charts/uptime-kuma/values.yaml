@@ -5,8 +5,8 @@
 # memory. A site that mirrors the catalog's images has its mirror put before the registry when the
 # catalog puts the chart in the App Store.
 image:
-  registry: docker.io
-  repository: louislam/uptime-kuma
+  registry: quay.io
+  repository: edgestack/catalog/louislam/uptime-kuma
   tag: 2.5.13-slim-rootless
   pullPolicy: IfNotPresent
 imagePullSecrets: []

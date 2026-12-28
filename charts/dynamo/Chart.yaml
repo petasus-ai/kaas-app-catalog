@@ -8,7 +8,7 @@ description: >-
 type: application
 # The catalog's own version of the chart; Dynamo's is appVersion. A change, of the chart below or
 # an image, is a new version.
-version: 1.0.0
+version: 1.0.1
 appVersion: "1.8.0"
 kubeVersion: ">=1.30.0-0"
 home: https://github.com/ai-dynamo/dynamo

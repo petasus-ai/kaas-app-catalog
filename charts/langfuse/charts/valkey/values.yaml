@@ -3,8 +3,8 @@
 # The official image. A site that mirrors the catalog's images has its mirror put before the
 # registry when the catalog puts the chart in the App Store. Its user, valkey, is uid 999.
 image:
-  registry: docker.io
-  repository: valkey/valkey
+  registry: quay.io
+  repository: edgestack/catalog/valkey/valkey
   tag: 9.2.2-alpine
   pullPolicy: IfNotPresent
 imagePullSecrets: []

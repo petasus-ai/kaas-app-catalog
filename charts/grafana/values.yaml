@@ -28,8 +28,8 @@ grafana:
   # and more. A site that mirrors the catalog's images has its mirror put before the registry
   # when the catalog puts the chart in the App Store.
   image:
-    registry: docker.io
-    repository: grafana/grafana
+    registry: quay.io
+    repository: edgestack/catalog/grafana/grafana
     tag: 13.4.1-distroless
 
   # Its own database is a file on the volume, which is one pod's.
@@ -110,6 +110,6 @@ grafana:
       repository: kiwigrid/k8s-sidecar
       tag: 2.20.0
   downloadDashboardsImage:
-    registry: docker.io
-    repository: curlimages/curl
+    registry: quay.io
+    repository: edgestack/catalog/curlimages/curl
     tag: 8.24.0

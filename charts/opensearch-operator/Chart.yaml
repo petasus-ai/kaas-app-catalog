@@ -7,7 +7,7 @@ description: >-
 type: application
 # The catalog's own version of the chart; the operator's is appVersion. A change of either is a
 # new version: a released stack template names this one for good.
-version: 1.0.0
+version: 1.0.1
 appVersion: "3.0.0"
 kubeVersion: ">=1.30.0-0"
 home: https://opensearch.org

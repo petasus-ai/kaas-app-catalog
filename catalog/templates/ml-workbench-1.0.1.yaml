@@ -14,7 +14,7 @@
 apiVersion: stacks.petasus.io/v1alpha1
 kind: StackTemplate
 metadata:
-  name: ml-workbench-1.0.0
+  name: ml-workbench-1.0.1
   annotations:
     # The color of its frame in the App Store, and its drawing, from catalog/icons (make icons).
     catalog.petasus.io/area: ai
@@ -23,7 +23,7 @@ metadata:
     catalog.petasus.io/requires: shared-gateway,crd:clusters.postgresql.cnpg.io
 spec:
   name: ml-workbench
-  version: 1.0.0
+  version: 1.0.1
   state: Released
   displayName: ML Workbench
   description: >-
@@ -157,7 +157,7 @@ spec:
   - name: storage
     helm:
       app: seaweedfs
-      version: 1.0.0
+      version: 1.0.1
       project: ml-workbench
       releaseName: seaweedfs
       values: |
@@ -196,7 +196,7 @@ spec:
     dependsOn: [mlflow]
     helm:
       app: jupyterhub
-      version: 1.0.0
+      version: 1.0.1
       project: ml-workbench
       releaseName: jupyterhub
       # Each user's server gets MLflow's address and client, and an account in MLflow that the hub

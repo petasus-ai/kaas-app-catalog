@@ -1,0 +1,131 @@
+# The images of Docker Hub that the catalog uses, and what their licenses say about giving copies to
+# others. Docker Hub limits the pulls of an address, 100 in 6 hours without an account, and a site's
+# clusters share one. So an image goes, unchanged, to quay.io/edgestack/catalog/<repository>, and the
+# charts name it there. That is a public copy, which the image's license has to allow.
+#
+# A key is a repository, or <repository>:<tag> for a tag of its own kind, which comes first.
+#   copy     true: copied, and named at quay.io. false: named at docker.io, for the reason in why.
+#   license  Of the program the image is for. The image holds a Linux distribution as well, with the
+#            licenses of its packages in it.
+#   source   Where the source is. The GPL, AGPL, LGPL, MPL and SSPL ask that who gives a copy says so.
+#   why      What the license asks for, or forbids.
+#   tags     Tags of parts of an app that are off by default, which release/catalog-images.yaml does
+#            not have. The tags of the others come from there.
+#
+# hack/mirror makes the copies (.github/workflows/mirror.yml), and test/catalog checks that each image
+# of Docker Hub is here and that the charts name it where this file says. Read the license again when
+# an image moves to a new major version. This is the maintainers' reading, not legal advice.
+images:
+  alpine/kubectl: {copy: true, license: Apache-2.0, source: https://github.com/kubernetes/kubernetes}
+  altinity/clickhouse-operator: {copy: true, license: Apache-2.0, source: https://github.com/Altinity/clickhouse-operator}
+  altinity/metrics-exporter: {copy: true, license: Apache-2.0, source: https://github.com/Altinity/clickhouse-operator}
+  apache/airflow:
+    copy: false
+    license: Apache-2.0, and the Microsoft Software License Terms of its ODBC driver
+    source: https://github.com/apache/airflow
+    why: The image holds Microsoft's ODBC driver (msodbcsql18), whose own terms are for its user.
+  apache/polaris: {copy: true, license: Apache-2.0, source: https://github.com/apache/polaris}
+  apache/polaris-admin-tool: {copy: true, license: Apache-2.0, source: https://github.com/apache/polaris}
+  chrislusf/seaweedfs: {copy: true, license: Apache-2.0, source: https://github.com/seaweedfs/seaweedfs}
+  clickhouse/clickhouse-server: {copy: true, license: Apache-2.0, source: https://github.com/ClickHouse/ClickHouse}
+  collabora/code: {copy: true, license: MPL-2.0, source: https://github.com/CollaboraOnline/online}
+  curlimages/curl: {copy: true, license: curl, source: https://github.com/curl/curl, tags: [8.24.0]}
+  dpage/pgadmin4: {copy: true, license: PostgreSQL, source: https://github.com/pgadmin-org/pgadmin4}
+  grafana/grafana: {copy: true, license: AGPL-3.0-only, source: https://github.com/grafana/grafana}
+  grafana/tempo: {copy: true, license: AGPL-3.0-only, source: https://github.com/grafana/tempo}
+  grafana/tempo-query: {copy: true, license: AGPL-3.0-only, source: https://github.com/grafana/tempo, tags: [3.1.2]}
+  hashicorp/vault-k8s: {copy: true, license: MPL-2.0, source: https://github.com/hashicorp/vault-k8s, tags: [1.7.6]}
+  heartexlabs/label-studio: {copy: true, license: Apache-2.0, source: https://github.com/HumanSignal/label-studio}
+  jenkins/inbound-agent: {copy: true, license: MIT, source: https://github.com/jenkinsci/docker-agents}
+  jenkins/jenkins: {copy: true, license: MIT, source: https://github.com/jenkinsci/jenkins}
+  kiwigrid/k8s-sidecar: {copy: true, license: MIT, source: https://github.com/kiwigrid/k8s-sidecar, tags: [2.20.0]}
+  langfuse/langfuse: &langfuse
+    copy: false
+    license: MIT, and the Langfuse Enterprise License for the directories ee
+    source: https://github.com/langfuse/langfuse
+    why: The image holds the enterprise code, whose license (ee/LICENSE) forbids to distribute it.
+  langfuse/langfuse-worker: *langfuse
+  langgenius/dify-api: &dify
+    copy: true
+    license: Dify Open Source License (Apache-2.0 with conditions)
+    source: https://github.com/langgenius/dify
+    why: >-
+      The conditions are on use, not on copies. No multi-tenant service without Dify's consent, and
+      its logo and copyright notice stay.
+  langgenius/dify-plugin-daemon: {copy: true, license: Apache-2.0, source: https://github.com/langgenius/dify-plugin-daemon}
+  langgenius/dify-sandbox: {copy: true, license: Apache-2.0, source: https://github.com/langgenius/dify-sandbox}
+  langgenius/dify-web: *dify
+  library/busybox: {copy: true, license: GPL-2.0-only, source: https://busybox.net/downloads}
+  library/flink: {copy: true, license: Apache-2.0, source: https://github.com/apache/flink}
+  library/mariadb: {copy: true, license: GPL-2.0-only, source: https://github.com/MariaDB/server}
+  library/memcached: {copy: true, license: BSD-3-Clause, source: https://github.com/memcached/memcached}
+  library/nats: {copy: true, license: Apache-2.0, source: https://github.com/nats-io/nats-server}
+  library/nextcloud: {copy: true, license: AGPL-3.0-or-later, source: https://github.com/nextcloud/server}
+  library/nginx: {copy: true, license: BSD-2-Clause, source: https://github.com/nginx/nginx}
+  library/python: {copy: true, license: PSF-2.0, source: https://github.com/python/cpython}
+  library/rabbitmq: {copy: true, license: MPL-2.0, source: https://github.com/rabbitmq/rabbitmq-server}
+  library/sonarqube:
+    copy: false
+    license: LGPL-3.0-only, the Sonar Source-Available License 1.0 and the Elastic License 2.0
+    source: https://github.com/SonarSource/sonarqube
+    why: >-
+      The code analyzers may be given to others for a non-competitive purpose alone, and a product
+      with SonarQube's functions is none.
+  library/traefik: {copy: true, license: MIT, source: https://github.com/traefik/traefik, tags: [v3.6.12]}
+  library/wordpress: {copy: true, license: GPL-2.0-or-later, source: https://github.com/WordPress/WordPress}
+  louislam/uptime-kuma: {copy: true, license: MIT, source: https://github.com/louislam/uptime-kuma}
+  mattermost/mattermost-team-edition:
+    copy: false
+    license: MIT, and the Mattermost Source Available License for some plugins
+    source: https://github.com/mattermost/mattermost
+    why: The image carries plugins whose license forbids to distribute them.
+  metabase/metabase: {copy: true, license: AGPL-3.0-only, source: https://github.com/metabase/metabase}
+  milvusdb/milvus: {copy: true, license: Apache-2.0, source: https://github.com/milvus-io/milvus}
+  milvusdb/milvus-operator: {copy: true, license: Apache-2.0, source: https://github.com/zilliztech/milvus-operator}
+  natsio/nats-server-config-reloader: {copy: true, license: Apache-2.0, source: https://github.com/nats-io/nack}
+  natsio/prometheus-nats-exporter: {copy: true, license: Apache-2.0, source: https://github.com/nats-io/prometheus-nats-exporter}
+  ollama/ollama:
+    copy: false
+    license: MIT, and the NVIDIA CUDA EULA for its libraries
+    source: https://github.com/ollama/ollama
+    why: &cuda >-
+      The image holds NVIDIA's CUDA libraries. Their license lets them be given to others as a part of
+      one's own application, and does not say so of a copy of another's image.
+  openproject/openproject: {copy: true, license: GPL-3.0-only, source: https://github.com/opf/openproject}
+  opensearchproject/opensearch: {copy: true, license: Apache-2.0, source: https://github.com/opensearch-project/OpenSearch}
+  opensearchproject/opensearch-dashboards: {copy: true, license: Apache-2.0, source: https://github.com/opensearch-project/OpenSearch-Dashboards}
+  opensearchproject/opensearch-operator: {copy: true, license: Apache-2.0, source: https://github.com/opensearch-project/opensearch-k8s-operator}
+  openpolicyagent/opa: {copy: true, license: Apache-2.0, source: https://github.com/open-policy-agent/opa, tags: [1.21.2-static]}
+  otel/opentelemetry-collector-contrib: {copy: true, license: Apache-2.0, source: https://github.com/open-telemetry/opentelemetry-collector-contrib, tags: [0.70.0]}
+  oven/bun: {copy: true, license: MIT, source: https://github.com/oven-sh/bun, why: Its JavaScriptCore is under the LGPL-2.0; Bun's repository says how to build with another.}
+  percona/percona-backup-mongodb: {copy: true, license: Apache-2.0, source: https://github.com/percona/percona-backup-mongodb}
+  percona/percona-server-mongodb:
+    copy: true
+    license: SSPL-1.0
+    source: https://github.com/percona/percona-server-mongodb
+    why: >-
+      Copies are allowed, as the AGPL allows them. Who offers MongoDB itself to others as a service has to
+      publish the source of the whole service (section 13), with or without this copy.
+  percona/percona-server-mongodb-operator: {copy: true, license: Apache-2.0, source: https://github.com/percona/percona-server-mongodb-operator}
+  prom/mysqld-exporter: {copy: true, license: Apache-2.0, source: https://github.com/prometheus/mysqld_exporter}
+  pytorch/pytorch:
+    copy: false
+    license: BSD-3-Clause, and the NVIDIA CUDA EULA for its libraries
+    source: https://github.com/pytorch/pytorch
+    why: *cuda
+  qdrant/qdrant: {copy: true, license: Apache-2.0, source: https://github.com/qdrant/qdrant, tags: [v1.21.0]}
+  rayproject/ray: {copy: true, license: Apache-2.0, source: https://github.com/ray-project/ray}
+  rayproject/ray:2.61.0-py312-gpu:
+    copy: false
+    license: Apache-2.0, and the NVIDIA CUDA EULA for its libraries
+    source: https://github.com/ray-project/ray
+    why: *cuda
+  sonarsource/sonar-scanner-cli: {copy: true, license: LGPL-3.0-only, source: https://github.com/SonarSource/sonar-scanner-cli}
+  trinodb/trino: {copy: true, license: Apache-2.0, source: https://github.com/trinodb/trino}
+  ubuntu/squid: {copy: true, license: GPL-2.0-or-later, source: https://github.com/squid-cache/squid, why: Ubuntu's terms allow copies of an image that is not changed.}
+  valkey/valkey: {copy: true, license: BSD-3-Clause, source: https://github.com/valkey-io/valkey}
+  vllm/vllm-openai:
+    copy: false
+    license: Apache-2.0, and the NVIDIA CUDA EULA for its libraries
+    source: https://github.com/vllm-project/vllm
+    why: *cuda

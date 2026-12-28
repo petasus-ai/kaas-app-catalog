@@ -16,7 +16,7 @@
 apiVersion: stacks.petasus.io/v1alpha1
 kind: StackTemplate
 metadata:
-  name: cicd-suite-1.0.0
+  name: cicd-suite-1.0.1
   annotations:
     # The color of its frame in the App Store, and its drawing, from catalog/icons (make icons).
     catalog.petasus.io/area: devops
@@ -25,7 +25,7 @@ metadata:
     catalog.petasus.io/requires: shared-gateway,crd:clusters.postgresql.cnpg.io
 spec:
   name: cicd-suite
-  version: 1.0.0
+  version: 1.0.1
   state: Released
   displayName: CI/CD Suite (Gitea, SonarQube)
   description: >-
@@ -285,8 +285,8 @@ spec:
           # runs-on: sonar-scanner, beside the app's ubuntu-latest.
           images:
             sonar-scanner:
-              registry: ${IMAGE_REGISTRY}docker.io
-              repository: sonarsource/sonar-scanner-cli
+              registry: ${IMAGE_REGISTRY}quay.io
+              repository: edgestack/catalog/sonarsource/sonar-scanner-cli
               tag: 12.5.0.4351_8.5.0
           # Every job finds SonarQube by these, which its scanners read. The token may only send
           # analyses.

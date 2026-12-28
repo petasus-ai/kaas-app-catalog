@@ -3,8 +3,8 @@
 # The official image of the open source edition. A site that mirrors the catalog's images has its
 # mirror put before the registry when the catalog puts the chart in the App Store.
 image:
-  registry: docker.io
-  repository: metabase/metabase
+  registry: quay.io
+  repository: edgestack/catalog/metabase/metabase
   tag: v0.66.3
   pullPolicy: IfNotPresent
 imagePullSecrets: []

@@ -47,15 +47,15 @@ dynamo-platform:
     # What copies the results of such a request: any image with kubectl and a shell. The
     # operator's own default is Bitnami's, which has no versions any more.
     dgdr:
-      outputCopierImage: docker.io/alpine/kubectl:1.37.4
+      outputCopierImage: quay.io/edgestack/catalog/alpine/kubectl:1.37.4
 
     # The checks before an installation and an upgrade: Grove's version, and that no minor
     # version of Dynamo is skipped.
     grovePreflight:
-      image: docker.io/library/python:3.12.16-slim
+      image: quay.io/edgestack/catalog/library/python:3.12.16-slim
     upgradePreflight:
       job:
-        image: docker.io/library/python:3.12.16-slim
+        image: quay.io/edgestack/catalog/library/python:3.12.16-slim
 
     # Workers and frontends find each other through Kubernetes, not through etcd.
     discoveryBackend: kubernetes

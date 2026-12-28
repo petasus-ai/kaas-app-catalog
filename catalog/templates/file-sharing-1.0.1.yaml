@@ -14,7 +14,7 @@
 apiVersion: stacks.petasus.io/v1alpha1
 kind: StackTemplate
 metadata:
-  name: file-sharing-1.0.0
+  name: file-sharing-1.0.1
   annotations:
     # The color of its frame in the App Store, and its drawing, from catalog/icons (make icons).
     catalog.petasus.io/area: web
@@ -23,7 +23,7 @@ metadata:
     catalog.petasus.io/requires: shared-gateway,crd:clusters.postgresql.cnpg.io
 spec:
   name: file-sharing
-  version: 1.0.0
+  version: 1.0.1
   state: Released
   displayName: File Sharing and Office
   description: >-
@@ -169,7 +169,7 @@ spec:
   - name: cache
     helm:
       app: valkey
-      version: 1.0.0
+      version: 1.0.1
       project: file-sharing
       releaseName: files-cache
       # Sessions, locks of files and a cache, all in memory: a restart signs everybody out.
@@ -183,7 +183,7 @@ spec:
   - name: s3
     helm:
       app: seaweedfs
-      version: 1.0.0
+      version: 1.0.1
       project: file-sharing
       releaseName: files-s3
       values: |
@@ -196,7 +196,7 @@ spec:
   - name: collabora
     helm:
       app: collabora-online
-      version: 1.0.0
+      version: 1.0.1
       project: file-sharing
       releaseName: collabora
       # Browsers reach it at Nextcloud's hostname. It reaches Nextcloud by its Service, as a pod may
@@ -210,7 +210,7 @@ spec:
     dependsOn: [db, cache, s3, collabora]
     helm:
       app: nextcloud
-      version: 1.0.0
+      version: 1.0.1
       project: file-sharing
       releaseName: nextcloud
       # The files are in the bucket from the start: Nextcloud cannot move them there later. Its volume

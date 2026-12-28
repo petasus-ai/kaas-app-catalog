@@ -3,8 +3,8 @@
 # The official image. A site that mirrors the catalog's images has its mirror put before the
 # registry when the catalog puts the chart in the App Store. Its user is uid 1001.
 image:
-  registry: docker.io
-  repository: collabora/code
+  registry: quay.io
+  repository: edgestack/catalog/collabora/code
   tag: 26.04.7.1.1
   pullPolicy: IfNotPresent
 imagePullSecrets: []

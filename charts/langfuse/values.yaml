@@ -95,8 +95,8 @@ valkey:
   enabled: true
   nameSuffix: -cache
   image:
-    registry: docker.io
-    repository: valkey/valkey
+    registry: quay.io
+    repository: edgestack/catalog/valkey/valkey
     tag: 9.2.2-alpine
   # The queue of the events not written yet is in it: it must refuse, not forget.
   maxmemoryPolicy: noeviction
@@ -109,8 +109,8 @@ clickhouse:
   enabled: true
   nameSuffix: -clickhouse
   image:
-    registry: docker.io
-    repository: clickhouse/clickhouse-server
+    registry: quay.io
+    repository: edgestack/catalog/clickhouse/clickhouse-server
     tag: 26.8.79.8-alpine
   auth:
     database: langfuse
@@ -123,8 +123,8 @@ seaweedfs:
   enabled: true
   nameSuffix: -s3
   image:
-    registry: docker.io
-    repository: chrislusf/seaweedfs
+    registry: quay.io
+    repository: edgestack/catalog/chrislusf/seaweedfs
     tag: "4.59"
   buckets: [langfuse]
   persistence:

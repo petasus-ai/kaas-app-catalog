@@ -17,7 +17,7 @@
 apiVersion: stacks.petasus.io/v1alpha1
 kind: StackTemplate
 metadata:
-  name: training-platform-1.0.0
+  name: training-platform-1.0.1
   annotations:
     # The color of its frame in the App Store, and its drawing, from catalog/icons (make icons).
     catalog.petasus.io/area: ai
@@ -26,7 +26,7 @@ metadata:
     catalog.petasus.io/requires: gpu,shared-gateway,crd:clusters.postgresql.cnpg.io
 spec:
   name: training-platform
-  version: 1.0.0
+  version: 1.0.1
   state: Released
   displayName: Training Platform
   description: >-
@@ -187,7 +187,7 @@ spec:
   - name: storage
     helm:
       app: seaweedfs
-      version: 1.0.0
+      version: 1.0.1
       project: training-platform
       releaseName: training-s3
       # mlflow is MLflow's own; training is for what the jobs keep themselves, such as checkpoints.

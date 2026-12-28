@@ -3,8 +3,8 @@
 # The official image, run as its user pgadmin (5050). A site that mirrors the catalog's images has
 # its mirror put before the registry when the catalog puts the chart in the App Store.
 image:
-  registry: docker.io
-  repository: dpage/pgadmin4
+  registry: quay.io
+  repository: edgestack/catalog/dpage/pgadmin4
   tag: "9.20"
   pullPolicy: IfNotPresent
 imagePullSecrets: []

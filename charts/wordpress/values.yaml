@@ -5,8 +5,8 @@
 # App Store. WordPress itself is copied to the volume at the first start and updates itself there:
 # a newer image brings a newer PHP, and leaves the site's WordPress as it is.
 image:
-  registry: docker.io
-  repository: library/wordpress
+  registry: quay.io
+  repository: edgestack/catalog/library/wordpress
   tag: 7.2.0-php8.5-fpm
   pullPolicy: IfNotPresent
 imagePullSecrets: []
@@ -14,8 +14,8 @@ imagePullSecrets: []
 # The web server before PHP, in the same pod: the official image.
 nginx:
   image:
-    registry: docker.io
-    repository: library/nginx
+    registry: quay.io
+    repository: edgestack/catalog/library/nginx
     tag: 1.30.9-alpine
     pullPolicy: IfNotPresent
   resources:
