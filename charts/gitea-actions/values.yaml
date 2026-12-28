@@ -1,0 +1,107 @@
+# Gitea's Actions runner of the Petasus KaaS App Catalog.
+#
+# It runs each job of a workflow as a pod in its project (the runner's Kubernetes mode), through a
+# Role that may make pods there: no Docker daemon, no privileged pod, and nothing of the node. What
+# needs a Docker daemon fails: actions that are Docker images, docker:// steps, and docker build
+# in a job.
+#
+# Whoever may push a workflow to the Gitea server runs code of their own in those pods. They get no
+# service account token and no privileges, but they reach what the project's network reaches.
+
+# The official image. A site that mirrors the catalog's images has its mirror put before the
+# registry when the catalog puts the chart in the App Store.
+image:
+  registry: docker.gitea.com
+  repository: runner
+  tag: 6.2.1
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+gitea:
+  # The Gitea server's address, which the job pods clone from too: not localhost. Empty: that of the app
+  # gitea, installed as gitea in the same project (http://gitea-http.<project>.svc:3000).
+  url: ""
+
+# The Secret, in the release's project, with the registration token. The runner uses it once, at its first
+# start. Make one from a token of Gitea's page Site Administration > Actions > Runners, or:
+#   kubectl create secret generic gitea-runner-token -n <project> --from-literal=token="$(
+#     kubectl exec -n <project> deploy/gitea -- gitea actions generate-runner-token)"
+# Or give Gitea the same Secret as its variable GITEA_RUNNER_REGISTRATION_TOKEN, as the stack
+# template cicd-suite does.
+token:
+  secret: gitea-runner-token
+  key: token
+
+# How many jobs run at once; the others wait.
+capacity: 2
+
+jobs:
+  # Another project for the job pods, which must exist, to keep them away from what runs in this one. Empty: this one.
+  namespace: ""
+  # What a workflow may ask for in runs-on, and the image each runs in. An image needs sh, tar and
+  # git, and node for actions in JavaScript: the runner downloads none. A workflow may name any
+  # other image as its container.image.
+  images:
+    ubuntu-latest:
+      registry: docker.gitea.com
+      repository: runner-images
+      tag: ubuntu-24.04-v26.12.28
+    ubuntu-24.04:
+      registry: docker.gitea.com
+      repository: runner-images
+      tag: ubuntu-24.04-v26.12.28
+  # More environment variables of every job, as a container has them, from Secrets too. Every
+  # workflow can read them, and print them in its log.
+  env: []
+  # - {name: SONAR_HOST_URL, value: http://sonarqube.cicd-suite.svc:9000}
+  # - {name: SONAR_TOKEN, valueFrom: {secretKeyRef: {name: sonarqube-scanner, key: token}}}
+  # Each job's requests and limits, and each of its service containers'.
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 4Gi
+  # The user of the job pods. Not root, for the restricted Pod Security level: apt-get and sudo do not
+  # work in a job, so put what it needs into its image. For jobs as root, in a project whose level
+  # allows it, set podSecurityContext to {runAsNonRoot: false, runAsUser: 0, runAsGroup: 0,
+  # fsGroup: 0} and containerSecurityContext to {capabilities: {drop: []}}.
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    fsGroup: 1000
+    seccompProfile:
+      type: RuntimeDefault
+  containerSecurityContext:
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop: [ALL]
+  # More of the job pods, put over the chart's own: a pod as Kubernetes has it, its container named
+  # job, such as {spec: {nodeSelector: {pool: ci}}}.
+  podTemplate: {}
+
+# Actions, such as actions/checkout, are not in an image: Gitea says where they come from, by
+# default github.com. On a site without the Internet, mirror them into the Gitea server, and have the
+# runner take every action there (self: is the Gitea it is registered with):
+#   config: {runner: {action_replacements: [{regex: '[^.$/:][^:]*', replacement: 'self:$0'}]}}
+# Here goes more of the runner's configuration file, put over the chart's own:
+# https://gitea.com/gitea/runner/src/tag/v6.2.1/internal/pkg/config/config.example.yaml
+config: {}
+
+# The volume of the runner's registration and of the caches of actions/cache.
+persistence:
+  size: 5Gi
+  # Empty: the cluster's default storage class.
+  storageClass: ""
+
+# The runner's own; the jobs' are above.
+resources:
+  requests:
+    cpu: 20m
+    memory: 64Mi
+  limits:
+    memory: 512Mi
+
+nodeSelector: {}
+tolerations: []
