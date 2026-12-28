@@ -52,6 +52,16 @@ uses an operator needs the operator there first, and the `admin` role in its pro
 | `tempo` | Grafana Tempo, a store for traces that takes them over OTLP and that Grafana searches, as a single binary with one replica. | `standard` | 1.0.0 | 3.1.2 | AGPL-3.0-only |
 | `uptime-kuma` | Uptime Kuma, a monitor that checks websites, ports and other services, tells when one is down, and shows status pages. | `standard` | 1.0.0 | 2.5.13 | MIT |
 
+## Security
+
+| App | What it is | Level | Chart | App version | License |
+|---|---|---|---|---|---|
+| `external-secrets` | External Secrets Operator, which copies secrets from an outside store, such as OpenBao, Vault or a cloud's secret manager, into Kubernetes Secrets and keeps them up to date. | `standard` | 1.0.0 | 3.0.0 | Apache-2.0 |
+| `kyverno` | Kyverno, a policy engine that checks, changes and makes Kubernetes resources by rules written as resources. | `standard` | 1.0.0 | 1.20.0 | Apache-2.0 |
+| `kyverno-policies` | The Pod Security Standards as Kyverno policies, which report the pods that break the baseline level and refuse none. | `standard` | 1.0.0 | 1.20.0 | Apache-2.0 |
+| `openbao` | OpenBao, a server that keeps secrets, with a web UI: the open source fork of HashiCorp Vault, with one replica. | `standard` | 1.0.0 | 2.7.4 | MPL-2.0 |
+| `trivy-operator` | Trivy Operator, which scans the images that run in the cluster for known vulnerabilities and left secrets, and the settings of workloads and roles for risks, and writes a report beside each. | `standard` | 1.0.0 | 0.37.0 | Apache-2.0 |
+
 ## Storage
 
 | App | What it is | Level | Chart | App version | License |
