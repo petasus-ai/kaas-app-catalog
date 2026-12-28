@@ -2,7 +2,8 @@
 // charts/<chart>/charts: vendor [chart]..., every list without an argument. It checks each
 // package's digest, takes out the subcharts that drop names, with the dependencies that name them
 // (turned off by values they would still be in the package, and Helm installs no chart whose
-// listed dependencies are missing), and the files that remove names, and puts in the patches.
+// listed dependencies are missing), and the files that remove names, trims the descriptions of the files of trim, and puts in the
+// patches.
 //
 // To move to another version, change version, url and sha256 in the list, run this, read the
 // chart's changes, and give the catalog's chart the new version, appVersion and image tags.
@@ -115,6 +116,9 @@ func vendor(s vendored.Subchart, dest string) error {
 			return err
 		}
 	}
+	if err := trim(chart, s.Trim); err != nil {
+		return err
+	}
 	for _, p := range s.Patches {
 		file, err := filepath.Abs(filepath.Join(vendored.Dir, p))
 		if err != nil {
@@ -207,6 +211,32 @@ func unpack(data []byte, dir string) error {
 			return err
 		}
 	}
+}
+
+// trim takes the descriptions out of the files the globs name.
+func trim(chart string, globs []string) error {
+	for _, g := range globs {
+		if !filepath.IsLocal(g) {
+			return fmt.Errorf("trim: %s is outside the chart", g)
+		}
+		files, err := filepath.Glob(filepath.Join(chart, g))
+		if err != nil {
+			return err
+		}
+		if len(files) == 0 {
+			return fmt.Errorf("trim: the chart has no %s", g)
+		}
+		for _, file := range files {
+			data, err := os.ReadFile(file)
+			if err != nil {
+				return err
+			}
+			if err := os.WriteFile(file, []byte(vendored.TrimDescriptions(string(data))), 0o644); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 // drop takes the subcharts out of charts/ and their entries out of Chart.yaml's dependencies,
