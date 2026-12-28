@@ -1,0 +1,182 @@
+# Apache Polaris of the Petasus KaaS App Catalog: Polaris's official chart (polaris, below), its
+# database, and a Job that makes the catalogs.
+
+# The database that comes with it: the catalog's own chart postgresql, with one replica. Turn it off
+# to use one of yours, and give that under global.database.
+postgresql:
+  enabled: true
+  # Its objects are <release>-db.
+  nameSuffix: -db
+  # The official image. A site that mirrors the catalog's images has its mirror put before the
+  # registry when the catalog puts the chart in the App Store.
+  image:
+    registry: quay.io
+    repository: edgestack/postgres
+    tag: 18-alpine
+  auth:
+    database: polaris
+    username: polaris
+  persistence:
+    size: 8Gi
+    # Empty: the cluster's default storage class.
+    storageClass: ""
+
+# Under global, as the official chart below reads it too.
+global:
+  # A PostgreSQL of yours, used when it has a host, with postgresql.enabled: false. The app postgresql
+  # gives these in its ConfigMap <release>-connection. Polaris makes its tables in the schema public,
+  # so give it a database of its own.
+  database:
+    host: ""
+    port: 5432
+    name: polaris
+    username: polaris
+    # The Secret, in the release's project, that holds the password.
+    passwordSecret:
+      name: ""
+      key: password
+
+# The catalogs the app makes, if they are not there yet: the Job <release>-setup-<revision> runs after
+# each install and upgrade. It changes no catalog that is there, and deletes none. Each gets a user of
+# its own for the engines, <name>_engine, which may do everything in that catalog and nothing
+# outside it: the Secret <release>-catalog-<name> has its clientId, clientSecret, and credential, the two
+# with a colon between, as Trino and Spark take it.
+#
+# storage is the storageConfigInfo of Polaris's management API. For an S3 store of your own, such as the
+# app seaweedfs:
+#   catalogs:
+#   - name: lakehouse
+#     location: s3://lakehouse/
+#     storage:
+#       storageType: S3
+#       endpoint: http://seaweedfs.my-project.svc:8333
+#       region: us-east-1
+#       pathStyleAccess: true
+#       # Polaris asks no STS for temporary keys, which such a store may not have. It then gives the
+#       # engines no keys to the bucket: each engine needs its own.
+#       stsUnavailable: true
+#     properties:
+#       # Lets an engine delete a table's files with the table. Trino always asks for that, and cannot
+#       # drop a table without it.
+#       polaris.config.drop-with-purge.enabled: "true"
+# with the store's keys for Polaris itself under polaris.storage.secret.
+catalogs: []
+
+# Polaris's official chart.
+polaris:
+  # The official image. A site's mirror goes before it, as before the others.
+  image:
+    repository: docker.io/apache/polaris
+    tag: "1.10.0"
+  # The admin tool of the same version, which makes the tables and the administrator.
+  maintenance:
+    image:
+      repository: docker.io/apache/polaris-admin-tool
+      tag: "1.10.0"
+
+  # The keys of the S3 store, for Polaris itself, which writes the tables' metadata. Give the name of
+  # the Secret, in the release's project; the key names are those of the app seaweedfs.
+  storage:
+    secret:
+      name: ""
+      awsAccessKeyId: accessKey
+      awsSecretAccessKey: secretKey
+
+  persistence:
+    type: relational-jdbc
+    relationalJdbc:
+      additionalProperties:
+        currentSchema: public
+
+  # The database, from the values above, and the S3 store's keys again, as Polaris looks for them where
+  # a catalog has no STS (stsUnavailable). To add variables of yours, keep these five.
+  extraEnv:
+  - name: QUARKUS_DATASOURCE_JDBC_URL
+    value: jdbc:postgresql://{{ with .Values.global.database }}{{ .host | default (printf "%s-db.%s.svc" $.Release.Name $.Release.Namespace) }}:{{ .port }}/{{ .name }}{{ end }}
+  - name: QUARKUS_DATASOURCE_USERNAME
+    value: '{{ .Values.global.database.username }}'
+  - name: QUARKUS_DATASOURCE_PASSWORD
+    valueFrom:
+      secretKeyRef:
+        name: '{{ .Values.global.database.passwordSecret.name | default (printf "%s-db" .Release.Name) }}'
+        key: '{{ .Values.global.database.passwordSecret.key }}'
+  - name: AWS_ACCESS_KEY_ID
+    valueFrom:
+      secretKeyRef:
+        name: '{{ .Values.storage.secret.name | default "none" }}'
+        key: '{{ .Values.storage.secret.awsAccessKeyId | default "none" }}'
+        optional: true
+  - name: AWS_SECRET_ACCESS_KEY
+    valueFrom:
+      secretKeyRef:
+        name: '{{ .Values.storage.secret.name | default "none" }}'
+        key: '{{ .Values.storage.secret.awsSecretAccessKey | default "none" }}'
+        optional: true
+
+  # Makes the tables and the administrator before Polaris starts, once: on a database that has them it
+  # does nothing. It fails and runs again until the database answers.
+  extraInitContainers:
+  - name: bootstrap
+    image: '{{ .Values.maintenance.image.repository }}:{{ .Values.maintenance.image.tag }}'
+    imagePullPolicy: '{{ .Values.maintenance.image.pullPolicy }}'
+    args: [bootstrap, --credentials-file=/etc/polaris/bootstrap.yaml]
+    env:
+    - name: QUARKUS_DATASOURCE_JDBC_URL
+      value: jdbc:postgresql://{{ with .Values.global.database }}{{ .host | default (printf "%s-db.%s.svc" $.Release.Name $.Release.Namespace) }}:{{ .port }}/{{ .name }}{{ end }}
+    - name: QUARKUS_DATASOURCE_USERNAME
+      value: '{{ .Values.global.database.username }}'
+    - name: QUARKUS_DATASOURCE_PASSWORD
+      valueFrom:
+        secretKeyRef:
+          name: '{{ .Values.global.database.passwordSecret.name | default (printf "%s-db" .Release.Name) }}'
+          key: '{{ .Values.global.database.passwordSecret.key }}'
+    # A property's name as it is, which is upper and lower case.
+    - name: quarkus.datasource.jdbc.additional-jdbc-properties.currentSchema
+      value: public
+    resources:
+      requests:
+        cpu: 100m
+        memory: 256Mi
+      limits:
+        memory: 512Mi
+    securityContext:
+      allowPrivilegeEscalation: false
+      capabilities:
+        drop: [ALL]
+      runAsNonRoot: true
+      runAsUser: 10000
+    volumeMounts:
+    - name: bootstrap
+      mountPath: /etc/polaris
+      readOnly: true
+  extraVolumes:
+  - name: bootstrap
+    secret:
+      secretName: '{{ .Release.Name }}-root'
+      items:
+      - key: bootstrap.yaml
+        path: bootstrap.yaml
+
+  # Tokens are signed with a key of the Secret <release>-token, so they outlive a restart.
+  authentication:
+    tokenBroker:
+      type: symmetric-key
+      secret:
+        name: '{{ .Release.Name }}-token'
+
+  serviceAccount:
+    create: true
+  serviceMonitor:
+    enabled: false
+
+  # Room for a slow start: the official chart has no startup probe.
+  livenessProbe:
+    initialDelaySeconds: 30
+    failureThreshold: 12
+
+  resources:
+    requests:
+      cpu: 100m
+      memory: 512Mi
+    limits:
+      memory: 1Gi
