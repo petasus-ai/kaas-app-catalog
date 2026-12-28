@@ -1,0 +1,37 @@
+apiVersion: v2
+name: label-studio
+description: >-
+  Label Studio, where people label images, text, audio, video and model answers for training and
+  evaluation. It comes with its own PostgreSQL, or takes one given as values. Its volumes and its
+  administrator's password stay when the app is deleted, so installing it again with the same name
+  in the same project picks them up.
+type: application
+# The catalog's own version of the chart; Label Studio's is appVersion. A change, of the chart or
+# the image, is a new version: a released stack template names this one for good.
+version: 1.0.0
+appVersion: "1.23.2"
+kubeVersion: ">=1.30.0-0"
+home: https://labelstud.io
+sources:
+- https://github.com/petasus-ai/kaas-app-catalog
+- https://github.com/HumanSignal/label-studio
+keywords:
+- label studio
+- data labeling
+- annotation
+- mlops
+annotations:
+  # The licenses of what it installs, for docs/apps.md.
+  catalog.petasus.io/license: "Apache-2.0; PostgreSQL License"
+maintainers:
+- name: Petasus
+  url: https://github.com/petasus-ai/kaas-app-catalog
+# Label Studio's logo, from catalog/icons (make icons).
+icon: data:image/webp;base64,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
+
+# The catalog's postgresql (charts/postgresql), copied in charts/ (hack/vendor/charts/label-studio.yaml);
+# the dependency names no repository, so Helm takes it from there.
+dependencies:
+- name: postgresql
+  version: 1.0.0
+  condition: postgresql.enabled

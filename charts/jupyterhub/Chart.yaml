@@ -1,0 +1,52 @@
+apiVersion: v2
+name: jupyterhub
+description: >-
+  JupyterHub, notebook servers for many users: each signs in and gets a JupyterLab of their own,
+  with a volume. People sign up on its page, and an administrator lets them in. One in a project.
+  The users' volumes, their accounts and the administrator's password stay when the app is
+  deleted, so installing it again in the same project picks them up.
+type: application
+# The catalog's own version of the chart; JupyterHub's is appVersion, and the official chart's the
+# dependency's. A change of either is a new version: a released stack template names this one
+# for good.
+version: 1.0.0
+appVersion: "5.5.5"
+kubeVersion: ">=1.30.0-0"
+home: https://jupyter.org/hub
+sources:
+- https://github.com/petasus-ai/kaas-app-catalog
+- https://github.com/jupyterhub/zero-to-jupyterhub-k8s
+- https://github.com/jupyterhub/jupyterhub
+- https://github.com/jupyter/docker-stacks
+keywords:
+- jupyter
+- jupyterhub
+- notebook
+- jupyterlab
+annotations:
+  # The licenses of what it installs, for docs/apps.md.
+  catalog.petasus.io/license: "BSD-3-Clause; MLflow Apache-2.0"
+  # The official chart names an image and its registry in one value.
+  catalog.petasus.io/image-paths: |
+    jupyterhub/hub/image/name
+    jupyterhub/proxy/chp/image/name
+    jupyterhub/singleuser/image/name
+    jupyterhub/singleuser/networkTools/image/name
+    jupyterhub/prePuller/hook/image/name
+    jupyterhub/prePuller/pause/image/name
+    jupyterhub/scheduling/userScheduler/image/name
+    jupyterhub/scheduling/userPlaceholder/image/name
+    jupyterhub/proxy/traefik/image/name
+    jupyterhub/proxy/secretSync/image/name
+maintainers:
+- name: Petasus
+  url: https://github.com/petasus-ai/kaas-app-catalog
+# JupyterHub's logo, from catalog/icons (make icons).
+icon: data:image/webp;base64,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
+
+# The JupyterHub project's chart (BSD-3-Clause), vendored unpacked in charts/jupyterhub
+# (hack/vendor/charts/jupyterhub.yaml); the dependency names no repository, so Helm takes it from
+# charts/.
+dependencies:
+- name: jupyterhub
+  version: 4.5.0

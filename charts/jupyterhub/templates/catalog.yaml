@@ -1,0 +1,63 @@
+{{- /*
+What the catalog adds to the JupyterHub project's chart. The names are fixed, as a subchart's
+values cannot come from the parent's templates: one JupyterHub in a project.
+
+The administrator's password is the Secret's when there is one, so an upgrade keeps it, else a new
+one; the Secret stays when the release goes (keep), like the volume with the accounts. Helm's
+lookup reads with the rights of whoever installs; the console's project roles that may install an
+app may read the project's Secrets.
+*/ -}}
+{{- $hub := .Values.jupyterhub }}
+{{- $host := printf "%s-proxy-public.%s.svc" $hub.fullnameOverride .Release.Namespace }}
+{{- $username := .Values.admin.username }}
+{{- $password := randAlphaNum 24 }}
+{{- with lookup "v1" "Secret" .Release.Namespace "jupyterhub-admin" }}
+{{- $username = index .data "username" | b64dec }}
+{{- $password = index .data "password" | b64dec }}
+{{- end }}
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: jupyterhub-admin
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "jupyterhub-catalog.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  username: {{ $username | quote }}
+  password: {{ $password | quote }}
+---
+# Settings the hub reads after those of the values.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: jupyterhub-catalog
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "jupyterhub-catalog.labels" . | nindent 4 }}
+data:
+  {{- range $path, $file := .Files.Glob "files/*.py" }}
+  {{ base $path }}: |
+    {{- $file | toString | nindent 4 }}
+  {{- end }}
+---
+# What a stack reads as outputs: an output cannot read a Secret, so the administrator's is named.
+# The images are here for the list of what a site mirrors: the hub starts them, not this chart.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-connection
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "jupyterhub-catalog.labels" . | nindent 4 }}
+data:
+  host: {{ $host | quote }}
+  port: "80"
+  url: {{ printf "http://%s%s" $host (default "/" $hub.hub.baseUrl) | quote }}
+  adminSecret: jupyterhub-admin
+  notebookImage: {{ printf "%s:%s" $hub.singleuser.image.name $hub.singleuser.image.tag | quote }}
+  {{- with $hub.custom.mlflow.image }}
+  mlflowImage: {{ printf "%s/%s:%s" .registry .repository .tag | quote }}
+  {{- end }}
