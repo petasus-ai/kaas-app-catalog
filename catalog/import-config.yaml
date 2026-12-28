@@ -12,10 +12,17 @@ categoryIcon:
   "Web Server": ip
   "AI/ML": ai
   "CMS": record
+  "Big Data": linechart
+  "Message Queueing": radio
+  "Storage": storage
+  "Security": firewall
+  "Monitoring & Logging": increase
+  "Platform": cluster
+  "Collaboration": role
 
 # Each chart's category, by chart name. The console shows a category by its name, translated
 # where it knows it (APP_CATE_DATABASE_CACHE); "CI/CD" and "AI/ML" read the same in every
-# language.
+# language. It colors an app's icon by its category too.
 appCategory:
   postgresql: "Database & Cache"
   mariadb: "Database & Cache"
@@ -26,6 +33,77 @@ appCategory:
   vllm: "AI/ML"
   litellm: "AI/ML"
   open-webui: "AI/ML"
+
+  ollama: "AI/ML"
+  kuberay-operator: "AI/ML"
+  ray-cluster: "AI/ML"
+  kai-scheduler: "AI/ML"
+  grove: "AI/ML"
+  dynamo: "AI/ML"
+  dify: "AI/ML"
+  langfuse: "AI/ML"
+  jupyterhub: "AI/ML"
+  mlflow: "AI/ML"
+  kubeflow-trainer: "AI/ML"
+  kueue: "AI/ML"
+  slurm-operator: "AI/ML"
+  slurm: "AI/ML"
+  label-studio: "AI/ML"
+
+  qdrant: "Database & Cache"
+  milvus-operator: "Database & Cache"
+  cloudnative-pg: "Database & Cache"
+  postgresql-cluster: "Database & Cache"
+  mysql-operator: "Database & Cache"
+  mysql-cluster: "Database & Cache"
+  mariadb-operator: "Database & Cache"
+  mariadb-cluster: "Database & Cache"
+  mongodb-operator: "Database & Cache"
+  mongodb-cluster: "Database & Cache"
+  clickhouse-operator: "Database & Cache"
+  clickhouse: "Database & Cache"
+  opensearch-operator: "Database & Cache"
+  opensearch-cluster: "Database & Cache"
+  pgadmin: "Database & Cache"
+
+  strimzi-kafka-operator: "Message Queueing"
+  kafka-ui: "Message Queueing"
+  rabbitmq-operator: "Message Queueing"
+
+  seaweedfs: "Storage"
+
+  airflow: "Big Data"
+  argo-workflows: "Big Data"
+  argo-events: "Big Data"
+  spark-operator: "Big Data"
+  flink-operator: "Big Data"
+  trino: "Big Data"
+  polaris: "Big Data"
+  metabase: "Big Data"
+
+  gitea-actions: "CI/CD"
+  jenkins: "CI/CD"
+  sonarqube: "CI/CD"
+  coder: "CI/CD"
+
+  keda: "Platform"
+
+  openbao: "Security"
+  external-secrets: "Security"
+  kyverno: "Security"
+  kyverno-policies: "Security"
+  trivy-operator: "Security"
+
+  opentelemetry-collector: "Monitoring & Logging"
+  tempo: "Monitoring & Logging"
+  grafana: "Monitoring & Logging"
+  uptime-kuma: "Monitoring & Logging"
+
+  nextcloud: "Collaboration"
+  collabora-online: "Collaboration"
+  mattermost: "Collaboration"
+  wikijs: "Collaboration"
+  openproject: "Collaboration"
 
 # A chart name to another app name. Empty: a template names apps by their chart names.
 appNameReplace: {}
