@@ -1,0 +1,81 @@
+# PostgreSQL HA of the Petasus KaaS App Catalog: one Cluster of the operator CloudNativePG, which
+# the app cloudnative-pg installs, once for the whole Kubernetes cluster.
+
+# CloudNativePG's own build of PostgreSQL, with pgvector and PGAudit in it (extensions). A site that mirrors the
+# catalog's images has its mirror put before the registry when the catalog puts the chart in the App
+# Store. The tag must begin with PostgreSQL's version.
+image:
+  registry: ghcr.io
+  repository: cloudnative-pg/postgresql
+  tag: 18.7-202612280809-standard-trixie
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# One primary and two replicas, on different nodes where there are enough. When the primary fails, a
+# replica takes over: within seconds when its pod goes, within a minute or so when its node does.
+instances: 3
+
+# Each commit waits until one replica has it, so that a failover loses none. With no replica up, the
+# primary goes on alone. false is faster, and a failover may lose the last moments.
+synchronous: true
+
+# The database made at the first start, and its owner. They are made once: on a cluster that has
+# data, changing them changes nothing in the database.
+auth:
+  database: app
+  username: app
+  # Extensions to make in it with it, such as vector (pgvector).
+  extensions: []
+
+# PostgreSQL's settings, such as max_connections: "200". The operator restarts the nodes one by one
+# where a setting needs it.
+parameters: {}
+
+# A volume for each node. A larger size grows the volumes, where their storage class allows it.
+persistence:
+  size: 8Gi
+  # Empty: the cluster's default storage class.
+  storageClass: ""
+
+# Backups to an S3 store: the write-ahead log as it is written, and a whole copy on the schedule, so
+# that the database can be restored as it was at any moment kept. The operator restarts the nodes
+# one by one when this is turned on later, and the first whole copy then comes with the schedule.
+backup:
+  enabled: false
+  # Empty for AWS, else such as http://<release>.<project>.svc:8333, a SeaweedFS of the catalog's.
+  endpoint: ""
+  region: us-east-1
+  # A bucket that is there already. The backups go to <bucket>/<release>, which must be empty for a
+  # new cluster.
+  bucket: ""
+  # A Secret of this project with the keys accessKey and secretKey.
+  secret: ""
+  # For an endpoint with a certificate of a private authority: a Secret with the key ca.crt.
+  caSecret: ""
+  # Seconds, minutes, hours, day of the month, month, day of the week: here, 2:00 every night (UTC).
+  schedule: "0 0 2 * * *"
+  # How far back it can be restored, in days (d), weeks (w) or months (m).
+  retention: 14d
+
+# Make this cluster, at its first start, from the backup of another, in the store that backup names.
+restore:
+  # The release whose backup it is: another name than this one's. Empty for a new, empty database.
+  from: ""
+  # The moment to restore, such as "2026-01-31 14:00:00+00". Empty for the last one there is.
+  targetTime: ""
+
+# Whether the database and its volumes stay, running, when the app is deleted. To delete them after:
+#   kubectl -n <project> delete clusters.postgresql.cnpg.io <release>
+# false deletes them with the app. It holds from the next upgrade on.
+keepOnDelete: true
+
+# Of each node.
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    memory: 1Gi
+
+nodeSelector: {}
+tolerations: []

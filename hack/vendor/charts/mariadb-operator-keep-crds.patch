@@ -1,0 +1,103 @@
+The CustomResourceDefinitions stay when the release goes: deleting them would delete every database.
+Upstream has a chart of its own for them instead.
+
+diff --git a/charts/mariadb-operator-crds/templates/crds.yaml b/charts/mariadb-operator-crds/templates/crds.yaml
+index 5fa393d..e04f414 100644
+--- a/charts/mariadb-operator-crds/templates/crds.yaml
++++ b/charts/mariadb-operator-crds/templates/crds.yaml
+@@ -3,6 +3,7 @@ kind: CustomResourceDefinition
+ metadata:
+   annotations:
+     controller-gen.kubebuilder.io/version: v0.21.0
++    helm.sh/resource-policy: keep
+   name: backups.k8s.mariadb.com
+ spec:
+   group: k8s.mariadb.com
+@@ -1167,6 +1168,7 @@ kind: CustomResourceDefinition
+ metadata:
+   annotations:
+     controller-gen.kubebuilder.io/version: v0.21.0
++    helm.sh/resource-policy: keep
+   name: connections.k8s.mariadb.com
+ spec:
+   group: k8s.mariadb.com
+@@ -1421,6 +1423,7 @@ kind: CustomResourceDefinition
+ metadata:
+   annotations:
+     controller-gen.kubebuilder.io/version: v0.21.0
++    helm.sh/resource-policy: keep
+   name: databases.k8s.mariadb.com
+ spec:
+   group: k8s.mariadb.com
+@@ -1598,6 +1601,7 @@ kind: CustomResourceDefinition
+ metadata:
+   annotations:
+     controller-gen.kubebuilder.io/version: v0.21.0
++    helm.sh/resource-policy: keep
+   name: externalmariadbs.k8s.mariadb.com
+ spec:
+   group: k8s.mariadb.com
+@@ -1985,6 +1989,7 @@ kind: CustomResourceDefinition
+ metadata:
+   annotations:
+     controller-gen.kubebuilder.io/version: v0.21.0
++    helm.sh/resource-policy: keep
+   name: grants.k8s.mariadb.com
+ spec:
+   group: k8s.mariadb.com
+@@ -2186,6 +2191,7 @@ kind: CustomResourceDefinition
+ metadata:
+   annotations:
+     controller-gen.kubebuilder.io/version: v0.21.0
++    helm.sh/resource-policy: keep
+   name: mariadbs.k8s.mariadb.com
+ spec:
+   group: k8s.mariadb.com
+@@ -9162,6 +9168,7 @@ kind: CustomResourceDefinition
+ metadata:
+   annotations:
+     controller-gen.kubebuilder.io/version: v0.21.0
++    helm.sh/resource-policy: keep
+   name: maxscales.k8s.mariadb.com
+ spec:
+   group: k8s.mariadb.com
+@@ -12114,6 +12121,7 @@ kind: CustomResourceDefinition
+ metadata:
+   annotations:
+     controller-gen.kubebuilder.io/version: v0.21.0
++    helm.sh/resource-policy: keep
+   name: physicalbackups.k8s.mariadb.com
+ spec:
+   group: k8s.mariadb.com
+@@ -13162,6 +13170,7 @@ kind: CustomResourceDefinition
+ metadata:
+   annotations:
+     controller-gen.kubebuilder.io/version: v0.21.0
++    helm.sh/resource-policy: keep
+   name: pointintimerecoveries.k8s.mariadb.com
+ spec:
+   group: k8s.mariadb.com
+@@ -13450,6 +13459,7 @@ kind: CustomResourceDefinition
+ metadata:
+   annotations:
+     controller-gen.kubebuilder.io/version: v0.21.0
++    helm.sh/resource-policy: keep
+   name: restores.k8s.mariadb.com
+ spec:
+   group: k8s.mariadb.com
+@@ -14473,6 +14483,7 @@ kind: CustomResourceDefinition
+ metadata:
+   annotations:
+     controller-gen.kubebuilder.io/version: v0.21.0
++    helm.sh/resource-policy: keep
+   name: sqljobs.k8s.mariadb.com
+ spec:
+   group: k8s.mariadb.com
+@@ -15206,6 +15217,7 @@ kind: CustomResourceDefinition
+ metadata:
+   annotations:
+     controller-gen.kubebuilder.io/version: v0.21.0
++    helm.sh/resource-policy: keep
+   name: users.k8s.mariadb.com
+ spec:
+   group: k8s.mariadb.com

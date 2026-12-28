@@ -1,0 +1,127 @@
+{{- /*
+MariaDB's nodes, as one MariaDB of the operator mariadb-operator, replicated by Galera: a commit is
+on every node, and a node that comes back, or a new one, copies the data from another by itself. The
+operator's other way, replication, needs an S3 store or volume snapshots for that.
+
+The operator makes a StatefulSet, and the Services <release>-primary (the node that takes the writes)
+and <release>-secondary (the others). The volumes storage-<release>-<n> stay when the release goes, and
+so does the Secret with the passwords (keep, read back by every upgrade): installed again under the
+same name in the same project, the operator finds the node with the newest data and starts from it,
+which can take a few minutes.
+*/ -}}
+{{- $name := .Release.Name }}
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "mariadb-cluster.labels" . | nindent 4 }}
+    # The operator sets the user's password again when the Secret changes.
+    k8s.mariadb.com/watch: ""
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  username: {{ .Values.auth.username | quote }}
+  password: {{ include "mariadb-cluster.password" (list . "password") | quote }}
+  root-password: {{ include "mariadb-cluster.password" (list . "root-password") | quote }}
+---
+# How to connect, without the password: what a stack's next task reads as outputs (an output
+# cannot read a Secret), the password Secret by its name. host is the node that takes the writes, and
+# follows a failover.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-connection
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "mariadb-cluster.labels" . | nindent 4 }}
+data:
+  host: {{ printf "%s-primary.%s.svc" $name .Release.Namespace | quote }}
+  # The other nodes, for reading only.
+  readOnlyHost: {{ printf "%s-secondary.%s.svc" $name .Release.Namespace | quote }}
+  port: "3306"
+  database: {{ .Values.auth.database | quote }}
+  username: {{ .Values.auth.username | quote }}
+  passwordSecret: {{ $name | quote }}
+---
+apiVersion: k8s.mariadb.com/v1alpha1
+kind: MariaDB
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "mariadb-cluster.labels" . | nindent 4 }}
+spec:
+  image: {{ .Values.image.registry }}/{{ .Values.image.repository }}:{{ .Values.image.tag }}
+  imagePullPolicy: {{ .Values.image.pullPolicy }}
+  {{- with .Values.imagePullSecrets }}
+  imagePullSecrets:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  rootPasswordSecretKeyRef:
+    name: {{ $name }}
+    key: root-password
+  replicas: {{ .Values.replicas }}
+  storage:
+    size: {{ .Values.persistence.size }}
+    {{- with .Values.persistence.storageClass }}
+    storageClassName: {{ . }}
+    {{- end }}
+  galera:
+    enabled: true
+    config:
+      # One volume for each node: Galera's settings go beside the data.
+      reuseStorageVolume: true
+    agent:
+      # By a password, which the operator makes. The other way leaves a ClusterRoleBinding behind.
+      basicAuth:
+        enabled: true
+      {{- include "mariadb-cluster.sidecar" . | nindent 6 }}
+    initContainer:
+      {{- include "mariadb-cluster.sidecar" . | nindent 6 }}
+    recovery:
+      enabled: true
+      job:
+        resources:
+          {{- toYaml .Values.resources | nindent 10 }}
+  myCnf: |
+    [mariadb]
+    {{- .Values.config | nindent 4 }}
+  updateStrategy:
+    type: ReplicasFirstPrimaryLast
+    # The operator's containers in the pods follow it to a new version, and so do the system tables
+    # MariaDB's.
+    autoUpdateDataPlane: true
+    mariadbAutoUpgradeEnabled: true
+  podSecurityContext:
+    # The image's mysql user.
+    runAsNonRoot: true
+    runAsUser: 999
+    runAsGroup: 999
+    fsGroup: 999
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    {{- include "mariadb-cluster.containerSecurityContext" . | nindent 4 }}
+  resources:
+    {{- toYaml .Values.resources | nindent 4 }}
+  affinity:
+    podAntiAffinity:
+      preferredDuringSchedulingIgnoredDuringExecution:
+      - weight: 100
+        podAffinityTerm:
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: mariadb
+              app.kubernetes.io/instance: {{ $name }}
+          topologyKey: kubernetes.io/hostname
+  {{- with .Values.nodeSelector }}
+  nodeSelector:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  {{- with .Values.tolerations }}
+  tolerations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
