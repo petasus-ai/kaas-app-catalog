@@ -1,0 +1,17 @@
+# The rights of a Sensor that starts workflows (of the app argo-workflows), to bind in its project.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ .Release.Name }}-start-workflows
+  labels:
+    helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version | replace "+" "_" | trunc 63 | trimSuffix "-" }}
+    app.kubernetes.io/name: {{ .Chart.Name }}
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+rules:
+- apiGroups: [argoproj.io]
+  resources: [workflows]
+  verbs: [create, get, list, patch, update]
+- apiGroups: [argoproj.io]
+  resources: [workflowtemplates, clusterworkflowtemplates, cronworkflows]
+  verbs: [get, list]

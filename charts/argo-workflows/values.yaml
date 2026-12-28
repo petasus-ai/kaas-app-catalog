@@ -1,0 +1,132 @@
+# Argo Workflows of the Petasus KaaS App Catalog: the Argo community's chart (charts/argo-workflows),
+# with its CRDs, for the workflows of every project of the cluster.
+#
+# To open the UI, make a token of the ServiceAccount <release>-user, and paste it as "Bearer <token>":
+#   kubectl -n <project> create token <release>-user --duration=8h
+# Any other token of the cluster signs in too, and sees what its rights allow: the roles view, edit and
+# admin of a project have their part of Argo Workflows' objects.
+
+# The projects where workflows run as the ServiceAccount default, beside the app's own. A workflow's pods
+# write their results as objects of Argo Workflows, which needs the ClusterRole <release>-executor in
+# the project; for a project or a ServiceAccount not named here, bind it by hand:
+#   kubectl -n <project> create rolebinding workflow-executor --clusterrole=<release>-executor \
+#     --serviceaccount=<project>:<ServiceAccount>
+workflowProjects: []
+
+# The Argo community's chart.
+argo-workflows:
+  images:
+    pullPolicy: IfNotPresent
+
+  # The CRDs are the chart's own objects, in their small form: the controller, the UI and the argo
+  # command check a workflow, the API server does not. The full form needs a Job with rights on the
+  # whole cluster, and an image more. The CRDs stay when the app is deleted, for Kubernetes deletes
+  # the workflows with them; the app takes them over again under the same name in the same project.
+  crds:
+    install: true
+    keep: true
+    full: false
+    upgradeJob:
+      image:
+        registry: quay.io
+        repository: argoproj/argo-workflows-crdinstaller
+        tag: v4.1.8
+
+  # The app's own rights for workflows are above (workflowProjects).
+  workflow:
+    rbac:
+      create: false
+
+  controller:
+    # The official images. A site that mirrors the catalog's images has its mirror put before the
+    # registry when the catalog puts the chart in the App Store.
+    image:
+      registry: quay.io
+      repository: argoproj/workflow-controller
+      tag: v4.1.8
+    workflowNamespaces: []
+    podSecurityContext:
+      runAsNonRoot: true
+      seccompProfile:
+        type: RuntimeDefault
+    resources:
+      requests:
+        cpu: 50m
+        memory: 64Mi
+      limits:
+        memory: 1Gi
+    # What a workflow has unless it says otherwise. Its pods run under the restricted Pod Security
+    # profile, as the user 8737 whatever the image's own: a workflow whose image needs another user
+    # sets spec.securityContext.
+    workflowDefaults:
+      spec:
+        securityContext:
+          runAsNonRoot: true
+          runAsUser: 8737
+          seccompProfile:
+            type: RuntimeDefault
+        # A finished workflow, with its pods and their logs, is deleted after seven days.
+        ttlStrategy:
+          secondsAfterCompletion: 604800
+
+  # A step's own container. Give a step its command: without one the controller asks the image's
+  # registry for it, which it may not reach on a site without the Internet.
+  mainContainer:
+    securityContext: &restricted
+      runAsNonRoot: true
+      allowPrivilegeEscalation: false
+      capabilities:
+        drop: [ALL]
+
+  # The two containers Argo Workflows puts beside it.
+  executor:
+    image:
+      registry: quay.io
+      repository: argoproj/argoexec
+      tag: v4.1.8-nonroot
+    securityContext: *restricted
+    resources:
+      requests:
+        cpu: 10m
+        memory: 32Mi
+      limits:
+        memory: 512Mi
+
+  server:
+    image:
+      registry: quay.io
+      repository: argoproj/argocli
+      tag: v4.1.8
+    # client: whoever opens the UI or the API gives a token of Kubernetes. (server would give everyone
+    # the server's own rights on every project.) For single sign-on, add sso, and fill in server.sso.
+    authModes: [client]
+    podSecurityContext:
+      runAsNonRoot: true
+      seccompProfile:
+        type: RuntimeDefault
+    securityContext:
+      readOnlyRootFilesystem: true
+      runAsNonRoot: true
+      allowPrivilegeEscalation: false
+      capabilities:
+        drop: [ALL]
+    resources:
+      requests:
+        cpu: 50m
+        memory: 64Mi
+      limits:
+        memory: 512Mi
+
+  # Where steps leave files for each other (artifacts); parameters need none. With the app seaweedfs
+  # and its bucket workflows, for example:
+  #   s3:
+  #     endpoint: <release>.<project>.svc:8333
+  #     bucket: workflows
+  #     insecure: true
+  #     accessKeySecret: {name: <accessKeySecret of <release>-connection>, key: accessKey}
+  #     secretKeySecret: {name: <the same>, key: secretKey}
+  # The Secret has to be in each project whose workflows use it, and to open the files in the UI, the
+  # token's user has to be allowed to read it (get secrets), which <release>-user is not.
+  artifactRepository:
+    archiveLogs: false
+    s3: {}
