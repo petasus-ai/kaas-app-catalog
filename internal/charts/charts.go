@@ -197,6 +197,16 @@ func Named(objs []Object, not ...string) []string {
 	return out
 }
 
+// AllImages lists the images of the chart's objects: those they run, and those they tell an
+// operator to start. registry is what the images have before them, if anything.
+func AllImages(c *chart.Chart, objs []Object, registry string) []string {
+	var not []string
+	for _, n := range strings.Fields(c.Metadata.Annotations[NotImages]) {
+		not = append(not, n, registry+n)
+	}
+	return append(Images(objs), Named(objs, not...)...)
+}
+
 // Images lists the images of the objects' pod templates, sorted, once each.
 func Images(objs []Object) []string {
 	seen := map[string]bool{}
