@@ -1,0 +1,135 @@
+# Trino of the Petasus KaaS App Catalog: Trino's official chart (trino, below), with sign-in and
+# TLS on.
+#
+# Trino holds the passwords and keys of every source it reads, and by itself it lets in whoever
+# reaches it, under any name. So clients sign in here, inside the cluster too: over TLS, port 8443, with
+# the user and password of the Secret <release>-auth. The coordinator and the workers talk over plain
+# HTTP, port 8080, with a shared secret, and that port refuses clients.
+auth:
+  # The user, made at the first install with a random password. For more users, add lines to
+  # password.db in the Secret (htpasswd -B -C 10): upgrades keep them, and Trino reads them within a
+  # minute. Every user may read and change everything in every catalog, unless you set rules under
+  # trino.accessControl.
+  username: trino
+
+# The certificate is made at the first install, for ten years, by an authority of its own, whose
+# certificate the ConfigMap <release>-ca has (ca.crt): clients verify Trino with it. For one of yours, put
+# server.pem, the certificate and its key in one file, and ca.crt into the Secret <release>-tls,
+# upgrade, and restart the coordinator. To have a new one made, delete that Secret first.
+
+# Trino's official chart.
+trino:
+  # The official image. A site that mirrors the catalog's images has its mirror put before the
+  # registry when the catalog puts the chart in the App Store.
+  image:
+    registry: docker.io
+    repository: trinodb/trino
+    tag: "484"
+
+  # The data sources: each is a file of Trino's catalog properties, named after the catalog. Its
+  # passwords come from env, which reads them from Secrets in the release's project:
+  #   env:
+  #   - name: SHOP_PASSWORD
+  #     valueFrom: {secretKeyRef: {name: shop-db, key: password}}
+  #   catalogs:
+  #     shop: |
+  #       connector.name=postgresql
+  #       connection-url=jdbc:postgresql://shop-db.shop.svc:5432/app
+  #       connection-user=app
+  #       connection-password=${ENV:SHOP_PASSWORD}
+  # Without them, write no password here: this goes into a ConfigMap. tpch is a sample, which Trino
+  # computes: set it to null to leave it out.
+  env: []
+  catalogs:
+    tpch: |
+      connector.name=tpch
+      tpch.splits-per-node=4
+
+  server:
+    # The workers run the queries. More of them run larger queries faster.
+    workers: 1
+    config:
+      https:
+        enabled: true
+        port: 8443
+        keystore:
+          path: /etc/trino-tls/server.pem
+      authenticationType: PASSWORD
+      query:
+        # Of all workers together, for one query. The limit on each worker, below, counts first, up to
+        # 20 workers.
+        maxMemory: 20GB
+
+  # The secret the coordinator and the workers know each other by. Keep this line when you add your own,
+  # and the Secret under envFrom.
+  additionalConfigProperties:
+  - internal-communication.shared-secret=${ENV:TRINO_INTERNAL_SECRET}
+  envFrom:
+  - secretRef:
+      name: '{{ .Release.Name }}-internal'
+
+  coordinator:
+    # Heap is a part of the memory limit: with a larger limit it grows too.
+    jvm:
+      maxHeapSize: ""
+      maxHeapPercent: 70
+    config:
+      query:
+        maxMemoryPerNode: 512MB
+    resources:
+      requests:
+        cpu: 200m
+        memory: 1536Mi
+      limits:
+        memory: 3Gi
+    # Five minutes to start, on a slow or busy node.
+    startupProbe:
+      periodSeconds: 5
+      timeoutSeconds: 5
+    additionalConfigFiles:
+      password-authenticator.properties: |
+        password-authenticator.name=file
+        file.password-file=/etc/trino-auth/password.db
+        file.refresh-period=5s
+    secretMounts:
+    - name: tls
+      secretName: '{{ .Release.Name }}-tls'
+      path: /etc/trino-tls
+    - name: auth
+      secretName: '{{ .Release.Name }}-auth'
+      path: /etc/trino-auth
+  worker:
+    jvm:
+      maxHeapSize: ""
+      maxHeapPercent: 70
+    config:
+      query:
+        # Of one query on one worker. With 30% of the heap for the rest, it must fit in the heap.
+        maxMemoryPerNode: 1GB
+    resources:
+      requests:
+        cpu: 200m
+        memory: 1536Mi
+      limits:
+        memory: 3Gi
+    startupProbe:
+      periodSeconds: 5
+      timeoutSeconds: 5
+
+  # The restricted Pod Security profile; the image runs as trino (1000).
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    seccompProfile:
+      type: RuntimeDefault
+
+  # An Open Policy Agent beside the coordinator, for rules of access: off.
+  opa:
+    enabled: false
+    image: docker.io/openpolicyagent/opa:1.21.2-static
+  # The official chart's exporter is an old Bitnami image. Trino has metrics itself, at /metrics.
+  jmx:
+    exporter:
+      enabled: false
+      image: ""

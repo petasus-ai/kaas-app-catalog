@@ -1,0 +1,72 @@
+{{- /*
+What the official chart leaves to others: the user, the certificate, the secret between the
+nodes, and how to connect. The Secrets stay when the release goes (keep, read back by every upgrade), so
+clients that know the password and the certificate still do after an install under the same name.
+*/ -}}
+{{- $name := .Release.Name }}
+{{- if .Values.trino.jmx.exporter.enabled }}
+{{- fail "trino.jmx.exporter: the catalog carries no image for it; Trino has metrics itself, at /metrics" }}
+{{- end }}
+{{- $service := include "trino.fullname" .Subcharts.trino }}
+{{- $host := printf "%s.%s.svc" $service .Release.Namespace }}
+{{- $auth := include "catalog-trino.existing" (list . (printf "%s-auth" $name)) | fromJson }}
+{{- if not (index $auth "password.db") }}
+{{- $password := $auth.password | default (randAlphaNum 32) }}
+{{- /* Trino takes bcrypt under the prefix $2y$, which names the same algorithm as Go's $2a$. */ -}}
+{{- $line := htpasswd .Values.auth.username $password | replace ":$2a$" ":$2y$" }}
+{{- $auth = dict "username" .Values.auth.username "password" $password "password.db" (printf "%s\n" $line) }}
+{{- end }}
+{{- $tls := include "catalog-trino.existing" (list . (printf "%s-tls" $name)) | fromJson }}
+{{- if not (index $tls "server.pem") }}
+{{- $ca := genCA (printf "%s.%s" $name .Release.Namespace) 3650 }}
+{{- $names := list $service (printf "%s.%s" $service .Release.Namespace) $host (printf "%s.cluster.local" $host) "localhost" }}
+{{- $cert := genSignedCert $host (list "127.0.0.1") $names 3650 $ca }}
+{{- $tls = dict "ca.crt" $ca.Cert "server.pem" (printf "%s%s" $cert.Cert $cert.Key) }}
+{{- end }}
+{{- $internal := include "catalog-trino.existing" (list . (printf "%s-internal" $name)) | fromJson }}
+{{- if not $internal.TRINO_INTERNAL_SECRET }}
+{{- $internal = dict "TRINO_INTERNAL_SECRET" (randAlphaNum 64) }}
+{{- end }}
+{{- range $suffix, $data := dict "auth" $auth "tls" $tls "internal" $internal }}
+---
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $name }}-{{ $suffix }}
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    {{- include "catalog-trino.labels" $ | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  {{- toYaml $data | nindent 2 }}
+{{- end }}
+---
+# What clients verify Trino's certificate with.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-ca
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "catalog-trino.labels" . | nindent 4 }}
+data:
+  ca.crt: {{ index $tls "ca.crt" | quote }}
+---
+# How to connect, without the password: what a stack's next task reads as outputs (an output
+# cannot read a Secret), the password Secret by its name.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-connection
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "catalog-trino.labels" . | nindent 4 }}
+data:
+  host: {{ $host | quote }}
+  port: {{ .Values.trino.server.config.https.port | quote }}
+  url: {{ printf "https://%s:%v" $host .Values.trino.server.config.https.port | quote }}
+  username: {{ $auth.username | default .Values.auth.username | quote }}
+  passwordSecret: {{ printf "%s-auth" $name | quote }}
+  caConfigMap: {{ printf "%s-ca" $name | quote }}

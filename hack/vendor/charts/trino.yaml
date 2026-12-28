@@ -1,0 +1,13 @@
+# Trino's official chart (Apache-2.0), without its tests and its long README.
+# renovate: registryUrl=https://trinodb.github.io/charts
+- name: trino
+  version: 1.45.0
+  url: https://github.com/trinodb/charts/releases/download/trino-1.45.0/trino-1.45.0.tgz
+  sha256: 44d918d371fd68bded77725cf9bb1f85e6dec595d36ac156a1f42b135641f830
+  remove:
+  - templates/tests
+  - README.md
+  - README.md.gotmpl
+  # Takes out its two sample catalogs, as a subchart's defaults come back beside those of our
+  # values.yaml, and lets null take a catalog out.
+  patches: [trino-catalogs.patch]
