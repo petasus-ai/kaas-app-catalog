@@ -5,12 +5,28 @@
 # levels has the level of each (catalog/levels.yaml): a site mirrors the levels it offers,
 # each with the ones before it.
 images:
+  airflow-1.0.0:
+  - docker.io/apache/airflow:3.4.1
+  - quay.io/edgestack/postgres:18-alpine
+  argo-events-1.0.0:
+  - docker.io/library/nats:2.14.4
+  - docker.io/natsio/nats-server-config-reloader:0.23.0
+  - docker.io/natsio/prometheus-nats-exporter:0.20.1
+  - quay.io/argoproj/argo-events:v1.9.14
+  argo-workflows-1.0.0:
+  - quay.io/argoproj/argocli:v4.1.8
+  - quay.io/argoproj/argoexec:v4.1.8-nonroot
+  - quay.io/argoproj/workflow-controller:v4.1.8
   external-secrets-1.0.0:
   - ghcr.io/external-secrets/external-secrets:v3.0.0
   gitea-1.0.0:
   - docker.gitea.com/gitea:1.27.0-rootless
   grafana-1.0.0:
   - docker.io/grafana/grafana:13.4.1-distroless
+  keda-1.0.0:
+  - ghcr.io/kedacore/keda-admission-webhooks:2.21.2
+  - ghcr.io/kedacore/keda-metrics-apiserver:2.21.2
+  - ghcr.io/kedacore/keda:2.21.2
   kubeflow-trainer-1.0.0:
   - docker.io/pytorch/pytorch:2.15.0-cuda13.4-cudnn9-runtime
   - ghcr.io/kubeflow/trainer/trainer-controller-manager:v2.4.0
@@ -95,9 +111,13 @@ images:
   - docker.io/library/nginx:1.30.9-alpine
   - docker.io/library/wordpress:7.2.0-php8.5-fpm
 levels:
+  airflow-1.0.0: standard
+  argo-events-1.0.0: standard
+  argo-workflows-1.0.0: standard
   external-secrets-1.0.0: standard
   gitea-1.0.0: minimal
   grafana-1.0.0: standard
+  keda-1.0.0: standard
   kubeflow-trainer-1.0.0: standard
   kuberay-operator-1.0.0: standard
   kueue-1.0.0: standard

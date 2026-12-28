@@ -22,6 +22,14 @@ uses an operator needs the operator there first, and the `admin` role in its pro
 | `ray-cluster` | A Ray cluster, for distributed Python and AI work, with a head and a group of workers. | `standard` | 1.0.0 | 2.61.0 | Apache-2.0, NVIDIA CUDA EULA |
 | `vllm` | vLLM serving one language model on GPUs, behind an OpenAI-compatible API inside the cluster. Needs a GPU. | `minimal` | 1.0.0 | 0.36.0 | Apache-2.0; the image holds NVIDIA's CUDA libraries, under NVIDIA's terms |
 
+## Big Data
+
+| App | What it is | Level | Chart | App version | License |
+|---|---|---|---|---|---|
+| `airflow` | Apache Airflow 3, a platform to write, schedule and watch workflows in Python, with a PostgreSQL of its own. | `standard` | 1.0.0 | 3.4.1 | Airflow Apache-2.0; PostgreSQL License |
+| `argo-events` | Argo Events, which starts workflows and other things on Kubernetes when an event comes: a webhook, a message, a file in an S3 store, a time. | `standard` | 1.0.0 | 1.9.14 | Apache-2.0 |
+| `argo-workflows` | Argo Workflows, which runs workflows of containers on Kubernetes, with its web UI and its CRDs. | `standard` | 1.0.0 | 4.1.8 | Apache-2.0 |
+
 ## CI/CD
 
 | App | What it is | Level | Chart | App version | License |
@@ -69,6 +77,12 @@ uses an operator needs the operator there first, and the `admin` role in its pro
 | `opentelemetry-collector` | The OpenTelemetry Collector as a gateway: it takes traces, metrics and logs over OTLP and passes them on to where its values say, such as the app tempo. | `standard` | 1.0.0 | 0.167.0 | Apache-2.0 |
 | `tempo` | Grafana Tempo, a store for traces that takes them over OTLP and that Grafana searches, as a single binary with one replica. | `standard` | 1.0.0 | 3.1.2 | AGPL-3.0-only |
 | `uptime-kuma` | Uptime Kuma, a monitor that checks websites, ports and other services, tells when one is down, and shows status pages. | `standard` | 1.0.0 | 2.5.13 | MIT |
+
+## Platform
+
+| App | What it is | Level | Chart | App version | License |
+|---|---|---|---|---|---|
+| `keda` | KEDA, which scales workloads on Kubernetes by events, such as the length of a queue, a query's result or the time of day, down to no pod at all. | `standard` | 1.0.0 | 2.21.2 | Apache-2.0 |
 
 ## Security
 
