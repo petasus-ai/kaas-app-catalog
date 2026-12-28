@@ -1,0 +1,73 @@
+{{- /*
+The keys, how to connect, and the volumes. The Secret and the volumes stay when the release goes
+(keep), and an upgrade reads the keys back: with another secret-key, Dify could not read the model
+keys in its database.
+
+A claim cannot shrink, and not every storage class lets one grow, so an upgrade keeps the size it
+has, whatever the values say: a larger volume is the claim's to grow, where its storage class
+allows it (kubectl edit pvc <release>-plugins).
+*/ -}}
+{{- $root := . }}
+{{- $name := .Release.Name }}
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "dify.labels" (list . "config") | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  # What the first visitor types to make the administrator's account. Dify takes 30 characters at most.
+  init-password: {{ include "dify.keep" (list . "init-password" (randAlphaNum 24)) | quote }}
+  secret-key: {{ include "dify.keep" (list . "secret-key" (randAlphaNum 48)) | quote }}
+  plugin-daemon-key: {{ include "dify.keep" (list . "plugin-daemon-key" (randAlphaNum 48)) | quote }}
+  inner-api-key: {{ include "dify.keep" (list . "inner-api-key" (randAlphaNum 48)) | quote }}
+  sandbox-key: {{ include "dify.keep" (list . "sandbox-key" (randAlphaNum 48)) | quote }}
+---
+# What a stack reads as outputs: an output cannot read a Secret, so it is named.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-connection
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "dify.labels" (list . "config") | nindent 4 }}
+data:
+  host: {{ printf "%s.%s.svc" $name .Release.Namespace | quote }}
+  port: "80"
+  url: {{ printf "http://%s.%s.svc" $name .Release.Namespace | quote }}
+  # The API of the applications that people build, each with keys of its own.
+  apiURL: {{ printf "http://%s.%s.svc/v1" $name .Release.Namespace | quote }}
+  # The key init-password of this Secret.
+  initSecret: {{ $name | quote }}
+{{- $volumes := dict "plugins" .Values.plugins.persistence }}
+{{- if not .Values.s3.endpoint }}
+{{- $_ := set $volumes "files" .Values.files.persistence }}
+{{- end }}
+{{- range $volume, $persistence := $volumes }}
+{{- $size := $persistence.size }}
+{{- with lookup "v1" "PersistentVolumeClaim" $root.Release.Namespace (printf "%s-%s" $name $volume) }}
+{{- $size = .spec.resources.requests.storage }}
+{{- end }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ $name }}-{{ $volume }}
+  namespace: {{ $root.Release.Namespace }}
+  labels:
+    {{- include "dify.labels" (list $root $volume) | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  accessModes: [ReadWriteOnce]
+  {{- with $persistence.storageClass }}
+  storageClassName: {{ . }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ $size }}
+{{- end }}

@@ -1,0 +1,215 @@
+{{- /*
+What runs the code that users write, and the proxy between it, the HTTP requests of workflows and the
+network. The code gets out only through the proxy, which refuses the cluster's own addresses.
+*/ -}}
+{{- $name := .Release.Name }}
+{{- $allowed := list }}
+{{- with .Values.ssrfProxy.allowNetworks }}
+{{- $allowed = append $allowed (printf "acl allowed_networks dst %s\nhttp_access allow allowed_networks" (join " " .)) }}
+{{- end }}
+{{- with .Values.ssrfProxy.allowDomains }}
+{{- $allowed = append $allowed (printf "acl allowed_domains dstdomain %s\nhttp_access allow allowed_domains" (join " " .)) }}
+{{- end }}
+{{- $squid := .Files.Get "files/squid.conf" | replace "ALLOWED" (join "\n" $allowed) }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-ssrf-proxy
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "dify.labels" (list . "ssrf-proxy") | nindent 4 }}
+data:
+  squid.conf: |
+    {{- $squid | nindent 4 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}-ssrf-proxy
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "dify.labels" (list . "ssrf-proxy") | nindent 4 }}
+spec:
+  selector:
+    {{- include "dify.selectorLabels" (list . "ssrf-proxy") | nindent 4 }}
+  ports:
+  - name: proxy
+    port: 3128
+    targetPort: proxy
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}-ssrf-proxy
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "dify.labels" (list . "ssrf-proxy") | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "dify.selectorLabels" (list . "ssrf-proxy") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "dify.selectorLabels" (list . "ssrf-proxy") | nindent 8 }}
+      annotations:
+        checksum/config: {{ $squid | sha256sum }}
+    spec:
+      # The image's own user, whose number is Ubuntu's for its small images.
+      {{- include "dify.pod" (list . 584792) | nindent 6 }}
+      containers:
+      - name: squid
+        {{- include "dify.image" (list . "squid") | nindent 8 }}
+        command: [squid-gnutls, -f, /etc/squid/squid.conf, -NYC]
+        ports:
+        - name: proxy
+          containerPort: 3128
+        readinessProbe:
+          tcpSocket:
+            port: proxy
+          periodSeconds: 10
+        livenessProbe:
+          tcpSocket:
+            port: proxy
+          periodSeconds: 20
+          failureThreshold: 6
+        resources:
+          {{- toYaml .Values.ssrfProxy.resources | nindent 10 }}
+        securityContext:
+          {{- include "dify.containerSecurityContext" . | nindent 10 }}
+        volumeMounts:
+        - name: config
+          mountPath: /etc/squid/squid.conf
+          subPath: squid.conf
+          readOnly: true
+        - name: tmp
+          mountPath: /tmp
+      volumes:
+      - name: config
+        configMap:
+          name: {{ $name }}-ssrf-proxy
+      - name: tmp
+        emptyDir: {}
+{{- if .Values.sandbox.enabled }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}-sandbox
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "dify.labels" (list . "sandbox") | nindent 4 }}
+spec:
+  selector:
+    {{- include "dify.selectorLabels" (list . "sandbox") | nindent 4 }}
+  ports:
+  - name: http
+    port: 8194
+    targetPort: http
+---
+# Whatever the code tries, it reaches DNS and the proxy, and only Dify reaches it.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}-sandbox
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "dify.labels" (list . "sandbox") | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "dify.selectorLabels" (list . "sandbox") | nindent 6 }}
+  policyTypes: [Ingress, Egress]
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: {{ .Chart.Name }}
+          app.kubernetes.io/instance: {{ $name }}
+    ports:
+    - port: http
+  egress:
+  - to:
+    - podSelector:
+        matchLabels:
+          {{- include "dify.selectorLabels" (list . "ssrf-proxy") | nindent 10 }}
+    ports:
+    - port: proxy
+  - ports:
+    - {port: 53, protocol: UDP}
+    - {port: 53, protocol: TCP}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}-sandbox
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "dify.labels" (list . "sandbox") | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "dify.selectorLabels" (list . "sandbox") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "dify.selectorLabels" (list . "sandbox") | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      # An exception to the restricted profile: the sandbox is root to lock each run into a directory
+      # (chroot) and a user of its own, which then has no rights and few system calls (seccomp).
+      securityContext:
+        runAsUser: 0
+        seccompProfile:
+          type: RuntimeDefault
+      {{- include "dify.placement" . | nindent 6 }}
+      containers:
+      - name: sandbox
+        {{- include "dify.image" (list . "sandbox") | nindent 8 }}
+        env:
+        {{- include "dify.secretEnv" (list "API_KEY" $name "sandbox-key") | nindent 8 }}
+        - name: GIN_MODE
+          value: release
+        - name: DEBUG
+          value: "false"
+        - name: WORKER_TIMEOUT
+          value: {{ .Values.sandbox.timeoutSeconds | quote }}
+        - name: ENABLE_NETWORK
+          value: {{ .Values.sandbox.network | quote }}
+        - name: HTTP_PROXY
+          value: {{ printf "http://%s-ssrf-proxy:3128" $name | quote }}
+        - name: HTTPS_PROXY
+          value: {{ printf "http://%s-ssrf-proxy:3128" $name | quote }}
+        ports:
+        - name: http
+          containerPort: 8194
+        startupProbe:
+          httpGet:
+            path: /health
+            port: http
+          periodSeconds: 5
+          failureThreshold: 60
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: http
+          periodSeconds: 10
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: http
+          periodSeconds: 20
+          timeoutSeconds: 5
+          failureThreshold: 6
+        resources:
+          {{- toYaml .Values.sandbox.resources | nindent 10 }}
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop: [ALL]
+            # DAC_OVERRIDE to renew its read-only files, KILL to end a run that takes too long.
+            add: [CHOWN, DAC_OVERRIDE, KILL, SETGID, SETUID, SYS_CHROOT]
+{{- end }}
