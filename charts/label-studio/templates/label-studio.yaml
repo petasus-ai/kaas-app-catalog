@@ -1,0 +1,305 @@
+{{- /*
+Label Studio, one pod of two containers, as upstream runs it: the app, and the nginx of the same
+image before it, which also passes files of buckets on to the browser. The claim <release>-data and
+the Secrets stay when the release goes (keep), and an upgrade reads the Secrets back.
+
+A claim cannot shrink, and not every storage class lets one grow, so an upgrade keeps the size it
+has, whatever persistence.size says: a larger volume is the claim's to grow, where its storage
+class allows it (kubectl edit pvc <release>-data).
+*/ -}}
+{{- $name := .Release.Name }}
+{{- $host := printf "%s.%s.svc" $name .Release.Namespace }}
+{{- $admin := printf "%s-admin" $name }}
+{{- $db := include "label-studio.database" . | fromYaml }}
+{{- $url := .Values.url | trimSuffix "/" }}
+{{- $prefix := "" }}
+{{- with $url }}{{ $prefix = (urlParse .).path }}{{ end }}
+{{- $size := .Values.persistence.size }}
+{{- with lookup "v1" "PersistentVolumeClaim" .Release.Namespace (printf "%s-data" $name) }}
+{{- $size = .spec.resources.requests.storage }}
+{{- end }}
+# What it signs sessions and API tokens with.
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "label-studio.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  secret-key: {{ include "label-studio.keep" (list . $name "secret-key" (randAlphaNum 50)) | quote }}
+---
+# The first administrator, as it was made: a password changed in Label Studio is not written back.
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $admin }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "label-studio.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  email: {{ include "label-studio.keep" (list . $admin "email" .Values.admin.email) | quote }}
+  password: {{ include "label-studio.keep" (list . $admin "password" (randAlphaNum 24)) | quote }}
+---
+# How to connect, without the password: what a stack's next task reads as outputs (an output
+# cannot read a Secret), the administrator's Secret by its name.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-connection
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "label-studio.labels" . | nindent 4 }}
+data:
+  host: {{ $host | quote }}
+  port: "8080"
+  url: {{ printf "http://%s:8080%s" $host $prefix | quote }}
+  adminSecret: {{ $admin | quote }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ $name }}-data
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "label-studio.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  accessModes: [ReadWriteOnce]
+  {{- with .Values.persistence.storageClass }}
+  storageClassName: {{ . }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ $size }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "label-studio.labels" . | nindent 4 }}
+spec:
+  selector:
+    {{- include "label-studio.selectorLabels" . | nindent 4 }}
+  ports:
+  - name: http
+    port: 8080
+    targetPort: http
+---
+# Only nginx's port is open: the app's own server shows the requests it is working on, with the
+# sessions in them, on a port of its own (1717) to whoever asks.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "label-studio.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "label-studio.selectorLabels" . | nindent 6 }}
+  policyTypes: [Ingress]
+  ingress:
+  - ports:
+    - port: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "label-studio.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  # The volume is one pod's, and the database's tables change before a newer server starts.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "label-studio.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "label-studio.selectorLabels" . | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1001
+        runAsGroup: 1001
+        fsGroup: 1001
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      # Waits for the database, brings its tables up to date, makes the administrator, then serves.
+      - name: label-studio
+        args: [label-studio-uwsgi]
+        {{- include "label-studio.container" . | nindent 8 }}
+        resources:
+          {{- toYaml .Values.resources | nindent 10 }}
+        env:
+        - name: DJANGO_DB
+          value: default
+        - name: POSTGRE_HOST
+          value: {{ $db.host | quote }}
+        - name: POSTGRE_PORT
+          value: {{ $db.port | quote }}
+        - name: POSTGRE_NAME
+          value: {{ $db.name | quote }}
+        - name: POSTGRE_USER
+          value: {{ $db.username | quote }}
+        - name: POSTGRE_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ $db.secret | quote }}
+              key: {{ $db.key }}
+        - name: SECRET_KEY
+          valueFrom:
+            secretKeyRef:
+              name: {{ $name }}
+              key: secret-key
+        - name: LABEL_STUDIO_USERNAME
+          valueFrom:
+            secretKeyRef:
+              name: {{ $admin }}
+              key: email
+        - name: LABEL_STUDIO_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ $admin }}
+              key: password
+        {{- with $url }}
+        - name: LABEL_STUDIO_HOST
+          value: {{ . | quote }}
+        - name: CSRF_TRUSTED_ORIGINS
+          value: {{ (urlParse .).scheme }}://{{ (urlParse .).host }}
+        {{- if hasPrefix "https://" . }}
+        # Its cookies go over https only.
+        - name: SESSION_COOKIE_SECURE
+          value: "1"
+        {{- end }}
+        {{- end }}
+        - name: LABEL_STUDIO_DISABLE_SIGNUP_WITHOUT_LINK
+          value: {{ not .Values.openSignup | quote }}
+        # No page of another address may read the API.
+        - name: CORS_ALLOW_ALL_ORIGINS
+          value: "false"
+        # No usage or error reports, and no question for a newer version.
+        - name: COLLECT_ANALYTICS
+          value: "false"
+        - name: SENTRY_DSN
+          value: ""
+        - name: FRONTEND_SENTRY_DSN
+          value: ""
+        - name: LATEST_VERSION_CHECK
+          value: "false"
+        - name: UWSGI_PROCESSES
+          value: {{ .Values.workers | quote }}
+        # The server makes a table as long as the limit of open files, which on some nodes is a
+        # thousand million: gigabytes of memory.
+        - name: UWSGI_MAX_FD
+          value: "65536"
+        {{- with .Values.s3Endpoint }}
+        - name: LABEL_STUDIO_S3_ENDPOINT
+          value: {{ . | quote }}
+        {{- end }}
+        {{- if .Values.allowPrivateAddresses }}
+        - name: SSRF_PROTECTION_ENABLED
+          value: "false"
+        - name: ML_BLOCK_LOCAL_IP
+          value: "false"
+        {{- end }}
+        {{- with .Values.extraEnv }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+        volumeMounts:
+        - name: data
+          mountPath: /label-studio/data
+        - name: app
+          mountPath: /opt/heartex/instance-data/etc
+          subPath: etc
+        - name: app
+          mountPath: /tmp
+          subPath: tmp
+        ports:
+        - name: app
+          containerPort: 8000
+        # The first start makes some 400 changes to the tables.
+        startupProbe:
+          httpGet:
+            path: /health
+            port: app
+          periodSeconds: 5
+          failureThreshold: 120
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: app
+          periodSeconds: 20
+          timeoutSeconds: 10
+          failureThreshold: 6
+      - name: nginx
+        args: [nginx]
+        {{- include "label-studio.container" . | nindent 8 }}
+        resources:
+          requests:
+            cpu: 10m
+            memory: 32Mi
+          limits:
+            memory: 512Mi
+        env:
+        - name: APP_HOST
+          value: 127.0.0.1
+        {{- with $url }}
+        - name: LABEL_STUDIO_HOST
+          value: {{ . | quote }}
+        {{- end }}
+        volumeMounts:
+        - name: nginx
+          mountPath: /opt/heartex/instance-data/etc
+          subPath: etc
+        - name: nginx
+          mountPath: /tmp
+          subPath: tmp
+        ports:
+        - name: http
+          containerPort: 8085
+        readinessProbe:
+          httpGet:
+            path: {{ $prefix }}/health
+            port: http
+          periodSeconds: 10
+          timeoutSeconds: 5
+      volumes:
+      - name: app
+        emptyDir: {}
+      - name: nginx
+        emptyDir: {}
+      - name: data
+        persistentVolumeClaim:
+          claimName: {{ $name }}-data
