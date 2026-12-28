@@ -36,6 +36,11 @@ images:
   - ghcr.io/ai-dynamo/grove/grove-initc:v0.2.1-beta1
   - ghcr.io/ai-dynamo/grove/grove-install-crds:v0.2.1-beta1
   - ghcr.io/ai-dynamo/grove/grove-operator:v0.2.1-beta1
+  jupyterhub-1.0.0:
+  - ghcr.io/mlflow/mlflow:v3.19.0-full
+  - quay.io/jupyter/scipy-notebook:2026-09-01
+  - quay.io/jupyterhub/configurable-http-proxy:5.4.0
+  - quay.io/jupyterhub/k8s-hub:4.5.0
   kai-scheduler-1.0.0:
   - ghcr.io/kai-scheduler/kai-scheduler/admission:v0.19.1
   - ghcr.io/kai-scheduler/kai-scheduler/binder:v0.19.1
@@ -68,6 +73,9 @@ images:
   - reg.kyverno.io/kyverno/kyverno:v1.20.0
   - reg.kyverno.io/kyverno/kyvernopre:v1.20.0
   - reg.kyverno.io/kyverno/reports-controller:v1.20.0
+  label-studio-1.0.0:
+  - docker.io/heartexlabs/label-studio:1.23.2
+  - quay.io/edgestack/postgres:18-alpine
   litellm-1.0.0:
   - ghcr.io/berriai/litellm:v1.115.1
   mariadb-1.0.0:
@@ -161,12 +169,14 @@ levels:
   gitea-1.0.0: minimal
   grafana-1.0.0: standard
   grove-1.0.0: standard
+  jupyterhub-1.0.0: standard
   kai-scheduler-1.0.0: standard
   keda-1.0.0: standard
   kubeflow-trainer-1.0.0: standard
   kuberay-operator-1.0.0: standard
   kueue-1.0.0: standard
   kyverno-1.0.0: standard
+  label-studio-1.0.0: standard
   litellm-1.0.0: minimal
   mariadb-1.0.0: minimal
   mattermost-1.0.0: standard

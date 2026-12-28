@@ -15,10 +15,12 @@ uses an operator needs the operator there first, and the `admin` role in its pro
 |---|---|---|---|---|---|
 | `dynamo` | NVIDIA Dynamo, which serves large language models on many GPUs: it splits the work on a prompt from the answer's and sends each request to the best worker. Needs a GPU. | `standard` | 1.0.0 | 1.8.0 | Apache-2.0; its images, under the NVIDIA Software License Agreement |
 | `grove` | Grove, which runs AI models made of several kinds of pods as one unit: it starts, scales and schedules them together. Needs a GPU. | `standard` | 1.0.0 | 0.2.1-beta1 | Apache-2.0 |
+| `jupyterhub` | JupyterHub, notebook servers for many users: each signs in and gets a JupyterLab of their own, with a volume. | `standard` | 1.0.0 | 5.5.5 | BSD-3-Clause; MLflow Apache-2.0 |
 | `kai-scheduler` | KAI Scheduler, NVIDIA's scheduler for AI work: queues that share a cluster's GPUs, and groups of pods that start together or not at all. Needs a GPU. | `standard` | 1.0.0 | 0.19.1 | Apache-2.0 |
 | `kubeflow-trainer` | Kubeflow Trainer, the operator that runs distributed training jobs (TrainJob) of PyTorch and other frameworks, with JobSet, which it runs them on. | `standard` | 1.0.0 | 2.4.0 | Apache-2.0, BSD-3-Clause, NVIDIA CUDA EULA |
 | `kuberay-operator` | KubeRay, the operator that runs Ray clusters, jobs and services (RayCluster, RayJob, RayService). | `standard` | 1.0.0 | 1.8.0 | Apache-2.0 |
 | `kueue` | Kueue, a queue for jobs: it starts a job once the cluster has the quota for it, and holds it back until then. | `standard` | 1.0.0 | 0.21.2 | Apache-2.0 |
+| `label-studio` | Label Studio, where people label images, text, audio, video and model answers for training and evaluation. | `standard` | 1.0.0 | 1.23.2 | Apache-2.0; PostgreSQL License |
 | `litellm` | LiteLLM, a gateway that puts language models behind one OpenAI-compatible API with keys, limits and usage records. | `minimal` | 1.0.0 | 1.115.1 | MIT, but for the image's enterprise directory, under a license of its own |
 | `mlflow` | MLflow, a tracking server for machine learning and LLM work: runs, metrics, traces, models and their files. | `standard` | 1.0.0 | 3.19.0 | Apache-2.0 |
 | `open-webui` | Open WebUI, a chat page for language models behind an OpenAI-compatible API, with users, history and documents. | `minimal` | 1.0.0 | 0.14.3 | Open WebUI License: its name and logo may not be changed where more than 50 people use it in 30 days |
