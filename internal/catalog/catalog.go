@@ -177,8 +177,8 @@ func (c *Catalog) ImageList(registry string) (*charts.ImageList, error) {
 	values := SampleValues
 	values.ImageRegistry = registry
 	images, levels := map[string]map[string]bool{}, map[string]string{}
-	addKey := func(key string, l level.Level, objs []charts.Object, not ...string) {
-		for _, img := range append(charts.Images(objs), charts.Named(objs, not...)...) {
+	addKey := func(key string, l level.Level, list []string) {
+		for _, img := range list {
 			if images[key] == nil {
 				images[key] = map[string]bool{}
 				levels[key] = string(l)
@@ -187,11 +187,7 @@ func (c *Catalog) ImageList(registry string) (*charts.ImageList, error) {
 		}
 	}
 	add := func(ch *chart.Chart, objs []charts.Object) {
-		var not []string
-		for _, n := range strings.Fields(ch.Metadata.Annotations[charts.NotImages]) {
-			not = append(not, n, registry+n)
-		}
-		addKey(ch.Name()+"-"+ch.Metadata.Version, c.Levels.Charts[ch.Name()], objs, not...)
+		addKey(ch.Name()+"-"+ch.Metadata.Version, c.Levels.Charts[ch.Name()], charts.AllImages(ch, objs, registry))
 	}
 	for _, ch := range c.Charts {
 		objs, err := charts.Render(ch, ch.Name(), "default", nil)
@@ -208,7 +204,7 @@ func (c *Catalog) ImageList(registry string) (*charts.ImageList, error) {
 		for _, r := range rendered {
 			if r.Task.Helm == nil {
 				// A manifest task's images are the template's own.
-				addKey(t.Name(), c.Levels.Templates[t.SpecName()], r.Objects)
+				addKey(t.Name(), c.Levels.Templates[t.SpecName()], append(charts.Images(r.Objects), charts.Named(r.Objects)...))
 				continue
 			}
 			ch, _ := c.ChartFor(r.Task.Helm.App, r.Task.Helm.Version)

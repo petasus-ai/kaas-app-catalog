@@ -19,6 +19,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
+	"sort"
 	"strings"
 	"testing"
 	"time"
@@ -39,6 +41,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/envtest"
 	"sigs.k8s.io/yaml"
 
+	"helm.sh/helm/v3/pkg/chart"
 	"helm.sh/helm/v3/pkg/chart/loader"
 
 	"github.com/petasus-ai/kaas-app-catalog/internal/apis/application/v1alpha1"
@@ -250,6 +253,7 @@ func gateway() *unstructured.Unstructured {
 }
 
 func TestTheJobAndTheCronJobOnAKaaSCluster(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	c := start(t)
 	c.namespaces(t, namespace)
@@ -287,14 +291,13 @@ func TestTheJobAndTheCronJobOnAKaaSCluster(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The lowest level has what the catalog holds today, with the GPU switch on: the API server
-	// checks every template.
+	// The level with everything, with the GPU switch on: the API server checks every template.
 	gpu := requires.Set{requires.GPU: true}
 	levels, err := level.Load(filepath.Join(root, "catalog", "levels.yaml"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	filter := &level.Filter{Level: level.Minimal, Levels: levels}
+	filter := &level.Filter{Level: level.Full, Levels: levels}
 	im := &importer.Importer{Client: importC, Store: uploader, Config: cfg, Filter: filter, Switches: gpu, ImageRegistry: mirror}
 	chartDir := packages(t)
 	if err := im.ImportDir(ctx, chartDir); err != nil {
@@ -308,11 +311,12 @@ func TestTheJobAndTheCronJobOnAKaaSCluster(t *testing.T) {
 	if len(versions.Items) != all {
 		t.Fatalf("%d versions, want %d", len(versions.Items), all)
 	}
+	source := sourceCharts(t)
 	for _, v := range versions.Items {
 		if v.State() != v1alpha1.StateActive {
 			t.Errorf("%s %s is %s", v.Spec.Name, v.Spec.Version, v.State())
 		}
-		checkPackage(t, backend, &v)
+		checkPackage(t, backend, source, &v)
 	}
 
 	tpls, err := templates.Load(filepath.Join(root, "catalog", "templates"))
@@ -321,8 +325,26 @@ func TestTheJobAndTheCronJobOnAKaaSCluster(t *testing.T) {
 	}
 
 	// ③④ The hook job's sync-templates waits for the store copies, which the App Store makes a
-	// moment later, and then makes WordPress alone, which needs nothing of the cluster, and skips every
-	// template with a route: there is no shared Gateway yet.
+	// moment later, and then makes the templates that need nothing of the cluster, such as
+	// WordPress, and skips every template with a route: there is no shared Gateway yet.
+	var plain, routed, operated []string
+	crds := requires.Set{}
+	for _, tpl := range tpls {
+		switch {
+		case len(tpl.Requires.CRDs()) > 0:
+			operated = append(operated, tpl.Name())
+			for _, name := range tpl.Requires.CRDs() {
+				crds[name] = true
+			}
+		case tpl.Requires.Has(requires.SharedGateway):
+			routed = append(routed, tpl.Name())
+		default:
+			plain = append(plain, tpl.Name())
+		}
+	}
+	if !slices.Contains(plain, "wordpress-1.0.1") || !slices.Contains(routed, template) || len(operated) == 0 {
+		t.Fatalf("the templates: %v need nothing, %v a Gateway, %v an operator", plain, routed, operated)
+	}
 	hook := &templates.Syncer{Apps: importC, Dynamic: importD, Filter: filter, Switches: gpu, ImageRegistry: mirror,
 		CatalogVersion: "0.1.0", Wait: 10 * time.Second, Poll: 100 * time.Millisecond}
 	go func() {
@@ -333,7 +355,7 @@ func TestTheJobAndTheCronJobOnAKaaSCluster(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(res.Made) != 1 || res.Made[0] != "wordpress-1.0.1" || !strings.Contains(res.Skipped[template], "shared Gateway") {
+	if !same(res.Made, plain) || !strings.Contains(res.Skipped[template], "shared Gateway") {
 		t.Fatalf("the hook job without the Gateway: %+v", res)
 	}
 
@@ -350,8 +372,15 @@ func TestTheJobAndTheCronJobOnAKaaSCluster(t *testing.T) {
 	if res, err = cron.Sync(ctx, tpls); err != nil {
 		t.Fatal(err)
 	}
-	if len(res.Made) != len(tpls)-1 {
-		t.Fatalf("the CronJob with the Gateway: %+v", res)
+	if !same(res.Made, routed) {
+		t.Fatalf("the CronJob with the Gateway: %+v, want %v", res, routed)
+	}
+	// Then the operators come, and the templates that wait for them.
+	for name := range crds {
+		c.crd(t, name)
+	}
+	if res, err = cron.Sync(ctx, tpls); err != nil || !same(res.Made, operated) {
+		t.Fatalf("the CronJob with the operators: %+v, %v, want %v", res, err, operated)
 	}
 
 	got, err := c.dyn.Resource(templates.StackTemplates).Get(ctx, template, metav1.GetOptions{})
@@ -407,15 +436,52 @@ func TestTheJobAndTheCronJobOnAKaaSCluster(t *testing.T) {
 	}
 }
 
-// catalogCharts are the catalog's charts that the switches let in.
-func catalogCharts(t *testing.T, on requires.Set) []string {
+// same says whether the two lists have the same names, in any order.
+func same(a, b []string) bool {
+	a, b = slices.Clone(a), slices.Clone(b)
+	sort.Strings(a)
+	sort.Strings(b)
+	return slices.Equal(a, b)
+}
+
+// crd makes a CustomResourceDefinition of the name, <plural>.<group>, as an operator would bring.
+func (c *cluster) crd(t *testing.T, name string) {
+	t.Helper()
+	plural, group, _ := strings.Cut(name, ".")
+	kind := "K" + plural
+	obj := &unstructured.Unstructured{Object: map[string]interface{}{
+		"apiVersion": "apiextensions.k8s.io/v1", "kind": "CustomResourceDefinition",
+		"metadata": map[string]interface{}{"name": name,
+			"annotations": map[string]interface{}{"api-approved.kubernetes.io": "unapproved, a test"}},
+		"spec": map[string]interface{}{
+			"group": group, "scope": "Namespaced",
+			"names": map[string]interface{}{"plural": plural, "kind": kind, "listKind": kind + "List", "singular": strings.ToLower(kind)},
+			"versions": []interface{}{map[string]interface{}{
+				"name": "v1", "served": true, "storage": true,
+				"schema": map[string]interface{}{"openAPIV3Schema": map[string]interface{}{"type": "object"}},
+			}},
+		},
+	}}
+	if _, err := c.dyn.Resource(templates.CRDs).Create(context.Background(), obj, metav1.CreateOptions{}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// sourceCharts are the repository's charts, by name.
+func sourceCharts(t *testing.T) map[string]*chart.Chart {
 	t.Helper()
 	all, err := charts.LoadAll(filepath.Join(root, "charts"))
 	if err != nil {
 		t.Fatal(err)
 	}
+	return all
+}
+
+// catalogCharts are the catalog's charts that the switches let in.
+func catalogCharts(t *testing.T, on requires.Set) []string {
+	t.Helper()
 	var out []string
-	for name, ch := range all {
+	for name, ch := range sourceCharts(t) {
 		if len(requires.Parse(ch.Metadata.Annotations[requires.Annotation]).Missing(on)) == 0 {
 			out = append(out, name)
 		}
@@ -462,6 +528,7 @@ func TestSyncWithoutTheStackTemplateAPI(t *testing.T) {
 
 // The binary, run with the flags the chart gives it, as the two service accounts.
 func TestTheCommandsAsTheChartRunsThem(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	c := start(t)
 	c.namespaces(t, namespace, templates.GatewayNamespace)
@@ -529,8 +596,9 @@ func TestTheCommandsAsTheChartRunsThem(t *testing.T) {
 	if want := len(catalogCharts(t, nil)); len(versions.Items) != want {
 		t.Fatalf("%d versions, want %d", len(versions.Items), want)
 	}
+	source := sourceCharts(t)
 	for i := range versions.Items {
-		checkPackage(t, backend, &versions.Items[i])
+		checkPackage(t, backend, source, &versions.Items[i])
 	}
 	go func() {
 		time.Sleep(time.Second)
@@ -653,9 +721,10 @@ func TestTheImportWaitsForTheConsoleToCome(t *testing.T) {
 	}
 }
 
-// checkPackage checks the package the App Store keeps for the version: it is there, and each
-// image of its chart, rendered with its defaults, comes from the site's mirror.
-func checkPackage(t *testing.T, backend *s3mem.Backend, v *v1alpha1.HelmApplicationVersion) {
+// checkPackage checks the package the App Store keeps for the version: it is there, and the
+// images of its chart, rendered with its defaults, are those of the repository's chart, each from
+// the site's mirror.
+func checkPackage(t *testing.T, backend *s3mem.Backend, source map[string]*chart.Chart, v *v1alpha1.HelmApplicationVersion) {
 	t.Helper()
 	obj, err := backend.GetObject("app-store", constants.SystemWorkspace+"/"+v.Name, nil)
 	if err != nil {
@@ -675,13 +744,22 @@ func checkPackage(t *testing.T, backend *s3mem.Backend, v *v1alpha1.HelmApplicat
 	if err != nil {
 		t.Fatalf("%s: %v", ch.Name(), err)
 	}
-	images := charts.Images(objs)
-	if len(images) == 0 {
-		t.Errorf("%s has no images", ch.Name())
+	own := source[ch.Name()]
+	if own == nil {
+		t.Fatalf("the repository has no chart %s", ch.Name())
 	}
-	for _, img := range images {
-		if !strings.HasPrefix(img, mirror) {
-			t.Errorf("%s: %s is not from %s", ch.Name(), img, mirror)
-		}
+	ownObjs, err := charts.Render(own, own.Name(), "default", nil)
+	if err != nil {
+		t.Fatalf("%s: %v", own.Name(), err)
+	}
+	var want []string
+	for _, img := range charts.AllImages(own, ownObjs, "") {
+		want = append(want, mirror+img)
+	}
+	got := charts.AllImages(ch, objs, mirror)
+	sort.Strings(want)
+	sort.Strings(got)
+	if !slices.Equal(got, want) {
+		t.Errorf("%s: images %v, want %v", ch.Name(), got, want)
 	}
 }
