@@ -4,7 +4,7 @@
 # registry when the catalog puts the chart in the App Store. Its user, seaweed, is uid 1000.
 image:
   registry: quay.io
-  repository: edgestack/catalog/chrislusf/seaweedfs
+  repository: petasus-ai/catalog/chrislusf/seaweedfs
   tag: "4.59"
   pullPolicy: IfNotPresent
 imagePullSecrets: []

@@ -6,7 +6,7 @@ psmdb-operator:
   # names the same image. A site that mirrors the catalog's images has its mirror put before the
   # registry when the catalog puts the chart in the App Store.
   image:
-    repository: quay.io/edgestack/catalog/percona/percona-server-mongodb-operator
+    repository: quay.io/petasus-ai/catalog/percona/percona-server-mongodb-operator
     tag: 1.24.0
     pullPolicy: IfNotPresent
 

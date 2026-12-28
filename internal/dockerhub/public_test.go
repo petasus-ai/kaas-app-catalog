@@ -23,7 +23,7 @@ func TestOpenMakesACopysRepositoryPublic(t *testing.T) {
 	if err := q.Open(context.Background(), Home+"library/nginx:1"); err != nil {
 		t.Fatal(err)
 	}
-	want := `POST /api/v1/repository/edgestack/catalog/library/nginx/changevisibility Bearer t {"visibility": "public"}`
+	want := `POST /api/v1/repository/petasus-ai/catalog/library/nginx/changevisibility Bearer t {"visibility": "public"}`
 	if len(got) != 1 || got[0] != want {
 		t.Fatalf("got %q, want %q", got, want)
 	}

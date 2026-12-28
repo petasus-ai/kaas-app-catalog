@@ -6,7 +6,7 @@
 # catalog puts the chart in the App Store.
 image:
   registry: quay.io
-  repository: edgestack/catalog/louislam/uptime-kuma
+  repository: petasus-ai/catalog/louislam/uptime-kuma
   tag: 2.5.13-slim-rootless
   pullPolicy: IfNotPresent
 imagePullSecrets: []

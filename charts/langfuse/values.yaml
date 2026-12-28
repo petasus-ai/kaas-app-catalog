@@ -96,7 +96,7 @@ valkey:
   nameSuffix: -cache
   image:
     registry: quay.io
-    repository: edgestack/catalog/valkey/valkey
+    repository: petasus-ai/catalog/valkey/valkey
     tag: 9.2.2-alpine
   # The queue of the events not written yet is in it: it must refuse, not forget.
   maxmemoryPolicy: noeviction
@@ -110,7 +110,7 @@ clickhouse:
   nameSuffix: -clickhouse
   image:
     registry: quay.io
-    repository: edgestack/catalog/clickhouse/clickhouse-server
+    repository: petasus-ai/catalog/clickhouse/clickhouse-server
     tag: 26.8.79.8-alpine
   auth:
     database: langfuse
@@ -124,7 +124,7 @@ seaweedfs:
   nameSuffix: -s3
   image:
     registry: quay.io
-    repository: edgestack/catalog/chrislusf/seaweedfs
+    repository: petasus-ai/catalog/chrislusf/seaweedfs
     tag: "4.59"
   buckets: [langfuse]
   persistence:

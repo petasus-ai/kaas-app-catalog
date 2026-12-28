@@ -16,7 +16,7 @@ const (
 	// Host is Docker Hub's, as the charts name it.
 	Host = "docker.io/"
 	// Home is what the copies have before their repository at Docker Hub.
-	Home = "quay.io/edgestack/catalog/"
+	Home = "quay.io/petasus-ai/catalog/"
 	// File is the list, from the repository's top.
 	File = "release/docker-hub-images.yaml"
 )

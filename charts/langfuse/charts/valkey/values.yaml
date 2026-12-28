@@ -4,7 +4,7 @@
 # registry when the catalog puts the chart in the App Store. Its user, valkey, is uid 999.
 image:
   registry: quay.io
-  repository: edgestack/catalog/valkey/valkey
+  repository: petasus-ai/catalog/valkey/valkey
   tag: 9.2.2-alpine
   pullPolicy: IfNotPresent
 imagePullSecrets: []

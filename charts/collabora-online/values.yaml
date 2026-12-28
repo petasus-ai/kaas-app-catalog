@@ -4,7 +4,7 @@
 # registry when the catalog puts the chart in the App Store. Its user is uid 1001.
 image:
   registry: quay.io
-  repository: edgestack/catalog/collabora/code
+  repository: petasus-ai/catalog/collabora/code
   tag: 26.04.7.1.1
   pullPolicy: IfNotPresent
 imagePullSecrets: []

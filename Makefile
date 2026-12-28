@@ -53,7 +53,7 @@ images:
 check-images: images
 	git diff --exit-code release/catalog-images.yaml
 
-# The copies of Docker Hub's images at quay.io/edgestack/catalog (release/docker-hub-images.yaml), those
+# The copies of Docker Hub's images at quay.io/petasus-ai/catalog (release/docker-hub-images.yaml), those
 # that are missing. It needs quay.io's docker login, and QUAY_API_TOKEN for a new repository.
 mirror:
 	go run ./hack/mirror

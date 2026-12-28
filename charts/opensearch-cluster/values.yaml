@@ -10,7 +10,7 @@
 # the operator reads too. Its user, opensearch, is uid 1000.
 image:
   registry: quay.io
-  repository: edgestack/catalog/opensearchproject/opensearch
+  repository: petasus-ai/catalog/opensearchproject/opensearch
   tag: 3.10.1
   pullPolicy: IfNotPresent
 imagePullSecrets: []
@@ -44,7 +44,7 @@ sysctl:
   set: false
   image:
     registry: quay.io
-    repository: edgestack/catalog/library/busybox
+    repository: petasus-ai/catalog/library/busybox
     tag: 1.38.0
 
 # More settings of opensearch.yml, such as {"action.auto_create_index": "false"}. Text values only.
@@ -55,7 +55,7 @@ dashboards:
   enabled: true
   image:
     registry: quay.io
-    repository: edgestack/catalog/opensearchproject/opensearch-dashboards
+    repository: petasus-ai/catalog/opensearchproject/opensearch-dashboards
     tag: 3.10.0
     pullPolicy: IfNotPresent
   # More settings of opensearch_dashboards.yml. Text values only, and only known keys: Dashboards

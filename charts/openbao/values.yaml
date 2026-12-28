@@ -41,7 +41,7 @@ openbao:
     enabled: false
     image:
       registry: quay.io
-      repository: edgestack/catalog/hashicorp/vault-k8s
+      repository: petasus-ai/catalog/hashicorp/vault-k8s
       tag: 1.7.6
     agentImage:
       registry: quay.io

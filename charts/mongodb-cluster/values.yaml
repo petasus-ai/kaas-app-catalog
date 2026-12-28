@@ -4,7 +4,7 @@
 # registry when the catalog puts the chart in the App Store. Its user, mongodb, is uid 1001.
 image:
   registry: quay.io
-  repository: edgestack/catalog/percona/percona-server-mongodb
+  repository: petasus-ai/catalog/percona/percona-server-mongodb
   tag: 8.3.17-5
   pullPolicy: IfNotPresent
 # The operator's image, whose files each member's first container puts in place. Its tag is the
@@ -12,7 +12,7 @@ image:
 # nor more than two minor versions below it. A change of it restarts the members one by one.
 initImage:
   registry: quay.io
-  repository: edgestack/catalog/percona/percona-server-mongodb-operator
+  repository: petasus-ai/catalog/percona/percona-server-mongodb-operator
   tag: 1.24.0
 imagePullSecrets: []
 
@@ -62,7 +62,7 @@ backup:
   enabled: false
   image:
     registry: quay.io
-    repository: edgestack/catalog/percona/percona-backup-mongodb
+    repository: petasus-ai/catalog/percona/percona-backup-mongodb
     tag: 2.17.1
   storages: {}
   tasks: []

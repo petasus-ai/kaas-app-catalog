@@ -286,7 +286,7 @@ spec:
           images:
             sonar-scanner:
               registry: ${IMAGE_REGISTRY}quay.io
-              repository: edgestack/catalog/sonarsource/sonar-scanner-cli
+              repository: petasus-ai/catalog/sonarsource/sonar-scanner-cli
               tag: 12.5.0.4351_8.5.0
           # Every job finds SonarQube by these, which its scanners read. The token may only send
           # analyses.

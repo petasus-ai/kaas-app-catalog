@@ -5,7 +5,7 @@
 # clickhouse, is uid 101.
 image:
   registry: quay.io
-  repository: edgestack/catalog/clickhouse/clickhouse-server
+  repository: petasus-ai/catalog/clickhouse/clickhouse-server
   tag: 26.8.79.8-alpine
   pullPolicy: IfNotPresent
 imagePullSecrets: []
