@@ -1,0 +1,4 @@
+# Dify's databases, the catalog's own charts: each has a switch.
+- local: postgresql
+- local: valkey
+- local: qdrant

@@ -1,0 +1,161 @@
+{{- /*
+The API, the worker, which does its long work, and beat, which starts what is due at a time: one
+image in three modes. The API alone brings the database to its version, and the other two wait for it.
+Without S3, the API and the worker share the volume of files: a volume is one node's, so the worker
+goes where the API is.
+*/ -}}
+{{- $root := . }}
+{{- $name := .Release.Name }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}-api
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "dify.labels" (list . "api") | nindent 4 }}
+spec:
+  selector:
+    {{- include "dify.selectorLabels" (list . "api") | nindent 4 }}
+  ports:
+  - name: http
+    port: 5001
+    targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}-api
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "dify.labels" (list . "api") | nindent 4 }}
+spec:
+  replicas: 1
+  # No two versions at once on one database.
+  strategy:
+    type: Recreate
+  progressDeadlineSeconds: 1800
+  selector:
+    matchLabels:
+      {{- include "dify.selectorLabels" (list . "api") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "dify.selectorLabels" (list . "api") | nindent 8 }}
+    spec:
+      {{- include "dify.pod" (list . 1001) | nindent 6 }}
+      initContainers:
+      {{- include "dify.wait" (list . (include "dify.waitForDatabases" .)) | nindent 6 }}
+      containers:
+      - name: api
+        {{- include "dify.image" (list . "api") | nindent 8 }}
+        env:
+        {{- include "dify.apiEnv" (list . "api") | nindent 8 }}
+        - name: MIGRATION_ENABLED
+          value: "true"
+        # One process, of the class that serves the live changes of the workflow editor (WebSocket) too.
+        - name: SERVER_WORKER_CLASS
+          value: geventwebsocket.gunicorn.workers.GeventWebSocketWorker
+        - name: SERVER_WORKER_AMOUNT
+          value: "1"
+        - name: SERVER_WORKER_CONNECTIONS
+          value: "1000"
+        - name: GUNICORN_TIMEOUT
+          value: "360"
+        ports:
+        - name: http
+          containerPort: 5001
+        # The first start makes the tables.
+        startupProbe:
+          httpGet:
+            path: /health
+            port: http
+          periodSeconds: 5
+          timeoutSeconds: 5
+          failureThreshold: 240
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: http
+          periodSeconds: 10
+          timeoutSeconds: 5
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: http
+          periodSeconds: 20
+          timeoutSeconds: 10
+          failureThreshold: 6
+        resources:
+          {{- toYaml .Values.api.resources | nindent 10 }}
+        securityContext:
+          {{- include "dify.containerSecurityContext" . | nindent 10 }}
+        volumeMounts:
+        {{- include "dify.apiMounts" . | nindent 8 }}
+      volumes:
+      {{- include "dify.apiVolumes" . | nindent 6 }}
+{{- range $component := list "worker" "beat" }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}-{{ $component }}
+  namespace: {{ $root.Release.Namespace }}
+  labels:
+    {{- include "dify.labels" (list $root $component) | nindent 4 }}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  progressDeadlineSeconds: 1800
+  selector:
+    matchLabels:
+      {{- include "dify.selectorLabels" (list $root $component) | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "dify.selectorLabels" (list $root $component) | nindent 8 }}
+    spec:
+      {{- include "dify.pod" (list $root 1001) | nindent 6 }}
+      {{- if and (eq $component "worker") (not $root.Values.s3.endpoint) }}
+      affinity:
+        podAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+          - topologyKey: kubernetes.io/hostname
+            labelSelector:
+              matchLabels:
+                {{- include "dify.selectorLabels" (list $root "api") | nindent 16 }}
+      {{- end }}
+      initContainers:
+      {{- include "dify.wait" (list $root (include "dify.waitForAPI" $root)) | nindent 6 }}
+      containers:
+      - name: {{ $component }}
+        {{- include "dify.image" (list $root "api") | nindent 8 }}
+        env:
+        {{- include "dify.apiEnv" (list $root $component) | nindent 8 }}
+        - name: MIGRATION_ENABLED
+          value: "false"
+        {{- if eq $component "worker" }}
+        - name: CELERY_WORKER_CLASS
+          value: gevent
+        - name: CELERY_WORKER_AMOUNT
+          value: {{ $root.Values.workerConcurrency | quote }}
+        {{- end }}
+        resources:
+          {{- toYaml (index $root.Values $component).resources | nindent 10 }}
+        securityContext:
+          {{- include "dify.containerSecurityContext" $root | nindent 10 }}
+        volumeMounts:
+        {{- if eq $component "worker" }}
+        {{- include "dify.apiMounts" $root | nindent 8 }}
+        {{- else }}
+        - name: tmp
+          mountPath: /tmp
+        {{- end }}
+      volumes:
+      {{- if eq $component "worker" }}
+      {{- include "dify.apiVolumes" $root | nindent 6 }}
+      {{- else }}
+      - name: tmp
+        emptyDir: {}
+      {{- end }}
+{{- end }}

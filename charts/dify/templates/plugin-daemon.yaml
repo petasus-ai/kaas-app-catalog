@@ -1,0 +1,121 @@
+{{- /*
+The plugin daemon installs the plugins and runs each as a process of its own. The packages of the
+plugins, and the Python packages it installs for them, are on the volume <release>-plugins.
+*/ -}}
+{{- $name := .Release.Name }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}-plugin-daemon
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "dify.labels" (list . "plugin-daemon") | nindent 4 }}
+spec:
+  selector:
+    {{- include "dify.selectorLabels" (list . "plugin-daemon") | nindent 4 }}
+  ports:
+  - name: http
+    port: 5002
+    targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}-plugin-daemon
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "dify.labels" (list . "plugin-daemon") | nindent 4 }}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  progressDeadlineSeconds: 1800
+  selector:
+    matchLabels:
+      {{- include "dify.selectorLabels" (list . "plugin-daemon") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "dify.selectorLabels" (list . "plugin-daemon") | nindent 8 }}
+    spec:
+      {{- include "dify.pod" (list . 1001) | nindent 6 }}
+      initContainers:
+      {{- include "dify.wait" (list . (include "dify.waitForDatabases" .)) | nindent 6 }}
+      containers:
+      - name: plugin-daemon
+        {{- include "dify.image" (list . "pluginDaemon") | nindent 8 }}
+        env:
+        {{- include "dify.databaseEnv" . | nindent 8 }}
+        # It makes this database, from a connection to the database postgres, when it is not there.
+        - name: DB_DATABASE
+          value: {{ .Values.database.pluginName | quote }}
+        - name: DB_MAX_OPEN_CONNS
+          value: "20"
+        - name: SERVER_PORT
+          value: "5002"
+        {{- include "dify.secretEnv" (list "SERVER_KEY" $name "plugin-daemon-key") | nindent 8 }}
+        - name: DIFY_INNER_API_URL
+          value: {{ printf "http://%s-api:5001" $name | quote }}
+        {{- include "dify.secretEnv" (list "DIFY_INNER_API_KEY" $name "inner-api-key") | nindent 8 }}
+        - name: PLUGIN_STORAGE_TYPE
+          value: local
+        - name: PLUGIN_STORAGE_LOCAL_ROOT
+          value: /app/storage
+        - name: PLUGIN_WORKING_PATH
+          value: /app/storage/cwd
+        - name: PLUGIN_INSTALLED_PATH
+          value: plugin
+        - name: PLUGIN_MAX_EXECUTION_TIMEOUT
+          value: "600"
+        - name: PYTHON_ENV_INIT_TIMEOUT
+          value: "600"
+        # For writing plugins, from outside the cluster, through a port that has no Service here.
+        - name: PLUGIN_REMOTE_INSTALLING_ENABLED
+          value: "false"
+        - name: FORCE_VERIFYING_SIGNATURE
+          value: {{ .Values.plugins.verifySignature | quote }}
+        - name: ENFORCE_LANGGENIUS_PLUGIN_SIGNATURES
+          value: {{ .Values.plugins.verifySignature | quote }}
+        # At its start it would ask three package mirrors on the Internet which one is the fastest.
+        - name: PIP_MIRROR_AUTO_DETECT
+          value: "false"
+        - name: PIP_MIRROR_URL
+          value: {{ .Values.plugins.pipIndexURL | quote }}
+        ports:
+        - name: http
+          containerPort: 5002
+        startupProbe:
+          httpGet:
+            path: /health/check
+            port: http
+          periodSeconds: 5
+          timeoutSeconds: 5
+          failureThreshold: 120
+        readinessProbe:
+          httpGet:
+            path: /health/check
+            port: http
+          periodSeconds: 10
+          timeoutSeconds: 5
+        livenessProbe:
+          httpGet:
+            path: /health/check
+            port: http
+          periodSeconds: 20
+          timeoutSeconds: 10
+          failureThreshold: 6
+        resources:
+          {{- toYaml .Values.pluginDaemon.resources | nindent 10 }}
+        securityContext:
+          {{- include "dify.containerSecurityContext" . | nindent 10 }}
+        volumeMounts:
+        - name: plugins
+          mountPath: /app/storage
+        - name: tmp
+          mountPath: /tmp
+      volumes:
+      - name: plugins
+        persistentVolumeClaim:
+          claimName: {{ $name }}-plugins
+      - name: tmp
+        emptyDir: {}

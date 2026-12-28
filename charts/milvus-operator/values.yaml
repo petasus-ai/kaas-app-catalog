@@ -1,0 +1,58 @@
+# The Milvus operator of the Petasus KaaS App Catalog: the operator's own chart
+# (charts/milvus-operator), and an example of a Milvus.
+
+# The operator can start etcd, Kafka and other things a Milvus needs by itself, from charts inside its
+# image. Those of etcd and Kafka are Bitnami's, which the catalog does not offer. On, the cluster
+# refuses a new Milvus that asks for them, and says what to do instead: an etcd of your own (the
+# example has one) and Woodpecker, the message queue inside Milvus. Off, they work, with images that
+# are not in the catalog's list for a mirror.
+refuseBitnami: true
+
+# The ConfigMap <release>-example holds a small standalone Milvus with its etcd, whose data is in
+# the app seaweedfs. Install seaweedfs in the project first, with the bucket milvus in its list
+# buckets, then:
+#   kubectl get cm milvus-operator-example -n <operator's project> -o jsonpath='{.data.milvus\.yaml}' \
+#     | sed 's/PROJECT/<project>/' | kubectl apply -n <project> -f -
+# Its images are the values here, and a Milvus of your own names its images itself:
+# spec.components.image.
+example:
+  # The app seaweedfs's release in the same project.
+  storageRelease: seaweedfs
+  # Milvus's official image. A site that mirrors the catalog's images has its mirror put before the
+  # registry when the catalog puts the chart in the App Store.
+  image:
+    registry: docker.io
+    repository: milvusdb/milvus
+    tag: v2.6.27
+  # etcd's official image.
+  etcd:
+    image:
+      registry: quay.io
+      repository: coreos/etcd
+      tag: v3.5.37
+
+# The operator's own chart. It watches every project.
+milvus-operator:
+  # The operator, whose image also prepares the settings in each Milvus pod.
+  image:
+    repository: docker.io/milvusdb/milvus-operator
+    tag: v1.3.15
+
+  # Upstream's 100Mi is too little on a cluster with many Secrets, which it keeps in memory.
+  resources:
+    requests:
+      cpu: 20m
+      memory: 128Mi
+    limits:
+      memory: 1Gi
+      cpu: null
+
+  # The restricted Pod Security profile.
+  podSecurityContext:
+    runAsUser: 65532
+    runAsNonRoot: true
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    capabilities:
+      drop: [ALL]

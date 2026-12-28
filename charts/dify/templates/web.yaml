@@ -1,0 +1,179 @@
+{{- /* The pages, and nginx, which puts them and the API on one address: the Service <release>. */ -}}
+{{- $name := .Release.Name }}
+{{- $url := trimSuffix "/" .Values.url }}
+{{- /* An upload has a form around the file, or some files in it. */ -}}
+{{- $nginx := .Files.Get "files/nginx.conf" | replace "RELEASE" $name | replace "MAX_BODY_SIZE" (printf "%dm" (max 100 (mul 2 (int .Values.uploadLimitMB)))) }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "dify.labels" (list . "nginx") | nindent 4 }}
+data:
+  nginx.conf: |
+    {{- $nginx | nindent 4 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "dify.labels" (list . "nginx") | nindent 4 }}
+spec:
+  selector:
+    {{- include "dify.selectorLabels" (list . "nginx") | nindent 4 }}
+  ports:
+  - name: http
+    port: 80
+    targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "dify.labels" (list . "nginx") | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "dify.selectorLabels" (list . "nginx") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "dify.selectorLabels" (list . "nginx") | nindent 8 }}
+      annotations:
+        checksum/config: {{ $nginx | sha256sum }}
+    spec:
+      # The image's user nginx.
+      {{- include "dify.pod" (list . 101) | nindent 6 }}
+      containers:
+      - name: nginx
+        {{- include "dify.image" (list . "nginx") | nindent 8 }}
+        command: [nginx, -g, 'daemon off;']
+        ports:
+        - name: http
+          containerPort: 8080
+        readinessProbe:
+          httpGet:
+            path: /nginx-health
+            port: http
+          periodSeconds: 10
+        livenessProbe:
+          httpGet:
+            path: /nginx-health
+            port: http
+          periodSeconds: 20
+          timeoutSeconds: 5
+          failureThreshold: 6
+        resources:
+          {{- toYaml .Values.nginx.resources | nindent 10 }}
+        securityContext:
+          {{- include "dify.containerSecurityContext" . | nindent 10 }}
+          readOnlyRootFilesystem: true
+        volumeMounts:
+        - name: config
+          mountPath: /etc/nginx/nginx.conf
+          subPath: nginx.conf
+          readOnly: true
+        - name: tmp
+          mountPath: /tmp
+      volumes:
+      - name: config
+        configMap:
+          name: {{ $name }}
+      - name: tmp
+        emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}-web
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "dify.labels" (list . "web") | nindent 4 }}
+spec:
+  selector:
+    {{- include "dify.selectorLabels" (list . "web") | nindent 4 }}
+  ports:
+  - name: http
+    port: 3000
+    targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}-web
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "dify.labels" (list . "web") | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "dify.selectorLabels" (list . "web") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "dify.selectorLabels" (list . "web") | nindent 8 }}
+    spec:
+      {{- include "dify.pod" (list . 1001) | nindent 6 }}
+      containers:
+      - name: web
+        {{- include "dify.image" (list . "web") | nindent 8 }}
+        env:
+        - name: HOME
+          value: /tmp
+        # Without an address, the pages call the API where they were opened.
+        - name: CONSOLE_API_URL
+          value: {{ $url | quote }}
+        - name: CONSOLE_WEB_URL
+          value: {{ $url | quote }}
+        - name: APP_API_URL
+          value: {{ $url | quote }}
+        - name: APP_WEB_URL
+          value: {{ $url | quote }}
+        - name: SERVER_CONSOLE_API_URL
+          value: {{ printf "http://%s-api:5001" $name | quote }}
+        - name: NEXT_PUBLIC_SOCKET_URL
+          value: {{ $url | replace "https://" "wss://" | replace "http://" "ws://" | quote }}
+        {{- if ne (toString .Values.marketplace) "true" }}
+        # The image names marketplace.dify.ai, and an empty address is refused: with Dify's own, the
+        # browser asks nothing outside.
+        - name: MARKETPLACE_API_URL
+          value: {{ include "dify.url" . | quote }}
+        - name: MARKETPLACE_URL
+          value: {{ include "dify.url" . | quote }}
+        {{- end }}
+        - name: NEXT_TELEMETRY_DISABLED
+          value: "1"
+        ports:
+        - name: http
+          containerPort: 3000
+        startupProbe:
+          tcpSocket:
+            port: http
+          periodSeconds: 5
+          failureThreshold: 60
+        readinessProbe:
+          tcpSocket:
+            port: http
+          periodSeconds: 10
+        livenessProbe:
+          tcpSocket:
+            port: http
+          periodSeconds: 20
+          failureThreshold: 6
+        resources:
+          {{- toYaml .Values.web.resources | nindent 10 }}
+        securityContext:
+          {{- include "dify.containerSecurityContext" . | nindent 10 }}
+        volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+      volumes:
+      - name: tmp
+        emptyDir: {}
