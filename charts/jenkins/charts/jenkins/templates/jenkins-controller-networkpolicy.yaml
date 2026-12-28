@@ -1,0 +1,75 @@
+{{- if .Values.networkPolicy.enabled }}
+kind: NetworkPolicy
+apiVersion: {{ .Values.networkPolicy.apiVersion }}
+metadata:
+  name: "{{ .Release.Name }}-{{ .Values.controller.componentName }}"
+  namespace: {{ template "jenkins.namespace" . }}
+  labels:
+    {{ include "jenkins.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      "app.kubernetes.io/component": "{{ .Values.controller.componentName }}"
+      "app.kubernetes.io/instance": "{{ .Release.Name }}"
+  ingress:
+    # Allow web access to the UI
+    - ports:
+      - port: {{ .Values.controller.targetPort }}
+    {{- /* Leave out the rule when no agent source is set, as an empty from allows every source */}}
+    {{- $externalAgents := or .Values.networkPolicy.externalAgents.ipCIDR .Values.networkPolicy.externalAgents.except }}
+    {{- if and .Values.controller.agentListenerEnabled (or .Values.networkPolicy.internalAgents.allowed $externalAgents) }}
+    # Allow inbound connections from agents
+    - from:
+      {{- if .Values.networkPolicy.internalAgents.allowed }}
+      - podSelector:
+          matchLabels:
+            "jenkins/{{ .Release.Name }}-{{ .Values.agent.componentName }}": "true"
+            {{- range $k,$v:= .Values.networkPolicy.internalAgents.podLabels }}
+            {{- if not (kindIs "invalid" $v) }}
+            {{ $k | quote }}: {{ include "jenkins.labelValue" $v }}
+            {{- end }}
+            {{- end }}
+        {{- /* Leave out the namespace selector when no label has a value, as an empty one selects every namespace */}}
+        {{- $namespaceLabels := dict }}
+        {{- range $k,$v:= .Values.networkPolicy.internalAgents.namespaceLabels }}
+        {{- if not (kindIs "invalid" $v) }}
+        {{- $_ := set $namespaceLabels $k $v }}
+        {{- end }}
+        {{- end }}
+        {{- if $namespaceLabels }}
+        namespaceSelector:
+          matchLabels:
+            {{- range $k,$v:= $namespaceLabels }}
+            {{ $k | quote }}: {{ include "jenkins.labelValue" $v }}
+            {{- end }}
+        {{- end }}
+      {{- end }}
+      {{- if $externalAgents }}
+      - ipBlock:
+          cidr: {{ required "ipCIDR is required if you wish to allow external agents to connect to Jenkins Controller." .Values.networkPolicy.externalAgents.ipCIDR }}
+          {{- if .Values.networkPolicy.externalAgents.except }}
+          except:
+          {{- range .Values.networkPolicy.externalAgents.except }}
+          - {{ . }}
+          {{- end }}
+          {{- end }}
+      {{- end }}
+      ports:
+      - port: {{ .Values.controller.agentListenerPort }}
+    {{- end }}
+{{- if .Values.agent.enabled }}
+---
+kind: NetworkPolicy
+apiVersion: {{ .Values.networkPolicy.apiVersion }}
+metadata:
+  name: "{{ .Release.Name }}-{{ .Values.agent.componentName }}"
+  namespace: {{ template "jenkins.agent.namespace" . }}
+  labels:
+    {{ include "jenkins.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      # DefaultDeny
+      "jenkins/{{ .Release.Name }}-{{ .Values.agent.componentName }}": "true"
+{{- end }}
+{{- end }}

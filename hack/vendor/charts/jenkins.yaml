@@ -1,0 +1,8 @@
+# Jenkins's official chart, without its helm test and its long lists of changes. The digest is the one the
+# chart index gives: https://charts.jenkins.io/index.yaml.
+# renovate: registryUrl=https://charts.jenkins.io
+- name: jenkins
+  version: 5.16.3
+  url: https://github.com/jenkinsci/helm-charts/releases/download/jenkins-5.16.3/jenkins-5.16.3.tgz
+  sha256: 224daef4edc84511bf3d020a7ae59655c9a1a5c280a204bccd4a59225e85e32b
+  remove: [templates/tests, CHANGELOG.md, UPGRADING.md, VALUES.md, VALUES.md.gotmpl]
