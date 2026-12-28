@@ -23,6 +23,8 @@ keywords:
 annotations:
   # The licenses of what it installs, for docs/apps.md.
   catalog.petasus.io/license: "Apache-2.0"
+  # A cluster takes one release of it.
+  catalog.petasus.io/single-instance: "true"
   catalog.petasus.io/requires: gpu
   # Values that name an image as one string, for the import (README, "Where the images come from").
   # Every image of KAI Scheduler is this registry with a name and the version.
