@@ -1,0 +1,15 @@
+annotations:
+  license: Apache-2.0
+apiVersion: v2
+description: Slurm Operator CRDs
+home: https://slinky.schedmd.com/
+icon: https://raw.githubusercontent.com/SlinkyProject/docs/refs/heads/main/docs/_static/images/slinky.svg
+maintainers:
+- email: slinky@schedmd.com
+  name: SchedMD LLC.
+  url: https://support.schedmd.com/
+name: slurm-operator-crds
+sources:
+- https://github.com/SlinkyProject/slurm-operator
+type: application
+version: 1.3.1
