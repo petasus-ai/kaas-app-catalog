@@ -1,0 +1,43 @@
+{{- /*
+The administrator's account and the key of Grafana's own encryption, read back by every upgrade and
+kept when the release goes, as the volume is: Grafana makes the account at its first start only,
+and could not read its data sources' passwords with another key. Helm's lookup reads with the rights
+of whoever installs; the console's project roles that may install an app may read the project's
+Secrets.
+*/ -}}
+{{- $admin := printf "%s-admin" .Release.Name }}
+{{- $old := dict }}
+{{- with lookup "v1" "Secret" .Release.Namespace $admin }}
+{{- $old = .data | default dict }}
+{{- end }}
+{{- $service := include "grafana.fullname" .Subcharts.grafana }}
+{{- $host := printf "%s.%s.svc" $service .Release.Namespace }}
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $admin }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "catalog.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+data:
+  username: {{ $old.username | default (b64enc .Values.admin.username) | quote }}
+  password: {{ $old.password | default (randAlphaNum 24 | b64enc) | quote }}
+  secretKey: {{ $old.secretKey | default (randAlphaNum 32 | b64enc) | quote }}
+---
+# How to connect, without the password: what a stack's next task reads as outputs (an output
+# cannot read a Secret), the administrator's Secret by its name.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-connection
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "catalog.labels" . | nindent 4 }}
+data:
+  host: {{ $host | quote }}
+  port: "80"
+  url: {{ printf "http://%s" $host | quote }}
+  adminSecret: {{ $admin | quote }}

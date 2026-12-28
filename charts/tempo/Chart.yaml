@@ -1,0 +1,43 @@
+apiVersion: v2
+name: tempo
+description: >-
+  Grafana Tempo, a store for traces that takes them over OTLP and that Grafana searches, as a single
+  binary with one replica. It keeps the traces on its volume, or in S3 storage such as the app
+  seaweedfs. They stay when the app is deleted, so installing it again with the same name in the
+  same project picks them up. The ConfigMap <release>-connection holds its addresses, for the next
+  task of a stack.
+type: application
+# The catalog's own version of the chart; Tempo's is appVersion, and the community chart's the
+# dependency's. A change of either is a new version: a released stack template names this one
+# for good.
+version: 1.0.0
+appVersion: "3.1.2"
+kubeVersion: ">=1.30.0-0"
+home: https://grafana.com/oss/tempo/
+sources:
+- https://github.com/petasus-ai/kaas-app-catalog
+- https://github.com/grafana-community/helm-charts
+- https://github.com/grafana/tempo
+keywords:
+- tempo
+- tracing
+- opentelemetry
+- observability
+annotations:
+  # The licenses of what it installs, for docs/apps.md.
+  catalog.petasus.io/license: "AGPL-3.0-only"
+  # The registry is part of this image's repository.
+  catalog.petasus.io/image-paths: |
+    tempo/tempoQuery/repository
+maintainers:
+- name: Petasus
+  url: https://github.com/petasus-ai/kaas-app-catalog
+# Tempo's logo, from catalog/icons (make icons).
+icon: data:image/webp;base64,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
+
+# The community's chart of Tempo (Apache-2.0), vendored unpacked in charts/tempo
+# (hack/vendor/charts/tempo.yaml); the dependency names no repository, so Helm takes it from
+# charts/.
+dependencies:
+- name: tempo
+  version: 3.2.2
