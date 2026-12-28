@@ -1,0 +1,26 @@
+{{- /* The images the operator starts, each in full: the resource it reads them from (kai-config)
+has them in parts, which a list of images to mirror cannot be made from. Nothing reads this
+ConfigMap in the cluster. */}}
+{{- $k := index .Values "kai-scheduler" }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-images
+  labels:
+    app.kubernetes.io/name: {{ .Chart.Name }}
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+data:
+  {{- range list "admission" "binder" "podgroupcontroller" "podgrouper" "queuecontroller" "scheduler" }}
+  {{ . }}: {{ printf "%s/%s:%s" $k.global.registry . $k.global.tag | quote }}
+  {{- end }}
+  {{- if ne $k.global.gpuSharingMode "Disabled" }}
+  resourcereservation: {{ printf "%s/resourcereservation:%s" $k.global.registry $k.global.tag | quote }}
+  {{- end }}
+  {{- if $k.global.clusterAutoscaling }}
+  nodescaleadjuster: {{ printf "%s/nodescaleadjuster:%s" $k.global.registry $k.global.tag | quote }}
+  scalingpod: {{ printf "%s/scalingpod:%s" $k.global.registry $k.global.tag | quote }}
+  {{- end }}
+  {{- if $k.numaPlacementExporter.enabled }}
+  numa-placement-exporter: {{ printf "%s/numa-placement-exporter:%s" $k.global.registry $k.global.tag | quote }}
+  {{- end }}
