@@ -19,8 +19,8 @@ This page is for the user who installs the stack.
 
 | What | How much |
 |---|---|
-| CPU and memory | 0.5 CPUs and 3.7 GiB requested; the memory limits add up to 13.5 GiB. |
-| Storage | 48 GiB by default, from the default storage class: 20 for the traces, 10 for the S3 storage, 8 for each database, and 2 for Valkey. |
+| CPU and memory | 1.1 CPUs and 5.1 GiB requested; the memory limits add up to 18.5 GiB. |
+| Storage | 80 GiB by default, from the default storage class: 20 for the traces, 10 for the S3 storage, 8 for each of the three servers of the two databases, and 2 for Valkey. |
 | Internet | None for the stack itself. LiteLLM must reach the providers whose models you add. |
 
 ## Install
@@ -28,6 +28,9 @@ This page is for the user who installs the stack.
 You need the `cluster-admin` role in the cluster. If the cluster has no domain, the cluster
 administrator first assigns a hostname to the project `llm-gateway`, as
 [the Git server's guide](git-server.md#prepare-a-cluster-without-a-domain) says for `git-server`.
+
+The template is in the App Store once the cluster has the app `cloudnative-pg`, the operator that runs the
+stack's PostgreSQL: see [The database of a stack](postgresql.md#before-the-first-of-these-stacks).
 
 1. In the top bar, click **App Store**, then the **Stacks** tab, and open **LLM Gateway**.
 2. Click **Install Stack**, and enter a name and a workspace. If the project `llm-gateway` does not
@@ -40,6 +43,7 @@ administrator first assigns a hostname to the project `llm-gateway`, as
    | `scheme` | Protocol | Keep the default, unless you entered a hostname yourself: then use `http`, unless the administrator set up HTTPS for it. |
    | `signUp` | Sign-up in Langfuse | Off by default. See [Add people](#add-people). |
    | `traceStorage` | Trace volume capacity | `20Gi` by default. It counts at the first install only: a later change does not resize the volume. |
+   | `dbReplicas` | Database replicas | `3` by default, or `1`, for each of the two databases. You can change it later. See [One server or three](postgresql.md#one-server-or-three). |
 
 4. Click **Next**, check the summary, and click **Install**.
 
@@ -160,8 +164,9 @@ In LiteLLM, the administrator adds users on its page.
 ## Delete it
 
 Deleting the stack leaves the traces, the settings and the keys in the project `llm-gateway`, and
-installing it again picks them up. To free the space, delete the PVCs and the Secrets there, all of
-them together: the passwords in the Secrets are the ones the databases were made with.
+installing it again picks them up. To free the space, delete the PVCs and the Secrets there, and
+[the two PostgreSQL databases](postgresql.md#after-you-delete-the-stack), which run on until then: all of
+them together, as the passwords in the Secrets are the ones the databases were made with.
 
 Never delete the Secrets `litellm` and `langfuse` alone. They hold what the keys in the databases are
 encrypted with.
@@ -173,7 +178,7 @@ encrypted with.
   `turn_off_message_logging: true` in `litellm_settings` of the task `litellm`.
 - **Traces stay until you delete them.** Nothing deletes old ones. Watch the volumes of ClickHouse
   and SeaweedFS.
-- **One replica of each part.** While LiteLLM restarts, requests fail. While Langfuse does, LiteLLM goes
+- **One replica of each part but PostgreSQL.** While LiteLLM restarts, requests fail. While Langfuse does, LiteLLM goes
   on, and traces of that time may be lost.
 - **No files in the browser.** Images and other files in traces are kept, but the browser cannot open
   them, and exports as files are off: the S3 storage has no route.

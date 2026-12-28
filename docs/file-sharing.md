@@ -22,8 +22,8 @@ This page is for the user who installs the stack.
 
 | What | How much |
 |---|---|
-| CPU and memory | 0.3 CPUs and 1.1 GiB requested; the memory limits add up to 7.3 GiB. Each open document takes 100 to 300 MiB of Collabora's 2 GiB. |
-| Storage | 70 GiB by default, from the default storage class: 50 for the files, 10 for the database, 10 for Nextcloud itself. |
+| CPU and memory | 0.6 CPUs and 1.8 GiB requested; the memory limits add up to 9.8 GiB. Each open document takes 100 to 300 MiB of Collabora's 2 GiB. |
+| Storage | 90 GiB by default, from the default storage class: 50 for the files, 10 for each of the three database servers, 10 for Nextcloud itself. |
 | Nodes | Linux 5.13 or later with Landlock on, as in Ubuntu 22.04, Debian and RHEL 9.6. Collabora keeps documents apart with it, and does not start without it. |
 | Internet | `github.com`, once, for Nextcloud's app for Collabora. See [without the Internet](#a-cluster-without-the-internet). |
 
@@ -32,6 +32,9 @@ This page is for the user who installs the stack.
 You need the `cluster-admin` role in the cluster. If the cluster has no domain, the cluster
 administrator first assigns a hostname to the project `file-sharing`, as
 [the Git server's guide](git-server.md#prepare-a-cluster-without-a-domain) says for `git-server`.
+
+The template is in the App Store once the cluster has the app `cloudnative-pg`, the operator that runs the
+stack's PostgreSQL: see [The database of a stack](postgresql.md#before-the-first-of-these-stacks).
 
 1. In the top bar, click **App Store**, then the **Stacks** tab, and open **File Sharing and Office**.
 2. Click **Install Stack**, and enter a name and a workspace. If the project `file-sharing` does not
@@ -45,6 +48,7 @@ administrator first assigns a hostname to the project `file-sharing`, as
    | `filesStorage` | File volume capacity | `50Gi` by default. It counts at the first install only: a later change does not resize the volume. |
    | `offline` | Offline | Off by default. For a cluster without the Internet. |
    | `officeAppURL` | Office app download URL | Keep the default on a cluster with the Internet. |
+   | `dbReplicas` | Database replicas | `3` by default, or `1`. You can change it later. See [One server or three](postgresql.md#one-server-or-three). |
 
 4. Click **Next**, check the summary, and click **Install**.
 
@@ -104,7 +108,8 @@ direction, and these follow from it:
   programs put into S3, turn on the app **External storage support** in Nextcloud and add a bucket of
   their own.
 - The names and folders are in the database, and the keys of Nextcloud on its volume. Back up all three
-  together: the PVCs `data-files-s3-0`, `data-files-db-0` and `nextcloud-files`. Any one alone is of no use.
+  together: the PVCs `data-files-s3-0` and `nextcloud-files`, and the database `files-db`
+  ([how](postgresql.md#backups)). Any one alone is of no use.
 
 ## A cluster without the Internet
 
@@ -123,11 +128,11 @@ into `custom_apps` of the container `php` of the Deployment `nextcloud`, and tur
 
 Deleting the stack leaves the files, the database, Nextcloud's settings and the passwords in the
 project `file-sharing`, and installing it again picks them up. To free the space, delete all PVCs and
-Secrets there. Do not delete only some of them: the parts do not work without each other.
+Secrets there, and [the database](postgresql.md#after-you-delete-the-stack), which runs on until then. Do not delete only some of them: the parts do not work without each other.
 
 ## Limits
 
-- One replica of each part. A restart of Nextcloud or Collabora takes a minute or less, and a restart of Valkey
+- One replica of each part but the database. A restart of Nextcloud or Collabora takes a minute or less, and a restart of Valkey
   signs everybody out.
 - Nextcloud sends no mail until you give it a mail server, under **Administration settings > Basic
   settings**.

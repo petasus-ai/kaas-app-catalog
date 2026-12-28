@@ -1,0 +1,94 @@
+# The Database of a Stack
+
+Eight stack templates keep their data in PostgreSQL run by the operator CloudNativePG, which copies the
+data to three servers and puts another in place of the main one when it fails:
+
+| Template | Project | Databases |
+|---|---|---|
+| [CI/CD Suite](cicd-suite.md) | `cicd-suite` | `gitea-db`, `sonarqube-db` |
+| [Distributed Inference](distributed-inference.md) | `distributed-inference` | `litellm-db` |
+| [File Sharing and Office](file-sharing.md) | `file-sharing` | `files-db` |
+| [Lakehouse](lakehouse.md) | `lakehouse` | `polaris-db`, `metabase-db` |
+| [LLM Gateway](llm-gateway.md) | `llm-gateway` | `litellm-db`, `langfuse-db` |
+| [ML Workbench](ml-workbench.md) | `ml-workbench` | `mlflow-db` |
+| [RAG Platform](rag-platform.md) | `rag-platform` | `dify-db` |
+| [Training Platform](training-platform.md) | `training-platform` | `training-db` |
+
+This page is for the user who installs one of them. The examples are for `files-db` in the project
+`file-sharing`.
+
+## Before the first of these stacks
+
+Install the app `cloudnative-pg` from the App Store, once for the whole cluster, in a project of its own,
+such as `cloudnative-pg`, with its default values. You need the `cluster-admin` role. The templates
+appear under **Stacks** within 10 minutes after.
+
+Leave the app there while any of these databases is. Without it they run on, but nothing takes over for a
+server that fails. If it was deleted, install it again with the same name in the same project.
+
+## One server or three
+
+The parameter `dbReplicas` is the number of servers of each database: `3` by default, or `1`.
+
+| | `3` | `1` |
+|---|---|---|
+| A node is drained, or a server is stopped in order | Another takes over within seconds | The database is away until the server is back |
+| A server dies | Another takes over, after half a minute or so | The same |
+| A node is lost for good | The data is on the other servers, if they are on other nodes | The data is lost, if the volume was on that node |
+| Volumes and memory | Three times as much | |
+
+With three, give the cluster three nodes or more: the servers go to different nodes where there are enough.
+
+You can change it later, in both directions, with a new value of the parameter. The data stays.
+
+**The other parts of the stack still have one replica each**, such as the S3 storage, the cache and the
+application itself. Three database servers protect the database, and do not make the whole stack one that
+never stops.
+
+## See how it is
+
+```sh
+kubectl get clusters.postgresql.cnpg.io files-db -n file-sharing
+```
+
+`READY` is the number of servers that run, and `PRIMARY` the one that takes the writes. To run SQL:
+
+```sh
+kubectl exec -it -n file-sharing files-db-1 -c postgres -- psql nextcloud
+```
+
+A change needs the primary: use its name in place of `files-db-1`.
+
+## Backups
+
+**The stacks make no backup.** Three servers are not one: what is deleted by mistake is deleted on all
+three at once.
+
+The app `postgresql-cluster`, which makes these databases, can back up to an S3 store outside the
+cluster, all the time, and restore the database as it was at any moment kept. To turn it on, copy the
+template, and add this to the values of the database's task:
+
+```yaml
+backup:
+  enabled: true
+  endpoint: https://s3.example.com   # empty for AWS
+  bucket: backups
+  secret: backup-s3                  # a Secret of the project, with the keys accessKey and secretKey
+```
+
+The comments of the app's values say more, and how to restore. A backup of the database alone is not
+enough for a stack that has files elsewhere too: the stack's guide says what belongs together.
+
+## After you delete the stack
+
+**The database runs on**, with its data and its password, and still takes memory and volumes. The stack
+installed again takes it back as it is.
+
+To delete it for good, with all its data:
+
+```sh
+kubectl delete clusters.postgresql.cnpg.io files-db -n file-sharing
+kubectl delete secret files-db -n file-sharing
+```
+
+This deletes its volumes too. Delete the stack's other volumes and Secrets with it, as its guide says.

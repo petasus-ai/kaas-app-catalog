@@ -43,8 +43,8 @@ workers RDMA devices in a deployment of your own: see
 | None of its apps yet | The apps `kai-scheduler`, `grove` and `dynamo` are one for a cluster. If one is installed already, the stack stops at it. |
 | GPU driver | 580 or later: Dynamo's vLLM image is built with CUDA 13.2. |
 | Kubernetes | 1.34 or later. 1.35 or later for a [model from an image](#a-cluster-without-the-internet). |
-| CPU and memory | About 5 CPUs and 20 GiB requested with one worker of each kind. Each more takes 2 CPUs and 8 GiB, and may use 48 GiB. |
-| Storage | 48 GiB by default: 40 for the model and 8 for the database. For workers on several nodes, a storage class with ReadWriteMany. |
+| CPU and memory | About 5 CPUs and 21 GiB requested with one worker of each kind. Each more takes 2 CPUs and 8 GiB, and may use 48 GiB. |
+| Storage | 64 GiB by default: 40 for the model, and 8 for each of the three database servers. For workers on several nodes, a storage class with ReadWriteMany. |
 | Disk of the GPUs' nodes | 11 GB for Dynamo's vLLM image, compressed, and more once unpacked. |
 | Internet | `huggingface.co`, once, for the model. See [without the Internet](#a-cluster-without-the-internet). |
 
@@ -61,6 +61,9 @@ others. The rest is open source.
 You need the `cluster-admin` role in the cluster. If the cluster has no domain, the cluster
 administrator first assigns a hostname to the project `distributed-inference`, as
 [the Git server's guide](git-server.md#prepare-a-cluster-without-a-domain) says for `git-server`.
+
+The template is in the App Store once the cluster has the app `cloudnative-pg`, the operator that runs the
+stack's PostgreSQL: see [The database of a stack](postgresql.md#before-the-first-of-these-stacks).
 
 1. In the top bar, click **App Store**, then the **Stacks** tab, and open **Distributed Inference**.
 2. Click **Install Stack**, and enter a name and a workspace. If the project `distributed-inference`
@@ -80,6 +83,7 @@ administrator first assigns a hostname to the project `distributed-inference`, a
    | `hfTokenSecret` | Hugging Face token Secret | Empty, unless the model needs a token. |
    | `modelImage` | Model image | Empty, unless the model comes from an image. |
    | `workerArgs` | Worker arguments | For Qwen3. Another family of models needs its own. |
+   | `dbReplicas` | Database replicas | `3` by default, or `1`. You can change it later. See [One server or three](postgresql.md#one-server-or-three). |
 
 4. Click **Next**, check the summary, and click **Install**.
 
@@ -228,15 +232,15 @@ kubectl get dynamographdeployment -A
 
 Deleting the stack leaves in the project `distributed-inference` the model's volume, the database, with
 LiteLLM's keys and limits, and the Secrets. Installing it again picks them up: nothing is downloaded, and the
-keys work as before. To free the space, delete the PVCs and the Secrets there. Delete the database's PVC and
-its Secret together: the password in the Secret is the one the database was made with.
+keys work as before. To free the space, delete the PVCs and the Secrets there, and
+[the database](postgresql.md#after-you-delete-the-stack), which runs on until then.
 
 In the cluster, the CustomResourceDefinitions stay, and the queues `default-parent-queue`,
 `default-queue`, `dynamo-default` and `dynamo`.
 
 ## Limits
 
-- LiteLLM, its database, the frontend and the three operators have one replica each.
+- LiteLLM, the frontend and the three operators have one replica each.
 - While the pod `admission` of KAI Scheduler is away, Kubernetes makes no new pod in any other project
   but `kube-system`: KAI Scheduler looks at every new pod. The pod comes back by itself.
 - LiteLLM counts limits in its memory: they begin again when it restarts.

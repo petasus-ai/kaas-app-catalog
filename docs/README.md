@@ -21,6 +21,8 @@ How to use the stack templates of the App Catalog.
 | [Streaming Analytics](streaming-analytics.md) | `streaming-analytics` |
 | [Training Platform](training-platform.md) | `training-platform` |
 
+What eight of them share: [the database of a stack](postgresql.md), PostgreSQL on three servers.
+
 The Helm apps, with their versions and licenses: [Helm apps](apps.md).
 
 For maintainers: [Catalog roadmap](roadmap.md), what the catalog should hold next.

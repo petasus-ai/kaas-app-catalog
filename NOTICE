@@ -32,6 +32,10 @@ The catalog redistributes these charts, each under its own license:
 - charts/clickhouse-operator/charts/altinity-clickhouse-operator: Altinity's Helm chart
   altinity-clickhouse-operator 0.28.1 (https://github.com/Altinity/clickhouse-operator), Copyright (c)
   2019-2026, Altinity Inc and/or its affiliates, Apache License 2.0, without its dashboards.
+- charts/cloudnative-pg/charts/cloudnative-pg and plugin-barman-cloud: CloudNativePG's official Helm
+  charts 0.30.0 and 0.9.0 (https://github.com/cloudnative-pg/charts), Copyright © contributors to
+  CloudNativePG, established as CloudNativePG a Series of LF Projects, LLC, Apache License 2.0, the
+  first without the chart it bundles.
 - charts/dynamo/charts/dynamo-platform: NVIDIA Dynamo's official Helm chart 1.8.0
   (https://github.com/ai-dynamo/dynamo), Copyright (c) 2025-2026 NVIDIA CORPORATION & AFFILIATES,
   Apache License 2.0, without the charts it bundles, and changed as
@@ -75,6 +79,9 @@ The catalog redistributes these charts, each under its own license:
   official Helm charts 3.10.0 (https://github.com/kyverno/kyverno), Apache License 2.0, the first
   without the charts reports-server, grafana and openreports, some CustomResourceDefinitions, and the
   descriptions of the others.
+- charts/mariadb-operator/charts/mariadb-operator: mariadb-operator's official Helm chart 26.10.2
+  (https://github.com/mariadb-operator/mariadb-operator), Copyright © 2023 MariaDB plc, MIT License,
+  changed as hack/vendor/charts/mariadb-operator-keep-crds.patch says.
 - charts/milvus-operator/charts/milvus-operator: the Milvus Operator's Helm chart 1.3.15
   (https://github.com/zilliztech/milvus-operator), by Zilliz, Apache License 2.0, changed as
   hack/vendor/charts/milvus-operator.patch says.
@@ -82,6 +89,10 @@ The catalog redistributes these charts, each under its own license:
   charts 1.24.0 (https://github.com/percona/percona-helm-charts), Copyright 2019 Paul Czarkowski,
   Apache License 2.0 (charts/mongodb-operator/charts/psmdb-operator/LICENSE.txt), the first without
   its crds folder, the second without its tests.
+- charts/mysql-operator/charts/mysql-operator: MySQL Operator's official Helm chart 2.3.2
+  (https://github.com/mysql/mysql-operator), Copyright (c) 1997, 2026, Oracle and/or its affiliates,
+  Universal Permissive License 1.0, changed as
+  hack/vendor/charts/mysql-operator-restricted.patch says.
 - charts/openbao/charts/openbao: OpenBao's official Helm chart 0.30.9
   (https://github.com/openbao/openbao-helm), Copyright (c) 2018 HashiCorp, Inc., Mozilla Public
   License 2.0 (https://github.com/openbao/openbao-helm/blob/main/LICENSE), without its tests and

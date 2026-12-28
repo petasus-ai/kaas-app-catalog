@@ -16,7 +16,10 @@ You need the `cluster-admin` role in the cluster. If the cluster has no domain, 
 administrator first assigns a hostname to the project `cicd-suite`, as
 [the Git server's guide](git-server.md#prepare-a-cluster-without-a-domain) says for `git-server`.
 
-The nodes need about 4 GiB of free memory, and up to 4 GiB more for each job that runs.
+The nodes need about 5.5 GiB of free memory, and up to 4 GiB more for each job that runs.
+
+The template is in the App Store once the cluster has the app `cloudnative-pg`, the operator that runs the
+stack's PostgreSQL: see [The database of a stack](postgresql.md#before-the-first-of-these-stacks).
 
 1. In the top bar, click **App Store**, then the **Stacks** tab, and open **CI/CD Suite (Gitea, SonarQube)**.
 2. Click **Install Stack**, and enter a name and a workspace. If the project `cicd-suite` does not
@@ -27,15 +30,16 @@ The nodes need about 4 GiB of free memory, and up to 4 GiB more for each job tha
    |---|---|---|
    | `host` | Hostname | `cicd-suite.<domain>`, locked, on a cluster with a domain. Otherwise the assigned hostname. See [Which hostname it gets](git-server.md#which-hostname-it-gets). |
    | `scheme` | Protocol | Keep the default, unless you entered a hostname yourself: then use `http`, unless the administrator set up HTTPS for it. |
-   | `dbStorage` | Database volume capacity | `10Gi` by default, for each of the two databases. It counts at the first install only. |
+   | `dbStorage` | Database volume capacity | `10Gi` by default, for each server of the two databases. |
    | `repoStorage` | Repository volume capacity | `20Gi` by default. |
    | `actionsSource` | Source of actions | `github` by default. Without the Internet, `self`: see [Without the Internet](#without-the-internet). |
    | `concurrentJobs` | Concurrent jobs | `2` by default, from 1 to 20. You can change it later. |
+   | `dbReplicas` | Database replicas | `3` by default, or `1`, for each of the two databases. You can change it later. See [One server or three](postgresql.md#one-server-or-three). |
 
 4. Click **Next**, check the summary, and click **Install**.
 
-The stack is ready when its five tasks, `db`, `sonarqube`, `gitea`, `runner` and `route`, are
-**Healthy**. SonarQube's first start takes a few minutes.
+The stack is ready when its six tasks, `db`, `checksdb`, `sonarqube`, `gitea`, `runner` and `route`,
+are **Healthy**. SonarQube's first start takes a few minutes.
 
 ## Sign in
 
@@ -160,7 +164,8 @@ A job without any action checks the code out itself:
 Deleting the stack leaves the volumes and the Secrets with the passwords in the project
 `cicd-suite`. A new stack picks them up: repositories, accounts, analyses and the runner's
 registration are there again. To start afresh or to free the space, delete the PVCs and the Secrets
-there, all of them together.
+there, all of them together, and [the two databases](postgresql.md#after-you-delete-the-stack), which
+run on until then.
 
 ## Troubleshooting
 
