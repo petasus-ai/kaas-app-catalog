@@ -39,6 +39,7 @@ spec:
     type: string
     required: true
     default: git-server.${ROUTE_DOMAIN}
+    enum: ["git-server.${ROUTE_DOMAIN}"]
   - name: scheme
     type: string
     required: true
@@ -209,6 +210,10 @@ func TestSyncMakesTheTemplateOnceTheGatewayComes(t *testing.T) {
 	if defaults["host"] != "git-server.c1.example.org" || defaults["scheme"] != "https" {
 		t.Fatalf("defaults %v", defaults)
 	}
+	// The host is the cluster's to give: the enum allows no other.
+	if enum := parameterEnum(obj, "host"); len(enum) != 1 || enum[0] != "git-server.c1.example.org" {
+		t.Fatalf("the host's enum %v", enum)
+	}
 	if l := obj.GetLabels(); l[LabelBuiltin] != "true" || l[LabelCatalogVersion] != "1.2.3" {
 		t.Fatalf("labels %v", l)
 	}
@@ -236,9 +241,13 @@ func TestSyncWithAGatewayWithoutDomainLeavesTheHostToTheUser(t *testing.T) {
 	if _, err := s.Sync(ctx, writeTemplates(t, gitServer)); err != nil {
 		t.Fatal(err)
 	}
-	defaults := parameterDefaults(getTemplate(t, d, "petasus-git-server-1.0.0"))
+	obj := getTemplate(t, d, "petasus-git-server-1.0.0")
+	defaults := parameterDefaults(obj)
 	if _, ok := defaults["host"]; ok || defaults["scheme"] != "http" {
 		t.Fatalf("defaults %v", defaults)
+	}
+	if enum := parameterEnum(obj, "host"); enum != nil {
+		t.Fatalf("the host's enum %v", enum)
 	}
 }
 
@@ -424,4 +433,31 @@ func TestFillDropsOnlyTheDefaultsWithoutValue(t *testing.T) {
 	if parameterDefaults(list[0].Object)["host"] != "git-server.${ROUTE_DOMAIN}" {
 		t.Fatal("Fill changed its input")
 	}
+}
+
+func TestFillDropsOnlyTheEnumValuesWithoutValue(t *testing.T) {
+	doc := strings.Replace(gitServer, `enum: ["git-server.${ROUTE_DOMAIN}"]`, `enum: ["git-server.${ROUTE_DOMAIN}", git.example.org]`, 1)
+	list := writeTemplates(t, doc)
+	out, err := Fill(list[0].Object, Values{RouteScheme: "http"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if enum := parameterEnum(out, "host"); len(enum) != 1 || enum[0] != "git.example.org" {
+		t.Fatalf("enum %v", enum)
+	}
+	if enum := parameterEnum(list[0].Object, "host"); len(enum) != 2 {
+		t.Fatalf("Fill changed its input: %v", enum)
+	}
+}
+
+// parameterEnum is the enum of the template's parameter name; nil without one.
+func parameterEnum(obj *unstructured.Unstructured, name string) []interface{} {
+	params, _, _ := unstructured.NestedSlice(obj.Object, "spec", "parameters")
+	for _, p := range params {
+		if m, _ := p.(map[string]interface{}); m["name"] == name {
+			enum, _ := m["enum"].([]interface{})
+			return enum
+		}
+	}
+	return nil
 }

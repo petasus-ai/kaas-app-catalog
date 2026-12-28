@@ -40,8 +40,10 @@ func (v Values) lookup(name string) (string, bool) {
 }
 
 // Fill returns a copy of the template with its placeholders filled. A parameter's default
-// with a placeholder that has no value is left out, so the user fills the parameter in; a
-// placeholder without a value anywhere else is an error, and the template is not made.
+// with a placeholder that has no value is left out, so the user fills the parameter in, and so
+// is such a value of its enum, with the enum when none is left: an enum of the default alone
+// locks the parameter where the cluster gives its value, and only there. A placeholder without
+// a value anywhere else is an error, and the template is not made.
 func Fill(in *unstructured.Unstructured, v Values) (*unstructured.Unstructured, error) {
 	out := in.DeepCopy()
 	params, _, _ := unstructured.NestedSlice(out.Object, "spec", "parameters")
@@ -52,6 +54,19 @@ func Fill(in *unstructured.Unstructured, v Values) (*unstructured.Unstructured, 
 		}
 		if def, ok := m["default"].(string); ok && len(unfilled(def, v)) > 0 {
 			delete(m, "default")
+		}
+		if enum, ok := m["enum"].([]interface{}); ok {
+			var kept []interface{}
+			for _, item := range enum {
+				if s, ok := item.(string); !ok || len(unfilled(s, v)) == 0 {
+					kept = append(kept, item)
+				}
+			}
+			if len(kept) > 0 {
+				m["enum"] = kept
+			} else {
+				delete(m, "enum")
+			}
 		}
 	}
 	if params != nil {

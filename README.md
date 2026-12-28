@@ -13,7 +13,9 @@ cluster when the site turns it on.
 
 | Template | Apps | What it shows |
 |---|---|---|
-| `petasus-git-server-1.0.0` | `petasus-postgresql` 1.0.0, `petasus-gitea` 1.0.0 | Tasks in order, one task's outputs as the next one's values, a manifest task (a route). A Git server inside the cluster for Git-based apps and the Git tasks of stacks. |
+| `petasus-git-server-1.0.1` | `petasus-postgresql` 1.0.0, `petasus-gitea` 1.0.0 | Tasks in order, one task's outputs as the next one's values, a manifest task (a route). A Git server inside the cluster for Git-based apps and the Git tasks of stacks. |
+
+How to use each template: [docs](docs/README.md).
 
 The apps are in the App Store as built-in apps of the `system-workspace`
 (`application.kubesphere.io/builtin-app: "true"`), the templates as released, built-in
@@ -54,12 +56,14 @@ A template it makes has its placeholders filled:
 | Placeholder | Value | For |
 |---|---|---|
 | `${IMAGE_REGISTRY}` | the chart value `imageRegistry`; empty for the image's own registry | an image a manifest task names |
-| `${ROUTE_DOMAIN}` | the shared Gateway's first domain (`routes.kubesphere.io/project-domain`) | a parameter's default |
-| `${ROUTE_SCHEME}` | `https` when the Gateway has the listener `cluster-https`, else `http` | a parameter's default |
+| `${ROUTE_DOMAIN}` | the shared Gateway's first domain (`routes.kubesphere.io/project-domain`) | a parameter's default and enum |
+| `${ROUTE_SCHEME}` | `https` when the Gateway has the listener `cluster-https`, else `http` | a parameter's default and enum |
 
 A parameter's default whose placeholder has no value on the cluster is left out, and the user
-fills the parameter in. A released template never changes, so the values stay those of the run
-that made it.
+fills the parameter in. A value of a parameter's enum goes the same way, and the enum with its
+last value. So a parameter whose enum is its default alone is locked on a cluster that gives the
+value, and open on one that does not, as the Git server's `host` is. A released template never
+changes, so the values stay those of the run that made it.
 
 ## Where the images come from
 
@@ -134,7 +138,7 @@ and the build and the tests refuse a chart that holds one.
   version before goes, as its app versions leave `charts/`. Clusters keep the versions they
   have. Write the display name, the description and the outputs' descriptions in English, and
   each parameter's label and description in the five languages of the console, in the terms of
-  ks-console's glossaries.
+  ks-console's glossaries. A new template gets a guide in `docs/`, listed in `docs/README.md`.
 - **Gitea's chart:** set `VERSION` and `SHA256` (the digest of the chart index,
   `https://dl.gitea.com/charts/index.yaml`) in `hack/vendor-gitea.sh` and run it.
 - Then `make images` (`release/catalog-images.yaml`, the images a site mirrors) and `make check`.
