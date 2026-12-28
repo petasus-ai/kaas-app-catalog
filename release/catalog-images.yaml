@@ -44,6 +44,9 @@ images:
   - docker.io/library/python:3.12.16-slim
   - nvcr.io/nvidia/ai-dynamo/dynamo-planner:1.8.0
   - nvcr.io/nvidia/ai-dynamo/kubernetes-operator:1.8.0
+  dynamo-model-1.0.0:
+  - nvcr.io/nvidia/ai-dynamo/vllm-runtime:1.8.0
+  - registry.k8s.io/kubectl:v1.37.4
   external-secrets-1.0.0:
   - ghcr.io/external-secrets/external-secrets:v3.0.0
   flink-operator-1.0.0:
@@ -238,6 +241,7 @@ levels:
   collabora-online-1.0.0: standard
   dify-1.0.0: standard
   dynamo-1.0.0: standard
+  dynamo-model-1.0.0: standard
   external-secrets-1.0.0: standard
   flink-operator-1.0.0: standard
   gitea-1.0.0: minimal
