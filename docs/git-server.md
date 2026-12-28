@@ -110,8 +110,15 @@ To take the new values:
 
 1. If the Git server is installed, delete its stack. The repositories, the database and their
    passwords stay in the project `git-server`. Do not delete the project or its volumes.
-2. As a platform administrator, go to **App Store Management > Stack Templates** and delete the
-   version of `petasus-git-server`. A version that a stack uses cannot be deleted.
+2. Delete the template with `kubectl` and an administrator's kubeconfig of the cluster itself:
+
+   ```sh
+   kubectl get stacks.stacks.petasus.io     # none may be of petasus-git-server
+   kubectl delete stacktemplates.stacks.petasus.io petasus-git-server-1.0.1
+   ```
+
+   The console does not do this: it refuses to delete a released version. Never delete a version
+   that a stack uses.
 3. Wait up to 10 minutes: the add-on's CronJob makes the template again, with the present domain.
 4. Install the stack again. It picks up the data that stayed.
 
