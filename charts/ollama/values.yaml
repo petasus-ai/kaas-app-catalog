@@ -4,8 +4,8 @@
 # the catalog's images has its mirror put before the registry when the catalog puts the chart in the
 # App Store.
 image:
-  registry: docker.io
-  repository: ollama/ollama
+  registry: quay.io
+  repository: petasus-ai/catalog/ollama/ollama
   tag: "0.40.26"
   pullPolicy: IfNotPresent
 imagePullSecrets: []

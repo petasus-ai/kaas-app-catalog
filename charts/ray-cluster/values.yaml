@@ -45,8 +45,8 @@ workers:
     count: 0
     resourceName: nvidia.com/gpu
     image:
-      registry: docker.io
-      repository: rayproject/ray
+      registry: quay.io
+      repository: petasus-ai/catalog/rayproject/ray
       tag: 2.61.0-py312-gpu
   # Shared memory (/dev/shm), where Ray keeps its objects: part of the memory limit.
   sharedMemory: 1Gi

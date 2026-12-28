@@ -253,7 +253,7 @@ spec:
     timeout: 2h
     helm:
       app: vllm
-      version: 1.0.0
+      version: 1.0.1
       project: llm-chat
       releaseName: vllm
       values: |

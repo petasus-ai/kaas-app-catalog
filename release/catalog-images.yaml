@@ -93,9 +93,9 @@ images:
   - ghcr.io/kedacore/keda-admission-webhooks:2.21.2
   - ghcr.io/kedacore/keda-metrics-apiserver:2.21.2
   - ghcr.io/kedacore/keda:2.21.2
-  kubeflow-trainer-1.0.0:
-  - docker.io/pytorch/pytorch:2.15.0-cuda13.4-cudnn9-runtime
+  kubeflow-trainer-1.0.1:
   - ghcr.io/kubeflow/trainer/trainer-controller-manager:v2.4.0
+  - quay.io/petasus-ai/catalog/pytorch/pytorch:2.15.0-cuda13.4-cudnn9-runtime
   - registry.k8s.io/jobset/jobset:v0.13.0
   - registry.k8s.io/kubectl:v1.37.0
   kuberay-operator-1.0.0:
@@ -163,8 +163,8 @@ images:
   - quay.io/petasus-ai/catalog/library/nextcloud:35.0.4-fpm
   - quay.io/petasus-ai/catalog/library/nginx:1.30.9-alpine
   - quay.io/petasus-ai/catalog/valkey/valkey:9.2.2-alpine
-  ollama-1.0.0:
-  - docker.io/ollama/ollama:0.40.26
+  ollama-1.0.1:
+  - quay.io/petasus-ai/catalog/ollama/ollama:0.40.26
   open-webui-1.0.0:
   - ghcr.io/open-webui/open-webui:v0.14.3
   openbao-1.0.1:
@@ -233,7 +233,7 @@ images:
   tempo-1.0.1:
   - quay.io/petasus-ai/catalog/grafana/tempo:3.1.2
   training-platform-1.0.1:
-  - docker.io/pytorch/pytorch:2.15.0-cuda13.4-cudnn9-runtime
+  - quay.io/petasus-ai/catalog/pytorch/pytorch:2.15.0-cuda13.4-cudnn9-runtime
   trino-1.0.1:
   - quay.io/petasus-ai/catalog/trinodb/trino:484
   trivy-operator-1.0.0:
@@ -244,8 +244,8 @@ images:
   - quay.io/petasus-ai/catalog/louislam/uptime-kuma:2.5.13-slim-rootless
   valkey-1.0.1:
   - quay.io/petasus-ai/catalog/valkey/valkey:9.2.2-alpine
-  vllm-1.0.0:
-  - docker.io/vllm/vllm-openai:v0.36.0
+  vllm-1.0.1:
+  - quay.io/petasus-ai/catalog/vllm/vllm-openai:v0.36.0
   web-app-1.0.1:
   - quay.io/petasus-ai/catalog/oven/bun:1.5.0-alpine
   wikijs-1.0.0:
@@ -277,7 +277,7 @@ levels:
   kafka-ui-1.0.0: standard
   kai-scheduler-1.0.0: standard
   keda-1.0.0: standard
-  kubeflow-trainer-1.0.0: standard
+  kubeflow-trainer-1.0.1: standard
   kuberay-operator-1.0.0: standard
   kueue-1.0.0: standard
   kyverno-1.0.0: standard
@@ -296,7 +296,7 @@ levels:
   mysql-cluster-1.0.0: standard
   mysql-operator-1.0.0: standard
   nextcloud-1.0.1: standard
-  ollama-1.0.0: standard
+  ollama-1.0.1: standard
   open-webui-1.0.0: minimal
   openbao-1.0.1: standard
   openproject-1.0.1: standard
@@ -323,7 +323,7 @@ levels:
   trivy-operator-1.0.0: standard
   uptime-kuma-1.0.1: standard
   valkey-1.0.1: minimal
-  vllm-1.0.0: minimal
+  vllm-1.0.1: minimal
   web-app-1.0.1: minimal
   wikijs-1.0.0: standard
   wordpress-1.0.1: minimal

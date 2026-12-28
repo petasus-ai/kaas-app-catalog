@@ -14,8 +14,8 @@ runtimes:
     enabled: true
     # The official image, for NVIDIA GPUs, which runs on CPUs too. For amd64 nodes only.
     image:
-      registry: docker.io
-      repository: pytorch/pytorch
+      registry: quay.io
+      repository: petasus-ai/catalog/pytorch/pytorch
       tag: 2.15.0-cuda13.4-cudnn9-runtime
   # deepspeed-distributed: DeepSpeed over MPI.
   deepspeed:

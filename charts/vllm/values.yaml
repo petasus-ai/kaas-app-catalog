@@ -4,8 +4,8 @@
 # put before the registry when the catalog puts the chart in the App Store. It is built with CUDA
 # 13.2, which needs an NVIDIA driver of 580 or later on the nodes.
 image:
-  registry: docker.io
-  repository: vllm/vllm-openai
+  registry: quay.io
+  repository: petasus-ai/catalog/vllm/vllm-openai
   tag: v0.36.0
   pullPolicy: IfNotPresent
 imagePullSecrets: []

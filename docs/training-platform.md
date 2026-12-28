@@ -164,7 +164,7 @@ queue, and these variables:
   need, and set it in `spec.trainer.image`:
 
   ```dockerfile
-  FROM docker.io/pytorch/pytorch:2.15.0-cuda13.4-cudnn9-runtime
+  FROM quay.io/petasus-ai/catalog/pytorch/pytorch:2.15.0-cuda13.4-cudnn9-runtime
   RUN pip install --no-cache-dir mlflow-skinny boto3
   ```
 
