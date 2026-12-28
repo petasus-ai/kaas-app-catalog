@@ -1,0 +1,77 @@
+# A MongoDB replica set of the Petasus KaaS App Catalog, run by the app mongodb-operator.
+
+# Percona Server for MongoDB. A site that mirrors the catalog's images has its mirror put before the
+# registry when the catalog puts the chart in the App Store. Its user, mongodb, is uid 1001.
+image:
+  registry: docker.io
+  repository: percona/percona-server-mongodb
+  tag: 8.3.17-5
+  pullPolicy: IfNotPresent
+# The operator's image, whose files each member's first container puts in place. Its tag is the
+# version of the operator the cluster is made for (crVersion): not above the installed operator's,
+# nor more than two minor versions below it. A change of it restarts the members one by one.
+initImage:
+  registry: docker.io
+  repository: percona/percona-server-mongodb-operator
+  tag: 1.24.0
+imagePullSecrets: []
+
+# The members, each with a copy of the data. Three go on when one fails; five when two do. An odd
+# number: a majority of them elects the primary.
+replicas: 3
+
+# A database for an application, and its owner, who signs in to that database and no other. The
+# password is made at random, in the Secret <release>.
+auth:
+  database: app
+  username: app
+
+# The volume of each member. A larger size later makes the volumes grow, where their storage class
+# allows it; they do not shrink.
+persistence:
+  size: 8Gi
+  # Empty: the cluster's default storage class.
+  storageClass: ""
+
+# Of each member. MongoDB takes half of the memory limit above 1 GiB, and at least 256 MiB, as its
+# cache.
+resources:
+  requests:
+    cpu: 100m
+    memory: 512Mi
+  limits:
+    memory: 1Gi
+
+# Percona Backup for MongoDB, an agent beside each member. It needs a store outside the cluster's
+# volumes; its forms are those of the operator (spec.backup of PerconaServerMongoDB). The Secret has
+# the keys AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY, as the one the app seaweedfs makes (accessKeySecret
+# of its ConfigMap <release>-connection). The cluster is not ready while its store cannot be reached.
+#   backup:
+#     enabled: true
+#     storages:
+#       s3:
+#         type: s3
+#         s3:
+#           bucket: backups
+#           region: us-east-1
+#           endpointUrl: http://seaweedfs.storage.svc:8333
+#           credentialsSecret: my-s3-keys
+#     tasks:
+#     - {name: daily, enabled: true, schedule: "0 3 * * *", storageName: s3, retention: {type: count, count: 7}}
+backup:
+  enabled: false
+  image:
+    registry: docker.io
+    repository: percona/percona-backup-mongodb
+    tag: 2.17.1
+  storages: {}
+  tasks: []
+  resources:
+    requests:
+      cpu: 20m
+      memory: 64Mi
+    limits:
+      memory: 512Mi
+
+nodeSelector: {}
+tolerations: []

@@ -1,0 +1,47 @@
+# pgAdmin of the Petasus KaaS App Catalog.
+
+# The official image, run as its user pgadmin (5050). A site that mirrors the catalog's images has
+# its mirror put before the registry when the catalog puts the chart in the App Store.
+image:
+  registry: docker.io
+  repository: dpage/pgadmin4
+  tag: "9.20"
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# The first user, who may add others. They sign in with the email address and a password made at
+# random, in the Secret <release>-admin. Both are set at the first start; later, pgAdmin's own pages
+# are where to change them. pgAdmin sends no mail.
+admin:
+  email: admin@example.com
+
+# The PostgreSQL servers the first user finds at the first sign-in. For the app postgresql, what its
+# ConfigMap <release>-connection says; with passwordSecret, a Secret of the same project, pgAdmin
+# connects without asking for the password:
+#   servers:
+#   - name: My database
+#     host: postgresql
+#     port: 5432
+#     database: app
+#     username: app
+#     passwordSecret: {name: postgresql, key: password}
+servers: []
+# The servers above are read at the first start alone. On, they replace the first user's servers and
+# server groups at every start, those added in pgAdmin too.
+replaceServers: false
+
+# The volume of the users, their settings and the files they save.
+persistence:
+  size: 1Gi
+  # Empty: the cluster's default storage class.
+  storageClass: ""
+
+resources:
+  requests:
+    cpu: 20m
+    memory: 256Mi
+  limits:
+    memory: 1Gi
+
+nodeSelector: {}
+tolerations: []
