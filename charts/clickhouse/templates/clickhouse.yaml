@@ -11,7 +11,8 @@ whatever persistence.size says: a larger volume is the claim's to grow, where it
 allows it (kubectl edit pvc data-<release>-0).
 */ -}}
 {{- $name := printf "%s%s" .Release.Name .Values.nameSuffix }}
-{{- $password := include "clickhouse.password" . }}
+{{- $reader := printf "%s-reader" $name }}
+{{- $password := include "clickhouse.password" (list . $name) }}
 {{- $size := .Values.persistence.size }}
 {{- $existing := lookup "apps/v1" "StatefulSet" .Release.Namespace $name }}
 {{- if $existing }}
@@ -34,6 +35,23 @@ metadata:
 stringData:
   password: {{ $password | quote }}
   password-sha256: {{ $password | sha256sum | quote }}
+{{- if .Values.readOnlyUser.enabled }}
+{{- $password := include "clickhouse.password" (list . $reader) }}
+---
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $reader }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "clickhouse.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  password: {{ $password | quote }}
+  password-sha256: {{ $password | sha256sum | quote }}
+{{- end }}
 ---
 # How to connect, without the password: what a stack's next task reads as outputs (an output
 # cannot read a Secret), the password Secret by its name.
@@ -52,6 +70,10 @@ data:
   database: {{ .Values.auth.database | quote }}
   username: {{ .Values.auth.username | quote }}
   passwordSecret: {{ $name | quote }}
+  {{- if .Values.readOnlyUser.enabled }}
+  readOnlyUsername: {{ .Values.readOnlyUser.username | quote }}
+  readOnlyPasswordSecret: {{ $reader | quote }}
+  {{- end }}
 ---
 apiVersion: v1
 kind: ConfigMap
@@ -142,6 +164,13 @@ spec:
             secretKeyRef:
               name: {{ $name }}
               key: password-sha256
+        {{- if .Values.readOnlyUser.enabled }}
+        - name: CLICKHOUSE_READER_PASSWORD_SHA256
+          valueFrom:
+            secretKeyRef:
+              name: {{ $reader }}
+              key: password-sha256
+        {{- end }}
         # For clickhouse-client in the container.
         - name: CLICKHOUSE_USER
           value: {{ .Values.auth.username | quote }}
