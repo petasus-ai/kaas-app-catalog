@@ -31,6 +31,7 @@ charts:
   gitea-actions: standard
   grafana: standard
   grove: standard
+  influxdb3-core: standard
   jenkins: standard
   jupyterhub: standard
   kafka-ui: standard
@@ -53,6 +54,7 @@ charts:
   mongodb-operator: standard
   mysql-cluster: standard
   mysql-operator: standard
+  nats: standard
   nextcloud: standard
   ollama: standard
   openbao: standard
@@ -96,7 +98,6 @@ charts:
   gha-runner-scale-set-controller: full
   gitlab: full
   gitlab-runner: full
-  influxdb3-core: full
   jitsi-meet: full
   juicefs-csi-driver: full
   k6-operator: full
@@ -115,7 +116,6 @@ charts:
   librechat: full
   llm-d: full
   meilisearch: full
-  nats: full
   neo4j: full
   netbox: full
   onyx: full
@@ -150,6 +150,7 @@ templates:
   distributed-inference: standard
   distributed-tracing: standard
   file-sharing: standard
+  iot-monitoring: standard
   lakehouse: standard
   llm-gateway: standard
   ml-workbench: standard

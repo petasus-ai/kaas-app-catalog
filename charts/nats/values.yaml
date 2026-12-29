@@ -4,6 +4,15 @@
 # NATS's own chart. What it makes is named <release>, or <release>-nats when the release's name does not
 # have nats in it.
 nats:
+  # Users beside app, who may do everything. Each may do only what is listed, and gets a password of its own, the
+  # key <name>-password of the Secret <name>-auth. Such as sensors that send over MQTT and read nothing:
+  #   extraUsers:
+  #   - name: sensor
+  #     publish: ["sensors.>"]                  # the topics sensors/... of MQTT
+  #     subscribe: []
+  #     connections: [MQTT, MQTT_WS]            # none listed: every kind. Also STANDARD, WEBSOCKET
+  extraUsers: []
+
   # The official images. A site that mirrors the catalog's images has its mirror put before each registry
   # when the catalog puts the chart in the App Store.
   container:
@@ -21,6 +30,12 @@ nats:
             name:
               $tplYaml: '{{ include "nats.fullname" . }}-auth'
             key: password
+      # The same of extraUsers.
+      extraUsers:
+        $tplYamlSpread: |
+          {{- range $i, $u := .Values.extraUsers }}
+          NATS_PASSWORD_{{ $i }}: {valueFrom: {secretKeyRef: {name: {{ include "nats.fullname" $ }}-auth, key: {{ $u.name }}-password}}}
+          {{- end }}
     merge:
       resources:
         requests:
@@ -73,9 +88,34 @@ nats:
       authorization:
         user: app
         password: << $NATS_PASSWORD >>
+    # With extraUsers, NATS wants the user above in one list with them.
+    patch:
+    - $tplYamlSpread: |
+        {{- if .Values.extraUsers }}
+        - {op: remove, path: /authorization/user}
+        - {op: remove, path: /authorization/password}
+        - op: add
+          path: /authorization/users
+          value:
+          - {user: {{ .Values.config.merge.authorization.user | quote }}, password: "<< $NATS_PASSWORD >>"}
+          {{- range $i, $u := .Values.extraUsers }}
+          - user: {{ $u.name | quote }}
+            password: "<< $NATS_PASSWORD_{{ $i }} >>"
+            permissions:
+              publish: {{ if $u.publish }}{allow: {{ toJson $u.publish }}}{{ else }}{deny: [">"]}{{ end }}
+              subscribe: {{ if $u.subscribe }}{allow: {{ toJson $u.subscribe }}}{{ else }}{deny: [">"]}{{ end }}
+            {{- with $u.connections }}
+            allowed_connection_types: {{ toJson . }}
+            {{- end }}
+          {{- end }}
+        {{- end }}
 
-    # MQTT clients, at port 1883, with the same user. It needs JetStream.
+    # MQTT clients, at port 1883, with the same users. It needs JetStream. A topic a/b is the subject a.b.
     mqtt:
+      enabled: false
+    # NATS's protocol over WebSocket, at port 8080, and MQTT at its path /mqtt, for browsers and for clients that
+    # come through a route.
+    websocket:
       enabled: false
 
   podTemplate:
