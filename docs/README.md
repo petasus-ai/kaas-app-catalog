@@ -22,6 +22,7 @@ How to use the stack templates of the App Catalog.
 | [Training Platform](training-platform.md) | `training-platform` |
 | [Customer Support](customer-support.md) | `customer-support` |
 | [Data Analytics](data-analytics.md) | `data-analytics` |
+| [Developer Portal (Backstage, Gitea)](developer-portal.md) | `developer-portal` |
 | [Document Q&A](document-qa.md) | `document-qa` |
 | [ERP with Analytics](erp-analytics.md) | `erp-analytics` |
 | [Event-Driven App](event-driven-app.md) | `event-driven-app` |
