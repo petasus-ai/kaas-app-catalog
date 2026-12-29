@@ -18,7 +18,7 @@
 apiVersion: stacks.petasus.io/v1alpha1
 kind: StackTemplate
 metadata:
-  name: llm-gateway-1.0.6
+  name: llm-gateway-1.0.7
   annotations:
     # The color of its frame in the App Store, and its drawing, from catalog/icons (make icons).
     catalog.petasus.io/area: ai
@@ -26,7 +26,7 @@ metadata:
     catalog.petasus.io/requires: crd:clusters.postgresql.cnpg.io
 spec:
   name: llm-gateway
-  version: 1.0.6
+  version: 1.0.7
   state: Released
   displayName: LLM Gateway
   description: >-
@@ -167,6 +167,43 @@ spec:
         LiteLLMの接続先を、プロジェクトllm-gatewayとアプリvllmのモデルサーバーに限定します。クラスターのネットワークが
         ネットワークポリシーを適用する場合にのみ有効です。有効にすると、外部プロバイダーのモデルとその他の
         モデルサーバーは動作しなくなります。
+  - name: budgetTimezone
+    type: string
+    required: true
+    default: UTC
+    # A list, as LiteLLM takes a name it does not know for UTC, and says nothing.
+    enum:
+    - UTC
+    - Asia/Seoul
+    - Asia/Tokyo
+    - Asia/Shanghai
+    - Asia/Taipei
+    - Asia/Singapore
+    - Asia/Kolkata
+    - Europe/London
+    - Europe/Berlin
+    - America/New_York
+    - America/Chicago
+    - America/Los_Angeles
+    label: {en: Time zone for budgets, ko: 예산 표준 시간대, zh: 预算时区, tc: 預算時區, ja: 予算のタイムゾーン}
+    description:
+      en: >-
+        Time zone in which LiteLLM's daily, weekly and monthly budgets start again, at midnight. With
+        UTC, a month's budget starts again at 9 a.m. on the 1st in Seoul. After a change, a budget
+        that runs already ends at its old time once more.
+      ko: >-
+        LiteLLM의 일간, 주간, 월간 예산이 자정에 초기화되는 기준 표준 시간대입니다. UTC로 두면 월간 예산이 한국
+        시간으로 매월 1일 오전 9시에 초기화됩니다. 변경해도 이미 사용 중인 예산은 한 번 더 이전 시각에 초기화됩니다.
+      zh: >-
+        LiteLLM 的每日、每周和每月预算在该时区的午夜重置。设为 UTC 时，每月预算在北京时间每月 1 日上午 8 点重置。
+        更改后，已在使用的预算仍会按原时间再重置一次。
+      tc: >-
+        LiteLLM 的每日、每週和每月預算在該時區的午夜重設。設為 UTC 時，每月預算在台北時間每月 1 日上午 8 點重設。
+        變更後，已在使用的預算仍會依原時間再重設一次。
+      ja: >-
+        LiteLLMの日次、週次、月次の予算が午前0時にリセットされる基準のタイムゾーンです。UTCの場合、月次の予算は
+        日本時間の毎月1日午前9時にリセットされます。変更しても、使用中の予算はもう一度だけ以前の時刻にリセット
+        されます。
   - name: signUp
     type: boolean
     default: false
@@ -363,6 +400,7 @@ spec:
           litellm_settings:
             callbacks: [langfuse_otel]
             turn_off_message_logging: "{{ .Values.hideMessages }}"
+            timezone: "{{ .Values.budgetTimezone }}"
         extraEnv:
         - {name: LANGFUSE_OTEL_HOST, value: "{{ .Outputs.langfuse.baseURL }}"}
         - name: LANGFUSE_PUBLIC_KEY

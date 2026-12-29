@@ -46,6 +46,7 @@ stack's PostgreSQL: see [The database of a stack](postgresql.md#before-the-first
    | `publishLangfuse` | Public Langfuse | On by default. See [What is public](#what-is-public). |
    | `hideMessages` | Leave out questions and answers | On by default. See [Record questions and answers](#record-questions-and-answers). |
    | `limitEgress` | Models of the cluster only | Off by default. See [Allow the cluster's models only](#allow-the-clusters-models-only). |
+   | `budgetTimezone` | Time zone for budgets | `UTC` by default. See [Set budgets](#set-budgets). |
    | `signUp` | Sign-up in Langfuse | Off by default. See [Add people](#add-people). |
    | `traceStorage` | Trace volume capacity | `20Gi` by default. It counts at the first install only: a later change does not resize the volume. |
    | `dbReplicas` | Database replicas | `3` by default, or `1`, for each of the two databases. You can change it later. See [One server or three](postgresql.md#one-server-or-three). |
@@ -167,6 +168,22 @@ Any program that lets you set OpenAI's address and key works with them. Give eac
 its own under **Virtual Keys**, with its models, its budget and its limits: the traces and the
 spending can then be told apart.
 
+## Set budgets
+
+A key or a team can have a budget in dollars for each day, week or month. When it is spent, LiteLLM refuses
+the calls with the status `422` and the type `budget_exceeded` until the budget starts again. All keys
+of a team also share the team's.
+
+- **It counts from the prices of the models.** A model without a price costs 0, and no budget ever stops it. Set
+  the input and the output price of each model of your own.
+- **It starts again at midnight in the time zone `budgetTimezone`**, a month's on the 1st. LiteLLM looks about every
+  ten minutes, so calls may work again some minutes later. A budget that runs already keeps
+  its time once more after you change the time zone.
+- **A call holds its highest possible cost while it runs.** Without `max_tokens` in the call or a maximum of output
+  tokens with the model, that is the cost of about 16,000 output tokens, and many calls at once are refused before the budget
+  is spent. Set `max_output_tokens` in the model's info.
+- While Valkey is down, calls go on, and can go somewhat over a budget.
+
 ## Record questions and answers
 
 LiteLLM leaves the questions and the answers out of the traces. To have them, such as to evaluate answers,
@@ -259,6 +276,7 @@ encrypted with.
 |---|---|---|
 | The task `langfuse` takes long, and its pod shows `Init:Error` or `Init:CrashLoopBackOff` at first | A database was not ready yet | Wait: it tries again. If it goes on, read `kubectl logs -n llm-gateway deploy/langfuse -c migrations`. |
 | A request works, but there is no trace | Langfuse does not answer, or the time range does not hold it | See the pods of `langfuse` and `langfuse-worker`, and LiteLLM's log for export errors. |
+| LiteLLM answers `422` with `budget_exceeded` | The key's or the team's budget is spent, or calls that run at the same time hold the rest | See [Set budgets](#set-budgets). |
 | LiteLLM answers `Invalid model name` | The model is not added, or the key may not use it | See **Model Management**, and the key's models. |
 | Signing in to Langfuse leads to another address | Langfuse takes its address from `scheme` and `host`, and the browser uses another | Open the address in `url` exactly. |
 | LiteLLM's page does not open | `kubectl port-forward` does not run on this computer, or the address has no `/litellm/ui/` | Run it, and open `http://localhost:4000/litellm/ui/`. |
