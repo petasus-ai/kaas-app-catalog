@@ -1,0 +1,63 @@
+# An Apache Kafka cluster of the Petasus KaaS App Catalog, run by the app strimzi-kafka-operator, which also
+# brings its images: they belong to the operator's version, so this app names none.
+
+# Kafka's version, one of those the operator knows: 4.3.0, 4.3.1, 4.3.2 or 4.4.0 with its app 1.0.0. Set to a
+# later one, the operator restarts the nodes one by one; it does not go back. Before a new operator that no
+# longer knows this version, raise it here.
+version: 4.4.0
+
+# The nodes, each a broker and a controller, on different machines where there are enough. Three go on when
+# one fails, and keep each message three times. 1 is for a trial. Set it at the install: the number of
+# controllers does not change later.
+replicas: 3
+
+# Programs sign in with SCRAM-SHA-512, on port 9092, or on port 9093 with TLS, as the user <release>, whose
+# password is in the Secret of the same name (password, and sasl.jaas.config for Java). Every user may do
+# everything. For another one, make a KafkaUser in the project, with the label strimzi.io/cluster: <release>.
+# false: no sign-in and port 9092 alone, open to the pods of this project only, where the cluster's network
+# enforces NetworkPolicies.
+auth:
+  enabled: true
+
+# More ways in, as a Kafka resource has them (spec.kafka.listeners), such as for programs outside the
+# cluster:
+# - {name: external, port: 9094, type: loadbalancer, tls: true, authentication: {type: scram-sha-512}}
+extraListeners: []
+
+# More of Kafka's settings for all the nodes, such as {"log.retention.hours": 72}. Unless it says otherwise,
+# a topic has as many copies as there are nodes, three at most, and none is made by a wrong name in a program
+# (auto.create.topics.enable): make a KafkaTopic, or have the program create it.
+config: {}
+
+# The volume of each node. A larger size later makes the volumes grow, where their storage class allows it;
+# they do not shrink.
+persistence:
+  size: 20Gi
+  # Empty: the cluster's default storage class.
+  storageClass: ""
+
+# Of each node. Half of the memory limit is Java's heap, and the rest is for the files it reads.
+resources:
+  requests:
+    cpu: 200m
+    memory: 1Gi
+  limits:
+    memory: 2Gi
+
+# Kafka's metrics, for the cluster's monitoring and its dashboards, and by a small pod of their own how far
+# behind each consumer group is. The chart makes a PodMonitor where the cluster knows that kind; where monitoring comes
+# later, the next upgrade does. Turned on or off later, the nodes restart one by one.
+metrics:
+  enabled: true
+
+# Whether Kafka and its volumes stay, running, when the app is deleted. To delete them after:
+#   kubectl -n <project> delete kafkausers.kafka.strimzi.io <release>
+#   kubectl -n <project> delete kafkas.kafka.strimzi.io <release>
+#   kubectl -n <project> delete kafkanodepools.kafka.strimzi.io <release>-nodes
+#   kubectl -n <project> delete configmap <release>-kafka-metrics
+# Delete the KafkaTopics and the other KafkaUsers of the cluster first: they go only while it runs. false
+# deletes them with the app. It holds from the next upgrade on.
+keepOnDelete: true
+
+nodeSelector: {}
+tolerations: []

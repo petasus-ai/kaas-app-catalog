@@ -116,6 +116,7 @@ uses an operator needs the operator there first, and the `admin` role in its pro
 |---|---|---|---|---|---|
 | `chromadb` | Chroma, a vector database for semantic search and RAG that Python and JavaScript programs use with a few lines, with one replica on one volume, behind an API key. | `full` | 1.0.0 | 1.5.9 | Chroma Apache-2.0; nginx BSD-2-Clause |
 | `clickhouse` | ClickHouse, a column database for fast queries over many rows, with one replica, from the official image. | `standard` | 1.1.0 | 26.8.79.8 | Apache-2.0 |
+| `clickhouse-cluster` | ClickHouse, a column database for fast queries over many rows, as a cluster: two servers that hold the same data, and three Keepers that agree on it, so the database goes on when a server fails. | `standard` | 1.0.0 | 26.8.79.8 | Apache-2.0 |
 | `clickhouse-operator` | Altinity's operator for ClickHouse clusters with shards and replicas, for the whole cluster: it makes them from ClickHouseInstallation resources. | `standard` | 1.0.1 | 0.28.1 | Apache-2.0 |
 | `cloudnative-pg` | CloudNativePG, an operator that runs PostgreSQL clusters with replicas, automatic failover and backups to an S3 store. | `standard` | 1.0.0 | 1.31.0 | Apache-2.0 |
 | `influxdb3-core` | InfluxDB 3 Core, a database for time series such as metrics and sensor data, with SQL and InfluxQL, one replica. | `standard` | 1.0.1 | 3.12.4 | MIT OR Apache-2.0 |
@@ -131,7 +132,7 @@ uses an operator needs the operator there first, and the `admin` role in its pro
 | `mysql-cluster` | A MySQL InnoDB Cluster of three nodes with automatic failover behind MySQL Router, run by MySQL Operator, which the app mysql-operator installs first. | `standard` | 1.1.0 | 9.7.4.1 | GPL-2.0; the operator beside it UPL-1.0; mysqld_exporter Apache-2.0 |
 | `mysql-operator` | MySQL Operator, Oracle's operator that runs MySQL clusters with automatic failover and recovery. | `standard` | 1.0.0 | 26.10.0-2.3.2 | UPL-1.0; MySQL Shell, which it runs in, GPL-2.0 |
 | `neo4j` | Neo4j Community Edition, a graph database that is asked in Cypher, with one replica, from the official image. | `full` | 1.0.0 | 2026.11.0 | GPL-3.0; Neo4j Browser in the image, off by default, has a license of its own |
-| `opensearch-cluster` | OpenSearch, a search and analytics engine, as a cluster of three nodes with OpenSearch Dashboards, its web UI. | `standard` | 1.1.0 | 3.10.1 | Apache-2.0 |
+| `opensearch-cluster` | OpenSearch, a search and analytics engine, as a cluster of three nodes with OpenSearch Dashboards, its web UI. | `standard` | 1.2.0 | 3.10.1 | Apache-2.0 |
 | `opensearch-operator` | The OpenSearch project's operator, which runs OpenSearch clusters, the app opensearch-cluster, in every project. | `standard` | 1.0.1 | 3.0.0 | Apache-2.0 |
 | `pgadmin` | pgAdmin, a web page to work with PostgreSQL databases: look at tables, run queries, make backups. | `standard` | 1.0.1 | 9.20 | PostgreSQL License |
 | `postgresql` | PostgreSQL with one replica, from the official image. | `minimal` | 1.1.0 | 18 | PostgreSQL License; postgres_exporter Apache-2.0 |
@@ -146,9 +147,11 @@ uses an operator needs the operator there first, and the `admin` role in its pro
 
 | App | What it is | Level | Chart | App version | License |
 |---|---|---|---|---|---|
+| `kafka-cluster` | Apache Kafka, a store of event streams, as a cluster of three nodes that loses nothing when one fails. | `standard` | 1.0.0 | 4.4.0 | Apache-2.0 |
 | `kafka-ui` | Kafbat UI, a web page to look into Apache Kafka clusters: their topics, messages, consumer groups and settings. | `standard` | 1.1.0 | 1.5.1 | Apache-2.0 |
 | `nats` | NATS, a messaging system for applications, with JetStream, which keeps messages on a volume, and one server, or three as a cluster. | `standard` | 1.0.1 | 2.15.4 | Apache-2.0 |
 | `pulsar` | Apache Pulsar, a messaging and streaming platform. | `full` | 1.0.0 | 5.0.2 | Apache-2.0 |
+| `rabbitmq-cluster` | RabbitMQ, a message broker, as a cluster of three nodes that keeps its queues when one fails. | `standard` | 1.0.0 | 4.4.2 | MPL-2.0 |
 | `rabbitmq-operator` | The RabbitMQ Cluster Operator, which runs RabbitMQ clusters, a message broker, in every project. | `standard` | 1.0.1 | 2.23.3 | MPL-2.0 |
 | `strimzi-kafka-operator` | Strimzi, an operator that runs Apache Kafka clusters, with their topics and users as Kubernetes resources. | `standard` | 1.0.0 | 1.4.0 | Apache-2.0 |
 
@@ -170,7 +173,7 @@ uses an operator needs the operator there first, and the `admin` role in its pro
 |---|---|---|---|---|---|
 | `keda` | KEDA, which scales workloads on Kubernetes by events, such as the length of a queue, a query's result or the time of day, down to no pod at all. | `standard` | 1.0.0 | 2.21.2 | Apache-2.0 |
 | `knative-operator` | The Knative operator, which installs and upgrades Knative Serving, for services that scale with their requests down to no pod, and Knative Eventing, which passes events between them. | `full` | 1.0.0 | 1.24.2 | Apache-2.0 |
-| `knative-serving` | Knative Serving, which runs a container as a service that scales with its requests, down to no pod when there are none, with Kourier, which takes its requests in. | `full` | 1.0.0 | 1.24.0 | Apache-2.0 |
+| `knative-serving` | Knative Serving, which runs a container as a service that scales with its requests, down to no pod when there are none, with Kourier, which takes its requests in. | `full` | 1.1.0 | 1.24.0 | Apache-2.0 |
 | `kong` | Kong Gateway, the open source edition, with the Kong Ingress Controller: an API gateway that takes its routes, plugins and consumers from resources of the cluster (Ingress, HTTPRoute, KongPlugin, KongConsumer), in every project, and needs no database. | `full` | 1.0.0 | 3.9.5 | Apache-2.0 |
 | `netbox` | NetBox, the record of a network and its data centers: addresses, racks, devices, cables, circuits and virtual machines, with a REST and a GraphQL API, and with its PostgreSQL and Valkey. | `standard` | 1.1.0 | 4.7.8 | NetBox Apache-2.0; PostgreSQL PostgreSQL License; Valkey BSD-3-Clause; postgres_exporter Apache-2.0; redis_exporter MIT |
 | `temporal` | Temporal, a server for workflows written as code, which go on where they stopped after any failure, with its web page and its PostgreSQL. | `standard` | 1.1.0 | 1.33.0 | Temporal MIT; PostgreSQL PostgreSQL License; postgres_exporter Apache-2.0 |

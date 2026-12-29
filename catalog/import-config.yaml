@@ -81,6 +81,7 @@ appCategory:
   mongodb-cluster: "Database & Cache"
   clickhouse-operator: "Database & Cache"
   clickhouse: "Database & Cache"
+  clickhouse-cluster: "Database & Cache"
   opensearch-operator: "Database & Cache"
   opensearch-cluster: "Database & Cache"
   kube-starrocks: "Database & Cache"
@@ -95,8 +96,10 @@ appCategory:
   chromadb: "Database & Cache"
 
   strimzi-kafka-operator: "Message Queueing"
+  kafka-cluster: "Message Queueing"
   kafka-ui: "Message Queueing"
   rabbitmq-operator: "Message Queueing"
+  rabbitmq-cluster: "Message Queueing"
   nats: "Message Queueing"
   pulsar: "Message Queueing"
 

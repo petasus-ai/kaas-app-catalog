@@ -10,7 +10,7 @@ description: >-
 type: application
 # The catalog's own version of the chart; Knative Serving's is appVersion. A change, of the chart or
 # an image, is a new version.
-version: 1.0.0
+version: 1.1.0
 appVersion: "1.24.0"
 # Knative Serving refuses to start on an older Kubernetes.
 kubeVersion: ">=1.35.0-0"

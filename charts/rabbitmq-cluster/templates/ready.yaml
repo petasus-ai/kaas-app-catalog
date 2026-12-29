@@ -1,0 +1,84 @@
+{{- /*
+Ends when the first user can sign in. The operator writes no condition Ready, so without this the release
+would count as ready before there is a broker, and a stack's next task would come too early. A Job cannot
+change, so each revision of the release has its own, and Helm deletes the one before.
+*/ -}}
+{{- $name := .Release.Name }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ $name }}-ready-{{ .Release.Revision }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "rabbitmq-cluster.labels" . | nindent 4 }}
+spec:
+  backoffLimit: 6
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: {{ .Chart.Name }}-ready
+        app.kubernetes.io/instance: {{ $name }}
+    spec:
+      restartPolicy: OnFailure
+      terminationGracePeriodSeconds: 5
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        seccompProfile:
+          type: RuntimeDefault
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+      - name: ready
+        image: {{ include "rabbitmq-cluster.image" .Values.image }}
+        # The image has no curl: the shell itself asks the management API who it is.
+        command:
+        - bash
+        - -uc
+        - |
+          signed_in() {
+            exec 3<>"/dev/tcp/$HOST/15672" || return 1
+            printf 'GET /api/whoami HTTP/1.0\r\nAuthorization: Basic %s\r\n\r\n' \
+              "$(printf %s "$USERNAME:$PASSWORD" | base64 -w0)" >&3
+            read -r -t 10 _ code _ <&3; exec 3>&-
+            [ "$code" = 200 ]
+          }
+          until (signed_in) 2>/dev/null; do echo "Waiting for RabbitMQ"; sleep 5; done
+          echo "RabbitMQ is ready"
+        env:
+        - name: HOST
+          value: {{ printf "%s.%s.svc" $name .Release.Namespace | quote }}
+        - name: USERNAME
+          valueFrom:
+            secretKeyRef:
+              name: {{ $name }}-default-user
+              key: username
+        - name: PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ $name }}-default-user
+              key: password
+        resources:
+          requests:
+            cpu: 10m
+            memory: 16Mi
+          limits:
+            memory: 64Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: [ALL]

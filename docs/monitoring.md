@@ -21,8 +21,9 @@ app turns its metrics off.
 | `mongodb-cluster` | MongoDB | |
 | `valkey` | Redis | |
 | `clickhouse` | ClickHouse | |
+| `clickhouse-cluster` | ClickHouse | The servers and the Keepers |
 | `seaweedfs` | SeaweedFS | |
-| `opensearch-cluster` | OpenSearch | Off until `metrics.enabled: true`: see below |
+| `opensearch-cluster` | OpenSearch | By a plugin that comes with the app: see below |
 
 The apps that bring a database of their own, such as `airflow`, `gitlab` or `langfuse`, have the metrics of that database
 too. Turn them off under the name of the database: `postgresql: {metrics: {enabled: false}}`.
@@ -35,9 +36,10 @@ is a pod of its own.
 MariaDB and MySQL. The metrics then hold the texts of the queries, without their values, and whoever reaches the
 exporter's port may read them.
 
-**OpenSearch** gives its metrics by a plugin that its image lacks. With `metrics.enabled: true` each node downloads it at
-every start, from `metrics.pluginURL`. In a closed network, put the file on a server that the nodes reach, and name it
-there.
+**OpenSearch** gives its metrics by a plugin that its image lacks. The app `opensearch-cluster` brings it from version 1.2.0
+on, and downloads nothing. The plugin is made for one version of OpenSearch: with another `image.tag` than the app's, there
+are no metrics. Prometheus signs in as the user `<release>-metrics`, who cannot read any document. After an install, and
+above all when the app is installed again, the operator may take some minutes to make this user, and the numbers start then.
 
 ## AI
 
@@ -62,7 +64,14 @@ there.
 
 `kafka-ui` gives the metrics of its Java and its web server, for the template Spring Boot.
 
-## Kafka
+## Messages
+
+| App | Template | To know |
+|---|---|---|
+| `rabbitmq-cluster` | RabbitMQ | The numbers of each queue too. With very many queues, `metrics.queues: false` leaves them out |
+| `kafka-cluster` | Kafka | The nodes, and how far behind each consumer group is |
+
+### Kafka in the stacks
 
 The stacks `change-data-capture`, `event-driven-app` and `streaming-analytics` have Kafka give its metrics. One step is
 left, as a stack cannot ask whether the cluster knows the kind: make a PodMonitor in the project of the stack, for the
@@ -84,20 +93,42 @@ spec:
     interval: 30s
 ```
 
-A Kafka of your own needs the rules too: copy the ConfigMap `stream-kafka-metrics`, `metricsConfig` and `kafkaExporter`
-from the stack's template (`catalog/templates/streaming-analytics-*.yaml`).
+## Knative
+
+`knative-serving` has the pods of each Knative Service count their requests, for the template HTTP Services. The pods are in
+the projects of those who made the services, so each such project needs a PodMonitor of its own:
+
+```yaml
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: knative
+  namespace: team-a
+spec:
+  selector:
+    matchExpressions:
+    - {key: serving.knative.dev/service, operator: Exists}
+  podMetricsEndpoints:
+  - port: http-usermetric
+    path: /metrics
+    interval: 30s
+```
+
+A service that is scaled down to no pod gives no numbers until its next request. **An upgrade from a version without
+metrics, 1.0.0, replaces the pods of all services**, the new one first.
 
 ## Custom resources of an operator
 
-What an operator makes from your own resource is yours to monitor, with a monitor in the project of its pods: Prometheus
+The apps `rabbitmq-cluster`, `kafka-cluster` and `clickhouse-cluster` make a cluster with its monitor. What an operator makes
+from a resource of your own is yours to monitor, with a monitor in the project of its pods: Prometheus
 gives the metrics the project of the monitor.
 
 | App | What to do |
 |---|---|
 | `milvus-operator` | The operator makes a PodMonitor for each Milvus by itself, for the template Milvus |
 | `rabbitmq-operator` | A PodMonitor for the port `prometheus` of the pods with the label `app.kubernetes.io/component: rabbitmq`, for the template RabbitMQ. It needs two endpoints: `/metrics`, and `/metrics/detailed` with the parameter `family` (`queue_coarse_metrics` and `queue_metrics`), for the charts by queue |
-| `strimzi-kafka-operator` | As under Kafka, above |
-| `clickhouse-operator` | In the ClickHouseInstallation, a file in `config.d` with ClickHouse's `<prometheus>` endpoint, and a PodMonitor for its port |
+| `strimzi-kafka-operator` | In the Kafka, `metricsConfig` with the rules in `charts/kafka-cluster/files/metrics.yml`, and `extraMetrics` for the consumer groups. Then the PodMonitor under Kafka in the stacks, above |
+| `clickhouse-operator` | In the ClickHouseInstallation, a file in `config.d` with ClickHouse's `<prometheus>` endpoint, and a PodMonitor for its port; the same for the Keepers |
 
 ## When a dashboard stays empty
 

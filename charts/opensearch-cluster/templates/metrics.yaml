@@ -1,0 +1,121 @@
+{{- /*
+OpenSearch's metrics, by the plugin in files/exporter (hack/opensearch-exporter.sh), which every node
+mounts as one more folder of its plugins (cluster.yaml): nothing is downloaded. The ConfigMap has the
+version in its name, so that at an upgrade a node of the old version never finds the new one's plugin.
+
+Prometheus signs in as <release>-metrics, a user the operator makes in OpenSearch, who may read the
+metrics and the state of the cluster, and no document. Its Secret stays when the release goes, as the
+users of an OpenSearch that picks up its volumes do.
+*/ -}}
+{{- if include "opensearch-cluster.exporter" . }}
+{{- $name := .Release.Name }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "opensearch-cluster.exporter" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "opensearch-cluster.labels" . | nindent 4 }}
+binaryData:
+  {{- range $path, $_ := .Files.Glob "files/exporter/*.{jar,properties,policy}" }}
+  {{ base $path }}: {{ $.Files.Get $path | b64enc }}
+  {{- end }}
+---
+apiVersion: v1
+kind: Secret
+type: kubernetes.io/basic-auth
+metadata:
+  name: {{ $name }}-metrics
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "opensearch-cluster.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  username: {{ $name }}-metrics
+  password: {{ include "opensearch-cluster.password" (list . "metrics") | quote }}
+---
+apiVersion: opensearch.org/v1
+kind: OpensearchUser
+metadata:
+  name: {{ $name }}-metrics
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "opensearch-cluster.labels" . | nindent 4 }}
+spec:
+  opensearchCluster:
+    name: {{ $name }}
+  passwordFrom:
+    name: {{ $name }}-metrics
+    key: password
+---
+apiVersion: opensearch.org/v1
+kind: OpensearchRole
+metadata:
+  name: {{ $name }}-metrics
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "opensearch-cluster.labels" . | nindent 4 }}
+spec:
+  opensearchCluster:
+    name: {{ $name }}
+  clusterPermissions:
+  - cluster:monitor/prometheus/metrics
+  - cluster:monitor/health
+  - cluster:monitor/state
+  - cluster:monitor/nodes/info
+  - cluster:monitor/nodes/stats
+  indexPermissions:
+  - indexPatterns: ["*"]
+    allowedActions:
+    - indices:monitor/stats
+---
+apiVersion: opensearch.org/v1
+kind: OpensearchUserRoleBinding
+metadata:
+  name: {{ $name }}-metrics
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "opensearch-cluster.labels" . | nindent 4 }}
+spec:
+  opensearchCluster:
+    name: {{ $name }}
+  users: [{{ $name }}-metrics]
+  roles: [{{ $name }}-metrics]
+{{- if .Capabilities.APIVersions.Has "monitoring.coreos.com/v1/PodMonitor" }}
+---
+# The nodes, not a Service: the operator makes two with the same labels, and the pod that starts the
+# first cluster has them too.
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "opensearch-cluster.labels" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      opensearch.org/opensearch-cluster: {{ $name }}
+      opensearch.org/opensearch-nodepool: nodes
+  podMetricsEndpoints:
+  - port: http
+    path: /_prometheus/metrics
+    interval: 30s
+    scheme: https
+    # The certificate is of the cluster's own authority, and names the Service.
+    tlsConfig:
+      serverName: {{ $name }}.{{ .Release.Namespace }}.svc
+      ca:
+        secret:
+          name: {{ $name }}-ca
+          key: ca.crt
+    basicAuth:
+      username:
+        name: {{ $name }}-metrics
+        key: username
+      password:
+        name: {{ $name }}-metrics
+        key: password
+{{- end }}
+{{- end }}

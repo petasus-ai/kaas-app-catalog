@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"reflect"
 	"sort"
+	"strings"
 	"testing"
 
 	"helm.sh/helm/v3/pkg/chart"
@@ -167,9 +168,9 @@ func reachable(t *testing.T, objs []charts.Object, pod map[string]string) {
 // The apps whose metrics are collected as they come, for the dashboards of the platform.
 func TestAppsWithMonitors(t *testing.T) {
 	want := map[string]int{
-		"clickhouse": 1, "dynamo-model": 2, "kafka-ui": 1, "kai-scheduler": 1, "kubeai": 1, "kubeflow-trainer": 2,
+		"clickhouse": 1, "clickhouse-cluster": 2, "dynamo-model": 2, "kafka-cluster": 1, "kafka-ui": 1, "kai-scheduler": 1, "kubeai": 1, "kubeflow-trainer": 2,
 		"kueue": 1, "litellm": 1, "llm-d": 2, "mariadb": 1, "mariadb-cluster": 1, "mongodb-cluster": 1, "mysql-cluster": 1,
-		"postgresql": 1, "postgresql-cluster": 1, "ray-cluster": 1, "seaweedfs": 1, "slurm": 1, "valkey": 1,
+		"opensearch-cluster": 1, "postgresql": 1, "postgresql-cluster": 1, "rabbitmq-cluster": 1, "ray-cluster": 1, "seaweedfs": 1, "slurm": 1, "valkey": 1,
 		"vllm": 1, "volcano": 1,
 	}
 	got := map[string]int{}
@@ -194,4 +195,20 @@ func TestAppsWithMonitors(t *testing.T) {
 	if sort.Strings(off); len(off) != 0 {
 		t.Errorf("monitors with metrics.enabled false: %v", off)
 	}
+}
+
+// OpenSearch does not start with a plugin that is made for another version of it, so the chart leaves the
+// plugin out then, and with it the metrics. hack/opensearch-exporter.sh fetches the one for the image.
+func TestOpenSearchExporterIsForTheImage(t *testing.T) {
+	ch := load(t).Charts["opensearch-cluster"]
+	tag := fmt.Sprint(dig(ch.Values, "image", "tag"))
+	for _, f := range ch.Files {
+		if f.Name == "files/exporter/plugin-descriptor.properties" {
+			if !strings.Contains(string(f.Data), "\nopensearch.version="+tag+"\n") {
+				t.Errorf("the plugin is not for OpenSearch %s: run hack/opensearch-exporter.sh", tag)
+			}
+			return
+		}
+	}
+	t.Error("no plugin")
 }

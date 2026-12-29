@@ -45,6 +45,8 @@ images:
   - quay.io/petasus-ai/catalog/valkey/valkey:9.2.2-alpine
   clickhouse-1.1.0:
   - quay.io/petasus-ai/catalog/clickhouse/clickhouse-server:26.8.79.8-alpine
+  clickhouse-cluster-1.0.0:
+  - quay.io/petasus-ai/catalog/clickhouse/clickhouse-server:26.8.79.8-alpine
   clickhouse-operator-1.0.1:
   - quay.io/petasus-ai/catalog/altinity/clickhouse-operator:0.28.1
   - quay.io/petasus-ai/catalog/altinity/metrics-exporter:0.28.1
@@ -244,7 +246,7 @@ images:
   knative-operator-1.0.0:
   - gcr.io/knative-releases/knative.dev/operator/cmd/operator:v1.24.2
   - gcr.io/knative-releases/knative.dev/operator/cmd/webhook:v1.24.2
-  knative-serving-1.0.0:
+  knative-serving-1.1.0:
   - gcr.io/knative-releases/knative.dev/net-kourier/cmd/kourier:v1.24.1
   - gcr.io/knative-releases/knative.dev/pkg/apiextensions/storageversion/cmd/migrate:v1.24.0
   - gcr.io/knative-releases/knative.dev/serving/cmd/activator:v1.24.0
@@ -411,7 +413,7 @@ images:
   - quay.io/petasus-ai/catalog/library/memcached:1.6.47-alpine
   - quay.io/petasus-ai/catalog/openproject/openproject:18.0.3-slim
   - quay.io/prometheuscommunity/postgres-exporter:v0.21.1
-  opensearch-cluster-1.1.0:
+  opensearch-cluster-1.2.0:
   - quay.io/petasus-ai/catalog/library/busybox:1.38.0
   - quay.io/petasus-ai/catalog/opensearchproject/opensearch-dashboards:3.10.0
   - quay.io/petasus-ai/catalog/opensearchproject/opensearch:3.10.1
@@ -446,6 +448,8 @@ images:
   - quay.io/petasus-ai/catalog/qdrant/qdrant:v1.21.0-unprivileged
   questdb-1.0.0:
   - quay.io/petasus-ai/catalog/questdb/questdb:10.4.0
+  rabbitmq-cluster-1.0.0:
+  - quay.io/petasus-ai/catalog/library/rabbitmq:4.4.2-management
   rabbitmq-operator-1.0.1:
   - ghcr.io/rabbitmq/cluster-operator:2.23.3
   - ghcr.io/rabbitmq/default-user-credential-updater:1.0.14
@@ -593,6 +597,7 @@ levels:
   chromadb-1.0.0: full
   clearml-1.1.0: standard
   clickhouse-1.1.0: standard
+  clickhouse-cluster-1.0.0: standard
   clickhouse-operator-1.0.1: standard
   cloudnative-pg-1.0.0: standard
   coder-1.1.0: standard
@@ -636,7 +641,7 @@ levels:
   keda-1.0.0: standard
   kestra-1.1.0: full
   knative-operator-1.0.0: full
-  knative-serving-1.0.0: full
+  knative-serving-1.1.0: full
   kong-1.0.0: full
   kserve-resources-1.0.0: standard
   kube-starrocks-1.0.0: full
@@ -674,7 +679,7 @@ levels:
   openbao-1.0.1: standard
   opencost-1.0.0: full
   openproject-1.1.0: standard
-  opensearch-cluster-1.1.0: standard
+  opensearch-cluster-1.2.0: standard
   opensearch-operator-1.0.1: standard
   opentelemetry-collector-1.0.0: standard
   pgadmin-1.0.1: standard
@@ -686,6 +691,7 @@ levels:
   pulsar-1.0.0: full
   qdrant-1.0.1: standard
   questdb-1.0.0: full
+  rabbitmq-cluster-1.0.0: standard
   rabbitmq-operator-1.0.1: standard
   ragflow-1.1.0: standard
   ray-cluster-1.1.0: standard

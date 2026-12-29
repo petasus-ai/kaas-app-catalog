@@ -1,0 +1,201 @@
+{{- /*
+A Kafka cluster, as the resources Kafka, KafkaNodePool and KafkaUser of the operator Strimzi, which makes the
+pods, their volumes, the Service <release>-kafka-bootstrap and the user's Secret <release> of them.
+
+A new Kafka has another ID, and does not start on the volumes of the one before. So the volumes go with the
+Kafka, and the Kafka stays when the release goes (keep), with all it reads, and runs on. Installed again
+under the same name in the same project, the release takes it back as it is.
+*/ -}}
+{{- $name := .Release.Name }}
+{{- $replicas := int .Values.replicas }}
+{{- $copies := min $replicas 3 }}
+{{- $insync := ternary 2 1 (ge $replicas 3) }}
+{{- $bootstrap := printf "%s-kafka-bootstrap.%s.svc" $name .Release.Namespace }}
+{{- if .Values.metrics.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-kafka-metrics
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "kafka-cluster.labels" . | nindent 4 }}
+  {{- include "kafka-cluster.keep" . | nindent 2 }}
+data:
+  rules.yml: |
+    {{- .Files.Get "files/metrics.yml" | trim | nindent 4 }}
+---
+{{- end }}
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaNodePool
+metadata:
+  # A project has one of a name, whatever its cluster.
+  name: {{ $name }}-nodes
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "kafka-cluster.labels" . | nindent 4 }}
+    strimzi.io/cluster: {{ $name }}
+  {{- include "kafka-cluster.keep" . | nindent 2 }}
+spec:
+  replicas: {{ $replicas }}
+  roles: [controller, broker]
+  storage:
+    type: jbod
+    volumes:
+    - id: 0
+      type: persistent-claim
+      size: {{ .Values.persistence.size }}
+      {{- with .Values.persistence.storageClass }}
+      class: {{ . }}
+      {{- end }}
+      kraftMetadata: shared
+      deleteClaim: true
+  resources:
+    {{- toYaml .Values.resources | nindent 4 }}
+  template:
+    pod:
+      {{- include "kafka-cluster.scheduling" (list . true) | nindent 6 }}
+---
+apiVersion: kafka.strimzi.io/v1
+kind: Kafka
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "kafka-cluster.labels" . | nindent 4 }}
+  {{- include "kafka-cluster.keep" . | nindent 2 }}
+spec:
+  kafka:
+    version: {{ .Values.version }}
+    listeners:
+    - name: plain
+      port: 9092
+      type: internal
+      tls: false
+      {{- if .Values.auth.enabled }}
+      authentication:
+        type: scram-sha-512
+    - name: tls
+      port: 9093
+      type: internal
+      tls: true
+      authentication:
+        type: scram-sha-512
+      {{- else }}
+      networkPolicyPeers:
+      - podSelector: {}
+      {{- end }}
+    {{- with .Values.extraListeners }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+    config:
+      {{- $config := dict
+        "auto.create.topics.enable" false
+        "default.replication.factor" $copies
+        "min.insync.replicas" $insync
+        "offsets.topic.replication.factor" $copies
+        "transaction.state.log.replication.factor" $copies
+        "transaction.state.log.min.isr" $insync }}
+      {{- toYaml (merge (deepCopy .Values.config) $config) | nindent 6 }}
+    {{- if .Values.metrics.enabled }}
+    metricsConfig:
+      type: jmxPrometheusExporter
+      valueFrom:
+        configMapKeyRef:
+          name: {{ $name }}-kafka-metrics
+          key: rules.yml
+    {{- end }}
+  entityOperator:
+    {{- with include "kafka-cluster.scheduling" (list . false) | trim }}
+    template:
+      pod:
+        {{- . | nindent 8 }}
+    {{- end }}
+    topicOperator:
+      resources:
+        requests:
+          cpu: 20m
+          memory: 256Mi
+        limits:
+          memory: 384Mi
+    userOperator:
+      resources:
+        requests:
+          cpu: 20m
+          memory: 256Mi
+        limits:
+          memory: 384Mi
+  {{- if .Values.metrics.enabled }}
+  extraMetrics:
+    prometheusEndpoint: {}
+    {{- with include "kafka-cluster.scheduling" (list . false) | trim }}
+    template:
+      pod:
+        {{- . | nindent 8 }}
+    {{- end }}
+    resources:
+      requests:
+        cpu: 20m
+        memory: 64Mi
+      limits:
+        memory: 256Mi
+  {{- end }}
+{{- if .Values.auth.enabled }}
+---
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaUser
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "kafka-cluster.labels" . | nindent 4 }}
+    strimzi.io/cluster: {{ $name }}
+  {{- include "kafka-cluster.keep" . | nindent 2 }}
+spec:
+  authentication:
+    type: scram-sha-512
+{{- end }}
+---
+# How to connect, without the password: what a stack's next task reads as outputs (an output
+# cannot read a Secret), the password Secret by its name.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-connection
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "kafka-cluster.labels" . | nindent 4 }}
+data:
+  host: {{ $bootstrap | quote }}
+  port: "9092"
+  bootstrapServers: {{ printf "%s:9092" $bootstrap | quote }}
+  {{- if .Values.auth.enabled }}
+  securityProtocol: SASL_PLAINTEXT
+  saslMechanism: SCRAM-SHA-512
+  username: {{ $name | quote }}
+  passwordSecret: {{ $name | quote }}
+  # With TLS (SASL_SSL). The certificate is of the cluster's own authority, whose ca.crt is in caSecret.
+  tlsBootstrapServers: {{ printf "%s:9093" $bootstrap | quote }}
+  caSecret: {{ $name }}-cluster-ca-cert
+  {{- else }}
+  securityProtocol: PLAINTEXT
+  {{- end }}
+{{- if and .Values.metrics.enabled (.Capabilities.APIVersions.Has "monitoring.coreos.com/v1/PodMonitor") }}
+---
+# The nodes, and Extra Metrics, which follows the consumer groups.
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "kafka-cluster.labels" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      strimzi.io/cluster: {{ $name }}
+      strimzi.io/kind: Kafka
+  podMetricsEndpoints:
+  - port: tcp-prometheus
+    path: /metrics
+    interval: 30s
+{{- end }}

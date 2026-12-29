@@ -1,0 +1,309 @@
+{{- /*
+A ClickHouse cluster, as the resources ClickHouseKeeperInstallation and ClickHouseInstallation of Altinity's
+operator, which makes the pods, their volumes and their Services of them.
+
+The volumes stay when the release goes (reclaimPolicy: Retain), those of the Keepers too, without which the
+servers' tables could not be written; and so does the password Secret (keep, read back by every upgrade).
+
+The Keepers run from the servers' image, which has the same program: one image less to copy and to update.
+*/ -}}
+{{- $name := .Release.Name }}
+{{- $labels := include "clickhouse-cluster.labels" . }}
+{{- $server := "clickhouse.altinity.com/chi" }}
+{{- $keeper := "clickhouse-keeper.altinity.com/chk" }}
+{{- $password := include "clickhouse-cluster.password" (list . "password") }}
+{{- $host := printf "%s.%s.svc" $name .Release.Namespace }}
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- $labels | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  password: {{ $password | quote }}
+  password-sha256: {{ $password | sha256sum | quote }}
+  # What the servers show each other to copy rows.
+  interserver-password: {{ include "clickhouse-cluster.password" (list . "interserver-password") | quote }}
+---
+# How to connect, without the password: what a stack's next task reads as outputs (an output
+# cannot read a Secret), the password Secret by its name.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-connection
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- $labels | nindent 4 }}
+data:
+  host: {{ $host | quote }}
+  httpPort: "8123"
+  nativePort: "9000"
+  url: {{ printf "http://%s:8123" $host | quote }}
+  database: {{ .Values.auth.database | quote }}
+  username: {{ .Values.auth.username | quote }}
+  passwordSecret: {{ $name | quote }}
+---
+apiVersion: clickhouse-keeper.altinity.com/v1
+kind: ClickHouseKeeperInstallation
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- $labels | nindent 4 }}
+spec:
+  defaults:
+    storageManagement:
+      reclaimPolicy: Retain
+    templates:
+      podTemplate: keeper
+      dataVolumeClaimTemplate: keeper
+  configuration:
+    clusters:
+    - name: keeper
+      layout:
+        replicasCount: {{ int .Values.keeper.replicas }}
+    files:
+      keeper_config.d/catalog.yaml: |
+        {{- include "clickhouse-cluster.keeperConfig" . | nindent 8 }}
+  templates:
+    podTemplates:
+    - name: keeper
+      metadata:
+        annotations:
+          checksum/config: {{ include "clickhouse-cluster.keeperConfig" . | sha256sum }}
+      spec:
+        {{- include "clickhouse-cluster.pod" (list . $keeper) | nindent 8 }}
+        containers:
+        - name: clickhouse-keeper
+          image: {{ include "clickhouse-cluster.image" .Values.image }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: [clickhouse-keeper, --config-file=/etc/clickhouse-keeper/keeper_config.xml]
+          env:
+          - name: CLICKHOUSE_WATCHDOG_ENABLE
+            value: "0"
+          {{- if .Values.metrics.enabled }}
+          ports:
+          - name: metrics
+            containerPort: 9363
+          {{- end }}
+          # It serves no client before most of the Keepers are there.
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: 9182
+            periodSeconds: 5
+          livenessProbe:
+            exec:
+              command:
+              - bash
+              - -c
+              - exec 3<>/dev/tcp/127.0.0.1/2181; printf ruok >&3; read -r -t 3 -N 4 answer <&3; [ "$answer" = imok ]
+            initialDelaySeconds: 60
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 6
+          resources:
+            {{- toYaml .Values.keeper.resources | nindent 12 }}
+          securityContext:
+            {{- include "clickhouse-cluster.containerSecurityContext" . | nindent 12 }}
+          volumeMounts:
+          - name: tmp
+            mountPath: /tmp
+        volumes:
+        - name: tmp
+          emptyDir: {}
+    volumeClaimTemplates:
+    - name: keeper
+      reclaimPolicy: Retain
+      spec:
+        accessModes: [ReadWriteOnce]
+        {{- with .Values.keeper.persistence.storageClass }}
+        storageClassName: {{ . }}
+        {{- end }}
+        resources:
+          requests:
+            storage: {{ .Values.keeper.persistence.size }}
+---
+apiVersion: clickhouse.altinity.com/v1
+kind: ClickHouseInstallation
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- $labels | nindent 4 }}
+spec:
+  defaults:
+    storageManagement:
+      reclaimPolicy: Retain
+    templates:
+      podTemplate: server
+      dataVolumeClaimTemplate: data
+      serviceTemplate: cluster
+  configuration:
+    zookeeper:
+      keeper:
+        name: {{ $name }}
+    clusters:
+    - name: main
+      # The servers ask each other in the name of the user who asked, with a secret the operator makes.
+      secret:
+        auto: "True"
+      layout:
+        shardsCount: {{ int .Values.shards }}
+        replicasCount: {{ int .Values.replicas }}
+    files:
+      config.d/catalog.yaml: |
+        {{- include "clickhouse-cluster.config" . | nindent 8 }}
+      users.d/catalog.yaml: |
+        {{- include "clickhouse-cluster.users" . | nindent 8 }}
+  templates:
+    serviceTemplates:
+    - name: cluster
+      generateName: {{ $name }}
+      metadata:
+        labels:
+          {{- $labels | nindent 10 }}
+      spec:
+        type: ClusterIP
+        ports:
+        - name: http
+          port: 8123
+        - name: native
+          port: 9000
+    podTemplates:
+    - name: server
+      metadata:
+        annotations:
+          # ClickHouse reads most of its configuration only at the start.
+          checksum/config: {{ include "clickhouse-cluster.config" . | sha256sum }}
+      spec:
+        {{- include "clickhouse-cluster.pod" (list . $server) | nindent 8 }}
+        terminationGracePeriodSeconds: 60
+        containers:
+        - name: clickhouse
+          image: {{ include "clickhouse-cluster.image" .Values.image }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: [clickhouse-server, --config-file=/etc/clickhouse-server/config.xml]
+          env:
+          # The server is the container's first process: no second one watches it.
+          - name: CLICKHOUSE_WATCHDOG_ENABLE
+            value: "0"
+          - name: CLICKHOUSE_PASSWORD_SHA256
+            valueFrom:
+              secretKeyRef:
+                name: {{ $name }}
+                key: password-sha256
+          - name: CLICKHOUSE_INTERSERVER_PASSWORD
+            valueFrom:
+              secretKeyRef:
+                name: {{ $name }}
+                key: interserver-password
+          # For clickhouse-client in the container.
+          - name: CLICKHOUSE_USER
+            value: {{ .Values.auth.username | quote }}
+          - name: CLICKHOUSE_PASSWORD
+            valueFrom:
+              secretKeyRef:
+                name: {{ $name }}
+                key: password
+          {{- if .Values.metrics.enabled }}
+          ports:
+          - name: metrics
+            containerPort: 9363
+          {{- end }}
+          startupProbe:
+            httpGet:
+              path: /ping
+              port: 8123
+            periodSeconds: 3
+            failureThreshold: 200
+          readinessProbe:
+            httpGet:
+              path: /ping
+              port: 8123
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /ping
+              port: 8123
+            periodSeconds: 20
+            timeoutSeconds: 10
+            failureThreshold: 6
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          securityContext:
+            {{- include "clickhouse-cluster.containerSecurityContext" . | nindent 12 }}
+          volumeMounts:
+          - name: tmp
+            mountPath: /tmp
+        volumes:
+        - name: tmp
+          emptyDir: {}
+    volumeClaimTemplates:
+    - name: data
+      reclaimPolicy: Retain
+      spec:
+        accessModes: [ReadWriteOnce]
+        {{- with .Values.persistence.storageClass }}
+        storageClassName: {{ . }}
+        {{- end }}
+        resources:
+          requests:
+            storage: {{ .Values.persistence.size }}
+---
+# The Keepers ask nobody for a password, and who writes to them could make a user. So only the servers, the
+# Keepers and the operator reach them, where the cluster's network enforces NetworkPolicies; the metrics are
+# open.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}-keeper
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- $labels | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{ $keeper }}: {{ $name }}
+  policyTypes: [Ingress]
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          {{ $server }}: {{ $name }}
+    - podSelector:
+        matchLabels:
+          {{ $keeper }}: {{ $name }}
+    - namespaceSelector: {}
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: clickhouse-operator
+  {{- if .Values.metrics.enabled }}
+  - ports:
+    - port: 9363
+  {{- end }}
+{{- if and .Values.metrics.enabled (.Capabilities.APIVersions.Has "monitoring.coreos.com/v1/PodMonitor") }}
+{{- range $suffix, $label := dict "" $server "-keeper" $keeper }}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: {{ $name }}{{ $suffix }}
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    {{- $labels | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      {{ $label }}: {{ $name }}
+  podMetricsEndpoints:
+  - port: metrics
+    path: /metrics
+    interval: 30s
+{{- end }}
+{{- end }}
