@@ -77,6 +77,7 @@ charts:
   trivy-operator: standard
   uptime-kuma: standard
   wikijs: standard
+  zammad: standard
 
   argo-rollouts: full
   backstage: full
@@ -138,7 +139,6 @@ charts:
   whisper: full
   yugabyte: full
   zabbix: full
-  zammad: full
 
 templates:
   git-server: minimal
@@ -147,6 +147,7 @@ templates:
   wordpress: minimal
 
   cicd-suite: standard
+  customer-support: standard
   distributed-inference: standard
   distributed-tracing: standard
   file-sharing: standard
