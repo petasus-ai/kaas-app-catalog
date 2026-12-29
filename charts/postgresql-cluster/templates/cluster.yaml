@@ -136,6 +136,8 @@ spec:
       method: any
       number: 1
       dataDurability: preferred
+      # A replica is promoted only when enough of them answer that one surely has all that was confirmed.
+      failoverQuorum: true
     {{- end }}
     {{- with .Values.parameters }}
     parameters:

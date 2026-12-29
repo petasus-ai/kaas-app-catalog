@@ -17,8 +17,10 @@ imagePullSecrets: []
 # loss of a whole node takes longer: Kubernetes has to notice it.
 instances: 3
 
-# Each commit waits until one replica has it, so that a failover loses none. With no replica up, the
-# primary goes on alone. false is faster, and a failover may lose the last moments.
+# Each commit waits until one replica has it, and a replica takes over only where the operator is sure that one of
+# those that answer has every such commit, so that a failover loses none. With three nodes that takes both replicas:
+# when the primary and one replica are gone at once, the database waits until one of them is back. With no replica up,
+# the primary goes on alone. false is faster and always fails over, and a failover may lose the last moments.
 synchronous: true
 
 # The database made at the first start, and its owner. All of this is made once: on a cluster that has
