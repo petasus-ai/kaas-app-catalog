@@ -105,3 +105,62 @@ allowPrivilegeEscalation: false
 capabilities:
   drop: [ALL]
 {{- end }}
+
+{{- /*
+The container that makes keys (files/keys.py), called with (list $ <name> <seconds to wait for
+LiteLLM> <whether it makes the clients' key too>).
+*/ -}}
+{{- define "litellm.keysContainer" -}}
+{{- $root := index . 0 -}}
+{{- $name := $root.Release.Name -}}
+- name: {{ index . 1 }}
+  image: {{ $root.Values.image.registry }}/{{ $root.Values.image.repository }}:{{ $root.Values.image.tag }}
+  imagePullPolicy: {{ $root.Values.image.pullPolicy }}
+  command: [python, /etc/litellm/keys.py]
+  env:
+  - name: LITELLM_URL
+    value: {{ printf "http://%s.%s.svc:4000" $name $root.Release.Namespace | quote }}
+  - name: WAIT_SECONDS
+    value: {{ index . 2 | quote }}
+  - name: LITELLM_MASTER_KEY
+    valueFrom:
+      secretKeyRef:
+        name: {{ $name }}
+        key: master-key
+  {{- if index . 3 }}
+  - name: KEY_ALIAS
+    value: {{ $name | quote }}
+  - name: LITELLM_API_KEY
+    valueFrom:
+      secretKeyRef:
+        name: {{ $name }}-api-key
+        key: api-key
+  {{- end }}
+  {{- if $root.Values.registration.enabled }}
+  - name: LITELLM_REGISTRATION_KEY
+    valueFrom:
+      secretKeyRef:
+        name: {{ $name }}-registration-key
+        key: api-key
+  {{- end }}
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      memory: 128Mi
+  securityContext:
+    {{- include "litellm.containerSecurityContext" $root | nindent 4 }}
+  volumeMounts:
+  - name: config
+    mountPath: /etc/litellm
+    readOnly: true
+{{- end }}
+
+{{- define "litellm.keysVolume" -}}
+- name: config
+  configMap:
+    name: {{ .Release.Name }}
+    items:
+    - {key: keys.py, path: keys.py}
+{{- end }}

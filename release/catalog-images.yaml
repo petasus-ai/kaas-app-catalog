@@ -285,7 +285,7 @@ images:
   librechat-1.0.0:
   - ghcr.io/librechat-ai/librechat-api:v0.8.9
   - quay.io/petasus-ai/catalog/percona/percona-server-mongodb:8.3.17-5
-  litellm-1.0.0:
+  litellm-1.1.0:
   - ghcr.io/berriai/litellm:v1.115.1
   llm-d-1.0.0:
   - ghcr.io/llm-d/llm-d-router-endpoint-picker:v1.1.0
@@ -578,7 +578,7 @@ levels:
   langflow-ide-1.0.0: full
   langfuse-1.0.1: standard
   librechat-1.0.0: full
-  litellm-1.0.0: minimal
+  litellm-1.1.0: minimal
   llm-d-1.0.0: full
   mariadb-1.1.1: minimal
   mariadb-cluster-1.0.1: standard

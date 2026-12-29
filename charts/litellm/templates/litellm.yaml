@@ -1,11 +1,15 @@
 {{- /*
 LiteLLM, one pod, its data in the PostgreSQL database. Three keys, in two Secrets that stay when
-the release goes (keep, read back by every upgrade), as the database they belong to does:
+the release goes (keep, read back by every upgrade), as the database they belong to does; and, with
+registration.enabled, a fourth that goes with the release, as a new one takes its place:
 
   <release>          master-key: the administrator's, for the admin page (/ui, user admin) and the
                      whole API. salt-key: what LiteLLM encrypts keys in its database with; with
                      another one it cannot read them.
   <release>-api-key  api-key: the clients', which may call the models only. The Job makes it.
+  <release>-registration-key
+                     api-key: of the program that adds models. The Job makes it, and the CronJob
+                     again.
 */ -}}
 {{- $name := .Release.Name }}
 apiVersion: v1
@@ -35,6 +39,19 @@ metadata:
     helm.sh/resource-policy: keep
 stringData:
   api-key: {{ include "litellm.keep" (list . (printf "%s-api-key" $name) "api-key" (printf "sk-%s" (randAlphaNum 40))) | quote }}
+{{- if .Values.registration.enabled }}
+---
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $name }}-registration-key
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "litellm.labels" . | nindent 4 }}
+stringData:
+  api-key: {{ include "litellm.keep" (list . (printf "%s-registration-key" $name) "api-key" (printf "sk-%s" (randAlphaNum 40))) | quote }}
+{{- end }}
 ---
 # How to connect, without the key: what a stack's next task reads as outputs (an output cannot
 # read a Secret), the clients' key's Secret by its name.
@@ -48,6 +65,9 @@ metadata:
 data:
   baseURL: {{ printf "http://%s.%s.svc:4000/v1" $name .Release.Namespace | quote }}
   apiKeySecret: {{ printf "%s-api-key" $name | quote }}
+  {{- if .Values.registration.enabled }}
+  registrationKeySecret: {{ printf "%s-registration-key" $name | quote }}
+  {{- end }}
 ---
 apiVersion: v1
 kind: ConfigMap
@@ -59,8 +79,43 @@ metadata:
 data:
   config.yaml: |
     {{- include "litellm.config" . | nindent 4 }}
-  api-key.py: |
-    {{- .Files.Get "files/api-key.py" | nindent 4 }}
+  keys.py: |
+    {{- .Files.Get "files/keys.py" | nindent 4 }}
+{{- with .Values.networkPolicy.egress }}
+{{- if .enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    {{- include "litellm.labels" $ | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "litellm.selectorLabels" $ | nindent 6 }}
+  policyTypes: [Egress]
+  egress:
+  # Its databases, and what else a stack puts beside it.
+  - to:
+    - podSelector: {}
+  - ports:
+    - {port: 53, protocol: UDP}
+    - {port: 53, protocol: TCP}
+  # The catalog's model servers, which let it in where they are to (gateway.register of the app vllm).
+  - to:
+    - namespaceSelector: {}
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: vllm
+    ports:
+    - port: 8000
+  {{- with .rules }}
+  {{- toYaml . | nindent 2 }}
+  {{- end }}
+{{- end }}
+{{- end }}
 ---
 apiVersion: v1
 kind: Service
@@ -200,8 +255,8 @@ spec:
           items:
           - {key: config.yaml, path: config.yaml}
 ---
-# The clients' key, made in LiteLLM once it answers. A Job cannot change, so each revision of the
-# release has its own, and Helm deletes the one before.
+# The keys, made in LiteLLM once it answers. A Job cannot change, so each revision of the release has
+# its own, and Helm deletes the one before.
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -220,40 +275,39 @@ spec:
       restartPolicy: OnFailure
       {{- include "litellm.podSettings" . | nindent 6 }}
       containers:
-      - name: api-key
-        image: {{ .Values.image.registry }}/{{ .Values.image.repository }}:{{ .Values.image.tag }}
-        imagePullPolicy: {{ .Values.image.pullPolicy }}
-        command: [python, /etc/litellm/api-key.py]
-        env:
-        - name: LITELLM_URL
-          value: {{ printf "http://%s.%s.svc:4000" $name .Release.Namespace | quote }}
-        - name: KEY_ALIAS
-          value: {{ $name | quote }}
-        - name: LITELLM_MASTER_KEY
-          valueFrom:
-            secretKeyRef:
-              name: {{ $name }}
-              key: master-key
-        - name: LITELLM_API_KEY
-          valueFrom:
-            secretKeyRef:
-              name: {{ $name }}-api-key
-              key: api-key
-        resources:
-          requests:
-            cpu: 10m
-            memory: 32Mi
-          limits:
-            memory: 128Mi
-        securityContext:
-          {{- include "litellm.containerSecurityContext" . | nindent 10 }}
-        volumeMounts:
-        - name: config
-          mountPath: /etc/litellm
-          readOnly: true
+      {{- include "litellm.keysContainer" (list . "api-key" 1800 true) | nindent 6 }}
       volumes:
-      - name: config
-        configMap:
-          name: {{ $name }}
-          items:
-          - {key: api-key.py, path: api-key.py}
+      {{- include "litellm.keysVolume" . | nindent 6 }}
+{{- if .Values.registration.enabled }}
+---
+# The registration key again, where LiteLLM's database has lost it. The clients' key is not made
+# again here: the administrator may have deleted it.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  # A CronJob's name has 52 characters at most.
+  name: {{ $name | trunc 35 | trimSuffix "-" }}-registration-key
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "litellm.labels" . | nindent 4 }}
+spec:
+  schedule: "*/5 * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: {{ .Chart.Name }}-registration-key
+            app.kubernetes.io/instance: {{ .Release.Name }}
+        spec:
+          restartPolicy: Never
+          {{- include "litellm.podSettings" . | nindent 10 }}
+          containers:
+          {{- include "litellm.keysContainer" (list . "registration-key" 120 false) | nindent 10 }}
+          volumes:
+          {{- include "litellm.keysVolume" . | nindent 10 }}
+{{- end }}
