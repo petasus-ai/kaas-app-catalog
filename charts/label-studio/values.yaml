@@ -63,9 +63,15 @@ persistence:
 
 # The S3 server of the buckets that people connect without giving an endpoint, such as
 # http://seaweedfs.my-project.svc:8333. It may be inside the cluster. A browser cannot open such an
-# address, so turn off "Use pre-signed URLs" in the storage: Label Studio then passes the files on.
-# Empty: Amazon S3.
+# address, so turn off "Use pre-signed URLs" in the storage: Label Studio then passes the files on. Or set
+# s3SignedAddresses. Empty: Amazon S3.
 s3Endpoint: ""
+
+# Make the signed addresses of files at s3Endpoint work in the browser, where that is an address inside the
+# cluster: they become <url>/signed/..., and nginx, before Label Studio, fetches the file at s3Endpoint. It takes
+# no signature of its own, so an address opens its one file, and for as long as the storage says. s3Endpoint
+# has to begin with http:// and to have the project in its name, as http://seaweedfs.my-project.svc:8333.
+s3SignedAddresses: false
 
 # Label Studio refuses private addresses, such as those inside the cluster, where a user gives one: a
 # machine learning backend, a webhook, an S3 endpoint, a file to import. Allowing them lets every

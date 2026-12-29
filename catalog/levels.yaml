@@ -18,6 +18,7 @@ charts:
   airflow: standard
   argo-events: standard
   argo-workflows: standard
+  clearml: standard
   clickhouse: standard
   clickhouse-operator: standard
   cloudnative-pg: standard
@@ -89,7 +90,6 @@ charts:
   backstage: full
   chaos-mesh: full
   chromadb: full
-  clearml: full
   comfyui: full
   datahub: full
   debezium-operator: full
@@ -162,6 +162,7 @@ templates:
   slurm-cluster: standard
   streaming-analytics: standard
   training-platform: standard
+  vision-training: standard
   voice-assistant: standard
 
   agent-builder: full
