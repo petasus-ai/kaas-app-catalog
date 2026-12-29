@@ -39,6 +39,12 @@ model:
   # The directory in the image with the model's config.json.
   imagePath: /models
 
+  # Before vLLM starts, an init container asks the vLLM in the image whether it supports the
+  # model's architecture, with the arguments below. If not, the pod stops there, and the
+  # container's termination message names the architecture and vLLM's version. What it cannot
+  # tell, it leaves to vLLM. It adds some seconds to a start.
+  check: true
+
 # The model's volume. An upgrade makes it larger where its storage class allows that, and never
 # smaller. A model used before stays on it, so size it for each one you keep.
 persistence:

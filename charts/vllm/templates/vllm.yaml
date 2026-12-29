@@ -20,6 +20,14 @@ model it has, without a download.
 {{- if kindIs "string" $extraArgs }}
 {{- $extraArgs = regexSplit "\\s+" (trim $extraArgs) -1 | compact }}
 {{- end }}
+{{- /* What vllm serve is given, and the check before it. */ -}}
+{{- $serveArgs := list $dir (printf "--served-model-name=%s" (include "vllm.servedName" .)) "--host=0.0.0.0" "--port=8000" }}
+{{- if ne $gpu.request "none" }}
+{{- $serveArgs = append $serveArgs (printf "--tensor-parallel-size=%d" (int $gpu.count)) }}
+{{- end }}
+{{- $serveArgs = append $serveArgs (printf "--max-model-len=%v" .Values.maxModelLen) }}
+{{- $serveArgs = concat $serveArgs ($extraArgs | default list) }}
+{{- $download := and .Values.model.download (not .Values.model.image) }}
 apiVersion: v1
 kind: Secret
 type: Opaque
@@ -172,8 +180,10 @@ spec:
       - name: gpu
         resourceClaimTemplateName: {{ include "vllm.claimTemplateName" . }}
       {{- end }}
-      {{- if and .Values.model.download (not .Values.model.image) }}
+      {{- if or $download .Values.model.check }}
       initContainers:
+      {{- end }}
+      {{- if $download }}
       # The file .downloaded says which model and revision the directory holds, whole: with it the
       # pod starts without Hugging Face. A download cut short goes on where it stopped.
       - name: download
@@ -227,21 +237,40 @@ spec:
         - name: home
           mountPath: /home/vllm
       {{- end }}
+      {{- if .Values.model.check }}
+      # A model that this vLLM cannot run stops here, with the reason as the container's termination
+      # message, and not in vLLM's restarts. It has no GPU, and none of its memory is taken yet.
+      - name: check
+        image: {{ .Values.image.registry }}/{{ .Values.image.repository }}:{{ .Values.image.tag }}
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        # -P: no module comes from the working directory.
+        command: [python3, -P, -c]
+        args:
+        - |
+          {{- .Files.Get "files/check-model.py" | nindent 10 }}
+        {{- range $serveArgs }}
+        - {{ . | quote }}
+        {{- end }}
+        env:
+        {{- include "vllm.engineEnv" . | nindent 8 }}
+        resources:
+          {{- toYaml .Values.resources | nindent 10 }}
+        securityContext:
+          {{- include "vllm.containerSecurityContext" . | nindent 10 }}
+        volumeMounts:
+        - name: models
+          mountPath: {{ empty .Values.model.image | ternary "/models" "/image" }}
+          readOnly: true
+        - name: home
+          mountPath: /home/vllm
+      {{- end }}
       containers:
       - name: vllm
         image: {{ .Values.image.registry }}/{{ .Values.image.repository }}:{{ .Values.image.tag }}
         imagePullPolicy: {{ .Values.image.pullPolicy }}
         command: [vllm, serve]
         args:
-        - {{ $dir | quote }}
-        - {{ printf "--served-model-name=%s" (include "vllm.servedName" .) | quote }}
-        - --host=0.0.0.0
-        - --port=8000
-        {{- if ne $gpu.request "none" }}
-        - --tensor-parallel-size={{ int $gpu.count }}
-        {{- end }}
-        - {{ printf "--max-model-len=%v" .Values.maxModelLen | quote }}
-        {{- range $extraArgs }}
+        {{- range $serveArgs }}
         - {{ . | quote }}
         {{- end }}
         env:
@@ -250,22 +279,7 @@ spec:
             secretKeyRef:
               name: {{ $name }}
               key: api-key
-        # The model is in the pod: nothing is looked up on Hugging Face, and no usage statistics go
-        # to vLLM's makers.
-        - name: HF_HUB_OFFLINE
-          value: "1"
-        - name: TRANSFORMERS_OFFLINE
-          value: "1"
-        - name: VLLM_NO_USAGE_STATS
-          value: "1"
-        - name: HOME
-          value: /home/vllm
-        # The CPU image has no name for the user 2000, which Python looks for.
-        - name: USER
-          value: vllm
-        {{- with .Values.extraEnv }}
-        {{- toYaml . | nindent 8 }}
-        {{- end }}
+        {{- include "vllm.engineEnv" . | nindent 8 }}
         ports:
         - name: http
           containerPort: 8000

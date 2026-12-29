@@ -101,7 +101,7 @@ Notes:
 
 | App | Level | Charts | Version | Notes |
 |---|---|---|---|---|
-| vLLM | `minimal` | `vllm` | 1.0.1 | In the catalog. GPU |
+| vLLM | `minimal` | `vllm` | 1.1.0 | In the catalog. GPU |
 | LiteLLM gateway | `minimal` | `litellm` | 1.0.0 | In the catalog |
 | Open WebUI | `minimal` | `open-webui` | 1.0.0 | In the catalog. Its name and logo may not be changed |
 | Ollama | `standard` | `ollama` | 1.0.1 | In the catalog. GPU, but runs without one |
