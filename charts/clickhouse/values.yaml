@@ -21,6 +21,15 @@ auth:
   database: app
   username: app
 
+# A second user who reads and cannot write, for a tool that analyzes the data, or a person. Its password is made at
+# random, in the Secret <release>-reader, and the ConfigMap <release>-connection says both names. Turned off
+# again, it is gone, and the Secret stays.
+readOnlyUser:
+  enabled: false
+  username: reader
+  # The databases whose tables it reads, those made later too. Empty: auth.database alone.
+  databases: []
+
 # How long ClickHouse keeps its records of its own queries and parts, in the database system. The
 # records that grow fast (traces, metrics and its own log as tables) are off.
 systemLogDays: 7
