@@ -15,6 +15,9 @@ model:
   id: Qwen/Qwen3-8B
   # Another name for the API to give it. Empty: the id.
   servedName: ""
+  # What it is for: chat, or embedding. Whoever connects reads it from the ConfigMap
+  # <release>-connection; vLLM itself goes by the model's files.
+  kind: chat
 
   # From Hugging Face, unless image is set: an init container downloads the model to the volume,
   # once, and vLLM itself makes no outside call. Off, the model has to be on the volume already,
@@ -90,17 +93,64 @@ startupMinutes: 60
 # /dev/shm, in memory, which vLLM's processes talk through. It counts as the container's memory.
 shmSize: 8Gi
 
-# Let in only the pods of the app's own project. The API key guards /v1, but vLLM serves other
-# paths without one, /invocations among them, which runs the model too.
-networkPolicy:
-  enabled: true
-
 resources:
   requests:
     cpu: "2"
     memory: 8Gi
   limits:
     memory: 32Gi
+
+# The profile in use, a tested way to run the model. The app of one model brings profiles; this
+# chart by itself has none, and then profile, modelDefaults and overrides stay empty.
+#
+# A profile sets gpu, maxModelLen, extraArgs, extraEnv, startupMinutes, shmSize and resources. Do
+# not change those above then: the install would stop and say so. Each is what overrides says, else
+# the profile, else modelDefaults, else the value above. Only extraArgs and extraEnv add up: the
+# arguments one after the other, of which vLLM takes the last where one comes twice, without those
+# above, which are Qwen3's; the variables by their names.
+profile: ""
+profiles: {}
+#  standard:
+#    maxModelLen: 65536
+#    gpu: {deviceClass: h100-80gb.gpu.nvidia.com}
+# What all the profiles of a model have in common.
+modelDefaults: {}
+# Your own changes to the profile, such as maxModelLen: 32768.
+overrides: {}
+
+# The Secret with the key that the API asks for, under api-key. Empty: one of the app's own, named
+# as the release. Apps that name the same one share its key: the first makes the Secret, and it
+# stays when they are deleted.
+apiKeySecret:
+  name: ""
+
+# The cluster's model gateway, LiteLLM of the stack LLM Gateway.
+gateway:
+  # Offer the model to it: the network policy lets the gateway in, and the platform, and the
+  # ConfigMap <release>-connection gets the label models.petasus.io/register. A platform that
+  # registers models finds it by that, and adds the model once it answers; on another, add the
+  # model in LiteLLM yourself.
+  register: false
+  # The gateway's project.
+  project: llm-gateway
+
+# vLLM's metrics, such as the requests that wait, for the cluster's monitoring and for scaling by
+# them. The chart makes a ServiceMonitor where the cluster knows that kind; where monitoring comes
+# later, the next upgrade does. Turn it off if you have made a monitor of your own for the Service,
+# or each metric counts twice.
+metrics:
+  enabled: true
+  # The project of the cluster's Prometheus, which the network policy lets in.
+  prometheusProject: monitoring-system
+
+# Who reaches vLLM: the pods of the app's own project, Prometheus with metrics.enabled, and the
+# gateway with gateway.register. The API key guards /v1, but vLLM serves other paths without one,
+# /invocations among them, which runs the model too.
+networkPolicy:
+  enabled: true
+  # Off, the app's own project is kept out too, so that the gateway is the only way to the model,
+  # with its keys and limits.
+  sameProject: true
 
 nodeSelector: {}
 tolerations: []

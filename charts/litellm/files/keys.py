@@ -1,0 +1,144 @@
+# Makes keys in LiteLLM, with the values their Secrets have. A Job runs it after every install and
+# upgrade, and a CronJob for the registration key alone, as the keys are in LiteLLM's database,
+# which may be emptied or put back to an older state.
+#
+#   LITELLM_API_KEY           the clients': it may call the models and nothing else. One that works
+#                             is left as it is, with what the administrator has set.
+#   LITELLM_REGISTRATION_KEY  a program's that adds models. LiteLLM lets only an administrator add
+#                             one, so it belongs to a user of that role, and the key's own routes
+#                             hold it to models. Any other key of that user is an older one, and
+#                             goes; without LITELLM_REGISTRATION_KEY, all do.
+#
+# The master key, which may do everything, stays with the administrator.
+import hashlib
+import json
+import os
+import sys
+import time
+import urllib.error
+import urllib.request
+
+url = os.environ["LITELLM_URL"]
+master = os.environ["LITELLM_MASTER_KEY"]
+wait = int(os.environ["WAIT_SECONDS"])
+
+USER = "petasus-registration"
+ROUTES = [
+    "/model/new",
+    "/model/update",
+    "/model/delete",
+    "/model/info",
+    # To try the model it has added.
+    "/v1/models",
+    "/v1/chat/completions",
+    "/v1/embeddings",
+]
+
+
+class NotYet(Exception):
+    """LiteLLM does not answer, or not as it does once it is up."""
+
+
+def call(path, token, body=None):
+    request = urllib.request.Request(
+        url + path,
+        data=None if body is None else json.dumps(body).encode(),
+        headers={"Authorization": "Bearer " + token, "Content-Type": "application/json"},
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            return response.status, json.loads(response.read())
+    except urllib.error.HTTPError as e:
+        return e.code, e.read().decode(errors="replace")[:500]
+    except (OSError, ValueError) as e:
+        return 0, str(e)
+
+
+def admin(path, body=None, missing=False):
+    """The answer to the administrator, or None for what is not there, if it may be missing."""
+    status, answer = call(path, master, body)
+    if status == 200:
+        return answer
+    if missing and status == 404:
+        return None
+    raise NotYet(f"{path.partition('?')[0]}: {status} {answer}")
+
+
+def digest(key):
+    return hashlib.sha256(key.encode()).hexdigest()
+
+
+def works(key):
+    status, answer = call("/v1/models", key)
+    if status == 200:
+        return True
+    if status in (400, 401, 403):
+        return False
+    raise NotYet(f"/v1/models: {status} {answer}")
+
+
+def clients_key(key):
+    if works(key):
+        print("the clients' key works")
+        return
+    # Its alias has a part of the key's hash, as an alias is for one key, and the Secret may have
+    # been made again.
+    admin("/key/generate", {
+        "key": key,
+        "key_type": "llm_api",
+        "models": ["all-proxy-models"],
+        "key_alias": os.environ["KEY_ALIAS"] + "-" + digest(key)[:8],
+    })
+    print("made the clients' key")
+    if not works(key):
+        raise NotYet("LiteLLM does not take the clients' key it has made")
+
+
+def registration_key(key):
+    user = admin("/user/info?user_id=" + USER, missing=True)
+    if key:
+        role = {"user_id": USER, "user_role": "proxy_admin"}
+        if user is None:
+            admin("/user/new", {**role, "user_alias": "Registers models", "auto_create_key": False})
+            print("made the user", USER)
+        elif user["user_info"]["user_role"] != "proxy_admin":
+            admin("/user/update", role)
+            print("made the user", USER, "an administrator again")
+        want = {"key": key, "user_id": USER, "allowed_routes": ROUTES}
+        # By its hash, as addresses are in logs. LiteLLM tells of deleted keys too.
+        have = admin("/key/info?key=" + digest(key), missing=True)
+        have = have["info"] if have else {"status": "deleted"}
+        if have["status"] == "deleted":
+            admin("/key/generate", {**want, "key_alias": USER + "-" + digest(key)[:8]})
+            print("made the registration key")
+        elif have["user_id"] != USER or have["allowed_routes"] != ROUTES:
+            admin("/key/update", want)
+            print("gave the registration key its routes again")
+        if have["status"] in ("active", "deleted"):
+            if not works(key):
+                raise NotYet("LiteLLM does not take the registration key")
+            print("the registration key works")
+        else:
+            # The administrator has blocked it, or let it expire.
+            print("the registration key is there, and", have["status"])
+    elif user is None:
+        return
+    keys = admin(f"/key/list?user_id={USER}&size=100")["keys"]
+    older = [k for k in keys if k != (digest(key) if key else "")]
+    if older:
+        admin("/key/delete", {"keys": older})
+        print("deleted older registration keys:", len(older))
+
+
+end = time.monotonic() + wait
+while True:
+    try:
+        if "LITELLM_API_KEY" in os.environ:
+            clients_key(os.environ["LITELLM_API_KEY"])
+        registration_key(os.environ.get("LITELLM_REGISTRATION_KEY"))
+        sys.exit(0)
+    except NotYet as e:
+        if time.monotonic() > end:
+            sys.exit(f"LiteLLM did not take the keys in {wait} seconds: {e}")
+        print("waiting for LiteLLM:", e, flush=True)
+    time.sleep(5)

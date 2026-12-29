@@ -33,8 +33,8 @@ A cluster gets one level, chosen when it is created. Each level holds the ones b
 | Level | For | Templates | Helm apps |
 |---|---|---|---|
 | `minimal` | Small or closed sites: the basics and one example of each kind | 4 | 9 |
-| `standard` | Most clusters, and the default | 24 | 69 |
-| `full` | Sites that want everything | 31 | 115 |
+| `standard` | Most clusters, and the default | 25 | 71 |
+| `full` | Sites that want everything | 32 | 115 |
 
 - **The templates make the level.** A chart that templates install is at the lowest level of those
   templates. A Helm app that no template installs is never `minimal`: it is `standard` when many
@@ -112,8 +112,8 @@ Notes:
 
 | App | Level | Charts | Version | Notes |
 |---|---|---|---|---|
-| vLLM | `minimal` | `vllm` | 1.1.1 | In the catalog. GPU |
-| LiteLLM gateway | `minimal` | `litellm` | 1.0.0 | In the catalog |
+| vLLM | `minimal` | `vllm` | 1.2.0 | In the catalog. GPU |
+| LiteLLM gateway | `minimal` | `litellm` | 1.1.0 | In the catalog |
 | Open WebUI | `minimal` | `open-webui` | 1.0.0 | In the catalog. Its name and logo may not be changed |
 | Ollama | `standard` | `ollama` | 1.0.1 | In the catalog. GPU, but runs without one |
 | Ray | `standard` | `kuberay-operator`, `ray-cluster` | 1.0.0, 1.0.1 | In the catalog. Operator. GPU, but runs without one |
@@ -124,7 +124,7 @@ Notes:
 | llm-d | `full` | `llm-d` | 1.0.0 | In the catalog. GPU. One chart: vLLM servers and llm-d's router. Two of the three charts of the project need Bitnami's, and the third is no longer kept up |
 | KubeAI | `full` | `kubeai` | 1.0.0 | In the catalog. GPU, Operator. No sign-in |
 | ComfyUI | `full` | `comfyui` | 1.0.0 | In the catalog. GPU, GPL. Chart of our own. No sign-in |
-| Embeddings and reranking (TEI) | `full` | `tei` | 1.0.0 | In the catalog. GPU, but runs without one. Chart of our own |
+| Embeddings and reranking (TEI) | `standard` | `tei` | 1.0.0 | In the catalog. GPU, but runs without one. Chart of our own |
 | Speech to text (Whisper) | `standard` | `whisper` | 1.0.1 | In the catalog. GPU, but runs without one. Chart of our own |
 
 ### RAG and agents
@@ -137,7 +137,7 @@ Notes:
 | Langfuse | `standard` | `langfuse` | 1.0.2 | In the catalog. License: the images hold enterprise code, off without a key |
 | Weaviate | `full` | `weaviate` | 1.0.0 | In the catalog. Chart of our own: the published one has fixed names and a privileged init container |
 | Chroma | `full` | `chromadb` | 1.0.0 | In the catalog. Chart of our own, with nginx that asks for the key, as Chroma has no sign-in |
-| RAGFlow | `full` | `ragflow` | 1.0.0 | In the catalog. Chart of our own. Needs the Pod Security level `baseline` |
+| RAGFlow | `standard` | `ragflow` | 1.0.1 | In the catalog. Chart of our own. Needs the Pod Security level `baseline` |
 | Onyx | `full` | `onyx` | 1.0.0 | In the catalog. Chart of our own. License: the images hold code of the Enterprise Edition too; the server's is hidden, and the page uses a few helpers of it |
 | Langflow | `full` | `langflow-ide` | 1.0.0 | In the catalog. Chart of our own |
 | kagent | `full` | `kagent-crds`, `kagent` | 1.0.0 | In the catalog. Operator. No sign-in. Version 0.10: from 1.0 on it needs feature gates of the API server |

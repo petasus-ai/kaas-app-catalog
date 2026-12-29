@@ -193,7 +193,7 @@ spec:
     timeout: 30m
     helm:
       app: litellm
-      version: 1.0.0
+      version: 1.1.0
       project: voice-assistant
       releaseName: litellm
       # Its page and API are under /litellm, beside Open WebUI on the one hostname that HTTPS serves. In the
