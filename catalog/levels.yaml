@@ -26,6 +26,7 @@ charts:
   dify: standard
   dynamo: standard
   dynamo-model: standard
+  erpnext: standard
   external-secrets: standard
   flink-operator: standard
   gitea-actions: standard
@@ -72,6 +73,7 @@ charts:
   sonarqube: standard
   spark-operator: standard
   strimzi-kafka-operator: standard
+  superset: standard
   tempo: standard
   trino: standard
   trivy-operator: standard
@@ -89,7 +91,6 @@ charts:
   datahub: full
   debezium-operator: full
   dependency-track: full
-  erpnext: full
   falco: full
   feast-feature-server: full
   flyte-binary: full
@@ -130,7 +131,6 @@ charts:
   selenium-grid: full
   signoz: full
   skypilot: full
-  superset: full
   tei: full
   temporal: full
   velero: full
@@ -150,6 +150,7 @@ templates:
   customer-support: standard
   distributed-inference: standard
   distributed-tracing: standard
+  erp-analytics: standard
   file-sharing: standard
   lakehouse: standard
   llm-gateway: standard
