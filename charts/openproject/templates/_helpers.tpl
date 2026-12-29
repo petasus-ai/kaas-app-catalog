@@ -49,6 +49,11 @@ key: {{ .passwordSecret.key }}
 {{- end -}}
 {{- end }}
 
+{{- /* The path of url, without a slash at the end: empty, when OpenProject has a host name of its own. */ -}}
+{{- define "openproject.path" -}}
+{{- (urlParse (trimSuffix "/" .Values.url)).path -}}
+{{- end }}
+
 {{- /* What each container of OpenProject has, but for its environment and its /app/tmp. */ -}}
 {{- define "openproject.container" -}}
 image: {{ .Values.image.registry }}/{{ .Values.image.repository }}:{{ .Values.image.tag }}
@@ -91,14 +96,18 @@ envFrom:
       name: {{ .Release.Name }}
       key: secretKeyBase
 {{- $url := urlParse (.Values.url | default "http://localhost:8080" | trimSuffix "/") }}
-{{- if not (and (has $url.scheme (list "http" "https")) $url.host (not $url.path)) }}
-{{- fail (printf "url is %q: it has to be an address such as https://projects.example.com" .Values.url) }}
+{{- if not (and (has $url.scheme (list "http" "https")) $url.host (regexMatch "^(/[A-Za-z0-9_-]+)*$" $url.path)) }}
+{{- fail (printf "url is %q: it has to be an address such as https://projects.example.com, or https://example.com/projects" .Values.url) }}
 {{- end }}
 - name: OPENPROJECT_HOST__NAME
   value: {{ $url.host | quote }}
 # Other pods, and kubectl port-forward.
 - name: OPENPROJECT_ADDITIONAL__HOST__NAMES
   value: {{ list (printf "%s.%s.svc" .Release.Name .Release.Namespace) "localhost" | toJson | quote }}
+{{- with $url.path }}
+- name: OPENPROJECT_RAILS__RELATIVE__URL__ROOT
+  value: {{ . | quote }}
+{{- end }}
 - name: OPENPROJECT_HTTPS
   value: {{ eq $url.scheme "https" | quote }}
 - name: OPENPROJECT_RAILS__CACHE__STORE

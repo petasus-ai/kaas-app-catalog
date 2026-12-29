@@ -155,6 +155,10 @@ func readOutput(objs []charts.Object, o templates.Output) (interface{}, error) {
 		}
 		var cur interface{} = map[string]interface{}(obj)
 		path := strings.Trim(o.JSONPath, "{}")
+		// The cluster gives a Service its address: on paper, one of the addresses for documentation.
+		if o.Kind == "Service" && path == ".spec.clusterIP" {
+			return "192.0.2.1", nil
+		}
 		for _, key := range strings.Split(strings.TrimPrefix(path, "."), ".") {
 			m, ok := cur.(map[string]interface{})
 			if !ok {

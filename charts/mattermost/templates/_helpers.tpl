@@ -11,18 +11,35 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end }}
 
 {{- /*
-A key of the Secret <release>-admin, called with (list $ <key> <new value>): the Secret's when there
-is one, so an upgrade keeps it, else the new one. Helm's lookup reads with the rights of whoever
+A key of a Secret of ours, called with (list $ <Secret> <key> <new value>): the Secret's when there is
+one, so an upgrade keeps it, else the new one. Helm's lookup reads with the rights of whoever
 installs; the console's project roles that may install an app may read the project's Secrets.
 */ -}}
 {{- define "mattermost.keep" -}}
 {{- $root := index . 0 -}}
-{{- $existing := lookup "v1" "Secret" $root.Release.Namespace (printf "%s-admin" $root.Release.Name) -}}
-{{- if and $existing $existing.data (index $existing.data (index . 1)) -}}
-{{- index $existing.data (index . 1) | b64dec -}}
+{{- $existing := lookup "v1" "Secret" $root.Release.Namespace (index . 1) -}}
+{{- if and $existing $existing.data (index $existing.data (index . 2)) -}}
+{{- index $existing.data (index . 2) | b64dec -}}
 {{- else -}}
-{{- index . 2 -}}
+{{- index . 3 -}}
 {{- end -}}
+{{- end }}
+
+{{- /* The path of url, without a slash at the end: empty, when Mattermost has a host name of its own. */ -}}
+{{- define "mattermost.path" -}}
+{{- (urlParse (trimSuffix "/" .Values.url)).path -}}
+{{- end }}
+
+{{- /* A text as one word of a shell script. */ -}}
+{{- define "mattermost.quote" -}}
+'{{ . | toString | replace "'" "'\\''" }}'
+{{- end }}
+
+{{- /* What the setup makes of values, for admin.sh: the team's slash commands. */ -}}
+{{- define "mattermost.commands" -}}
+{{- range .Values.team.commands }}
+slash {{ include "mattermost.quote" (required "a command of team.commands has no trigger" .trigger) }} {{ include "mattermost.quote" (required "a command of team.commands has no url" .url) }} {{ include "mattermost.quote" (.title | default .trigger) }} {{ include "mattermost.quote" (.hint | default "") }} {{ include "mattermost.quote" (.description | default "") }}
+{{- end }}
 {{- end }}
 
 {{- /* The database, as YAML: the copy of postgresql, or the one of externalDatabase. */ -}}
@@ -74,6 +91,11 @@ key: {{ .passwordSecret.key }}
 {{- with .Values.url }}
 - name: MM_SERVICESETTINGS_SITEURL
   value: {{ trimSuffix "/" . | quote }}
+{{- end }}
+{{- if and (include "mattermost.path" .) (not (hasKey .Values.env "MM_SERVICESETTINGS_ENABLEDESKTOPLANDINGPAGE")) }}
+# The page that asks whether to open the desktop app: its links lose the path of url.
+- name: MM_SERVICESETTINGS_ENABLEDESKTOPLANDINGPAGE
+  value: "false"
 {{- end }}
 {{- range $name, $value := .Values.env }}
 - name: {{ $name }}
