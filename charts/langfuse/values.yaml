@@ -21,6 +21,12 @@ imagePullSecrets: []
 # port 3000 at both ends.
 url: http://localhost:3000
 
+# The page on the cluster's shared Gateway, under a name the project may use, which is then the one of
+# url. Empty: no route.
+route:
+  hostname: ""
+  gateway: {name: kubelb, namespace: kubelb}
+
 # Let anybody who reaches the page make an account. It sees a project once a member of it adds the
 # account's address, but may make projects of its own. Off, nobody can sign up, invited or not: turn
 # it on while people make their accounts.
