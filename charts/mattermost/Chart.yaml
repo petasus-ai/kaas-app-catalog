@@ -9,7 +9,7 @@ description: >-
 type: application
 # The catalog's own version of the chart; Mattermost's is appVersion. A change, of the chart or an
 # image, is a new version: a released stack template names this one for good.
-version: 1.0.1
+version: 1.1.0
 appVersion: "12.2.1"
 kubeVersion: ">=1.30.0-0"
 home: https://mattermost.com
@@ -25,7 +25,7 @@ annotations:
   # The licenses of what it installs, for docs/apps.md: Mattermost's own builds of the Team Edition
   # are MIT, its source AGPL-3.0. Plugins that the image carries, and that are not installed until an
   # administrator does it, have the Mattermost Source Available License.
-  catalog.petasus.io/license: "Mattermost Team Edition MIT (source AGPL-3.0), some plugins Mattermost Source Available License; PostgreSQL PostgreSQL License"
+  catalog.petasus.io/license: "Mattermost Team Edition MIT (source AGPL-3.0), some plugins Mattermost Source Available License; PostgreSQL PostgreSQL License; postgres_exporter Apache-2.0"
 maintainers:
 - name: Petasus
   url: https://github.com/petasus-ai/kaas-app-catalog
@@ -35,5 +35,5 @@ icon: data:image/webp;base64,UklGRtgQAABXRUJQVlA4WAoAAAAQAAAArwAArwAAQUxQSH8IAAA
 # A copy of the catalog's postgresql, in charts/ (hack/vendor/charts/mattermost.yaml).
 dependencies:
 - name: postgresql
-  version: 1.0.0
+  version: 1.1.0
   condition: postgresql.enabled

@@ -58,6 +58,29 @@ spec:
   - name: valkey
     port: 6379
     targetPort: valkey
+  {{- if .Values.metrics.enabled }}
+  - name: metrics
+    port: 9121
+    targetPort: metrics
+  {{- end }}
+{{- if and .Values.metrics.enabled (.Capabilities.APIVersions.Has "monitoring.coreos.com/v1/ServiceMonitor") }}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ $name }}-metrics
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "valkey.labels" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "valkey.selectorLabels" . | nindent 6 }}
+  endpoints:
+  - port: metrics
+    path: /metrics
+    interval: 30s
+{{- end }}
 ---
 apiVersion: apps/v1
 kind: StatefulSet
@@ -147,6 +170,39 @@ spec:
         volumeMounts:
         - name: data
           mountPath: /data
+      {{- with .Values.metrics }}
+      {{- if .enabled }}
+      # No readiness probe: the server is ready without it.
+      - name: metrics
+        image: {{ .image.registry }}/{{ .image.repository }}:{{ .image.tag }}
+        imagePullPolicy: {{ .image.pullPolicy }}
+        env:
+        - name: REDIS_ADDR
+          value: redis://127.0.0.1:6379
+        - name: REDIS_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ $name }}
+              key: password
+        ports:
+        - name: metrics
+          containerPort: 9121
+        livenessProbe:
+          httpGet:
+            path: /
+            port: metrics
+          periodSeconds: 20
+          timeoutSeconds: 5
+          failureThreshold: 6
+        resources:
+          {{- toYaml .resources | nindent 10 }}
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: [ALL]
+      {{- end }}
+      {{- end }}
       {{- if not .Values.persistence.enabled }}
       volumes:
       - name: data

@@ -8,7 +8,7 @@ description: >-
 type: application
 # The catalog's own version of the chart; MySQL's is appVersion. A change, of the chart or an
 # image, is a new version: a released stack template names this one for good.
-version: 1.0.0
+version: 1.1.0
 appVersion: "9.7.4.1"
 kubeVersion: ">=1.30.0-0"
 home: https://www.mysql.com
@@ -24,7 +24,7 @@ keywords:
 - high-availability
 annotations:
   # The licenses of what it installs, for docs/apps.md.
-  catalog.petasus.io/license: "GPL-2.0; the operator beside it UPL-1.0"
+  catalog.petasus.io/license: "GPL-2.0; the operator beside it UPL-1.0; mysqld_exporter Apache-2.0"
   catalog.petasus.io/badge: "HA"
 maintainers:
 - name: Petasus

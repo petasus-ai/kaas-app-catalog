@@ -20,6 +20,16 @@ an app may read the project's Secrets.
 {{- end -}}
 {{- end }}
 
+{{- /* The exporter's own, in the same way. */ -}}
+{{- define "postgresql-cluster.metricsPassword" -}}
+{{- $existing := lookup "v1" "Secret" .Release.Namespace (printf "%s-metrics" .Release.Name) -}}
+{{- if and $existing $existing.data (index $existing.data "password") -}}
+{{- index $existing.data "password" | b64dec -}}
+{{- else -}}
+{{- randAlphaNum 32 -}}
+{{- end -}}
+{{- end }}
+
 {{- /* What stays when the release goes, unless keepOnDelete is false. */ -}}
 {{- define "postgresql-cluster.keep" -}}
 {{- if .Values.keepOnDelete }}

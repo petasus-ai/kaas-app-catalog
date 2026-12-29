@@ -12,7 +12,7 @@ description: >-
 type: application
 # The catalog's own version of the chart; ClearML's is appVersion. A change, of the chart or an image, is a
 # new version: a released stack template names this one for good.
-version: 1.0.0
+version: 1.1.0
 appVersion: "2.6.0"
 kubeVersion: ">=1.30.0-0"
 home: https://clear.ml
@@ -30,7 +30,7 @@ keywords:
 annotations:
   # The licenses of what it installs, for docs/apps.md. Under the SSPL, who offers the software itself to
   # others as a service has to publish the source of the whole service (section 13).
-  catalog.petasus.io/license: "ClearML Server SSPL-1.0: who offers ClearML itself as a service has to publish the source of that service; OpenSearch Apache-2.0; Percona Server for MongoDB SSPL-1.0; Valkey BSD-3-Clause; nginx BSD-2-Clause"
+  catalog.petasus.io/license: "ClearML Server SSPL-1.0: who offers ClearML itself as a service has to publish the source of that service; OpenSearch Apache-2.0; Percona Server for MongoDB SSPL-1.0; Valkey BSD-3-Clause; nginx BSD-2-Clause; redis_exporter MIT"
 maintainers:
 - name: Petasus
   url: https://github.com/petasus-ai/kaas-app-catalog
@@ -39,5 +39,5 @@ icon: data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9z
 dependencies:
 # A copy of the catalog's valkey, in charts/ (hack/vendor/charts/clearml.yaml).
 - name: valkey
-  version: 1.0.1
+  version: 1.1.0
   condition: valkey.enabled

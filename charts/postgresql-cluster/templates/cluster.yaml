@@ -139,12 +139,29 @@ spec:
       # A replica is promoted only when enough of them answer that one surely has all that was confirmed.
       failoverQuorum: true
     {{- end }}
-    {{- with .Values.parameters }}
+    {{- $parameters := .Values.parameters }}
+    {{- if and .Values.metrics.enabled .Values.metrics.queries }}
+    {{- /* With such a setting the operator loads the extension and makes it in every database. */}}
+    {{- $parameters = merge (dict) $parameters (dict "pg_stat_statements.max" "5000") }}
+    {{- end }}
+    {{- with $parameters }}
     parameters:
       {{- range $key, $value := . }}
       {{ $key }}: {{ $value | quote }}
       {{- end }}
     {{- end }}
+  {{- if .Values.metrics.enabled }}
+  managed:
+    roles:
+    # The exporter's (metrics.yaml).
+    - name: metrics
+      ensure: present
+      login: true
+      inRoles: [pg_monitor]
+      connectionLimit: 10
+      passwordSecret:
+        name: {{ $name }}-metrics
+  {{- end }}
   {{- if .Values.backup.enabled }}
   plugins:
   - name: barman-cloud.cloudnative-pg.io

@@ -79,6 +79,17 @@ spec:
     additionalConfig:
       {{- $config := dict "node.store.allow_mmap" (toString .Values.mmap) }}
       {{- toYaml (merge (deepCopy .Values.config) $config) | nindent 6 }}
+    {{- if and .Values.metrics.enabled (.Capabilities.APIVersions.Has "monitoring.coreos.com/v1/ServiceMonitor") }}
+    monitoring:
+      enable: true
+      pluginUrl: {{ .Values.metrics.pluginURL }}
+      scrapeInterval: 30s
+      # The Secret with the user Prometheus signs in as.
+      monitoringUserSecret: {{ $name }}-admin
+      # The certificate is of the cluster's own authority, and names the Service, not each node.
+      tlsConfig:
+        insecureSkipVerify: true
+    {{- end }}
     podSecurityContext:
       {{- include "opensearch-cluster.podSecurityContext" . | nindent 6 }}
     securityContext:

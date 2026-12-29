@@ -40,6 +40,28 @@ persistence:
   # Empty: the cluster's default storage class.
   storageClass: ""
 
+# MariaDB's metrics, for the cluster's monitoring and its dashboards: one mysqld_exporter for all the nodes,
+# which signs in as a user of its own that may read, and change nothing. The chart makes a PodMonitor where the cluster knows that kind; where
+# monitoring comes later, the next upgrade does.
+metrics:
+  enabled: true
+  # Also count the statements: which run most often and longest. MariaDB then runs its Performance Schema,
+  # which takes memory, and the operator restarts the nodes one by one for it. The metrics then hold the
+  # texts of the queries, without their values, and whoever reaches the exporter may read them.
+  queries: false
+  # mysqld_exporter's official image.
+  image:
+    registry: quay.io
+    repository: prometheus/mysqld-exporter
+    tag: v0.21.0
+    pullPolicy: IfNotPresent
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      memory: 128Mi
+
 # Of each node.
 resources:
   requests:

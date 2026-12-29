@@ -100,6 +100,13 @@ shmSize: 8Gi
 networkPolicy:
   enabled: true
 
+# The metrics of the router and of the vLLM servers, for the cluster's monitoring and its dashboards. The chart makes a ServiceMonitor and a PodMonitor
+# where the cluster knows that kind; where monitoring comes later, the next upgrade does.
+metrics:
+  enabled: true
+  # The project of the cluster's Prometheus, which the network policy lets in.
+  prometheusProject: monitoring-system
+
 # Of each server.
 resources:
   requests:

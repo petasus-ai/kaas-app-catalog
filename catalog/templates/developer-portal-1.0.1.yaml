@@ -1,0 +1,272 @@
+# The developer portal: two PostgreSQL databases side by side, Gitea on the one, then Backstage on the other, which reads
+# one organization of Gitea and makes new repositories in it, then one route for the two, Gitea under /git.
+# sync-templates (internal/templates) makes it once the cluster has the Gateway, the placeholders filled from it
+# (${ROUTE_DOMAIN}), released and labelled built-in. A released version never changes: a fix is a new file, the next version.
+#
+# Backstage's official image signs everybody in as a guest. So the route leads to Envoy in Backstage's pod (signIn of the
+# app backstage), which lets in only who signs in with an account of this Gitea, and Gitea takes no registrations.
+#
+# There is no parameter scheme, as in the other templates: browsers keep that session, and show all of Backstage, only
+# over HTTPS.
+#
+# The operator CloudNativePG, the app cloudnative-pg, runs its PostgreSQL. A cluster has one operator for all
+# its databases, so the template asks for it rather than installs it.
+#
+# The display name, the description and the outputs' descriptions are a single text, in
+# English; the parameters' labels and descriptions are in the console's five languages, in the
+# terms of ks-console's glossaries (docs/localization/glossary-*.md).
+apiVersion: stacks.petasus.io/v1alpha1
+kind: StackTemplate
+metadata:
+  name: developer-portal-1.0.1
+  annotations:
+    # The color of its frame in the App Store, and its drawing, from catalog/icons (make icons).
+    catalog.petasus.io/area: devops
+    catalog.petasus.io/icon: data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMDAwIiBzdHJva2Utd2lkdGg9IjEuOSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJNMy41IDMuNWg3djdoLTd6TTEzLjUgMy41aDd2N2gtN3pNMy41IDEzLjVoN3Y3aC03ek0xNyAxMy41djdNMTMuNSAxN2g3Ii8+PC9zdmc+Cg==
+    # A route anywhere but on the shared Gateway is refused.
+    catalog.petasus.io/requires: shared-gateway,crd:clusters.postgresql.cnpg.io
+spec:
+  name: developer-portal
+  version: 1.0.1
+  state: Released
+  displayName: Developer Portal (Backstage, Gitea)
+  description: >-
+    A portal for developers (Backstage) with its Git server (Gitea), each with a PostgreSQL, on the cluster's shared gateway.
+    Every repository with a catalog-info.yaml appears in the portal's catalog, with who owns it, and a template in the
+    portal makes a new repository. People sign in to both with their account in Gitea. The gateway must serve HTTPS. It
+    installs Backstage's demonstration image, in which everybody who signed in is the same guest. One per cluster, in the
+    project developer-portal. Deleting the stack leaves the repositories, the databases and the passwords in the project,
+    and installing it again picks them up. The databases run on until you delete them.
+  parameters:
+  - name: host
+    type: string
+    required: true
+    # On a cluster with a domain, the one name the project may use that HTTPS serves too: the
+    # enum locks it. Without a domain, the default and the enum go, and the user gives a name.
+    default: developer-portal.${ROUTE_DOMAIN}
+    enum: ["developer-portal.${ROUTE_DOMAIN}"]
+    pattern: '^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$'
+    label: {en: Hostname, ko: 호스트 이름, zh: 主机名, tc: 主機名稱, ja: ホスト名}
+    description:
+      en: >-
+        Hostname of Backstage, and of Gitea under /git. The gateway must serve HTTPS for it. On a cluster with a domain
+        it is set to developer-portal.<domain> and cannot be changed. If it is empty, the cluster has no domain:
+        enter the hostname the cluster administrator assigned to the project developer-portal.
+      ko: >-
+        Backstage의 호스트 이름이며, Gitea는 그 아래 /git 경로에 있습니다. 게이트웨이가 이 이름에 HTTPS를 제공해야 합니다.
+        클러스터에 도메인이 있으면 developer-portal.<도메인>으로 자동 설정되며 변경할 수 없습니다. 비어 있으면 클러스터에
+        도메인이 없으므로, 클러스터 관리자가 developer-portal 프로젝트에 지정한 호스트 이름을 입력하세요.
+      zh: >-
+        Backstage 的主机名，Gitea 位于其 /git 路径下。网关必须为此主机名提供 HTTPS。集群有域名时，自动设置为
+        developer-portal.<域名>，且不可更改。如果为空，则集群没有域名，请输入集群管理员分配给项目 developer-portal 的主机名。
+      tc: >-
+        Backstage 的主機名稱，Gitea 位於其 /git 路徑下。閘道必須為此主機名稱提供 HTTPS。叢集有網域時，會自動設定為
+        developer-portal.<網域>，且無法變更。如果為空，表示叢集沒有網域，請輸入叢集管理員指派給專案 developer-portal 的主機名稱。
+      ja: >-
+        Backstageのホスト名です。Giteaはその/gitパスにあります。ゲートウェイがこの名前でHTTPSを提供している必要があります。
+        クラスターにドメインがある場合は、developer-portal.<ドメイン>に自動設定され、変更できません。空の場合はクラスターに
+        ドメインがないため、クラスター管理者がプロジェクトdeveloper-portalに割り当てたホスト名を入力してください。
+  - name: organization
+    type: string
+    default: apps
+    pattern: '^[a-z0-9]([-a-z0-9]{0,37}[a-z0-9])?$'
+    label: {en: Gitea organization, ko: Gitea 조직, zh: Gitea 组织, tc: Gitea 組織, ja: Giteaの組織}
+    description:
+      en: >-
+        The organization in Gitea whose repositories Backstage shows, and in which its templates make new ones, such as
+        apps. The stack makes it. With another name later, Backstage shows that one instead, and the first one stays in Gitea.
+      ko: >-
+        Backstage가 저장소를 표시하고 템플릿으로 새 저장소를 만드는 Gitea 조직입니다(예: apps). 스택이 이 조직을 만듭니다.
+        나중에 이름을 바꾸면 Backstage는 새 조직을 표시하고, 처음 조직은 Gitea에 남습니다.
+      zh: >-
+        Backstage 显示其仓库并通过模板在其中创建新仓库的 Gitea 组织，例如 apps。该组织由堆栈创建。之后更改名称时，
+        Backstage 会改为显示新的组织，原来的组织保留在 Gitea 中。
+      tc: >-
+        Backstage 顯示其存放庫並透過範本在其中建立新存放庫的 Gitea 組織，例如 apps。該組織由堆疊建立。之後變更名稱時，
+        Backstage 會改為顯示新的組織，原來的組織保留在 Gitea 中。
+      ja: >-
+        Backstageがリポジトリを表示し、テンプレートで新しいリポジトリを作成するGiteaの組織です（例: apps）。組織はスタックが
+        作成します。後で名前を変えると、Backstageは新しい組織を表示し、最初の組織はGiteaに残ります。
+  - name: repoStorage
+    type: string
+    default: 20Gi
+    pattern: '^[1-9][0-9]*Gi$'
+    label: {en: Repository volume capacity, ko: 저장소 볼륨 용량, zh: 仓库卷容量, tc: 存放庫磁碟區容量, ja: リポジトリのボリューム容量}
+    description:
+      en: Capacity of the volume that holds Gitea's Git repositories, such as 20Gi.
+      ko: 'Gitea의 Git 저장소를 담는 볼륨의 용량입니다(예: 20Gi).'
+      zh: 存放 Gitea Git 仓库的卷的容量，例如 20Gi。
+      tc: 存放 Gitea Git 存放庫的磁碟區容量，例如 20Gi。
+      ja: 'GiteaのGitリポジトリを格納するボリュームの容量です（例: 20Gi）。'
+  - name: dbStorage
+    type: string
+    default: 10Gi
+    pattern: '^[1-9][0-9]*Gi$'
+    label: {en: Database volume capacity, ko: 데이터베이스 볼륨 용량, zh: 数据库卷容量, tc: 資料庫磁碟區容量, ja: データベースのボリューム容量}
+    description:
+      en: Capacity of the volume of each PostgreSQL server, Gitea's and Backstage's, such as 10Gi.
+      ko: 'Gitea와 Backstage가 사용하는 각 PostgreSQL 서버의 볼륨 용량입니다(예: 10Gi).'
+      zh: Gitea 和 Backstage 所用的每台 PostgreSQL 服务器的卷容量，例如 10Gi。
+      tc: Gitea 和 Backstage 所用的每台 PostgreSQL 伺服器的磁碟區容量，例如 10Gi。
+      ja: 'GiteaとBackstageが使う各PostgreSQLサーバーのボリュームの容量です（例: 10Gi）。'
+  - name: dbReplicas
+    type: integer
+    default: 3
+    enum: [1, 3]
+    label: {en: Database replicas, ko: 데이터베이스 복제본, zh: 数据库副本, tc: 資料庫複本, ja: データベースのレプリカ}
+    description:
+      en: >-
+        Number of PostgreSQL servers for each of the two databases, 1 or 3. With 3, each has all the
+        data, and another takes over by itself when the main one fails. You can change it later.
+      ko: >-
+        데이터베이스 2개에 각각 사용할 PostgreSQL 서버의 수입니다(1 또는 3). 3이면 서버마다 모든 데이터가 저장되고, 주 서버에 장애가 발생하면 다른
+        서버가 자동으로 이어받습니다. 나중에 변경할 수 있습니다.
+      zh: >-
+        两个数据库各自的 PostgreSQL 服务器的数量，1 或 3。设为 3 时，每台服务器都保存全部数据，主服务器发生故障时，另一台会自动接管。
+        之后可以更改。
+      tc: >-
+        兩個資料庫各自的 PostgreSQL 伺服器的數量，1 或 3。設為 3 時，每台伺服器都儲存全部資料，主伺服器發生故障時，另一台會自動接管。
+        之後可以變更。
+      ja: >-
+        2つのデータベースそれぞれのPostgreSQLサーバーの数です（1または3）。3の場合、すべてのデータが各サーバーに保存され、メインのサーバーに障害が
+        発生すると、別のサーバーが自動的に引き継ぎます。後から変更できます。
+  tasks:
+  - name: gitdb
+    helm:
+      app: postgresql-cluster
+      version: 1.1.0
+      project: developer-portal
+      releaseName: gitea-db
+      values: |
+        auth: {database: gitea, username: gitea}
+        instances: "{{ .Values.dbReplicas }}"
+        persistence: {size: "{{ .Values.dbStorage }}"}
+    outputs:
+    - {name: host, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: developer-portal, name: gitea-db-connection, jsonPath: .data.host}}
+    - {name: port, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: developer-portal, name: gitea-db-connection, jsonPath: .data.port}}
+    - {name: database, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: developer-portal, name: gitea-db-connection, jsonPath: .data.database}}
+    - {name: username, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: developer-portal, name: gitea-db-connection, jsonPath: .data.username}}
+    - {name: passwordSecret, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: developer-portal, name: gitea-db-connection, jsonPath: .data.passwordSecret}}
+  - name: portaldb
+    helm:
+      app: postgresql-cluster
+      version: 1.1.0
+      project: developer-portal
+      releaseName: backstage-db
+      values: |
+        auth: {database: backstage, username: backstage}
+        instances: "{{ .Values.dbReplicas }}"
+        persistence: {size: "{{ .Values.dbStorage }}"}
+    outputs:
+    - {name: host, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: developer-portal, name: backstage-db-connection, jsonPath: .data.host}}
+    - {name: port, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: developer-portal, name: backstage-db-connection, jsonPath: .data.port}}
+    - {name: database, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: developer-portal, name: backstage-db-connection, jsonPath: .data.database}}
+    - {name: username, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: developer-portal, name: backstage-db-connection, jsonPath: .data.username}}
+    - {name: passwordSecret, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: developer-portal, name: backstage-db-connection, jsonPath: .data.passwordSecret}}
+  - name: gitea
+    dependsOn: [gitdb]
+    helm:
+      app: gitea
+      version: 1.0.0
+      project: developer-portal
+      releaseName: gitea
+      values: |
+        gitea:
+          persistence: {size: "{{ .Values.repoStorage }}"}
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {memory: 2Gi}
+          gitea:
+            config:
+              server:
+                DOMAIN: "{{ .Values.host }}"
+                ROOT_URL: "https://{{ .Values.host }}/git/"
+                # Requests come with /git, through the route and from Backstage.
+                USE_SUB_URL_PATH: true
+                # Gitea's own hooks come this way too, at each push.
+                LOCAL_ROOT_URL: http://localhost:3000/git/
+                # Links are to the address above, for Backstage too, which asks inside the cluster.
+                PUBLIC_URL_DETECTION: never
+              service:
+                # An account here opens Backstage as well, so the administrator makes them.
+                DISABLE_REGISTRATION: true
+                REQUIRE_SIGNIN_VIEW: true
+              oauth2:
+                # How long a sign-in to Backstage lasts, in seconds: four hours. After that Gitea is asked anew, and turns
+                # away an account that was disabled.
+                ACCESS_TOKEN_EXPIRATION_TIME: 14400
+              database:
+                DB_TYPE: postgres
+                HOST: "{{ .Outputs.gitdb.host }}:{{ .Outputs.gitdb.port }}"
+                NAME: "{{ .Outputs.gitdb.database }}"
+                USER: "{{ .Outputs.gitdb.username }}"
+            additionalConfigFromEnvs:
+            - name: GITEA__DATABASE__PASSWD
+              valueFrom:
+                secretKeyRef: {name: "{{ .Outputs.gitdb.passwordSecret }}", key: password}
+  - name: backstage
+    dependsOn: [portaldb, gitea]
+    helm:
+      app: backstage
+      version: 1.1.0
+      project: developer-portal
+      releaseName: backstage
+      values: |
+        url: "https://{{ .Values.host }}"
+        title: Developer Portal
+        organization: "{{ .Values.organization }}"
+        gitea:
+          enabled: true
+          url: "https://{{ .Values.host }}/git"
+          clusterUrl: http://gitea-http.developer-portal.svc:3000/git
+          adminSecret: gitea-admin
+          organization: "{{ .Values.organization }}"
+        signIn: {enabled: true}
+        postgresql: {enabled: false}
+        database:
+          host: "{{ .Outputs.portaldb.host }}"
+          port: "{{ .Outputs.portaldb.port }}"
+          name: "{{ .Outputs.portaldb.database }}"
+          username: "{{ .Outputs.portaldb.username }}"
+          passwordSecret: {name: "{{ .Outputs.portaldb.passwordSecret }}"}
+    outputs:
+    - {name: url, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: developer-portal, name: backstage-connection, jsonPath: .data.url}}
+    - {name: tokenSecret, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: developer-portal, name: backstage-connection, jsonPath: .data.tokenSecret}}
+  - name: route
+    dependsOn: [gitea, backstage]
+    manifest:
+      project: developer-portal
+      # Backstage's port 80 is the one with the sign-in before it. Its port 7007 lets everybody in, and must never be here.
+      # A clone of a large repository takes minutes, so there is no time limit.
+      manifest: |
+        apiVersion: gateway.networking.k8s.io/v1
+        kind: HTTPRoute
+        metadata: {name: developer-portal}
+        spec:
+          parentRefs: [{name: kubelb, namespace: kubelb}]
+          hostnames: ["{{ .Values.host }}"]
+          rules:
+          - matches: [{path: {type: PathPrefix, value: /git}}]
+            backendRefs: [{name: gitea-http, port: 3000}]
+            timeouts: {request: 0s}
+          - backendRefs: [{name: backstage, port: 80}]
+            timeouts: {request: 0s}
+  outputs:
+  - name: url
+    description: Backstage's address. Sign in with an account of Gitea.
+    value: "https://{{ .Values.host }}/"
+  - name: giteaURL
+    description: Gitea's address, for browsers and for Git.
+    value: "https://{{ .Values.host }}/git/"
+  - name: adminSecret
+    description: The Secret that holds the username and password of Gitea's administrator, who makes the accounts.
+    value: developer-portal/gitea-admin
+  - name: clusterURL
+    description: Gitea's address inside the cluster.
+    value: http://gitea-http.developer-portal.svc:3000/git/
+  - name: apiURL
+    description: The address inside the cluster of Backstage's API, for programs in the project developer-portal.
+    value: "{{ .Outputs.backstage.url }}"
+  - name: apiTokenSecret
+    description: The Secret that holds the token for Backstage's API, under the key token.
+    value: "developer-portal/{{ .Outputs.backstage.tokenSecret }}"

@@ -26,6 +26,11 @@ admin:
 # Other projects whose apps may send telemetry, beside the app's own: the collector asks for no password.
 allowedProjects: []
 
+metrics:
+  # The project of the cluster's Prometheus, which the network policy lets in to ClickHouse's metrics, and to
+  # nothing else.
+  prometheusProject: monitoring-system
+
 networkPolicy:
   # false: any pod of the cluster may send telemetry.
   enabled: true
@@ -74,6 +79,9 @@ clickhouse:
     registry: quay.io
     repository: petasus-ai/catalog/clickhouse/clickhouse-server
     tag: 26.8.79.8-alpine
+  # Its metrics, for the cluster's monitoring and its dashboards.
+  metrics:
+    enabled: true
   auth:
     database: signoz
     username: signoz

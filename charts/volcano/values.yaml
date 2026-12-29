@@ -3,6 +3,11 @@
 #
 # Volcano schedules the pods that name it, with schedulerName: volcano, and those of its own Jobs. Do not
 # give the same job to Kueue too: each holds pods back by rules of its own.
+# The metrics of the scheduler and the controllers, for the cluster's monitoring and its dashboards. The chart makes a ServiceMonitor
+# where the cluster knows that kind; where monitoring comes later, the next upgrade does.
+metrics:
+  enabled: true
+
 volcano:
   basic:
     # The official images. A site that mirrors the catalog's images has its mirror put before the registry

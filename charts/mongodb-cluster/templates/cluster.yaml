@@ -130,6 +130,44 @@ spec:
       {{- include "mongodb-cluster.containerSecurityContext" . | nindent 6 }}
     resources:
       {{- toYaml .Values.resources | nindent 6 }}
+    {{- with .Values.metrics }}
+    {{- if .enabled }}
+    sidecars:
+    - name: metrics
+      image: {{ include "mongodb-cluster.image" .image }}
+      imagePullPolicy: {{ .image.pullPolicy }}
+      args:
+      - --discovering-mode
+      - --collector.diagnosticdata
+      - --collector.replicasetstatus
+      - --collector.dbstats
+      - --collector.topmetrics
+      - --collector.collstats
+      - --collector.indexstats
+      env:
+      - name: MONGODB_URI
+        value: mongodb://127.0.0.1:27017/admin
+      # The operator's own user for this, which may read the statistics.
+      - name: MONGODB_USER
+        valueFrom:
+          secretKeyRef:
+            name: {{ $name }}-users
+            key: MONGODB_CLUSTER_MONITOR_USER
+      - name: MONGODB_PASSWORD
+        valueFrom:
+          secretKeyRef:
+            name: {{ $name }}-users
+            key: MONGODB_CLUSTER_MONITOR_PASSWORD
+      ports:
+      - name: metrics
+        containerPort: 9216
+      resources:
+        {{- toYaml .resources | nindent 8 }}
+      securityContext:
+        {{- include "mongodb-cluster.containerSecurityContext" $ | nindent 8 }}
+        readOnlyRootFilesystem: true
+    {{- end }}
+    {{- end }}
     volumeSpec:
       persistentVolumeClaim:
         {{- with .Values.persistence.storageClass }}

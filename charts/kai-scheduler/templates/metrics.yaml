@@ -1,0 +1,33 @@
+{{- /*
+The metrics of KAI Scheduler's parts. The official chart's own monitor (prometheus) covers one of them and
+fails where the cluster does not know the kind. Each part serves its metrics on port 8080, which most of the
+pods do not declare, so the address is put together here.
+*/ -}}
+{{- if and .Values.metrics.enabled (.Capabilities.APIVersions.Has "monitoring.coreos.com/v1/PodMonitor") }}
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: {{ .Release.Name }}-metrics
+  namespace: {{ .Release.Namespace }}
+  labels:
+    helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version | replace "+" "_" | trunc 63 | trimSuffix "-" }}
+    app.kubernetes.io/name: {{ .Chart.Name }}
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/version: {{ .Chart.AppVersion | quote }}
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+spec:
+  selector:
+    matchExpressions:
+    - key: app
+      operator: In
+      values: [admission, binder, kai-operator, kai-scheduler-default, pod-grouper, podgroup-controller, queue-controller]
+  podMetricsEndpoints:
+  - path: /metrics
+    interval: 30s
+    relabelings:
+    - sourceLabels: [__meta_kubernetes_pod_ip]
+      targetLabel: __address__
+      replacement: "$1:8080"
+    - sourceLabels: [__meta_kubernetes_pod_label_app]
+      targetLabel: job
+{{- end }}

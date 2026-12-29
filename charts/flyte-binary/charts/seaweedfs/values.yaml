@@ -22,6 +22,12 @@ persistence:
   # Empty: the cluster's default storage class.
   storageClass: ""
 
+# SeaweedFS's own metrics, for the cluster's monitoring and its dashboards, on port 9327. The chart makes
+# a ServiceMonitor where the cluster knows that kind; where monitoring comes later, the next upgrade
+# does. Changing it restarts the server.
+metrics:
+  enabled: true
+
 # Large uploads side by side take memory: raise the limit for many clients.
 resources:
   requests:

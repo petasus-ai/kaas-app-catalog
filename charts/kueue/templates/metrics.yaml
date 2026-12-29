@@ -1,0 +1,31 @@
+{{- /*
+Kueue's metrics. The official chart's own monitor (enablePrometheus) fails where the cluster does not know the
+kind. Prometheus shows its own token, whose rights Kueue asks Kubernetes about: it has to be allowed to get the
+URL /metrics, as the one of kube-prometheus-stack is.
+*/ -}}
+{{- if and .Values.metrics.enabled (.Capabilities.APIVersions.Has "monitoring.coreos.com/v1/ServiceMonitor") }}
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ include "kueue.fullname" .Subcharts.kueue }}-metrics
+  namespace: {{ .Release.Namespace }}
+  labels:
+    helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version | replace "+" "_" | trunc 63 | trimSuffix "-" }}
+    app.kubernetes.io/name: {{ .Chart.Name }}
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/version: {{ .Chart.AppVersion | quote }}
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "kueue.metricsService.labels" .Subcharts.kueue | nindent 6 }}
+  endpoints:
+  - port: https
+    path: /metrics
+    interval: 30s
+    scheme: https
+    bearerTokenFile: /var/run/secrets/kubernetes.io/serviceaccount/token
+    # Kueue signs the certificate itself.
+    tlsConfig:
+      insecureSkipVerify: true
+{{- end }}

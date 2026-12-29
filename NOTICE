@@ -208,6 +208,9 @@ The catalog redistributes these charts, each under its own license:
 - charts/strimzi-kafka-operator/charts/strimzi-kafka-operator: Strimzi's official Helm chart 1.4.0
   (https://github.com/strimzi/strimzi-kafka-operator), Copyright Strimzi authors, Apache License 2.0,
   without its Grafana dashboards.
+- catalog/templates/change-data-capture, event-driven-app and streaming-analytics: the rules for Kafka's metrics of Strimzi's
+  examples (packaging/examples/metrics/kafka-metrics.yaml, 1.4.0), Apache License 2.0, without their comments,
+  and with rules for requests before them.
 - charts/tempo/charts/tempo: the community's Helm chart of Tempo 3.2.2
   (https://github.com/grafana-community/helm-charts), by the Grafana community's chart authors,
   Apache License 2.0, changed as hack/vendor/charts/tempo-configmap-names.patch says.

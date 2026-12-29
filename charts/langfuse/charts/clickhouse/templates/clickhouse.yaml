@@ -105,6 +105,29 @@ spec:
   - name: native
     port: 9000
     targetPort: native
+  {{- if .Values.metrics.enabled }}
+  - name: metrics
+    port: 9363
+    targetPort: metrics
+  {{- end }}
+{{- if and .Values.metrics.enabled (.Capabilities.APIVersions.Has "monitoring.coreos.com/v1/ServiceMonitor") }}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ $name }}-metrics
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "clickhouse.labels" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "clickhouse.selectorLabels" . | nindent 6 }}
+  endpoints:
+  - port: metrics
+    path: /metrics
+    interval: 30s
+{{- end }}
 ---
 apiVersion: apps/v1
 kind: StatefulSet
@@ -184,6 +207,10 @@ spec:
           containerPort: 8123
         - name: native
           containerPort: 9000
+        {{- if .Values.metrics.enabled }}
+        - name: metrics
+          containerPort: 9363
+        {{- end }}
         startupProbe:
           httpGet:
             path: /ping

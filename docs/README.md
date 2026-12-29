@@ -44,6 +44,8 @@ What twenty-three of them share: [the database of a stack](postgresql.md), Postg
 
 The Helm apps, with their versions and licenses: [Helm apps](apps.md).
 
+The metrics of the apps, on the dashboards of the platform: [Monitoring the apps](monitoring.md).
+
 To make your own, or to add to the catalog: [Making apps and stacks](authoring.md), where to begin, the rules and the way to a
 release; [Making a Helm app](authoring-apps.md); [Making a stack template](authoring-stacks.md).
 

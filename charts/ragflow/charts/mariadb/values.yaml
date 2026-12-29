@@ -40,6 +40,28 @@ persistence:
   # Empty: the cluster's default storage class.
   storageClass: ""
 
+# MariaDB's metrics, for the cluster's monitoring and its dashboards: mysqld_exporter beside the
+# server, on port 9104. The chart makes a ServiceMonitor where the cluster knows that kind; where
+# monitoring comes later, the next upgrade does. Changing it restarts the server.
+metrics:
+  enabled: true
+  # Also count the statements: which run most often and longest. MariaDB then runs its Performance Schema,
+  # which takes memory, and the metrics hold the texts of the queries, without their values: whoever
+  # reaches the port may read them.
+  queries: false
+  # mysqld_exporter's official image.
+  image:
+    registry: quay.io
+    repository: prometheus/mysqld-exporter
+    tag: v0.21.0
+    pullPolicy: IfNotPresent
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      memory: 128Mi
+
 resources:
   requests:
     cpu: 50m

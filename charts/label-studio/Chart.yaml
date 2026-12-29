@@ -8,7 +8,7 @@ description: >-
 type: application
 # The catalog's own version of the chart; Label Studio's is appVersion. A change, of the chart or
 # the image, is a new version: a released stack template names this one for good.
-version: 1.0.2
+version: 1.1.0
 appVersion: "1.23.2"
 kubeVersion: ">=1.30.0-0"
 home: https://labelstud.io
@@ -22,7 +22,7 @@ keywords:
 - mlops
 annotations:
   # The licenses of what it installs, for docs/apps.md.
-  catalog.petasus.io/license: "Apache-2.0; PostgreSQL License"
+  catalog.petasus.io/license: "Apache-2.0; PostgreSQL License; postgres_exporter Apache-2.0"
 maintainers:
 - name: Petasus
   url: https://github.com/petasus-ai/kaas-app-catalog
@@ -33,5 +33,5 @@ icon: data:image/webp;base64,UklGRtYFAABXRUJQVlA4WAoAAAAQAAAArwAArwAAQUxQSEoBAAA
 # the dependency names no repository, so Helm takes it from there.
 dependencies:
 - name: postgresql
-  version: 1.0.0
+  version: 1.1.0
   condition: postgresql.enabled

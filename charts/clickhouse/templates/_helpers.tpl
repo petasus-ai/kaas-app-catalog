@@ -56,6 +56,9 @@ default. "@remove" takes a part of the image's out.
 {{- range list "query_log" "query_views_log" "part_log" "error_log" "asynchronous_insert_log" }}
 {{- $_ := set $config . (dict "ttl" $ttl) }}
 {{- end }}
+{{- if .Values.metrics.enabled }}
+{{- $_ := set $config "prometheus" (dict "endpoint" "/metrics" "port" 9363 "metrics" true "events" true "asynchronous_metrics" true "errors" true) }}
+{{- end }}
 {{- mergeOverwrite $config (deepCopy .Values.config) | toYaml }}
 {{- end }}
 

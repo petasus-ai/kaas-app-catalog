@@ -12,7 +12,7 @@ description: >-
 type: application
 # The catalog's own version of the chart; GitLab's is appVersion, and the official chart's the
 # dependency's. A change of either is a new version: a released stack template names this one for good.
-version: 1.0.0
+version: 1.1.0
 appVersion: "19.7.0"
 kubeVersion: ">=1.30.0-0"
 home: https://about.gitlab.com
@@ -27,7 +27,7 @@ keywords:
 - registry
 annotations:
   # The licenses of what it installs, for docs/apps.md.
-  catalog.petasus.io/license: "MIT; PostgreSQL License, Valkey BSD-3-Clause, SeaweedFS Apache-2.0"
+  catalog.petasus.io/license: "MIT; PostgreSQL License, Valkey BSD-3-Clause, SeaweedFS Apache-2.0; postgres_exporter Apache-2.0; redis_exporter MIT"
   # Images whose registry is in the repository's name.
   catalog.petasus.io/image-paths: |
     global/communityImages/migrations/repository
@@ -56,11 +56,11 @@ dependencies:
 - name: gitlab
   version: 10.7.0
 - name: postgresql
-  version: 1.0.0
+  version: 1.1.0
   condition: postgresql.enabled
 - name: valkey
-  version: 1.0.1
+  version: 1.1.0
   condition: valkey.enabled
 - name: seaweedfs
-  version: 1.0.1
+  version: 1.1.0
   condition: seaweedfs.enabled

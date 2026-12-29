@@ -1,0 +1,21 @@
+{{- if and .Values.metrics.enabled (.Capabilities.APIVersions.Has "monitoring.coreos.com/v1/PodMonitor") }}
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: {{ .Release.Name }}-metrics
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "mysql-cluster.labels" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      component: mysqld
+      mysql.oracle.com/cluster: {{ .Release.Name }}
+  podMetricsEndpoints:
+  - port: metrics
+    # Not /metrics: the operator tells the exporter MySQL's socket in a form it does not understand.
+    path: /probe
+    params:
+      target: ["unix:///var/run/mysqld/mysql.sock"]
+    interval: 30s
+{{- end }}

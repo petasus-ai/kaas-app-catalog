@@ -1,0 +1,22 @@
+{{- /*
+The metrics of the models' servers that run vLLM, whose pods KubeAI labels.
+*/ -}}
+{{- if and .Values.metrics.enabled (.Capabilities.APIVersions.Has "monitoring.coreos.com/v1/PodMonitor") }}
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: {{ .Release.Name }}-models-metrics
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "catalog-kubeai.labels" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      app: model
+      app.kubernetes.io/managed-by: kubeai
+      app.kubernetes.io/name: vllm
+  podMetricsEndpoints:
+  - port: http
+    path: /metrics
+    interval: 30s
+{{- end }}

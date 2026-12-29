@@ -1,0 +1,38 @@
+{{- /*
+The metrics of llm-d's router and of the vLLM servers. The official chart's own monitor fails where the cluster
+does not know the kind.
+*/ -}}
+{{- if and .Values.metrics.enabled (.Capabilities.APIVersions.Has "monitoring.coreos.com/v1/ServiceMonitor") }}
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ .Release.Name }}-metrics
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "llm-d.labels" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      # The name llm-d's chart gives the router, as in llm-d.yaml.
+      app.kubernetes.io/name: {{ printf "%s-epp" (.Release.Name | lower | trim | trunc 40) }}
+  endpoints:
+  - port: http-metrics
+    path: /metrics
+    interval: 30s
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: {{ .Release.Name }}-servers-metrics
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "llm-d.labels" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "llm-d.selectorLabels" . | nindent 6 }}
+  podMetricsEndpoints:
+  - port: http
+    path: /metrics
+    interval: 30s
+{{- end }}

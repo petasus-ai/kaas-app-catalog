@@ -10,7 +10,7 @@ type: application
 # The catalog's own version of the chart; Airflow's is appVersion, and the official chart's the
 # dependency's. A change of either is a new version: a released stack template names this one for
 # good.
-version: 1.0.1
+version: 1.1.0
 appVersion: "3.4.1"
 kubeVersion: ">=1.30.0-0"
 home: https://airflow.apache.org
@@ -24,7 +24,7 @@ keywords:
 - etl
 annotations:
   # The licenses of what it installs, for docs/apps.md.
-  catalog.petasus.io/license: "Airflow Apache-2.0; PostgreSQL License"
+  catalog.petasus.io/license: "Airflow Apache-2.0; PostgreSQL License; postgres_exporter Apache-2.0"
   # The images that are not a map of registry, repository and tag.
   catalog.petasus.io/image-paths: |
     airflow/defaultAirflowRepository
@@ -46,5 +46,5 @@ dependencies:
 - name: airflow
   version: 1.22.0
 - name: postgresql
-  version: 1.0.0
+  version: 1.1.0
   condition: postgresql.enabled

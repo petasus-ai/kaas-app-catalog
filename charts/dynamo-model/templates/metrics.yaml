@@ -1,0 +1,50 @@
+{{- /*
+The metrics of the frontend and the workers, as the monitors of Dynamo's own chart read them. Those stand in the
+project of the operator, whose name the platform's Prometheus would then give the metrics.
+*/ -}}
+{{- if and .Values.metrics.enabled (.Capabilities.APIVersions.Has "monitoring.coreos.com/v1/PodMonitor") }}
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: {{ .Release.Name }}-frontend-metrics
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "dynamo-model.labels" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      nvidia.com/dynamo-graph-deployment-name: {{ .Release.Name }}
+      nvidia.com/metrics-enabled: "true"
+    matchExpressions:
+    - {key: nvidia.com/dynamo-component-type, operator: In, values: [frontend]}
+  podMetricsEndpoints:
+  - port: http
+    path: /metrics
+    interval: 30s
+    honorLabels: true
+    relabelings:
+    - sourceLabels: [__meta_kubernetes_pod_label_nvidia_com_dynamo_namespace]
+      targetLabel: dynamo_namespace
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: {{ .Release.Name }}-workers-metrics
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "dynamo-model.labels" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      nvidia.com/dynamo-graph-deployment-name: {{ .Release.Name }}
+      nvidia.com/metrics-enabled: "true"
+    matchExpressions:
+    - {key: nvidia.com/dynamo-component-type, operator: In, values: [worker, prefill, decode]}
+  podMetricsEndpoints:
+  - port: system
+    path: /metrics
+    interval: 30s
+    relabelings:
+    - sourceLabels: [__meta_kubernetes_pod_label_nvidia_com_dynamo_component_type]
+      targetLabel: dynamo_component_type
+{{- end }}

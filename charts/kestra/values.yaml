@@ -56,6 +56,12 @@ postgresql:
     registry: quay.io
     repository: edgestack/postgres
     tag: 18-alpine
+  # Its metrics, for the cluster's monitoring and its dashboards. metrics.enabled: false leaves them out.
+  metrics:
+    image:
+      registry: quay.io
+      repository: prometheuscommunity/postgres-exporter
+      tag: v0.21.1
   auth:
     database: kestra
     username: kestra

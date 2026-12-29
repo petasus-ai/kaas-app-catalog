@@ -11,7 +11,7 @@ description: >-
 type: application
 # The catalog's own version of the chart; Dependency-Track's is appVersion. A change, of the chart or an
 # image, is a new version: a released stack template names this one for good.
-version: 1.0.0
+version: 1.1.0
 appVersion: "5.2.3"
 kubeVersion: ">=1.30.0-0"
 home: https://dependencytrack.org
@@ -27,7 +27,7 @@ keywords:
 - security
 annotations:
   # The licenses of what it installs, for docs/apps.md.
-  catalog.petasus.io/license: "Dependency-Track Apache-2.0; curl curl; PostgreSQL PostgreSQL License"
+  catalog.petasus.io/license: "Dependency-Track Apache-2.0; curl curl; PostgreSQL PostgreSQL License; postgres_exporter Apache-2.0"
 maintainers:
 - name: Petasus
   url: https://github.com/petasus-ai/kaas-app-catalog
@@ -36,5 +36,5 @@ icon: data:image/webp;base64,UklGRgwLAABXRUJQVlA4WAoAAAAQAAAArwAArwAAQUxQSB4GAAA
 # A copy of the catalog's postgresql, in charts/ (hack/vendor/charts/dependency-track.yaml).
 dependencies:
 - name: postgresql
-  version: 1.0.0
+  version: 1.1.0
   condition: postgresql.enabled

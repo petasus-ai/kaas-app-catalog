@@ -9,7 +9,7 @@ description: >-
 type: application
 # The catalog's own version of the chart; Coder's is appVersion. A change, of the chart or an
 # image, is a new version: a released stack template names this one for good.
-version: 1.0.0
+version: 1.1.0
 appVersion: "2.40.4"
 kubeVersion: ">=1.30.0-0"
 home: https://coder.com
@@ -23,7 +23,7 @@ keywords:
 - terraform
 annotations:
   # The licenses of what it installs, for docs/apps.md.
-  catalog.petasus.io/license: "AGPL-3.0, but for the image's enterprise directory, under the Coder Enterprise License, and Terraform, under the Business Source License 1.1; PostgreSQL License"
+  catalog.petasus.io/license: "AGPL-3.0, but for the image's enterprise directory, under the Coder Enterprise License, and Terraform, under the Business Source License 1.1; PostgreSQL License; postgres_exporter Apache-2.0"
 maintainers:
 - name: Petasus
   url: https://github.com/petasus-ai/kaas-app-catalog
@@ -33,5 +33,5 @@ icon: data:image/webp;base64,UklGRpIEAABXRUJQVlA4WAoAAAAQAAAArwAArwAAQUxQSAwEAAA
 # The catalog's own postgresql, copied to charts/ (hack/vendor/charts/coder.yaml).
 dependencies:
 - name: postgresql
-  version: 1.0.0
+  version: 1.1.0
   condition: postgresql.enabled

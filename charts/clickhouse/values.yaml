@@ -49,6 +49,12 @@ persistence:
   storageClass: ""
 
 # ClickHouse takes up to nine tenths of the memory limit, and refuses a query that needs more.
+# ClickHouse's own metrics, for the cluster's monitoring and its dashboards, on port 9363. The chart makes
+# a ServiceMonitor where the cluster knows that kind; where monitoring comes later, the next upgrade
+# does. Changing it restarts the server.
+metrics:
+  enabled: true
+
 resources:
   requests:
     cpu: 100m

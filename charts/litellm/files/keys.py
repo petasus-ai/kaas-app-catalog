@@ -4,6 +4,7 @@
 #
 #   LITELLM_API_KEY           the clients': it may call the models and nothing else. One that works
 #                             is left as it is, with what the administrator has set.
+#   LITELLM_METRICS_KEY       the monitoring's: it may read /metrics and nothing else.
 #   LITELLM_REGISTRATION_KEY  a program's that adds models. LiteLLM lets only an administrator add
 #                             one, so it belongs to a user of that role, and the key's own routes
 #                             hold it to models. Any other key of that user is an older one, and
@@ -47,6 +48,9 @@ def call(path, token, body=None):
     )
     try:
         with urllib.request.urlopen(request, timeout=30) as response:
+            # The metrics are text.
+            if response.headers.get_content_type() == "text/plain":
+                return response.status, None
             return response.status, json.loads(response.read())
     except urllib.error.HTTPError as e:
         return e.code, e.read().decode(errors="replace")[:500]
@@ -68,13 +72,13 @@ def digest(key):
     return hashlib.sha256(key.encode()).hexdigest()
 
 
-def works(key):
-    status, answer = call("/v1/models", key)
+def works(key, path="/v1/models"):
+    status, answer = call(path, key)
     if status == 200:
         return True
     if status in (400, 401, 403):
         return False
-    raise NotYet(f"/v1/models: {status} {answer}")
+    raise NotYet(f"{path}: {status} {answer}")
 
 
 def clients_key(key):
@@ -92,6 +96,20 @@ def clients_key(key):
     print("made the clients' key")
     if not works(key):
         raise NotYet("LiteLLM does not take the clients' key it has made")
+
+
+def metrics_key(key):
+    # With the slash: without it, LiteLLM redirects.
+    if works(key, "/metrics/"):
+        print("the metrics' key works")
+        return
+    # One alias, so that the key of an earlier Secret goes.
+    alias = os.environ["KEY_ALIAS"] + "-metrics"
+    admin("/key/delete", {"key_aliases": [alias]}, missing=True)
+    admin("/key/generate", {"key": key, "allowed_routes": ["/metrics", "/metrics/"], "key_alias": alias})
+    print("made the metrics' key")
+    if not works(key, "/metrics/"):
+        raise NotYet("LiteLLM does not take the metrics' key it has made")
 
 
 def registration_key(key):
@@ -135,6 +153,8 @@ while True:
     try:
         if "LITELLM_API_KEY" in os.environ:
             clients_key(os.environ["LITELLM_API_KEY"])
+        if "LITELLM_METRICS_KEY" in os.environ:
+            metrics_key(os.environ["LITELLM_METRICS_KEY"])
         registration_key(os.environ.get("LITELLM_REGISTRATION_KEY"))
         sys.exit(0)
     except NotYet as e:

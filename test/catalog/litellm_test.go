@@ -59,9 +59,38 @@ func TestLiteLLMWithoutOptions(t *testing.T) {
 		t.Errorf("connection %v, want %v", data, want)
 	}
 	job := at(t, one(t, objs, "Job"), "spec", "template", "spec", "containers", 0)
-	want := map[string]string{"LITELLM_MASTER_KEY": "gw/master-key", "LITELLM_API_KEY": "gw-api-key/api-key"}
+	want := map[string]string{
+		"LITELLM_MASTER_KEY":  "gw/master-key",
+		"LITELLM_API_KEY":     "gw-api-key/api-key",
+		"LITELLM_METRICS_KEY": "gw-metrics-key/api-key",
+	}
 	if got := secretEnv(t, job); !reflect.DeepEqual(got, want) {
 		t.Errorf("the Job reads %v, want %v", got, want)
+	}
+}
+
+// The metrics' callbacks stand beside those a site or a stack sets, and go with the metrics.
+func TestLiteLLMMetricsCallbacks(t *testing.T) {
+	settings := func(text string) interface{} {
+		config := at(t, named(renderLiteLLM(t, text), "ConfigMap", "gw"), "data", "config.yaml").(string)
+		return at(t, parse(t, config), "litellm_settings")
+	}
+	got := settings("config: {litellm_settings: {num_retries: 2, callbacks: [langfuse_otel]}}")
+	want := parse(t, `
+callbacks: [langfuse_otel, prometheus]
+service_callback: [prometheus_system]
+prometheus_initialize_budget_metrics: true
+num_retries: 2
+`)
+	if !reflect.DeepEqual(got, interface{}(want)) {
+		t.Errorf("the settings are %v, want %v", got, want)
+	}
+	off := "metrics: {enabled: false}"
+	if got := settings(off); got != nil {
+		t.Errorf("settings without metrics: %v", got)
+	}
+	if named(renderLiteLLM(t, off), "Secret", "gw-metrics-key") != nil {
+		t.Error("a key for the metrics that are off")
 	}
 }
 
@@ -86,6 +115,7 @@ func TestLiteLLMRegistrationKey(t *testing.T) {
 	want := map[string]string{
 		"LITELLM_MASTER_KEY":       "gw/master-key",
 		"LITELLM_API_KEY":          "gw-api-key/api-key",
+		"LITELLM_METRICS_KEY":      "gw-metrics-key/api-key",
 		"LITELLM_REGISTRATION_KEY": "gw-registration-key/api-key",
 	}
 	if got := secretEnv(t, job); !reflect.DeepEqual(got, want) {
@@ -94,6 +124,7 @@ func TestLiteLLMRegistrationKey(t *testing.T) {
 	// A clients' key the administrator has deleted must not come back every five minutes.
 	cron := at(t, one(t, objs, "CronJob"), "spec", "jobTemplate", "spec", "template", "spec", "containers", 0)
 	delete(want, "LITELLM_API_KEY")
+	delete(want, "LITELLM_METRICS_KEY")
 	if got := secretEnv(t, cron); !reflect.DeepEqual(got, want) {
 		t.Errorf("the CronJob reads %v, want %v", got, want)
 	}

@@ -69,6 +69,29 @@ spec:
   - name: s3
     port: 8333
     targetPort: s3
+  {{- if .Values.metrics.enabled }}
+  - name: metrics
+    port: 9327
+    targetPort: metrics
+  {{- end }}
+{{- if and .Values.metrics.enabled (.Capabilities.APIVersions.Has "monitoring.coreos.com/v1/ServiceMonitor") }}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ $name }}-metrics
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "seaweedfs.labels" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "seaweedfs.selectorLabels" . | nindent 6 }}
+  endpoints:
+  - port: metrics
+    path: /metrics
+    interval: 30s
+{{- end }}
 ---
 apiVersion: apps/v1
 kind: StatefulSet
@@ -143,6 +166,10 @@ spec:
         - -s3.port.iceberg=0
         - -s3.port.lance=0
         - -mq.broker=false
+        {{- if .Values.metrics.enabled }}
+        - -metricsPort=9327
+        - -metricsIp=0.0.0.0
+        {{- end }}
         env:
         - name: MEMORY_LIMIT
           valueFrom:
@@ -200,6 +227,10 @@ spec:
         ports:
         - name: s3
           containerPort: 8333
+        {{- if .Values.metrics.enabled }}
+        - name: metrics
+          containerPort: 9327
+        {{- end }}
         startupProbe:
           httpGet:
             path: /healthz
