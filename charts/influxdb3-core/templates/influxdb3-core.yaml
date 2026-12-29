@@ -49,3 +49,91 @@ data:
   url: {{ printf "http://%s:%v" $host $port | quote }}
   # The key token of this Secret.
   tokenSecret: {{ $secret | quote }}
+{{- with .Values.natsImport }}
+{{- if .enabled }}
+{{- if not (and .nats.host .nats.passwordSecret.name) }}
+{{- fail "natsImport needs nats.host and nats.passwordSecret.name: the address of NATS, and the Secret that holds its password" }}
+{{- end }}
+---
+# The program that writes NATS's messages into InfluxDB.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-nats-import
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    {{- include "catalog-influxdb3-core.labels" $ | nindent 4 }}
+data:
+  nats-import.py: |
+    {{- $.Files.Get "files/nats-import.py" | nindent 4 }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}-nats-import
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    {{- include "catalog-influxdb3-core.labels" $ | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: &labels
+      app.kubernetes.io/name: {{ $.Chart.Name }}-nats-import
+      app.kubernetes.io/instance: {{ $.Release.Name }}
+  template:
+    metadata:
+      labels: *labels
+      annotations:
+        checksum/program: {{ $.Files.Get "files/nats-import.py" | sha256sum }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      {{- with .imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+      - name: import
+        image: {{ .image.registry }}/{{ .image.repository }}:{{ .image.tag }}
+        imagePullPolicy: {{ .image.pullPolicy }}
+        command: [python, -u, /app/nats-import.py]
+        env:
+        - {name: NATS_HOST, value: {{ .nats.host | quote }}}
+        - {name: NATS_PORT, value: {{ .nats.port | quote }}}
+        - {name: NATS_USER, value: {{ .nats.username | quote }}}
+        - {name: NATS_PASSWORD, valueFrom: {secretKeyRef: {name: {{ .nats.passwordSecret.name | quote }}, key: {{ .nats.passwordSecret.key | quote }}}}}
+        - {name: INFLUX_URL, value: {{ printf "http://%s:%v" $host $port | quote }}}
+        - {name: INFLUX_TOKEN, valueFrom: {secretKeyRef: {name: {{ $secret | quote }}, key: token}}}
+        - {name: SUBJECT, value: {{ .subject | quote }}}
+        - {name: DATABASE, value: {{ .database | quote }}}
+        - {name: TABLE, value: {{ .table | quote }}}
+        - {name: RETENTION, value: {{ .retention | quote }}}
+        - {name: STREAM, value: {{ .stream.name | quote }}}
+        - {name: STREAM_REPLICAS, value: {{ .stream.replicas | quote }}}
+        - {name: MAX_AGE_HOURS, value: {{ .stream.maxAgeHours | quote }}}
+        - {name: MAX_BYTES, value: {{ int64 .stream.maxBytes | quote }}}
+        # Ready while NATS and InfluxDB take what it sends. It tries again by itself, so there is no other probe.
+        readinessProbe:
+          exec: {command: [test, -f, /tmp/ready]}
+          periodSeconds: 5
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities: {drop: [ALL]}
+        resources:
+          {{- toYaml .resources | nindent 10 }}
+        volumeMounts:
+        - {name: program, mountPath: /app, readOnly: true}
+        - {name: tmp, mountPath: /tmp}
+      volumes:
+      - name: program
+        configMap: {name: {{ $name }}-nats-import}
+      - name: tmp
+        emptyDir: {}
+{{- end }}
+{{- end }}

@@ -236,6 +236,10 @@ spec:
             secretKeyRef:
               name: {{ $admin }}
               key: password
+        {{- with .Values.databaseReader.username }}
+        - name: DATABASE_READER
+          value: {{ . | quote }}
+        {{- end }}
         volumeMounts:
         - name: scripts
           mountPath: /scripts
@@ -297,3 +301,112 @@ spec:
       - name: scripts
         configMap:
           name: {{ $web }}
+{{- with .Values.netboxImport }}
+{{- if .enabled }}
+{{- if not (and .url .tokenSecret.name) }}
+{{- fail "netboxImport needs url and tokenSecret.name: NetBox's address, and the Secret that holds a token of its API" }}
+{{- end }}
+{{- $import := printf "%s-netbox-import" $name }}
+{{- $program := $.Files.Get "files/netbox-import.py" }}
+{{- $env := include "zabbix.netboxImportEnv" $ }}
+---
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $import }}
+  namespace: {{ $ns }}
+  labels:
+    {{- include "zabbix.labels" $ | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  password: {{ include "zabbix.keep" (list $ $import "password" (printf "%s-aA1" (randAlphaNum 28))) | quote }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $import }}
+  namespace: {{ $ns }}
+  labels:
+    {{- include "zabbix.labels" $ | nindent 4 }}
+data:
+  netbox-import.py: |
+    {{- $program | nindent 4 }}
+---
+# Once for each change of it, as a Job cannot change: the user for the import, and a first import.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ $name }}-netbox-setup-{{ printf "%s%s%s" $program $env (toJson .image) | sha256sum | trunc 8 }}
+  namespace: {{ $ns }}
+  labels:
+    {{- include "zabbix.labels" $ | nindent 4 }}
+spec:
+  backoffLimit: 3
+  template:
+    metadata:
+      labels:
+        {{- include "zabbix.selectorLabels" $ | nindent 8 }}
+        app.kubernetes.io/component: netbox-import
+    spec:
+      {{- include "zabbix.pod" $ | nindent 6 }}
+      restartPolicy: OnFailure
+      containers:
+      - name: import
+        command: [python, -u, /app/netbox-import.py, setup]
+        env:
+        {{- $env | nindent 8 }}
+        - name: ADMIN_USERNAME
+          valueFrom:
+            secretKeyRef:
+              name: {{ $admin }}
+              key: username
+        - name: ADMIN_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ $admin }}
+              key: password
+        {{- include "zabbix.netboxImportContainer" $ | nindent 8 }}
+      volumes:
+      - name: program
+        configMap:
+          name: {{ $import }}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ $import }}
+  namespace: {{ $ns }}
+  labels:
+    {{- include "zabbix.labels" $ | nindent 4 }}
+spec:
+  schedule: {{ .schedule | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      # The next run tries again.
+      backoffLimit: 0
+      activeDeadlineSeconds: 3600
+      template:
+        metadata:
+          labels:
+            {{- include "zabbix.selectorLabels" $ | nindent 12 }}
+            app.kubernetes.io/component: netbox-import
+        spec:
+          {{- include "zabbix.pod" $ | nindent 10 }}
+          restartPolicy: Never
+          containers:
+          - name: import
+            command: [python, -u, /app/netbox-import.py]
+            env:
+            {{- $env | nindent 12 }}
+            {{- include "zabbix.netboxImportContainer" $ | nindent 12 }}
+          volumes:
+          - name: program
+            configMap:
+              name: {{ $import }}
+{{- end }}
+{{- end }}
