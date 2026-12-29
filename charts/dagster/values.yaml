@@ -39,6 +39,16 @@ global:
 
       defs = dg.Definitions(assets=[hello], schedules=[daily])
 
+  # A ConfigMap of yours, in the release's project, with such files in place of those above, and definitions.py
+  # among them. For code that changes without the release:
+  #   kubectl create configmap pipelines --from-file=definitions.py --dry-run=client -o yaml | kubectl apply -f -
+  # Start the code's Deployment again after a change. Empty: the files above.
+  codeConfigMap: ""
+
+  # Variables for the code and its runs, such as the address and the password of a database: a list of name and
+  # value, or of name and valueFrom. They go to every deployment of dagster-user-deployments below, beside its env.
+  codeEnv: []
+
   # Where Dagster's own chart finds that database's password and port. Leave these three as they are.
   postgresqlSecretName: '{{ .Values.global.database.passwordSecret.name | default (printf "%s-db" .Release.Name) }}'
   postgresqlSecretKey: '{{ .Values.global.database.passwordSecret.key }}'
@@ -106,10 +116,10 @@ dagster:
       volumes:
       - name: home
         emptyDir: {}
-      # The ConfigMap with global.code. For an image with the code in it, take this out, here and below.
+      # The ConfigMap with global.code, or global.codeConfigMap. For an image with the code in it, take this out, here and below.
       - name: code
         configMap:
-          name: '{{ .Release.Name }}-code'
+          name: '{{ .Values.global.codeConfigMap | default (printf "%s-code" .Release.Name) }}'
       volumeMounts:
       - name: home
         mountPath: /opt/dagster/dagster_home
