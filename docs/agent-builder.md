@@ -45,7 +45,7 @@ The outputs:
 |---|---|
 | `url` | Langflow's address |
 | `adminSecret` | The Secret with the username and password of Langflow's administrator |
-| `gatewayURL` | The address of LiteLLM's page, `https://agent-builder.<domain>/litellm/ui/`. The user is `admin` |
+| `gatewayURL` | The address of LiteLLM's page, `http://localhost:4000/litellm/ui/`, while the command [below](#add-a-model) runs. The user is `admin` |
 | `gatewaySecret` | The Secret with the password for it, under `master-key` |
 | `flowsClusterURL` | Langflow's address inside the cluster, for programs that run a flow |
 | `qdrantURL` | Qdrant's address inside the cluster |
@@ -55,17 +55,25 @@ The outputs:
 
 There is no model at first.
 
-1. Get the password, and sign in at `gatewayURL` as `admin`:
+LiteLLM's page is not on the hostname, as one key opens all of it. You reach it from a computer with `kubectl`:
+
+1. Open LiteLLM on your computer. The command runs until you stop it:
+
+   ```sh
+   kubectl -n agent-builder port-forward svc/litellm 4000
+   ```
+
+2. In another terminal, get the password, and sign in at `http://localhost:4000/litellm/ui/` as `admin`:
 
    ```sh
    kubectl -n agent-builder get secret litellm -o jsonpath='{.data.master-key}' | base64 -d
    ```
 
-2. Open **Model Management**, and click **Add Model**. Choose the provider, and enter the model's name and the provider's key. For a model
+3. Open **Model Management**, and click **Add Model**. Choose the provider, and enter the model's name and the provider's key. For a model
    server in the cluster, such as vLLM, choose the provider for OpenAI-compatible servers, and enter its address in the cluster as
    the API base, for example `http://vllm.my-project.svc:8000/v1`. A NetworkPolicy of its project may have to let the project
    `agent-builder` in.
-3. For flows that search in documents, add a model for embeddings too.
+4. For flows that search in documents, add a model for embeddings too.
 
 LiteLLM keeps the providers' keys. Those who build flows do not see them.
 
@@ -136,6 +144,12 @@ Each sees the flows of their own.
 **Give an account only to people you trust with the stack.** A flow can hold Python that runs in Langflow's pod, and so can
 reach what Langflow reaches: the files, the database with everyone's flows, and the models.
 
+## Upgrade from 1.0.2 or older
+
+The flows, the users, the models and the documents stay, and so does Langflow's address. LiteLLM is no longer on the
+hostname: neither its page nor its API, under `/litellm`. The old address of its page shows Langflow. A program outside the
+cluster that calls the models there stops working. For such programs, use the template [LLM Gateway](llm-gateway.md).
+
 ## What stays when you delete the stack
 
 The flows, the users, the models in LiteLLM, the documents in Qdrant, and the passwords stay. Installing the stack again picks
@@ -161,6 +175,7 @@ little use without them: keep both for a backup.
 | What you see | Cause | What to do |
 |---|---|---|
 | The template is not in the App Store | The operator or the shared gateway is missing | Install `cloudnative-pg` |
+| LiteLLM's page does not open | `kubectl port-forward` does not run on this computer, or the address has no `/litellm/ui/` | [Add a model](#add-a-model) says how |
 | A flow has no model to choose | None is in LiteLLM | [Add a model](#add-a-model), and load the page again |
 | The model gives an error | LiteLLM does not reach it, or its key is wrong | Try it in LiteLLM under **Playground** |
 | Qdrant says that both a host and a URL are set | **Host** still says `localhost` | Empty it |
