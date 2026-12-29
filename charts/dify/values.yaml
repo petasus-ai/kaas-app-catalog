@@ -77,6 +77,12 @@ postgresql:
     registry: quay.io
     repository: edgestack/postgres
     tag: 18-alpine
+  # Its metrics, for the cluster's monitoring and its dashboards. metrics.enabled: false leaves them out.
+  metrics:
+    image:
+      registry: quay.io
+      repository: prometheuscommunity/postgres-exporter
+      tag: v0.21.1
   auth:
     database: dify
     username: dify
@@ -105,6 +111,12 @@ valkey:
     registry: quay.io
     repository: petasus-ai/catalog/valkey/valkey
     tag: 9.2.2-alpine
+  # Its metrics, for the cluster's monitoring and its dashboards. metrics.enabled: false leaves them out.
+  metrics:
+    image:
+      registry: quay.io
+      repository: oliver006/redis_exporter
+      tag: v1.100.0
   # The queue of the work to do is in it: nothing may be thrown out, and it stays over a restart.
   maxmemoryPolicy: noeviction
   persistence:

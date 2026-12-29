@@ -21,6 +21,11 @@ waitUntilReady:
     limits:
       memory: 128Mi
 
+# The metrics of its parts, for the cluster's monitoring and its dashboards. The chart makes a PodMonitor
+# where the cluster knows that kind; where monitoring comes later, the next upgrade does.
+metrics:
+  enabled: true
+
 kai-scheduler:
   global:
     # A site that mirrors the catalog's images has its mirror put before this registry when the

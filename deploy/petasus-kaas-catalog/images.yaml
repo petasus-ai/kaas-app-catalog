@@ -207,6 +207,8 @@ images:
   level: full
 - image: ghcr.io/opencost/opencost:1.122.0
   level: full
+- image: ghcr.io/percona/mongodb_exporter:0.56.0
+  level: standard
 - image: ghcr.io/rabbitmq/cluster-operator:2.23.3
   level: standard
 - image: ghcr.io/rabbitmq/default-user-credential-updater:1.0.14
@@ -282,6 +284,8 @@ images:
   level: standard
 - image: quay.io/kuberay/operator:v1.8.0
   level: standard
+- image: quay.io/oliver006/redis_exporter:v1.100.0
+  level: minimal
 - image: quay.io/openbao/openbao:2.7.4
   level: standard
 - image: quay.io/petasus-ai/catalog/acryldata/datahub-actions:v1.10.0-slim
@@ -512,6 +516,10 @@ images:
   level: standard
 - image: quay.io/petasus-ai/catalog/zabbix/zabbix-web-nginx-pgsql:alpine-8.0.1
   level: standard
+- image: quay.io/prometheus/mysqld-exporter:v0.21.0
+  level: minimal
+- image: quay.io/prometheuscommunity/postgres-exporter:v0.21.1
+  level: minimal
 - image: quay.io/streamshub/flink-sql-runner:0.4.0
   level: standard
 - image: quay.io/strimzi/buildah:1.4.0

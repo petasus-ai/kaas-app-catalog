@@ -86,6 +86,14 @@ priorityClassName: inference
 networkPolicy:
   enabled: true
 
+# The metrics of the frontend, with the router in it, and of the workers, for the cluster's monitoring
+# and its dashboards. The chart makes a PodMonitor for each
+# where the cluster knows that kind; where monitoring comes later, the next upgrade does.
+metrics:
+  enabled: true
+  # The project of the cluster's Prometheus, which the network policy lets in.
+  prometheusProject: monitoring-system
+
 # /dev/shm of a worker, in memory, which vLLM's processes talk through. It counts as the container's
 # memory.
 shmSize: 16Gi

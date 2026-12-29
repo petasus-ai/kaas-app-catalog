@@ -26,6 +26,15 @@ stringData:
   username: {{ .Values.auth.username | quote }}
   password: {{ include "mariadb-cluster.password" (list . "password") | quote }}
   root-password: {{ include "mariadb-cluster.password" (list . "root-password") | quote }}
+  {{- if .Values.metrics.enabled }}
+  {{- $password := include "mariadb-cluster.password" (list . "metrics-password") }}
+  # The exporter's user (metrics.yaml).
+  metrics-password: {{ $password | quote }}
+  metrics.cnf: |
+    [client]
+    user = metrics
+    password = {{ $password }}
+  {{- end }}
 ---
 # How to connect, without the password: what a stack's next task reads as outputs (an output
 # cannot read a Secret), the password Secret by its name. host is the node that takes the writes, and
@@ -88,6 +97,9 @@ spec:
           {{- toYaml .Values.resources | nindent 10 }}
   myCnf: |
     [mariadb]
+    {{- if and .Values.metrics.enabled .Values.metrics.queries }}
+    performance_schema = ON
+    {{- end }}
     {{- .Values.config | nindent 4 }}
   updateStrategy:
     type: ReplicasFirstPrimaryLast

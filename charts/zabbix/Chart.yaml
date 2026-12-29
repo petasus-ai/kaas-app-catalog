@@ -11,7 +11,7 @@ description: >-
 type: application
 # The catalog's own version of the chart; Zabbix's is appVersion. A change, of the chart or an image, is a
 # new version: a released stack template names this one for good.
-version: 1.0.1
+version: 1.1.0
 appVersion: "8.0.1"
 kubeVersion: ">=1.30.0-0"
 home: https://www.zabbix.com
@@ -26,7 +26,7 @@ keywords:
 - alerting
 annotations:
   # The licenses of what it installs, for docs/apps.md.
-  catalog.petasus.io/license: "Zabbix AGPL-3.0; PostgreSQL PostgreSQL License"
+  catalog.petasus.io/license: "Zabbix AGPL-3.0; PostgreSQL PostgreSQL License; postgres_exporter Apache-2.0"
 maintainers:
 - name: Petasus
   url: https://github.com/petasus-ai/kaas-app-catalog
@@ -36,5 +36,5 @@ icon: data:image/webp;base64,UklGRuoKAABXRUJQVlA4WAoAAAAQAAAArwAArwAAQUxQSJcCAAA
 # A copy of the catalog's postgresql, in charts/postgresql (hack/vendor/charts/zabbix.yaml).
 dependencies:
 - name: postgresql
-  version: 1.0.0
+  version: 1.1.0
   condition: postgresql.enabled

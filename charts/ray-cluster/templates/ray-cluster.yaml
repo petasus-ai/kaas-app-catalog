@@ -89,10 +89,18 @@ spec:
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           env:
           - {name: RAY_USAGE_STATS_ENABLED, value: "0"}
+          {{- if .Values.metrics.enabled }}
+          - {name: RAY_AUTH_SKIP_METRICS, value: "1"}
+          {{- end }}
           ports:
           - {name: gcs-server, containerPort: 6379}
           - {name: dashboard, containerPort: 8265}
           - {name: client, containerPort: 10001}
+          {{- if .Values.metrics.enabled }}
+          - {name: metrics, containerPort: 8080}
+          - {name: as-metrics, containerPort: 44217}
+          - {name: dash-metrics, containerPort: 44227}
+          {{- end }}
           resources:
             {{- toYaml .Values.head.resources | nindent 12 }}
           securityContext:
@@ -115,6 +123,13 @@ spec:
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           env:
           - {name: RAY_USAGE_STATS_ENABLED, value: "0"}
+          {{- if .Values.metrics.enabled }}
+          - {name: RAY_AUTH_SKIP_METRICS, value: "1"}
+          {{- end }}
+          {{- if .Values.metrics.enabled }}
+          ports:
+          - {name: metrics, containerPort: 8080}
+          {{- end }}
           resources:
             {{- $res := deepCopy $w.resources }}
             {{- if gt $gpus 0 }}

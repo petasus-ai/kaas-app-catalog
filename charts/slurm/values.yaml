@@ -26,6 +26,12 @@ home:
   storageClass: ""
   size: 10Gi
 
+# Slurm's metrics, of its jobs, nodes, partitions and scheduler, for the cluster's monitoring and its
+# dashboards. slurm.controller.metrics below has the controller give them. The chart makes a PodMonitor
+# where the cluster knows that kind; where monitoring comes later, the next upgrade does.
+metrics:
+  enabled: true
+
 # Slinky's official chart. Its names are <release>-controller, <release>-login-<login set> and so on;
 # a release without slurm in its name gets it: <release>-slurm-controller.
 slurm:
@@ -54,6 +60,11 @@ slurm:
       [ -d "$home" ] || { mkdir -m 700 "$home" && chown "$SLURM_JOB_UID:$SLURM_JOB_GID" "$home"; } || true
 
   controller:
+    metrics:
+      enabled: true
+      serviceMonitor:
+        # The chart makes its own (metrics above).
+        enabled: false
     slurmctld:
       image:
         repository: ghcr.io/slinkyproject/slurmctld

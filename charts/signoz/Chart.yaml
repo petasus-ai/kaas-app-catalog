@@ -12,7 +12,7 @@ description: >-
 type: application
 # The catalog's own version of the chart; SigNoz's is appVersion. A change, of the chart or an image, is a
 # new version: a released stack template names this one for good.
-version: 1.0.1
+version: 1.1.0
 appVersion: "0.157.2"
 kubeVersion: ">=1.30.0-0"
 home: https://signoz.io
@@ -40,5 +40,5 @@ icon: data:image/webp;base64,UklGRroSAABXRUJQVlA4WAoAAAAQAAAArwAArwAAQUxQSC8CAAA
 # A copy of the catalog's clickhouse, in charts/ (hack/vendor/charts/signoz.yaml).
 dependencies:
 - name: clickhouse
-  version: 1.0.2
+  version: 1.1.0
   condition: clickhouse.enabled

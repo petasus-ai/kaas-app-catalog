@@ -58,7 +58,7 @@ import (
 const (
 	root      = "../.."
 	namespace = "petasus-system"
-	template  = "git-server-1.0.1"
+	template  = "git-server-1.0.2"
 	// mirror is the site's prefix of the catalog's images, the chart value imageRegistry.
 	mirror = "harbor.example:32443/kaas-catalog/"
 )

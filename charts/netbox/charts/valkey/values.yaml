@@ -27,6 +27,24 @@ persistence:
   # Empty: the cluster's default storage class.
   storageClass: ""
 
+# Valkey's metrics, for the cluster's monitoring and its dashboards: redis_exporter beside the
+# server, on port 9121. The chart makes a ServiceMonitor where the cluster knows that kind; where
+# monitoring comes later, the next upgrade does. Changing it restarts the server.
+metrics:
+  enabled: true
+  # redis_exporter's official image.
+  image:
+    registry: quay.io
+    repository: oliver006/redis_exporter
+    tag: v1.100.0
+    pullPolicy: IfNotPresent
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      memory: 128Mi
+
 resources:
   requests:
     cpu: 20m

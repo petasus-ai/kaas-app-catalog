@@ -8,6 +8,12 @@
 admin:
   username: admin
 
+# Kafka UI's own metrics, those of its Java and its web server, for the cluster's monitoring and its
+# dashboards. The port gives them without a sign-in. The chart makes a ServiceMonitor
+# where the cluster knows that kind; where monitoring comes later, the next upgrade does.
+metrics:
+  enabled: true
+
 # Kafbat's official chart. Its Service is the release's name when that holds "kafka-ui", else
 # <release>-kafka-ui, on port 80.
 kafka-ui:

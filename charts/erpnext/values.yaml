@@ -70,6 +70,12 @@ mariadb:
     registry: quay.io
     repository: petasus-ai/catalog/library/mariadb
     tag: 11.8.10
+  # Its metrics, for the cluster's monitoring and its dashboards. metrics.enabled: false leaves them out.
+  metrics:
+    image:
+      registry: quay.io
+      repository: prometheus/mysqld-exporter
+      tag: v0.21.0
   auth:
     database: erpnext
     username: erpnext
@@ -112,6 +118,12 @@ valkey:
     registry: quay.io
     repository: petasus-ai/catalog/valkey/valkey
     tag: 9.2.2-alpine
+  # Its metrics, for the cluster's monitoring and its dashboards. metrics.enabled: false leaves them out.
+  metrics:
+    image:
+      registry: quay.io
+      repository: oliver006/redis_exporter
+      tag: v1.100.0
   maxmemory: 384mb
   maxmemoryPolicy: volatile-lru
   persistence:

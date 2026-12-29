@@ -32,6 +32,12 @@ runtimes:
       repository: kubeflow/trainer/xgboost-runtime
       tag: v2.4.0
 
+# The metrics of Trainer's and JobSet's controllers, for the cluster's monitoring and its dashboards. The
+# platform's dashboard looks for them in the project kubeflow-system. The chart makes a ServiceMonitor
+# where the cluster knows that kind; where monitoring comes later, the next upgrade does.
+metrics:
+  enabled: true
+
 # The pod that makes the runtimes, after each install and upgrade, with the official kubectl image.
 installer:
   image:

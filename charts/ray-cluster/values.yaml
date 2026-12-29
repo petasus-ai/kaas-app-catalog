@@ -51,6 +51,13 @@ workers:
   # Shared memory (/dev/shm), where Ray keeps its objects: part of the memory limit.
   sharedMemory: 1Gi
 
+# Ray's metrics, for the cluster's monitoring and its dashboards. Ray gives them without the token. A cluster
+# that runs keeps its pods as they are at an upgrade: delete them for the new ones to have the metrics, which
+# loses the actors and jobs. The chart makes a PodMonitor
+# where the cluster knows that kind; where monitoring comes later, the next upgrade does.
+metrics:
+  enabled: true
+
 nodeSelector: {}
 tolerations: []
 # A Kueue queue of the project, which then holds the cluster until there is quota for it. Empty: none.

@@ -114,16 +114,16 @@ Notes:
 | App | Level | Charts | Version | Notes |
 |---|---|---|---|---|
 | vLLM | `minimal` | `vllm` | 1.2.0 | In the catalog. GPU |
-| LiteLLM gateway | `minimal` | `litellm` | 1.2.0 | In the catalog |
+| LiteLLM gateway | `minimal` | `litellm` | 1.3.0 | In the catalog |
 | Open WebUI | `minimal` | `open-webui` | 1.0.0 | In the catalog. Its name and logo may not be changed |
 | Ollama | `standard` | `ollama` | 1.0.1 | In the catalog. GPU, but runs without one |
-| Ray | `standard` | `kuberay-operator`, `ray-cluster` | 1.0.0, 1.0.1 | In the catalog. Operator. GPU, but runs without one |
-| KAI Scheduler | `standard` | `kai-scheduler` | 1.0.0 | In the catalog. GPU |
+| Ray | `standard` | `kuberay-operator`, `ray-cluster` | 1.0.0, 1.1.0 | In the catalog. Operator. GPU, but runs without one |
+| KAI Scheduler | `standard` | `kai-scheduler` | 1.1.0 | In the catalog. GPU |
 | Grove | `standard` | `grove` | 1.0.0 | In the catalog. GPU, Beta |
-| NVIDIA Dynamo | `standard` | `dynamo`, `dynamo-model` | 1.0.1, 1.0.0 | In the catalog. GPU, Operator |
+| NVIDIA Dynamo | `standard` | `dynamo`, `dynamo-model` | 1.0.1, 1.1.0 | In the catalog. GPU, Operator |
 | KServe | `standard` | `kserve-crd`, `kserve-resources` | 1.0.0 | In the catalog. Operator. Makes its own certificate, so it needs no cert-manager |
-| llm-d | `full` | `llm-d` | 1.0.0 | In the catalog. GPU. One chart: vLLM servers and llm-d's router. Two of the three charts of the project need Bitnami's, and the third is no longer kept up |
-| KubeAI | `full` | `kubeai` | 1.0.0 | In the catalog. GPU, Operator. No sign-in |
+| llm-d | `full` | `llm-d` | 1.1.0 | In the catalog. GPU. One chart: vLLM servers and llm-d's router. Two of the three charts of the project need Bitnami's, and the third is no longer kept up |
+| KubeAI | `full` | `kubeai` | 1.1.0 | In the catalog. GPU, Operator. No sign-in |
 | ComfyUI | `full` | `comfyui` | 1.0.0 | In the catalog. GPU, GPL. Chart of our own. No sign-in |
 | Embeddings and reranking (TEI) | `standard` | `tei` | 1.0.0 | In the catalog. GPU, but runs without one. Chart of our own |
 | Speech to text (Whisper) | `standard` | `whisper` | 1.0.1 | In the catalog. GPU, but runs without one. Chart of our own |
@@ -132,16 +132,16 @@ Notes:
 
 | App | Level | Charts | Version | Notes |
 |---|---|---|---|---|
-| Dify | `standard` | `dify` | 1.0.1 | In the catalog. License |
+| Dify | `standard` | `dify` | 1.1.0 | In the catalog. License |
 | Qdrant | `standard` | `qdrant` | 1.0.1 | In the catalog |
 | Milvus | `standard` | `milvus-operator` | 1.0.1 | In the catalog. Operator |
-| Langfuse | `standard` | `langfuse` | 1.1.1 | In the catalog. License: the images hold enterprise code, off without a key |
+| Langfuse | `standard` | `langfuse` | 1.2.0 | In the catalog. License: the images hold enterprise code, off without a key |
 | Weaviate | `full` | `weaviate` | 1.0.0 | In the catalog. Chart of our own: the published one has fixed names and a privileged init container |
 | Chroma | `full` | `chromadb` | 1.0.0 | In the catalog. Chart of our own, with nginx that asks for the key, as Chroma has no sign-in |
-| RAGFlow | `standard` | `ragflow` | 1.0.1 | In the catalog. Chart of our own. Needs the Pod Security level `baseline` |
-| Onyx | `full` | `onyx` | 1.0.0 | In the catalog. Chart of our own. License: the images hold code of the Enterprise Edition too; the server's is hidden, and the page uses a few helpers of it |
-| Langflow | `full` | `langflow-ide` | 1.0.0 | In the catalog. Chart of our own |
-| kagent | `full` | `kagent-crds`, `kagent` | 1.0.0 | In the catalog. Operator. No sign-in. Version 0.10: from 1.0 on it needs feature gates of the API server |
+| RAGFlow | `standard` | `ragflow` | 1.1.0 | In the catalog. Chart of our own. Needs the Pod Security level `baseline` |
+| Onyx | `full` | `onyx` | 1.1.0 | In the catalog. Chart of our own. License: the images hold code of the Enterprise Edition too; the server's is hidden, and the page uses a few helpers of it |
+| Langflow | `full` | `langflow-ide` | 1.1.0 | In the catalog. Chart of our own |
+| kagent | `full` | `kagent-crds`, `kagent` | 1.0.0, 1.1.0 | In the catalog. Operator. No sign-in. Version 0.10: from 1.0 on it needs feature gates of the API server |
 | LibreChat | `full` | `librechat` | 1.0.0 | In the catalog. Chart of our own. SSPL: its MongoDB |
 
 ### Training and MLOps
@@ -150,14 +150,14 @@ Notes:
 |---|---|---|---|---|
 | JupyterHub | `standard` | `jupyterhub` | 1.0.1 | In the catalog |
 | MLflow | `standard` | `mlflow` | 1.0.0 | In the catalog |
-| Kubeflow Trainer | `standard` | `kubeflow-trainer` | 1.0.1 | In the catalog. Overlaps the GPU validation add-on |
-| Kueue | `standard` | `kueue` | 1.0.0 | In the catalog |
-| Slurm (Slinky) | `standard` | `slurm-operator`, `slurm` | 1.0.0 | In the catalog. Operator |
-| Label Studio | `standard` | `label-studio` | 1.0.2 | In the catalog |
-| Volcano | `full` | `volcano` | 1.0.0 | In the catalog. Operator |
-| Flyte | `full` | `flyte-binary` | 1.0.0 | In the catalog. Flyte 2 without its web console, whose license forbids to offer it as a service |
-| ClearML | `standard` | `clearml` | 1.0.0 | In the catalog. SSPL: ClearML itself, and its MongoDB. Chart of our own, with OpenSearch in place of Elasticsearch. Needs the Pod Security level `baseline` |
-| Feast | `full` | `feast-feature-server` | 1.0.0 | In the catalog. Chart of our own |
+| Kubeflow Trainer | `standard` | `kubeflow-trainer` | 1.1.0 | In the catalog. Overlaps the GPU validation add-on |
+| Kueue | `standard` | `kueue` | 1.1.0 | In the catalog |
+| Slurm (Slinky) | `standard` | `slurm-operator`, `slurm` | 1.0.0, 1.1.0 | In the catalog. Operator |
+| Label Studio | `standard` | `label-studio` | 1.1.0 | In the catalog |
+| Volcano | `full` | `volcano` | 1.1.0 | In the catalog. Operator |
+| Flyte | `full` | `flyte-binary` | 1.1.0 | In the catalog. Flyte 2 without its web console, whose license forbids to offer it as a service |
+| ClearML | `standard` | `clearml` | 1.1.0 | In the catalog. SSPL: ClearML itself, and its MongoDB. Chart of our own, with OpenSearch in place of Elasticsearch. Needs the Pod Security level `baseline` |
+| Feast | `full` | `feast-feature-server` | 1.1.0 | In the catalog. Chart of our own |
 | SkyPilot | `full` | `skypilot` | 1.0.0 | In the catalog. License: the image holds command line tools of clouds under their own terms |
 | Fluid | `full` | `fluid` | 1.0.8 | Its images are for amd64 alone, and there was no amd64 cluster to try it on |
 | JuiceFS | `full` | `juicefs-csi-driver` | 1.0.0 | In the catalog. Needs the Pod Security level `privileged` |
@@ -166,15 +166,15 @@ Notes:
 
 | App | Level | Charts | Version | Notes |
 |---|---|---|---|---|
-| PostgreSQL | `minimal` | `postgresql` | 1.0.0 | In the catalog |
-| Valkey (Redis-compatible) | `minimal` | `valkey` | 1.0.1 | In the catalog |
-| PostgreSQL HA | `standard` | `cloudnative-pg`, `postgresql-cluster` | 1.0.0, 1.0.1 | In the catalog. Operator |
-| MySQL HA | `standard` | `mysql-operator`, `mysql-cluster` | 1.0.0 | In the catalog. Operator |
-| MariaDB | `minimal` | `mariadb` | 1.1.2 | In the catalog |
-| MariaDB HA | `standard` | `mariadb-operator`, `mariadb-cluster` | 1.0.1 | In the catalog. Operator |
-| MongoDB | `standard` | `mongodb-operator`, `mongodb-cluster` | 1.0.1, 1.0.2 | In the catalog. Operator, License |
-| ClickHouse | `standard` | `clickhouse`, `clickhouse-operator` | 1.0.2, 1.0.1 | In the catalog. `clickhouse` is one server, without the operator |
-| OpenSearch | `standard` | `opensearch-operator`, `opensearch-cluster` | 1.0.1 | In the catalog. Operator |
+| PostgreSQL | `minimal` | `postgresql` | 1.1.0 | In the catalog |
+| Valkey (Redis-compatible) | `minimal` | `valkey` | 1.1.0 | In the catalog |
+| PostgreSQL HA | `standard` | `cloudnative-pg`, `postgresql-cluster` | 1.0.0, 1.1.0 | In the catalog. Operator |
+| MySQL HA | `standard` | `mysql-operator`, `mysql-cluster` | 1.0.0, 1.1.0 | In the catalog. Operator |
+| MariaDB | `minimal` | `mariadb` | 1.2.0 | In the catalog |
+| MariaDB HA | `standard` | `mariadb-operator`, `mariadb-cluster` | 1.0.1, 1.1.0 | In the catalog. Operator |
+| MongoDB | `standard` | `mongodb-operator`, `mongodb-cluster` | 1.0.1, 1.1.0 | In the catalog. Operator, License |
+| ClickHouse | `standard` | `clickhouse`, `clickhouse-operator` | 1.1.0, 1.0.1 | In the catalog. `clickhouse` is one server, without the operator |
+| OpenSearch | `standard` | `opensearch-operator`, `opensearch-cluster` | 1.0.1, 1.1.0 | In the catalog. Operator |
 | pgAdmin | `standard` | `pgadmin` | 1.0.1 | In the catalog |
 | Neo4j | `full` | `neo4j` | 1.0.0 | In the catalog. GPL. Chart of our own. License: the image holds parts that are not open source; the web page among them is off |
 | Cassandra | `full` | `k8ssandra-operator` | 1.0.0 | In the catalog. Operator |
@@ -188,9 +188,9 @@ Notes:
 | App | Level | Charts | Version | Notes |
 |---|---|---|---|---|
 | Kafka | `standard` | `strimzi-kafka-operator` | 1.0.0 | In the catalog. Operator |
-| Kafka UI | `standard` | `kafka-ui` | 1.0.0 | In the catalog |
+| Kafka UI | `standard` | `kafka-ui` | 1.1.0 | In the catalog |
 | RabbitMQ | `standard` | `rabbitmq-operator` | 1.0.1 | In the catalog. Operator |
-| SeaweedFS (S3) | `standard` | `seaweedfs` | 1.0.1 | In the catalog |
+| SeaweedFS (S3) | `standard` | `seaweedfs` | 1.1.0 | In the catalog |
 | NATS | `standard` | `nats` | 1.0.1 | In the catalog. One server or three, with JetStream |
 | Pulsar | `full` | `pulsar` | 1.0.0 | In the catalog. Standalone by default |
 | Debezium | `full` | `debezium-operator` | 1.0.0 | In the catalog. Operator. Without its web console, whose images are for amd64 alone and which has no sign-in by itself |
@@ -200,20 +200,20 @@ Notes:
 
 | App | Level | Charts | Version | Notes |
 |---|---|---|---|---|
-| Airflow | `standard` | `airflow` | 1.0.1 | In the catalog |
+| Airflow | `standard` | `airflow` | 1.1.0 | In the catalog |
 | Argo Workflows | `standard` | `argo-workflows`, `argo-events` | 1.0.0, 1.0.1 | In the catalog |
 | Spark | `standard` | `spark-operator` | 1.0.0 | In the catalog. Operator |
 | Flink | `standard` | `flink-operator` | 1.0.0 | In the catalog. Operator. Its webhook, which needs cert-manager, is off |
 | Trino | `standard` | `trino` | 1.0.1 | In the catalog |
-| Polaris (Iceberg catalog) | `standard` | `polaris` | 1.0.1 | In the catalog |
-| Metabase | `standard` | `metabase` | 1.0.1 | In the catalog. AGPL |
+| Polaris (Iceberg catalog) | `standard` | `polaris` | 1.1.0 | In the catalog |
+| Metabase | `standard` | `metabase` | 1.1.0 | In the catalog. AGPL |
 | StarRocks | `full` | `kube-starrocks` | 1.0.0 | In the catalog. Operator. Its clusters need the Pod Security level `baseline` |
-| Superset | `standard` | `superset` | 1.0.1 | In the catalog. Chart of our own |
-| Redash | `full` | `redash` | 1.0.0 | In the catalog. Chart of our own. License: the image holds database drivers of Microsoft and Databricks under their own terms |
-| DataHub | `full` | `datahub` | 1.0.0 | In the catalog. Chart of our own, with a small OpenSearch and Kafka in it |
-| Dagster | `standard` | `dagster` | 1.0.1 | In the catalog. No sign-in |
-| Prefect | `full` | `prefect-server`, `prefect-worker` | 1.0.0 | In the catalog. Charts of our own |
-| Kestra | `full` | `kestra` | 1.0.0 | In the catalog. Chart of our own. Fetches plugins from the Internet |
+| Superset | `standard` | `superset` | 1.1.0 | In the catalog. Chart of our own |
+| Redash | `full` | `redash` | 1.1.0 | In the catalog. Chart of our own. License: the image holds database drivers of Microsoft and Databricks under their own terms |
+| DataHub | `full` | `datahub` | 1.1.0 | In the catalog. Chart of our own, with a small OpenSearch and Kafka in it |
+| Dagster | `standard` | `dagster` | 1.1.0 | In the catalog. No sign-in |
+| Prefect | `full` | `prefect-server`, `prefect-worker` | 1.1.0, 1.0.0 | In the catalog. Charts of our own |
+| Kestra | `full` | `kestra` | 1.1.0 | In the catalog. Chart of our own. Fetches plugins from the Internet |
 
 ### Development and CI/CD
 
@@ -222,16 +222,16 @@ Notes:
 | Gitea | `minimal` | `gitea` | 1.0.0 | In the catalog |
 | Gitea Actions runner | `standard` | `gitea-actions` | 1.0.0 | In the catalog |
 | Jenkins | `standard` | `jenkins` | 1.0.1 | In the catalog |
-| SonarQube | `standard` | `sonarqube` | 1.0.0 | In the catalog. License: the image's code analyzers |
-| Coder | `standard` | `coder` | 1.0.0 | In the catalog. AGPL, License: the image holds enterprise code |
-| GitLab | `full` | `gitlab`, `gitlab-runner` | 1.0.0 | In the catalog. Community Edition |
+| SonarQube | `standard` | `sonarqube` | 1.1.0 | In the catalog. License: the image's code analyzers |
+| Coder | `standard` | `coder` | 1.1.0 | In the catalog. AGPL, License: the image holds enterprise code |
+| GitLab | `full` | `gitlab`, `gitlab-runner` | 1.1.0, 1.0.0 | In the catalog. Community Edition |
 | GitHub Actions runners | `full` | `gha-runner-scale-set-controller`, `gha-runner-scale-set` | 1.0.0 | In the catalog. Operator |
-| Backstage | `standard` | `backstage` | 1.0.1 | In the catalog. The official image, meant for trying it out; all who reach it are guests |
+| Backstage | `standard` | `backstage` | 1.1.0 | In the catalog. The official image, meant for trying it out; all who reach it are guests |
 | Argo Rollouts | `full` | `argo-rollouts` | 1.0.0 | In the catalog. Operator |
 | Selenium Grid | `full` | `selenium-grid` | 1.0.0 | In the catalog |
 | k6 | `full` | `k6-operator` | 1.0.0 | In the catalog. Operator. AGPL: k6 itself, which the tests run |
 | Chaos Mesh | `full` | `chaos-mesh` | 1.0.0 | In the catalog. Operator. Needs the Pod Security level `privileged` |
-| Dependency-Track | `full` | `dependency-track` | 1.0.0 | In the catalog. Chart of our own |
+| Dependency-Track | `full` | `dependency-track` | 1.1.0 | In the catalog. Chart of our own |
 
 ### Platform, security and observability
 
@@ -249,26 +249,26 @@ Notes:
 | Uptime Kuma | `standard` | `uptime-kuma` | 1.0.1 | In the catalog |
 | Knative | `full` | `knative-operator`, `knative-serving` | 1.0.0 | In the catalog. Operator. Serving needs Kubernetes 1.35 |
 | Kong | `full` | `kong` | 1.0.0 | In the catalog. Without a database |
-| Temporal | `standard` | `temporal` | 1.0.0 | In the catalog. Chart of our own |
+| Temporal | `standard` | `temporal` | 1.1.0 | In the catalog. Chart of our own |
 | Falco | `full` | `falco` | 1.0.0 | In the catalog. Needs the Pod Security level `privileged` |
-| SigNoz | `full` | `signoz` | 1.0.1 | In the catalog. Chart of our own, with the community image. The collector is AGPL |
+| SigNoz | `full` | `signoz` | 1.1.0 | In the catalog. Chart of our own, with the community image. The collector is AGPL |
 | OpenCost | `full` | `opencost` | 1.0.0 | In the catalog. Without Prometheus. No sign-in |
-| Zabbix | `standard` | `zabbix` | 1.0.1 | In the catalog. AGPL. Chart of our own |
+| Zabbix | `standard` | `zabbix` | 1.1.0 | In the catalog. AGPL. Chart of our own |
 
 ### Collaboration and business
 
 | App | Level | Charts | Version | Notes |
 |---|---|---|---|---|
 | WordPress | `minimal` | `wordpress` | 1.0.1 | In the catalog |
-| Nextcloud | `standard` | `nextcloud` | 1.0.1 | In the catalog. AGPL |
+| Nextcloud | `standard` | `nextcloud` | 1.1.0 | In the catalog. AGPL |
 | Collabora Online | `standard` | `collabora-online` | 1.0.1 | In the catalog. CODE, which its makers do not advise for production |
-| Mattermost | `standard` | `mattermost` | 1.0.1 | In the catalog. AGPL. At most 250 users |
-| Wiki.js | `standard` | `wikijs` | 1.0.0 | In the catalog. AGPL |
-| OpenProject | `standard` | `openproject` | 1.0.2 | In the catalog. GPL |
-| Zammad | `standard` | `zammad` | 1.0.0 | In the catalog. AGPL. Chart of our own |
-| ERPNext | `standard` | `erpnext` | 1.0.1 | In the catalog. GPL. Chart of our own |
+| Mattermost | `standard` | `mattermost` | 1.1.0 | In the catalog. AGPL. At most 250 users |
+| Wiki.js | `standard` | `wikijs` | 1.1.0 | In the catalog. AGPL |
+| OpenProject | `standard` | `openproject` | 1.1.0 | In the catalog. GPL |
+| Zammad | `standard` | `zammad` | 1.1.0 | In the catalog. AGPL. Chart of our own |
+| ERPNext | `standard` | `erpnext` | 1.1.0 | In the catalog. GPL. Chart of our own |
 | Jitsi Meet | `standard` | `jitsi-meet` | 1.0.1 | In the catalog. Chart of our own. Needs a UDP port from outside |
-| NetBox | `standard` | `netbox` | 1.0.1 | In the catalog. Chart of our own |
+| NetBox | `standard` | `netbox` | 1.1.0 | In the catalog. Chart of our own |
 
 ## Not in the catalog
 

@@ -91,6 +91,12 @@ postgresql:
     registry: quay.io
     repository: edgestack/postgres
     tag: 18-alpine
+  # Its metrics, for the cluster's monitoring and its dashboards. metrics.enabled: false leaves them out.
+  metrics:
+    image:
+      registry: quay.io
+      repository: prometheuscommunity/postgres-exporter
+      tag: v0.21.1
   auth:
     database: langfuse
     username: langfuse
@@ -104,6 +110,12 @@ valkey:
     registry: quay.io
     repository: petasus-ai/catalog/valkey/valkey
     tag: 9.2.2-alpine
+  # Its metrics, for the cluster's monitoring and its dashboards. metrics.enabled: false leaves them out.
+  metrics:
+    image:
+      registry: quay.io
+      repository: oliver006/redis_exporter
+      tag: v1.100.0
   # The queue of the events not written yet is in it: it must refuse, not forget.
   maxmemoryPolicy: noeviction
   persistence:

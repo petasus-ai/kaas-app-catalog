@@ -1,0 +1,213 @@
+{{- /*
+PostgreSQL's metrics, by postgres_exporter. The operator's own (cnpg_...) have other names than those the
+platform's dashboard and most others read.
+*/ -}}
+{{- if .Values.metrics.enabled }}
+{{- $name := .Release.Name }}
+{{- $m := .Values.metrics }}
+{{- $password := include "postgresql-cluster.metricsPassword" . }}
+apiVersion: v1
+kind: Secret
+type: kubernetes.io/basic-auth
+metadata:
+  name: {{ $name }}-metrics
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "postgresql-cluster.labels" . | nindent 4 }}
+    cnpg.io/reload: "true"
+  annotations:
+    # The Cluster, which stays too, names it.
+    helm.sh/resource-policy: keep
+stringData:
+  username: metrics
+  password: {{ $password | quote }}
+  postgres_exporter.yml: |
+    auth_modules:
+      nodes:
+        type: userpass
+        userpass:
+          username: metrics
+          password: {{ $password }}
+        options:
+          sslmode: require
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}-metrics
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "postgresql-cluster.labels" . | nindent 4 }}
+spec:
+  selector:
+    app.kubernetes.io/name: postgresql-cluster-metrics
+    app.kubernetes.io/instance: {{ $name }}
+  ports:
+  - name: metrics
+    port: 9187
+    targetPort: metrics
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}-metrics
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "postgresql-cluster.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: postgresql-cluster-metrics
+      app.kubernetes.io/instance: {{ $name }}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: postgresql-cluster-metrics
+        app.kubernetes.io/instance: {{ $name }}
+      annotations:
+        # The exporter reads the password at its start only.
+        checksum/password: {{ $password | sha256sum }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        fsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      initContainers:
+      # The operator lets no other user into the database, so its owner lets the exporter's in. It waits for
+      # the database and for the user, which the operator makes.
+      - name: grant
+        image: {{ .Values.image.registry }}/{{ .Values.image.repository }}:{{ .Values.image.tag }}
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        command:
+        - bash
+        - -euc
+        - |
+          until psql --set=ON_ERROR_STOP=1 --set=database="$PGDATABASE" \
+            <<<'GRANT CONNECT ON DATABASE :"database" TO metrics'; do
+            echo "Waiting for PostgreSQL"; sleep 5
+          done
+        env:
+        - name: PGHOST
+          value: {{ printf "%s-rw.%s.svc" $name .Release.Namespace | quote }}
+        - name: PGDATABASE
+          value: {{ .Values.auth.database | quote }}
+        - name: PGCONNECT_TIMEOUT
+          value: "5"
+        - name: PGUSER
+          valueFrom:
+            secretKeyRef:
+              name: {{ $name }}
+              key: username
+        - name: PGPASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ $name }}
+              key: password
+        resources:
+          {{- toYaml $m.resources | nindent 10 }}
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: [ALL]
+      containers:
+      - name: metrics
+        image: {{ $m.image.registry }}/{{ $m.image.repository }}:{{ $m.image.tag }}
+        imagePullPolicy: {{ $m.image.pullPolicy }}
+        args:
+        - --config.file=/etc/exporter/postgres_exporter.yml
+        # Those that are off by default and that the platform's dashboard draws.
+        - --collector.database_wraparound
+        - --collector.stat_checkpointer
+        {{- if $m.queries }}
+        - --collector.stat_statements
+        - --collector.stat_statements.include_query
+        {{- end }}
+        env:
+        # None of its own: it asks the nodes it is told to.
+        - name: DATA_SOURCE_NAME
+          value: ""
+        ports:
+        - name: metrics
+          containerPort: 9187
+        readinessProbe:
+          httpGet:
+            path: /
+            port: metrics
+          periodSeconds: 10
+        livenessProbe:
+          httpGet:
+            path: /
+            port: metrics
+          periodSeconds: 20
+          timeoutSeconds: 5
+          failureThreshold: 6
+        resources:
+          {{- toYaml $m.resources | nindent 10 }}
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: [ALL]
+        volumeMounts:
+        - name: config
+          mountPath: /etc/exporter
+          readOnly: true
+      volumes:
+      - name: config
+        secret:
+          secretName: {{ $name }}-metrics
+          items:
+          - key: postgres_exporter.yml
+            path: postgres_exporter.yml
+{{- if .Capabilities.APIVersions.Has "monitoring.coreos.com/v1/PodMonitor" }}
+---
+# It selects the database's own pods, so that the metrics are theirs, and has Prometheus ask the exporter
+# about each.
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: {{ $name }}-metrics
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "postgresql-cluster.labels" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      cnpg.io/cluster: {{ $name }}
+      cnpg.io/podRole: instance
+  podMetricsEndpoints:
+  - port: postgresql
+    path: /probe
+    params:
+      auth_module: [nodes]
+    interval: 30s
+    relabelings:
+    - sourceLabels: [__meta_kubernetes_pod_ip]
+      targetLabel: __param_target
+      replacement: {{ printf "$1:5432/%s" .Values.auth.database | quote }}
+    - sourceLabels: [__meta_kubernetes_pod_ip]
+      targetLabel: instance
+      replacement: "$1:5432"
+    - targetLabel: __address__
+      replacement: {{ printf "%s-metrics.%s.svc:9187" $name .Release.Namespace }}
+{{- end }}
+{{- end }}

@@ -45,7 +45,18 @@ values: MODEL_<n>_API_KEY is the key of the n-th model's server.
 {{- $_ := set $general "coordination_redis" $redis }}
 {{- end }}
 {{- end }}
-{{- mergeOverwrite (dict "model_list" $models "general_settings" $general) (deepCopy .Values.config) | toYaml }}
+{{- $config := mergeOverwrite (dict "model_list" $models "general_settings" $general) (deepCopy .Values.config) }}
+{{- if .Values.metrics.enabled }}
+{{- /* Beside the callbacks of config, which would take the place of a list here. */}}
+{{- $settings := $config.litellm_settings | default dict }}
+{{- $_ := set $settings "callbacks" (append ($settings.callbacks | default list) "prometheus" | uniq) }}
+{{- $_ := set $settings "service_callback" (append ($settings.service_callback | default list) "prometheus_system" | uniq) }}
+{{- if not (hasKey $settings "prometheus_initialize_budget_metrics") }}
+{{- $_ := set $settings "prometheus_initialize_budget_metrics" true }}
+{{- end }}
+{{- $_ := set $config "litellm_settings" $settings }}
+{{- end }}
+{{- $config | toYaml }}
 {{- end }}
 
 {{- define "litellm.databaseEnv" -}}
@@ -108,7 +119,7 @@ capabilities:
 
 {{- /*
 The container that makes keys (files/keys.py), called with (list $ <name> <seconds to wait for
-LiteLLM> <whether it makes the clients' key too>).
+LiteLLM> <whether it makes the keys of the clients and of the metrics too>).
 */ -}}
 {{- define "litellm.keysContainer" -}}
 {{- $root := index . 0 -}}
@@ -135,6 +146,13 @@ LiteLLM> <whether it makes the clients' key too>).
       secretKeyRef:
         name: {{ $name }}-api-key
         key: api-key
+  {{- if $root.Values.metrics.enabled }}
+  - name: LITELLM_METRICS_KEY
+    valueFrom:
+      secretKeyRef:
+        name: {{ $name }}-metrics-key
+        key: api-key
+  {{- end }}
   {{- end }}
   {{- if $root.Values.registration.enabled }}
   - name: LITELLM_REGISTRATION_KEY

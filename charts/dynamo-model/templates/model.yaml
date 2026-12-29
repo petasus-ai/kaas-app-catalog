@@ -72,6 +72,14 @@ spec:
   ingress:
   - from:
     - podSelector: {}
+    {{- if .Values.metrics.enabled }}
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: {{ .Values.metrics.prometheusProject }}
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: prometheus
+    {{- end }}
 {{- end }}
 {{- if .Values.queue.create }}
 ---

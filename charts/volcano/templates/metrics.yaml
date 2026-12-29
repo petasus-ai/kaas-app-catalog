@@ -1,0 +1,22 @@
+{{- /*
+The metrics of Volcano's scheduler and controllers, for which the official chart has Services only.
+*/ -}}
+{{- if and .Values.metrics.enabled (.Capabilities.APIVersions.Has "monitoring.coreos.com/v1/ServiceMonitor") }}
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ .Release.Name }}-metrics
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "catalog-volcano.labels" . | nindent 4 }}
+spec:
+  # The name of the job in Prometheus: volcano-scheduler, volcano-controller.
+  jobLabel: app
+  selector:
+    matchExpressions:
+    - {key: app, operator: In, values: [volcano-scheduler, volcano-controller]}
+  endpoints:
+  - port: metrics
+    path: /metrics
+    interval: 30s
+{{- end }}

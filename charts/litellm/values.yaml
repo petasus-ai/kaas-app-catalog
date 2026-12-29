@@ -56,6 +56,14 @@ valkey:
 registration:
   enabled: false
 
+# LiteLLM's metrics, for the cluster's monitoring and its dashboards: requests, tokens, spending and
+# response times, by model, team and key. The chart makes a ServiceMonitor where the cluster knows that
+# kind; where monitoring comes later, the next upgrade does. /metrics asks for a key, as the metrics
+# name the teams and the keys: the Job makes one that may read it and nothing else, in the Secret
+# <release>-metrics-key.
+metrics:
+  enabled: true
+
 # Any project of the cluster may call LiteLLM, which asks for a key. Where LiteLLM itself may
 # connect to is up to you:
 networkPolicy:

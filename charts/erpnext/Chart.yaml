@@ -11,7 +11,7 @@ description: >-
 type: application
 # The catalog's own version of the chart; ERPNext's is appVersion. A change, of the chart or an image, is a
 # new version: a released stack template names this one for good.
-version: 1.0.1
+version: 1.1.0
 appVersion: "16.64.1"
 kubeVersion: ">=1.30.0-0"
 home: https://frappe.io/erpnext
@@ -27,7 +27,7 @@ keywords:
 - frappe
 annotations:
   # The licenses of what it installs, for docs/apps.md.
-  catalog.petasus.io/license: "ERPNext GPL-3.0; Frappe MIT; MariaDB GPL-2.0; Valkey BSD-3-Clause"
+  catalog.petasus.io/license: "ERPNext GPL-3.0; Frappe MIT; MariaDB GPL-2.0; Valkey BSD-3-Clause; redis_exporter MIT; mysqld_exporter Apache-2.0"
 maintainers:
 - name: Petasus
   url: https://github.com/petasus-ai/kaas-app-catalog
@@ -37,8 +37,8 @@ icon: data:image/webp;base64,UklGRjwIAABXRUJQVlA4WAoAAAAQAAAArwAArwAAQUxQSG0CAAA
 # Copies of the catalog's mariadb and valkey, in charts/ (hack/vendor/charts/erpnext.yaml).
 dependencies:
 - name: mariadb
-  version: 1.1.2
+  version: 1.2.0
   condition: mariadb.enabled
 - name: valkey
-  version: 1.0.1
+  version: 1.1.0
   condition: valkey.enabled

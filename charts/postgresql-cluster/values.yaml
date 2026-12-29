@@ -88,6 +88,28 @@ restore:
 # false deletes them with the app. It holds from the next upgrade on.
 keepOnDelete: true
 
+# PostgreSQL's metrics, for the cluster's monitoring and its dashboards: one postgres_exporter for all the
+# nodes, which signs in as a user of its own that may read the statistics. The chart makes a PodMonitor where the cluster knows that kind; where
+# monitoring comes later, the next upgrade does.
+metrics:
+  enabled: true
+  # Also count the statements: which run most often and longest (pg_stat_statements). The operator
+  # restarts the nodes one by one for it. The metrics then hold the texts of the queries, without their
+  # values, and whoever reaches the exporter may read them.
+  queries: false
+  # postgres_exporter's official image.
+  image:
+    registry: quay.io
+    repository: prometheuscommunity/postgres-exporter
+    tag: v0.21.1
+    pullPolicy: IfNotPresent
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      memory: 128Mi
+
 # Of each node.
 resources:
   requests:

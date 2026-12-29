@@ -51,6 +51,20 @@ auth:
 # false: the database stops when the app is deleted.
 keepOnDelete: true
 
+# MySQL's metrics, for the cluster's monitoring and its dashboards: mysqld_exporter beside each node, on
+# port 9104. The chart makes a PodMonitor where the cluster knows that kind; where
+# monitoring comes later, the next upgrade does. Changing it restarts the nodes one by one.
+metrics:
+  enabled: true
+  # Also count the statements: which run most often and longest. The metrics then hold the texts of the
+  # queries, without their values, and whoever reaches the port may read them.
+  queries: false
+  # mysqld_exporter's official image.
+  image:
+    registry: quay.io
+    repository: prometheus/mysqld-exporter
+    tag: v0.21.0
+
 # The operator reads the values from here on only when it makes the InnoDBCluster: a later change
 # does nothing to a database that runs.
 

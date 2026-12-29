@@ -9,7 +9,7 @@ description: >-
 type: application
 # The catalog's own version of the chart; Metabase's is appVersion. A change, of the chart or an
 # image, is a new version: a released stack template names this one for good.
-version: 1.0.1
+version: 1.1.0
 appVersion: "0.66.3"
 kubeVersion: ">=1.30.0-0"
 home: https://www.metabase.com
@@ -23,7 +23,7 @@ keywords:
 - bi
 annotations:
   # The licenses of what it installs, for docs/apps.md. The image is the open source edition.
-  catalog.petasus.io/license: "Metabase AGPL-3.0; PostgreSQL PostgreSQL License"
+  catalog.petasus.io/license: "Metabase AGPL-3.0; PostgreSQL PostgreSQL License; postgres_exporter Apache-2.0"
 maintainers:
 - name: Petasus
   url: https://github.com/petasus-ai/kaas-app-catalog
@@ -34,5 +34,5 @@ icon: data:image/webp;base64,UklGRrIXAABXRUJQVlA4WAoAAAAQAAAArwAArwAAQUxQSCALAAA
 # repository, so Helm takes it from charts/.
 dependencies:
 - name: postgresql
-  version: 1.0.0
+  version: 1.1.0
   condition: postgresql.enabled

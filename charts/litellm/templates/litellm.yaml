@@ -1,12 +1,15 @@
 {{- /*
-LiteLLM, one pod, its data in the PostgreSQL database. Three keys, in two Secrets that stay when
-the release goes (keep, read back by every upgrade), as the database they belong to does; and, with
-registration.enabled, a fourth that goes with the release, as a new one takes its place:
+LiteLLM, one pod, its data in the PostgreSQL database. Its keys, in Secrets that stay when the
+release goes (keep, read back by every upgrade), as the database they belong to does; but for the
+registration key, which goes with the release, as a new one takes its place:
 
   <release>          master-key: the administrator's, for the admin page (/ui, user admin) and the
                      whole API. salt-key: what LiteLLM encrypts keys in its database with; with
                      another one it cannot read them.
   <release>-api-key  api-key: the clients', which may call the models only. The Job makes it.
+  <release>-metrics-key
+                     api-key: the monitoring's, which may read /metrics only (metrics.enabled). The
+                     Job makes it.
   <release>-registration-key
                      api-key: of the program that adds models. The Job makes it, and the CronJob
                      again.
@@ -39,6 +42,21 @@ metadata:
     helm.sh/resource-policy: keep
 stringData:
   api-key: {{ include "litellm.keep" (list . (printf "%s-api-key" $name) "api-key" (printf "sk-%s" (randAlphaNum 40))) | quote }}
+{{- if .Values.metrics.enabled }}
+---
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $name }}-metrics-key
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "litellm.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  api-key: {{ include "litellm.keep" (list . (printf "%s-metrics-key" $name) "api-key" (printf "sk-%s" (randAlphaNum 40))) | quote }}
+{{- end }}
 {{- if .Values.registration.enabled }}
 ---
 apiVersion: v1
@@ -158,6 +176,30 @@ spec:
   - name: http
     port: 4000
     targetPort: http
+{{- if and .Values.metrics.enabled (.Capabilities.APIVersions.Has "monitoring.coreos.com/v1/ServiceMonitor") }}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "litellm.labels" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "litellm.selectorLabels" . | nindent 6 }}
+  endpoints:
+  - port: http
+    # With the slash: without it, LiteLLM redirects.
+    path: /metrics/
+    interval: 30s
+    authorization:
+      type: Bearer
+      credentials:
+        name: {{ $name }}-metrics-key
+        key: api-key
+{{- end }}
 ---
 apiVersion: apps/v1
 kind: Deployment

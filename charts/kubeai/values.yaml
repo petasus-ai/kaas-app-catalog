@@ -23,6 +23,13 @@ networkPolicy:
   #   - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: chat}}
   from: []
 
+# The metrics of the models' servers that run vLLM, for the cluster's monitoring and its dashboards. The chart makes a PodMonitor
+# where the cluster knows that kind; where monitoring comes later, the next upgrade does.
+metrics:
+  enabled: true
+  # The project of the cluster's Prometheus, which the network policy lets in.
+  prometheusProject: monitoring-system
+
 # KubeAI's official chart.
 kubeai:
   # A site that mirrors the catalog's images has its mirror put before each registry when the catalog puts the

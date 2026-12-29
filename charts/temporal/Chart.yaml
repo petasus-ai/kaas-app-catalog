@@ -10,7 +10,7 @@ description: >-
 type: application
 # The catalog's own version of the chart; Temporal's is appVersion. A change, of the chart or an image,
 # is a new version: a released stack template names this one for good.
-version: 1.0.0
+version: 1.1.0
 appVersion: "1.33.0"
 kubeVersion: ">=1.30.0-0"
 home: https://temporal.io
@@ -24,7 +24,7 @@ keywords:
 - durable execution
 annotations:
   # The licenses of what it installs, for docs/apps.md.
-  catalog.petasus.io/license: "Temporal MIT; PostgreSQL PostgreSQL License"
+  catalog.petasus.io/license: "Temporal MIT; PostgreSQL PostgreSQL License; postgres_exporter Apache-2.0"
 maintainers:
 - name: Petasus
   url: https://github.com/petasus-ai/kaas-app-catalog
@@ -34,5 +34,5 @@ icon: data:image/webp;base64,UklGRtwLAABXRUJQVlA4WAoAAAAQAAAArwAArwAAQUxQSFYLAAA
 # A copy of the catalog's postgresql, in charts/postgresql (hack/vendor/charts/temporal.yaml).
 dependencies:
 - name: postgresql
-  version: 1.0.0
+  version: 1.1.0
   condition: postgresql.enabled

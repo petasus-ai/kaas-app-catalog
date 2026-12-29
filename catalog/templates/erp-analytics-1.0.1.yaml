@@ -1,0 +1,297 @@
+# The ERP with its analytics: a MariaDB, ERPNext on it, then a user that may read the tables of the business and no
+# others. Then Superset, with a PostgreSQL of its own, which draws the charts as that user. Then a route on the cluster's
+# shared Gateway with both pages, Superset's under /superset.
+#
+# The MariaDB is the app mariadb, one server, and not mariadb-cluster: Frappe, on which ERPNext is built, is not made for
+# Galera, where a commit can fail that a single server takes.
+# sync-templates (internal/templates) makes it once the cluster has what catalog.petasus.io/requires names, the
+# placeholders filled from the Gateway (${ROUTE_DOMAIN}, ${ROUTE_SCHEME}), released and labelled built-in. A
+# released version never changes: a fix is a new file, the next version.
+#
+# The display name, the description and the outputs' descriptions are a single text, in
+# English; the parameters' labels and descriptions are in the console's five languages, in the
+# terms of ks-console's glossaries (docs/localization/glossary-*.md).
+apiVersion: stacks.petasus.io/v1alpha1
+kind: StackTemplate
+metadata:
+  name: erp-analytics-1.0.1
+  annotations:
+    # The color of its frame in the App Store, and its drawing, from catalog/icons (make icons).
+    catalog.petasus.io/area: web
+    catalog.petasus.io/icon: data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMDAwIiBzdHJva2Utd2lkdGg9IjEuOSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJNMi41IDguNWw2LTMuNSA2IDMuNVYxNWwtNiAzLjUtNi0zLjV6TTIuNSA4LjVsNiAzLjUgNi0zLjVNOC41IDEydjYuNU0xOCAxOXYtN00yMS41IDE5VjUuNSIvPjwvc3ZnPgo=
+    # A route anywhere but on the shared Gateway is refused.
+    catalog.petasus.io/requires: shared-gateway,crd:clusters.postgresql.cnpg.io
+spec:
+  name: erp-analytics
+  version: 1.0.1
+  state: Released
+  displayName: ERP with Analytics (ERPNext, Superset)
+  description: >-
+    Runs a company on ERPNext, with its accounts, sales, purchases, stock and manufacturing, and draws charts and
+    dashboards from it in Apache Superset. Superset signs in to ERPNext's MariaDB as a user that may only read, and
+    sees the tables of the business, not the users, passwords and employees. Both pages are on the cluster's shared
+    gateway. It needs 4 GiB of memory and more, and some 15 minutes for the first start. One per cluster, in the project
+    erp-analytics. Deleting the stack leaves the company's data, the dashboards and the passwords in the project,
+    and installing it again picks them up. The database of Superset runs on until you delete it.
+  parameters:
+  - name: host
+    type: string
+    required: true
+    # On a cluster with a domain, the one name the project may use that HTTPS serves too: the
+    # enum locks it. Without a domain, the default and the enum go, and the user gives a name.
+    default: erp-analytics.${ROUTE_DOMAIN}
+    enum: ["erp-analytics.${ROUTE_DOMAIN}"]
+    pattern: '^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$'
+    label: {en: Hostname, ko: 호스트 이름, zh: 主机名, tc: 主機名稱, ja: ホスト名}
+    description:
+      en: >-
+        Hostname of ERPNext and Superset's route. On a cluster with a domain it is set to
+        erp-analytics.<domain> and cannot be changed. If it is empty, the cluster has no domain:
+        enter the hostname the cluster administrator assigned to the project erp-analytics.
+      ko: >-
+        ERPNext와 Superset의 라우트의 호스트 이름입니다. 클러스터에 도메인이 있으면 erp-analytics.<도메인>으로 자동
+        설정되며 변경할 수 없습니다. 비어 있으면 클러스터에 도메인이 없으므로, 클러스터 관리자가
+        erp-analytics 프로젝트에 지정한 호스트 이름을 입력하세요.
+      zh: >-
+        ERPNext 和 Superset 路由的主机名。集群有域名时，自动设置为 erp-analytics.<域名>，且不可更改。如果为空，
+        则集群没有域名，请输入集群管理员分配给项目 erp-analytics 的主机名。
+      tc: >-
+        ERPNext 與 Superset 路由的主機名稱。叢集有網域時，會自動設定為 erp-analytics.<網域>，且無法變更。如果為空，
+        表示叢集沒有網域，請輸入叢集管理員指派給專案 erp-analytics 的主機名稱。
+      ja: >-
+        ERPNextとSupersetのルートのホスト名です。クラスターにドメインがある場合は、erp-analytics.<ドメイン>に
+        自動設定され、変更できません。空の場合はクラスターにドメインがないため、クラスター管理者が
+        プロジェクトerp-analyticsに割り当てたホスト名を入力してください。
+  - name: scheme
+    type: string
+    required: true
+    default: ${ROUTE_SCHEME}
+    enum: [http, https]
+    label: {en: Protocol, ko: 프로토콜, zh: 协议, tc: 通訊協定, ja: プロトコル}
+    description:
+      en: Protocol of ERPNext's and Superset's URLs. The default is https when the shared gateway serves HTTPS.
+      ko: ERPNext와 Superset의 URL 프로토콜입니다. 공유 게이트웨이가 HTTPS를 제공하면 기본값은 https입니다.
+      zh: ERPNext 和 Superset URL 的协议。共享网关提供 HTTPS 时，默认值为 https。
+      tc: ERPNext 與 Superset URL 的通訊協定。共用閘道提供 HTTPS 時，預設值為 https。
+      ja: ERPNextとSupersetのURLのプロトコルです。共有ゲートウェイがHTTPSを提供する場合、デフォルト値はhttpsです。
+  - name: dbStorage
+    type: string
+    default: 20Gi
+    pattern: '^[1-9][0-9]*Gi$'
+    label: {en: Database volume capacity, ko: 데이터베이스 볼륨 용량, zh: 数据库卷容量, tc: 資料庫磁碟區容量, ja: データベースのボリューム容量}
+    description:
+      en: Capacity of MariaDB's volume, which holds ERPNext's data, such as 20Gi.
+      ko: 'ERPNext의 데이터를 저장하는 MariaDB 볼륨의 용량입니다(예: 20Gi).'
+      zh: 存放 ERPNext 数据的 MariaDB 卷的容量，例如 20Gi。
+      tc: 存放 ERPNext 資料的 MariaDB 磁碟區的容量，例如 20Gi。
+      ja: 'ERPNextのデータを保存するMariaDBのボリュームの容量です（例: 20Gi）。'
+  - name: fileStorage
+    type: string
+    default: 10Gi
+    pattern: '^[1-9][0-9]*Gi$'
+    label: {en: File volume capacity, ko: 파일 볼륨 용량, zh: 文件卷容量, tc: 檔案磁碟區容量, ja: ファイルのボリューム容量}
+    description:
+      en: Capacity of the volume that holds the files people add in ERPNext, and the backups you make with it, such as 10Gi.
+      ko: 'ERPNext에 첨부한 파일과 ERPNext로 만든 백업을 저장하는 볼륨의 용량입니다(예: 10Gi).'
+      zh: 存放在 ERPNext 中添加的文件以及用它创建的备份的卷的容量，例如 10Gi。
+      tc: 存放在 ERPNext 中新增的檔案以及用它建立的備份的磁碟區的容量，例如 10Gi。
+      ja: 'ERPNextに追加したファイルと、ERPNextで作成したバックアップを保存するボリュームの容量です（例: 10Gi）。'
+  - name: dbReplicas
+    type: integer
+    default: 3
+    enum: [1, 3]
+    label: {en: Database replicas, ko: 데이터베이스 복제본, zh: 数据库副本, tc: 資料庫複本, ja: データベースのレプリカ}
+    description:
+      en: >-
+        Number of PostgreSQL servers for Superset's own data, such as its dashboards, 1 or 3. With 3, each has all
+        of it, and another takes over by itself when the main one fails. You can change it later. ERPNext's
+        MariaDB is always one server.
+      ko: >-
+        대시보드 등 Superset 자체 데이터를 저장하는 PostgreSQL 서버의 수입니다(1 또는 3). 3이면 서버마다 모든 데이터가 저장되고, 주 서버에 장애가 발생하면 다른
+        서버가 자동으로 이어받습니다. 나중에 변경할 수 있습니다. ERPNext의 MariaDB는 항상 서버 1대입니다.
+      zh: >-
+        存放仪表板等 Superset 自身数据的 PostgreSQL 服务器的数量，1 或 3。设为 3 时，每台服务器都保存全部数据，主服务器发生故障时，另一台会自动接管。
+        之后可以更改。ERPNext 的 MariaDB 始终只有一台服务器。
+      tc: >-
+        存放儀表板等 Superset 本身資料的 PostgreSQL 伺服器的數量，1 或 3。設為 3 時，每台伺服器都儲存全部資料，主伺服器發生故障時，另一台會自動接管。
+        之後可以變更。ERPNext 的 MariaDB 一律只有一台伺服器。
+      ja: >-
+        ダッシュボードなどSuperset自体のデータを保存するPostgreSQLサーバーの数です（1または3）。3の場合、すべてのデータが各サーバーに保存され、メインのサーバーに障害が
+        発生すると、別のサーバーが自動的に引き継ぎます。後から変更できます。ERPNextのMariaDBは常に1台です。
+  tasks:
+  - name: erpdb
+    helm:
+      app: mariadb
+      version: 1.2.0
+      project: erp-analytics
+      releaseName: erpnext-db
+      # The options are those that ERPNext's framework asks for. The reader may read nothing until the task rights says
+      # what: ERPNext keeps the sessions of its users in the same database.
+      values: |
+        auth: {database: erpnext, username: erpnext}
+        readOnlyUser: {enabled: true, username: reader, allTables: false}
+        args:
+        - --character-set-server=utf8mb4
+        - --collation-server=utf8mb4_unicode_ci
+        - --skip-character-set-client-handshake
+        - --innodb-snapshot-isolation=OFF
+        persistence: {size: "{{ .Values.dbStorage }}"}
+        resources: {requests: {cpu: 100m, memory: 512Mi}, limits: {memory: 2Gi}}
+    outputs:
+    - {name: host, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: erp-analytics, name: erpnext-db-connection, jsonPath: .data.host}}
+    - {name: port, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: erp-analytics, name: erpnext-db-connection, jsonPath: .data.port}}
+    - {name: database, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: erp-analytics, name: erpnext-db-connection, jsonPath: .data.database}}
+    - {name: username, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: erp-analytics, name: erpnext-db-connection, jsonPath: .data.username}}
+    - {name: passwordSecret, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: erp-analytics, name: erpnext-db-connection, jsonPath: .data.passwordSecret}}
+    - {name: readOnlyUsername, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: erp-analytics, name: erpnext-db-connection, jsonPath: .data.readOnlyUsername}}
+    - {name: readOnlyPasswordSecret, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: erp-analytics, name: erpnext-db-connection, jsonPath: .data.readOnlyPasswordSecret}}
+  - name: supersetdb
+    helm:
+      app: postgresql-cluster
+      version: 1.1.0
+      project: erp-analytics
+      releaseName: superset-db
+      values: |
+        auth: {database: superset, username: superset}
+        instances: "{{ .Values.dbReplicas }}"
+        persistence: {size: 5Gi}
+    outputs:
+    - {name: host, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: erp-analytics, name: superset-db-connection, jsonPath: .data.host}}
+    - {name: port, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: erp-analytics, name: superset-db-connection, jsonPath: .data.port}}
+    - {name: database, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: erp-analytics, name: superset-db-connection, jsonPath: .data.database}}
+    - {name: username, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: erp-analytics, name: superset-db-connection, jsonPath: .data.username}}
+    - {name: passwordSecret, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: erp-analytics, name: superset-db-connection, jsonPath: .data.passwordSecret}}
+  - name: erpnext
+    dependsOn: [erpdb]
+    # The image is large, and the first start makes the tables, 5 to 10 minutes.
+    timeout: 1h
+    helm:
+      app: erpnext
+      version: 1.1.0
+      project: erp-analytics
+      releaseName: erpnext
+      values: |
+        url: "{{ .Values.scheme }}://{{ .Values.host }}"
+        mariadb: {enabled: false}
+        externalDatabase:
+          host: "{{ .Outputs.erpdb.host }}"
+          port: "{{ .Outputs.erpdb.port }}"
+          name: "{{ .Outputs.erpdb.database }}"
+          username: "{{ .Outputs.erpdb.username }}"
+          passwordSecret: {name: "{{ .Outputs.erpdb.passwordSecret }}", key: password}
+        persistence: {size: "{{ .Values.fileStorage }}"}
+    outputs:
+    - {name: url, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: erp-analytics, name: erpnext-connection, jsonPath: .data.url}}
+    - {name: adminSecret, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: erp-analytics, name: erpnext-connection, jsonPath: .data.adminSecret}}
+  - name: rights
+    dependsOn: [erpnext]
+    manifest:
+      project: erp-analytics
+      # What the reader may read, once ERPNext has made it: the tables of its modules for the business, but for the
+      # employees, and Bank and Appointment, which have keys. The rest is out of its reach, as it has the users, their
+      # sessions and the keys of the API. Only root may give rights in MariaDB.
+      manifest: |
+        apiVersion: v1
+        kind: ConfigMap
+        metadata: {name: reader-rights}
+        data:
+          rights.sql: |
+            SELECT CONCAT('GRANT SELECT ON `', t.table_schema, '`.`', t.table_name, '` TO ''reader''@''%'';')
+            FROM information_schema.tables t JOIN tabDocType d ON BINARY t.table_name = BINARY CONCAT('tab', d.name)
+            WHERE t.table_schema = DATABASE() AND d.name NOT LIKE 'Employee%' AND d.name NOT IN ('Bank', 'Appointment')
+              AND d.module IN ('Accounts', 'Assets', 'Buying', 'CRM', 'Maintenance', 'Manufacturing', 'Projects',
+              'Quality Management', 'Selling', 'Setup', 'Stock', 'Subcontracting', 'Support');
+          rights.sh: |
+            set -euo pipefail
+            sql() { mariadb --skip-ssl-verify-server-cert -h "$DB_HOST" -P "$DB_PORT" -u root --batch --raw --skip-column-names "$DB_NAME"; }
+            sql < /sql/rights.sql > /tmp/grants.sql
+            [ -s /tmp/grants.sql ]
+            sql < /tmp/grants.sql
+            echo "The reader may read $(wc -l < /tmp/grants.sql) tables."
+        ---
+        apiVersion: batch/v1
+        kind: Job
+        metadata: {name: reader-rights}
+        spec:
+          backoffLimit: 10
+          template:
+            spec:
+              restartPolicy: OnFailure
+              automountServiceAccountToken: false
+              securityContext: {runAsNonRoot: true, runAsUser: 999, runAsGroup: 999, seccompProfile: {type: RuntimeDefault}}
+              containers:
+              - name: rights
+                image: ${IMAGE_REGISTRY}quay.io/petasus-ai/catalog/library/mariadb:11.8.10
+                command: [bash, /sql/rights.sh]
+                env:
+                - {name: DB_HOST, value: "{{ .Outputs.erpdb.host }}"}
+                - {name: DB_PORT, value: "{{ .Outputs.erpdb.port }}"}
+                - {name: DB_NAME, value: "{{ .Outputs.erpdb.database }}"}
+                - name: MYSQL_PWD
+                  valueFrom: {secretKeyRef: {name: "{{ .Outputs.erpdb.passwordSecret }}", key: root-password}}
+                resources: {requests: {cpu: 10m, memory: 32Mi}, limits: {memory: 128Mi}}
+                securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+                volumeMounts: [{name: sql, mountPath: /sql}, {name: tmp, mountPath: /tmp}]
+              volumes: [{name: sql, configMap: {name: reader-rights}}, {name: tmp, emptyDir: {}}]
+  - name: superset
+    dependsOn: [supersetdb, rights]
+    timeout: 30m
+    helm:
+      app: superset
+      version: 1.1.0
+      project: erp-analytics
+      releaseName: superset
+      values: |
+        url: "{{ .Values.scheme }}://{{ .Values.host }}/superset"
+        postgresql: {enabled: false}
+        database:
+          host: "{{ .Outputs.supersetdb.host }}"
+          port: "{{ .Outputs.supersetdb.port }}"
+          name: "{{ .Outputs.supersetdb.database }}"
+          username: "{{ .Outputs.supersetdb.username }}"
+          passwordSecret: {name: "{{ .Outputs.supersetdb.passwordSecret }}", key: password}
+        databases:
+        - name: ERPNext
+          uri: "mysql://{{ .Outputs.erpdb.readOnlyUsername }}@{{ .Outputs.erpdb.host }}:{{ .Outputs.erpdb.port }}/{{ .Outputs.erpdb.database }}?charset=utf8mb4"
+          passwordSecret: {name: "{{ .Outputs.erpdb.readOnlyPasswordSecret }}", key: password}
+          # Charts keep their numbers for five minutes.
+          settings: {cache_timeout: 300}
+    outputs:
+    - {name: url, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: erp-analytics, name: superset-connection, jsonPath: .data.url}}
+    - {name: adminSecret, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: erp-analytics, name: superset-connection, jsonPath: .data.adminSecret}}
+  - name: route
+    dependsOn: [erpnext, superset]
+    manifest:
+      project: erp-analytics
+      # Superset is below /superset itself, so the path goes to it as it is. ERPNext's pages keep a connection open, and
+      # a file, a report or a query may take minutes: there is no time limit.
+      manifest: |
+        apiVersion: gateway.networking.k8s.io/v1
+        kind: HTTPRoute
+        metadata: {name: erp-analytics}
+        spec:
+          parentRefs: [{name: kubelb, namespace: kubelb}]
+          hostnames: ["{{ .Values.host }}"]
+          rules:
+          - matches: [{path: {type: PathPrefix, value: /superset}}]
+            backendRefs: [{name: superset, port: 80}]
+            timeouts: {request: 0s}
+          - matches: [{path: {type: PathPrefix, value: /}}]
+            backendRefs: [{name: erpnext, port: 80}]
+            timeouts: {request: 0s}
+  outputs:
+  - name: url
+    description: ERPNext's address.
+    value: "{{ .Values.scheme }}://{{ .Values.host }}/"
+  - name: analyticsURL
+    description: Superset's address, for the charts and dashboards.
+    value: "{{ .Values.scheme }}://{{ .Values.host }}/superset/"
+  - name: adminSecret
+    description: The Secret that holds the username and password of ERPNext's administrator.
+    value: "erp-analytics/{{ .Outputs.erpnext.adminSecret }}"
+  - name: analyticsAdminSecret
+    description: The Secret that holds the username and password of Superset's administrator.
+    value: "erp-analytics/{{ .Outputs.superset.adminSecret }}"
+  - name: clusterURL
+    description: ERPNext's address inside the cluster, for programs that use its API.
+    value: "{{ .Outputs.erpnext.url }}/"

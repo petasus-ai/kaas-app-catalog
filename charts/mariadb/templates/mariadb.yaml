@@ -108,6 +108,29 @@ spec:
   - name: mysql
     port: 3306
     targetPort: mysql
+  {{- if .Values.metrics.enabled }}
+  - name: metrics
+    port: 9104
+    targetPort: metrics
+  {{- end }}
+{{- if and .Values.metrics.enabled (.Capabilities.APIVersions.Has "monitoring.coreos.com/v1/ServiceMonitor") }}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ $name }}-metrics
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "mariadb.labels" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "mariadb.selectorLabels" . | nindent 6 }}
+  endpoints:
+  - port: metrics
+    path: /metrics
+    interval: 30s
+{{- end }}
 ---
 apiVersion: apps/v1
 kind: StatefulSet
@@ -165,6 +188,9 @@ spec:
         - --ignore-db-dir=lost+found
         {{- if $readerSQL }}
         - --init-file=/etc/mysql-start/start.sql
+        {{- end }}
+        {{- if and .Values.metrics.enabled .Values.metrics.queries }}
+        - --performance-schema=ON
         {{- end }}
         {{- with .Values.args }}
         {{- toYaml . | nindent 8 }}
@@ -226,6 +252,50 @@ spec:
           mountPath: /etc/mysql-start
           readOnly: true
         {{- end }}
+      {{- with .Values.metrics }}
+      {{- if .enabled }}
+      # No readiness probe: the server is ready without it.
+      - name: metrics
+        image: {{ .image.registry }}/{{ .image.repository }}:{{ .image.tag }}
+        imagePullPolicy: {{ .image.pullPolicy }}
+        # root, as the app's own user may not see the state of the server. The collectors are those that are
+        # off by default and that the platform's dashboard draws.
+        args:
+        - --mysqld.address=127.0.0.1:3306
+        - --mysqld.username=root
+        - --collect.binlog_size
+        - --collect.info_schema.innodb_metrics
+        - --collect.info_schema.processlist
+        - --collect.info_schema.tables
+        {{- if .queries }}
+        - --collect.perf_schema.eventsstatements
+        - --collect.perf_schema.tableiowaits
+        {{- end }}
+        env:
+        - name: MYSQLD_EXPORTER_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ $name }}
+              key: root-password
+        ports:
+        - name: metrics
+          containerPort: 9104
+        livenessProbe:
+          httpGet:
+            path: /
+            port: metrics
+          periodSeconds: 20
+          timeoutSeconds: 5
+          failureThreshold: 6
+        resources:
+          {{- toYaml .resources | nindent 10 }}
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: [ALL]
+      {{- end }}
+      {{- end }}
       volumes:
       {{- if $readerSQL }}
       - name: start

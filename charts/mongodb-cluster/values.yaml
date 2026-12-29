@@ -45,6 +45,24 @@ resources:
   limits:
     memory: 1Gi
 
+# MongoDB's metrics, for the cluster's monitoring and its dashboards: Percona's mongodb_exporter beside each
+# member, on port 9216. The chart makes a PodMonitor where the cluster knows that kind; where
+# monitoring comes later, the next upgrade does. Changing it restarts the members one by one.
+metrics:
+  enabled: true
+  # The exporter's official image.
+  image:
+    registry: ghcr.io
+    repository: percona/mongodb_exporter
+    tag: 0.56.0
+    pullPolicy: IfNotPresent
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      memory: 256Mi
+
 # Percona Backup for MongoDB, an agent beside each member. It needs a store outside the cluster's
 # volumes; its forms are those of the operator (spec.backup of PerconaServerMongoDB). The Secret has
 # the keys AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY, as the one the app seaweedfs makes (accessKeySecret

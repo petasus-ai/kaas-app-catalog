@@ -12,7 +12,7 @@ description: >-
 type: application
 # The catalog's own version of the chart; Flyte's is appVersion. A change, of the chart or an image, is a
 # new version: a released stack template names this one for good.
-version: 1.0.0
+version: 1.1.0
 appVersion: "2.0.60"
 kubeVersion: ">=1.30.0-0"
 home: https://www.union.ai/docs/v2/flyte/
@@ -26,7 +26,7 @@ keywords:
 - training
 annotations:
   # The licenses of what it installs, for docs/apps.md: Flyte and SeaweedFS, and PostgreSQL.
-  catalog.petasus.io/license: "Apache-2.0, PostgreSQL"
+  catalog.petasus.io/license: "Apache-2.0, PostgreSQL; postgres_exporter Apache-2.0"
   # A cluster takes one release of it.
   catalog.petasus.io/single-instance: "true"
   # The images the values give in another form than registry, repository and tag.
@@ -47,8 +47,8 @@ dependencies:
 - name: flyte-binary
   version: v2.0.60
 - name: postgresql
-  version: 1.0.0
+  version: 1.1.0
   condition: postgresql.enabled
 - name: seaweedfs
-  version: 1.0.1
+  version: 1.1.0
   condition: seaweedfs.enabled

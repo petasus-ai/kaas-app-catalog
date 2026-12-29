@@ -50,6 +50,15 @@ sysctl:
 # More settings of opensearch.yml, such as {"action.auto_create_index": "false"}. Text values only.
 config: {}
 
+# OpenSearch's metrics, for the cluster's monitoring and its dashboards. OpenSearch gives them by a plugin,
+# which its image lacks: each node downloads it at every start, from pluginURL, so this is off until you
+# turn it on. Without the Internet, put the file on a server of your own. The operator restarts the nodes one
+# by one, and makes a ServiceMonitor; a cluster that does not know that kind gets neither.
+metrics:
+  enabled: false
+  # The plugin (Apache-2.0) is made for one version of OpenSearch: the tag of the image above.
+  pluginURL: https://github.com/opensearch-project/opensearch-prometheus-exporter/releases/download/3.10.1.0/prometheus-exporter-3.10.1.0.zip
+
 # The web UI. Its version has the first two numbers of OpenSearch's.
 dashboards:
   enabled: true

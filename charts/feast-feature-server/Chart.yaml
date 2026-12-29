@@ -11,7 +11,7 @@ description: >-
 type: application
 # The catalog's own version of the chart; Feast's is appVersion. A change, of the chart or an image, is a
 # new version: a released stack template names this one for good.
-version: 1.0.0
+version: 1.1.0
 appVersion: "0.69.0"
 kubeVersion: ">=1.30.0-0"
 home: https://feast.dev
@@ -24,7 +24,7 @@ keywords:
 - mlops
 annotations:
   # The licenses of what it installs, for docs/apps.md.
-  catalog.petasus.io/license: "Feast Apache-2.0; PostgreSQL PostgreSQL License"
+  catalog.petasus.io/license: "Feast Apache-2.0; PostgreSQL PostgreSQL License; postgres_exporter Apache-2.0"
 maintainers:
 - name: Petasus
   url: https://github.com/petasus-ai/kaas-app-catalog
@@ -33,5 +33,5 @@ icon: data:image/webp;base64,UklGRkQUAABXRUJQVlA4WAoAAAAQAAAArwAArwAAQUxQSKoIAAA
 # A copy of the catalog's postgresql, in charts/ (hack/vendor/charts/feast-feature-server.yaml).
 dependencies:
 - name: postgresql
-  version: 1.0.0
+  version: 1.1.0
   condition: postgresql.enabled

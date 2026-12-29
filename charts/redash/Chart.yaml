@@ -9,7 +9,7 @@ description: >-
 type: application
 # The catalog's own version of the chart; Redash's is appVersion. A change, of the chart or an image, is a
 # new version: a released stack template names this one for good.
-version: 1.0.0
+version: 1.1.0
 appVersion: "26.9.0"
 kubeVersion: ">=1.30.0-0"
 home: https://redash.io
@@ -24,7 +24,7 @@ keywords:
 annotations:
   # The licenses of what it installs, for docs/apps.md. The image for amd64 holds two drivers with terms of
   # their own, for whoever uses it.
-  catalog.petasus.io/license: "Redash BSD-2-Clause, its image with the drivers msodbcsql18 (Microsoft Software License Terms) and Simba Spark ODBC (Databricks' driver license, for Databricks alone); PostgreSQL PostgreSQL License; Valkey BSD-3-Clause"
+  catalog.petasus.io/license: "Redash BSD-2-Clause, its image with the drivers msodbcsql18 (Microsoft Software License Terms) and Simba Spark ODBC (Databricks' driver license, for Databricks alone); PostgreSQL PostgreSQL License; Valkey BSD-3-Clause; postgres_exporter Apache-2.0; redis_exporter MIT"
 maintainers:
 - name: Petasus
   url: https://github.com/petasus-ai/kaas-app-catalog
@@ -35,8 +35,8 @@ icon: data:image/webp;base64,UklGRm4PAABXRUJQVlA4WAoAAAAQAAAArwAArwAAQUxQSKUIAAA
 # repository, so Helm takes them from charts/.
 dependencies:
 - name: postgresql
-  version: 1.0.0
+  version: 1.1.0
   condition: postgresql.enabled
 - name: valkey
-  version: 1.0.1
+  version: 1.1.0
   condition: valkey.enabled

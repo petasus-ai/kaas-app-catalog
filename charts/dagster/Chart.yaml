@@ -10,7 +10,7 @@ description: >-
 type: application
 # The catalog's own version of the chart; Dagster's is appVersion, and the official chart's the dependency's.
 # A change of either is a new version: a released stack template names this one for good.
-version: 1.0.1
+version: 1.1.0
 appVersion: "1.13.35"
 kubeVersion: ">=1.30.0-0"
 home: https://dagster.io
@@ -24,7 +24,7 @@ keywords:
 - etl
 annotations:
   # The licenses of what it installs, for docs/apps.md.
-  catalog.petasus.io/license: "Dagster Apache-2.0; PostgreSQL PostgreSQL License; BusyBox GPL-2.0"
+  catalog.petasus.io/license: "Dagster Apache-2.0; PostgreSQL PostgreSQL License; BusyBox GPL-2.0; postgres_exporter Apache-2.0"
   # The images that are not a map of registry, repository and tag.
   catalog.petasus.io/image-paths: |
     dagster/dagsterWebserver/image/repository
@@ -47,5 +47,5 @@ dependencies:
 - name: dagster
   version: 1.13.35
 - name: postgresql
-  version: 1.0.0
+  version: 1.1.0
   condition: postgresql.enabled

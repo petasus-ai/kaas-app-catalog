@@ -71,6 +71,32 @@ spec:
   imagePullSecrets:
     {{- toYaml . | nindent 4 }}
   {{- end }}
+  {{- with .Values.metrics }}
+  {{- if .enabled }}
+  # The operator puts the exporter into its pods, and makes a user for it.
+  metrics:
+    enable: true
+    image: {{ .image.registry }}/{{ .image.repository }}:{{ .image.tag }}
+    # The chart makes its own (metrics.yaml): the operator's fails where the cluster does not know the kind.
+    monitor: false
+    options:
+    # For /probe, which the PodMonitor asks (metrics.yaml). The operator's own file for the exporter names
+    # the user too, but is missing where the metrics come to a cluster that runs, and the exporter does
+    # not start without a user.
+    - --mysqld.username=mysqlmetrics
+    # Those that are off by default and that the platform's dashboard draws.
+    - --collect.binlog_size
+    - --collect.info_schema.innodb_metrics
+    - --collect.info_schema.processlist
+    - --collect.info_schema.tables
+    - --collect.perf_schema.replication_group_members
+    - --collect.perf_schema.replication_group_member_stats
+    {{- if .queries }}
+    - --collect.perf_schema.eventsstatements
+    - --collect.perf_schema.tableiowaits
+    {{- end }}
+  {{- end }}
+  {{- end }}
   # The operator makes the certificates.
   tlsUseSelfSigned: true
   mycnf: |

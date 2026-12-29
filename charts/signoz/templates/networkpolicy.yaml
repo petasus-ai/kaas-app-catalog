@@ -71,5 +71,17 @@ spec:
     ports:
     - port: http
     - port: native
+  {{- if .Values.clickhouse.metrics.enabled }}
+  # The cluster's Prometheus, and the metrics alone.
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: {{ .Values.metrics.prometheusProject }}
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: prometheus
+    ports:
+    - port: metrics
+  {{- end }}
 {{- end }}
 {{- end }}

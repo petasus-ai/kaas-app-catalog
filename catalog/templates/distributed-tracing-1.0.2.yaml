@@ -1,0 +1,216 @@
+# The distributed tracing example: SeaweedFS as the S3 storage, Tempo that keeps the traces there,
+# then the OpenTelemetry Collector that applications send them to and Grafana that shows them, side
+# by side, then a route to Grafana on the cluster's shared Gateway. sync-templates
+# (internal/templates) makes it once the cluster has the Gateway, the placeholders filled from it
+# (${ROUTE_DOMAIN}, ${ROUTE_SCHEME}), released and labelled built-in. A released version never
+# changes: a fix is a new file, the next version.
+#
+# The display name, the description and the outputs' descriptions are a single text, in
+# English; the parameters' labels and descriptions are in the console's five languages, in the
+# terms of ks-console's glossaries (docs/localization/glossary-*.md).
+apiVersion: stacks.petasus.io/v1alpha1
+kind: StackTemplate
+metadata:
+  name: distributed-tracing-1.0.2
+  annotations:
+    # The color of its frame in the App Store, and its drawing, from catalog/icons (make icons).
+    catalog.petasus.io/area: platform
+    catalog.petasus.io/icon: data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMDAwIiBzdHJva2Utd2lkdGg9IjEuOSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48ZyBzdHJva2Utd2lkdGg9IjIuNyI+PHBhdGggZD0iTTMgNC44aDEwTTcgOS42aDZNMTAgMTQuNGg4TTE1IDE5LjJoNiIvPjwvZz48L3N2Zz4K
+    # A route anywhere but on the shared Gateway is refused.
+    catalog.petasus.io/requires: shared-gateway
+spec:
+  name: distributed-tracing
+  version: 1.0.2
+  state: Released
+  displayName: Distributed Tracing
+  description: >-
+    Installs Tempo, which keeps traces in S3 storage (SeaweedFS), the OpenTelemetry Collector,
+    which applications in the cluster send their traces to over OTLP, and Grafana to search and
+    read them, with a route on the cluster's shared gateway. One per cluster, in the project
+    distributed-tracing. Deleting the stack leaves the traces, Grafana's data and the passwords in
+    the project, and installing it again picks them up.
+  parameters:
+  - name: host
+    type: string
+    required: true
+    # On a cluster with a domain, the one name the project may use that HTTPS serves too: the
+    # enum locks it. Without a domain, the default and the enum go, and the user gives a name.
+    default: distributed-tracing.${ROUTE_DOMAIN}
+    enum: ["distributed-tracing.${ROUTE_DOMAIN}"]
+    pattern: '^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$'
+    label: {en: Hostname, ko: 호스트 이름, zh: 主机名, tc: 主機名稱, ja: ホスト名}
+    description:
+      en: >-
+        Hostname of Grafana's route. On a cluster with a domain it is set to
+        distributed-tracing.<domain> and cannot be changed. If it is empty, the cluster has no
+        domain: enter the hostname the cluster administrator assigned to the project
+        distributed-tracing.
+      ko: >-
+        Grafana 라우트의 호스트 이름입니다. 클러스터에 도메인이 있으면 distributed-tracing.<도메인>으로
+        자동 설정되며 변경할 수 없습니다. 비어 있으면 클러스터에 도메인이 없으므로, 클러스터 관리자가
+        distributed-tracing 프로젝트에 지정한 호스트 이름을 입력하세요.
+      zh: >-
+        Grafana 路由的主机名。集群有域名时，自动设置为 distributed-tracing.<域名>，且不可更改。如果为空，
+        则集群没有域名，请输入集群管理员分配给项目 distributed-tracing 的主机名。
+      tc: >-
+        Grafana 路由的主機名稱。叢集有網域時，會自動設定為 distributed-tracing.<網域>，且無法變更。如果為空，
+        表示叢集沒有網域，請輸入叢集管理員指派給專案 distributed-tracing 的主機名稱。
+      ja: >-
+        Grafanaのルートのホスト名です。クラスターにドメインがある場合は、distributed-tracing.<ドメイン>に
+        自動設定され、変更できません。空の場合はクラスターにドメインがないため、クラスター管理者が
+        プロジェクトdistributed-tracingに割り当てたホスト名を入力してください。
+  - name: scheme
+    type: string
+    required: true
+    default: ${ROUTE_SCHEME}
+    enum: [http, https]
+    label: {en: Protocol, ko: 프로토콜, zh: 协议, tc: 通訊協定, ja: プロトコル}
+    description:
+      en: Protocol of Grafana's URL. The default is https when the shared gateway serves HTTPS.
+      ko: Grafana URL의 프로토콜입니다. 공유 게이트웨이가 HTTPS를 제공하면 기본값은 https입니다.
+      zh: Grafana URL 的协议。共享网关提供 HTTPS 时，默认值为 https。
+      tc: Grafana URL 的通訊協定。共用閘道提供 HTTPS 時，預設值為 https。
+      ja: GrafanaのURLのプロトコルです。共有ゲートウェイがHTTPSを提供する場合、デフォルト値はhttpsです。
+  - name: retention
+    type: string
+    default: 168h
+    pattern: '^[1-9][0-9]*h$'
+    label: {en: Trace retention period, ko: 트레이스 보존 기간, zh: 追踪数据保留期限, tc: 追蹤資料保留期, ja: トレースの保持期間}
+    description:
+      en: How long traces are kept, in hours, such as 168h for 7 days. Older traces are deleted.
+      ko: '트레이스를 보존하는 기간입니다. 시간 단위로 입력하세요(예: 7일은 168h). 기간이 지난 트레이스는 삭제됩니다.'
+      zh: 追踪数据的保留时长，以小时为单位，例如 168h 表示 7 天。超过期限的数据会被删除。
+      tc: 追蹤資料的保留時間，以小時為單位，例如 168h 表示 7 天。超過期限的資料會被刪除。
+      ja: 'トレースを保持する期間です。時間単位で入力してください（例: 7日間は168h）。期間を過ぎたトレースは削除されます。'
+  - name: traceStorage
+    type: string
+    default: 20Gi
+    pattern: '^[1-9][0-9]*Gi$'
+    label: {en: Trace volume capacity, ko: 트레이스 볼륨 용량, zh: 追踪数据卷容量, tc: 追蹤資料磁碟區容量, ja: トレースのボリューム容量}
+    description:
+      en: Capacity of the S3 storage's volume, which holds the traces, such as 20Gi.
+      ko: '트레이스를 저장하는 S3 스토리지의 볼륨 용량입니다(예: 20Gi).'
+      zh: 存放追踪数据的 S3 存储的卷容量，例如 20Gi。
+      tc: 存放追蹤資料的 S3 儲存的磁碟區容量，例如 20Gi。
+      ja: 'トレースを保存するS3ストレージのボリュームの容量です（例: 20Gi）。'
+  tasks:
+  - name: storage
+    helm:
+      app: seaweedfs
+      version: 1.1.0
+      project: distributed-tracing
+      releaseName: tracing-s3
+      values: |
+        buckets: [tempo]
+        persistence: {size: "{{ .Values.traceStorage }}"}
+    outputs:
+    - {name: host, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: distributed-tracing, name: tracing-s3-connection, jsonPath: .data.host}}
+    - {name: port, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: distributed-tracing, name: tracing-s3-connection, jsonPath: .data.port}}
+    - {name: region, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: distributed-tracing, name: tracing-s3-connection, jsonPath: .data.region}}
+    - {name: accessKeySecret, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: distributed-tracing, name: tracing-s3-connection, jsonPath: .data.accessKeySecret}}
+  - name: tempo
+    dependsOn: [storage]
+    helm:
+      app: tempo
+      version: 1.0.1
+      project: distributed-tracing
+      releaseName: tempo
+      values: |
+        tempo:
+          tempo:
+            retention: "{{ .Values.retention }}"
+            storage:
+              trace:
+                backend: s3
+                s3:
+                  bucket: tempo
+                  endpoint: "{{ .Outputs.storage.host }}:{{ .Outputs.storage.port }}"
+                  region: "{{ .Outputs.storage.region }}"
+                  insecure: true
+                  forcepathstyle: true
+            # The keys, as AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY.
+            extraEnvFrom:
+            - secretRef: {name: "{{ .Outputs.storage.accessKeySecret }}"}
+          # The traces of the last minutes, on their way to the bucket.
+          persistence: {size: 10Gi}
+    outputs:
+    - {name: url, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: distributed-tracing, name: tempo-connection, jsonPath: .data.url}}
+    - {name: otlpGrpcEndpoint, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: distributed-tracing, name: tempo-connection, jsonPath: .data.otlpGrpcEndpoint}}
+  - name: collector
+    dependsOn: [tempo]
+    helm:
+      app: opentelemetry-collector
+      version: 1.0.0
+      project: distributed-tracing
+      releaseName: otel-collector
+      values: |
+        opentelemetry-collector:
+          # Its Service's name, short enough to type.
+          fullnameOverride: otel-collector
+          # Traces go to Tempo. Metrics and logs that applications send along are counted in the
+          # collector's log and dropped: give their pipelines an exporter of their own to keep them.
+          alternateConfig:
+            exporters:
+              otlp_grpc/tempo:
+                endpoint: "{{ .Outputs.tempo.otlpGrpcEndpoint }}"
+                tls: {insecure: true}
+                sending_queue: {batch: {}}
+            service:
+              pipelines:
+                traces: {exporters: [otlp_grpc/tempo]}
+    outputs:
+    - {name: otlpGrpcEndpoint, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: distributed-tracing, name: otel-collector-connection, jsonPath: .data.otlpGrpcEndpoint}}
+    - {name: otlpHttpEndpoint, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: distributed-tracing, name: otel-collector-connection, jsonPath: .data.otlpHttpEndpoint}}
+  - name: grafana
+    dependsOn: [tempo]
+    helm:
+      app: grafana
+      version: 1.0.1
+      project: distributed-tracing
+      releaseName: grafana
+      values: |
+        grafana:
+          grafana.ini:
+            server: {root_url: "{{ .Values.scheme }}://{{ .Values.host }}/"}
+          datasources:
+            datasources.yaml:
+              apiVersion: 1
+              datasources:
+              - name: Tempo
+                type: tempo
+                uid: tempo
+                url: "{{ .Outputs.tempo.url }}"
+                isDefault: true
+                jsonData: {nodeGraph: {enabled: true}}
+    outputs:
+    - {name: url, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: distributed-tracing, name: grafana-connection, jsonPath: .data.url}}
+    - {name: adminSecret, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: distributed-tracing, name: grafana-connection, jsonPath: .data.adminSecret}}
+  - name: route
+    dependsOn: [grafana]
+    manifest:
+      project: distributed-tracing
+      manifest: |
+        apiVersion: gateway.networking.k8s.io/v1
+        kind: HTTPRoute
+        metadata: {name: grafana}
+        spec:
+          parentRefs: [{name: kubelb, namespace: kubelb}]
+          hostnames: ["{{ .Values.host }}"]
+          rules:
+          - backendRefs: [{name: grafana, port: 80}]
+  outputs:
+  - name: url
+    description: Grafana's address.
+    value: "{{ .Values.scheme }}://{{ .Values.host }}/"
+  - name: adminSecret
+    description: The Secret that holds the username and password of Grafana's administrator.
+    value: "distributed-tracing/{{ .Outputs.grafana.adminSecret }}"
+  - name: otlpHttpEndpoint
+    description: Where applications in the cluster send traces, over OTLP/HTTP (OTEL_EXPORTER_OTLP_ENDPOINT).
+    value: "{{ .Outputs.collector.otlpHttpEndpoint }}"
+  - name: otlpGrpcEndpoint
+    description: The same over OTLP/gRPC.
+    value: "{{ .Outputs.collector.otlpGrpcEndpoint }}"
+  - name: tempoURL
+    description: Tempo's address inside the cluster, for another Grafana's data source.
+    value: "{{ .Outputs.tempo.url }}"

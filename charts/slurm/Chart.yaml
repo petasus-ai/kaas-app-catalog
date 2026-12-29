@@ -8,7 +8,7 @@ type: application
 # The catalog's own version of the chart; Slurm's is appVersion, and the official chart's the
 # dependency's. A change of either is a new version: a released stack template names this one for
 # good.
-version: 1.0.0
+version: 1.1.0
 appVersion: "26.05.6"
 kubeVersion: ">=1.30.0-0"
 home: https://slurm.schedmd.com

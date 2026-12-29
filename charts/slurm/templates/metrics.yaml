@@ -1,0 +1,24 @@
+{{- /*
+Slurm's metrics, which its controller gives where slurm.controller.metrics is on. The operator's own monitor fails
+where the cluster does not know the kind.
+*/ -}}
+{{- if and .Values.metrics.enabled (.Capabilities.APIVersions.Has "monitoring.coreos.com/v1/PodMonitor") }}
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: {{ include "catalog.fullname" . }}-metrics
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "catalog.labels" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: slurmctld
+      app.kubernetes.io/instance: {{ include "catalog.fullname" . }}
+  podMetricsEndpoints:
+  {{- range list "jobs" "nodes" "partitions" "scheduler" }}
+  - port: slurmctld
+    path: /metrics/{{ . }}
+    interval: 30s
+  {{- end }}
+{{- end }}
