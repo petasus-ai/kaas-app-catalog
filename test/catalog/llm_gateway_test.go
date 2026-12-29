@@ -79,13 +79,15 @@ func TestLLMGatewayOptions(t *testing.T) {
 		routes      []string
 		langfuseURL string
 		hide, limit bool
+		timezone    string
 	}{
-		"as it comes":            {catalog.SampleValues, nil, []string{"langfuse", "litellm"}, public, true, false},
-		"no API outside":         {catalog.SampleValues, values{"publishApi": false}, []string{"langfuse"}, public, true, false},
-		"no Langfuse outside":    {catalog.SampleValues, values{"publishLangfuse": false}, []string{"litellm"}, local, true, false},
-		"nothing outside":        {catalog.SampleValues, values{"publishApi": false, "publishLangfuse": false}, nil, local, true, false},
-		"no hostname":            {noGateway, nil, nil, local, true, false},
-		"messages kept, limited": {catalog.SampleValues, values{"hideMessages": false, "limitEgress": true}, []string{"langfuse", "litellm"}, public, false, true},
+		"as it comes":             {catalog.SampleValues, nil, []string{"langfuse", "litellm"}, public, true, false, "UTC"},
+		"no API outside":          {catalog.SampleValues, values{"publishApi": false}, []string{"langfuse"}, public, true, false, "UTC"},
+		"no Langfuse outside":     {catalog.SampleValues, values{"publishLangfuse": false}, []string{"litellm"}, local, true, false, "UTC"},
+		"nothing outside":         {catalog.SampleValues, values{"publishApi": false, "publishLangfuse": false}, nil, local, true, false, "UTC"},
+		"no hostname":             {noGateway, nil, nil, local, true, false, "UTC"},
+		"messages kept, limited":  {catalog.SampleValues, values{"hideMessages": false, "limitEgress": true}, []string{"langfuse", "litellm"}, public, false, true, "UTC"},
+		"budgets on Seoul's time": {catalog.SampleValues, values{"budgetTimezone": "Asia/Seoul"}, []string{"langfuse", "litellm"}, public, true, false, "Asia/Seoul"},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -116,6 +118,9 @@ func TestLLMGatewayOptions(t *testing.T) {
 			// LiteLLM asks whether it is True: the text "true" would keep the messages.
 			if got := at(t, config, "litellm_settings", "turn_off_message_logging"); got != tc.hide {
 				t.Errorf("turn_off_message_logging is %#v, want %v", got, tc.hide)
+			}
+			if got := at(t, config, "litellm_settings", "timezone"); got != tc.timezone {
+				t.Errorf("budgets start again in the time zone %v, want %s", got, tc.timezone)
 			}
 			proxy := env(t, at(t, named(objs["litellm"], "Deployment", "litellm"), "spec", "template", "spec", "containers", 0))
 			if proxy["SERVER_ROOT_PATH"] != "/litellm" {
