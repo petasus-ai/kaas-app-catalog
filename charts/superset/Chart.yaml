@@ -6,11 +6,11 @@ description: >-
   <release>-admin has the name and the password of the administrator. The dashboards, the connections and
   the password stay when the app is deleted, so installing it again with the same name in the same project
   picks them up. Its image knows PostgreSQL, MySQL, Trino, Hive, BigQuery, Druid and DuckDB; other
-  databases need a driver, by the value drivers.
+  databases need a driver, by the value drivers. The value databases makes connections, ready to use.
 type: application
 # The catalog's own version of the chart; Superset's is appVersion. A change, of the chart or an image, is
 # a new version: a released stack template names this one for good.
-version: 1.0.0
+version: 1.0.1
 appVersion: "6.1.0"
 kubeVersion: ">=1.30.0-0"
 home: https://superset.apache.org
