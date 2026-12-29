@@ -28,6 +28,7 @@ charts:
   dify: standard
   dynamo: standard
   dynamo-model: standard
+  erpnext: standard
   external-secrets: standard
   flink-operator: standard
   gitea-actions: standard
@@ -94,7 +95,6 @@ charts:
   datahub: full
   debezium-operator: full
   dependency-track: full
-  erpnext: full
   falco: full
   feast-feature-server: full
   flyte-binary: full
@@ -151,6 +151,7 @@ templates:
   data-analytics: standard
   distributed-inference: standard
   distributed-tracing: standard
+  erp-analytics: standard
   event-driven-app: standard
   file-sharing: standard
   lakehouse: standard

@@ -8,7 +8,10 @@ from urllib.parse import quote
 from cachelib.redis import RedisCache
 from celery.schedules import crontab
 
+from superset.config import APP_ICON as _APP_ICON
 from superset.config import TALISMAN_CONFIG as _TALISMAN_CONFIG
+from superset.config import THEME_DARK as _THEME_DARK
+from superset.config import THEME_DEFAULT as _THEME_DEFAULT
 
 # The packages of the value drivers, after the image's own, which win.
 if os.path.isdir("/drivers"):
@@ -90,6 +93,14 @@ TALISMAN_CONFIG["content_security_policy"]["img-src"] = [
     source for source in TALISMAN_CONFIG["content_security_policy"]["img-src"] if "scarf.sh" not in source
 ]
 
+# Under a path, the server puts the path before the logo's two addresses, and the page puts it there again. The
+# server leaves alone what does not begin as its own do, and to the browser /./ is /.
+if os.environ.get("SUPERSET_APP_ROOT"):
+    APP_ICON = "/." + _APP_ICON
+    THEME_DEFAULT, THEME_DARK = copy.deepcopy(_THEME_DEFAULT), copy.deepcopy(_THEME_DARK)
+    for _theme in (THEME_DEFAULT, THEME_DARK):
+        _theme.setdefault("token", {}).update(brandLogoUrl=APP_ICON, brandLogoHref="/./")
+
 if os.environ.get("SUPERSET_URL"):
     WEBDRIVER_BASEURL_USER_FRIENDLY = os.environ["SUPERSET_URL"] + "/"
-WEBDRIVER_BASEURL = "http://127.0.0.1:8088/"
+WEBDRIVER_BASEURL = "http://127.0.0.1:8088{}/".format(os.environ.get("SUPERSET_APP_ROOT", ""))

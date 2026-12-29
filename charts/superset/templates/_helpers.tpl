@@ -10,6 +10,11 @@ app.kubernetes.io/name: {{ .Chart.Name }}
 app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end }}
 
+{{- /* The path of the value url, such as /superset: Superset answers below it alone. Empty for none. */ -}}
+{{- define "superset.root" -}}
+{{- (urlParse .Values.url).path | trimSuffix "/" -}}
+{{- end }}
+
 {{- /*
 A key of a Secret, called with (list $ <Secret> <key> <new value>): the Secret's when there is
 one, so an upgrade keeps it, else the new one. Helm's lookup reads with the rights of whoever
@@ -63,7 +68,11 @@ env:
       name: {{ $name }}-key
       key: secret-key
 - name: SUPERSET_URL
-  value: {{ $root.Values.url | quote }}
+  value: {{ $root.Values.url | trimSuffix "/" | quote }}
+{{- with include "superset.root" $root }}
+- name: SUPERSET_APP_ROOT
+  value: {{ . | quote }}
+{{- end }}
 - name: DB_HOST
   value: {{ $db.host | quote }}
 - name: DB_PORT
