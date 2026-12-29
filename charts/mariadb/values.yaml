@@ -20,6 +20,17 @@ auth:
   database: app
   username: app
 
+# A second user who reads and cannot write, for a tool that analyzes the data of an application, or a person. Its
+# password is made at random, in the Secret <release>-reader, and the ConfigMap <release>-connection says both names.
+# It can be turned on and off on a volume that has data, which starts the server again; off, the user stays and
+# cannot sign in. Letters, digits and underscores.
+readOnlyUser:
+  enabled: false
+  username: reader
+  # It reads every table of auth.database, those made later too: also the passwords and keys that an application keeps
+  # in its tables. false: it reads none, until root gives it some, as in GRANT SELECT ON app.orders TO reader.
+  allTables: true
+
 # Further options of the server, for software that asks for them:
 # args: ["--innodb-snapshot-isolation=OFF"]
 args: []

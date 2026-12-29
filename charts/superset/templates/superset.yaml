@@ -1,6 +1,6 @@
 {{- /*
-Superset, one pod: an init container that makes the tables, the roles and the administrator, the web server,
-and the worker with its clock. Its data is in PostgreSQL, and nothing in the pod has to stay. Two Secrets
+Superset, one pod: an init container that makes the tables, the roles, the administrator and the connections, the web
+server, and the worker with its clock. Its data is in PostgreSQL, and nothing in the pod has to stay. Two Secrets
 stay when the release goes (keep, read back by every upgrade), as the database they belong to does:
 <release>-admin, the first administrator, and <release>-key, which Superset encrypts the passwords of its
 connections with, as with another one it cannot read them, and signs its sessions with.
@@ -30,6 +30,18 @@ connections with, as with another one it cannot read them, and signs its session
 {{- $bundled := printf "%s%s" $name .Values.valkey.nameSuffix }}
 {{- $cache = dict "host" (printf "%s.%s.svc" $bundled .Release.Namespace) "port" 6379 "passwordSecret" (dict "name" $bundled "key" "password") }}
 {{- end }}
+{{- range .Values.databases }}
+{{- if not (and .name .uri) }}
+{{- fail "each entry of databases needs a name and a uri" }}
+{{- end }}
+{{- if regexMatch "^[^/]*://[^/@]*:[^/@]*@" .uri }}
+{{- fail (printf "databases: the uri of %s holds a password: put it into a Secret, and name that in passwordSecret" .name) }}
+{{- end }}
+{{- if and .passwordSecret (not .passwordSecret.name) }}
+{{- fail (printf "databases: passwordSecret.name of %s is missing" .name) }}
+{{- end }}
+{{- end }}
+{{- $databases := toJson (.Values.databases | default list) }}
 {{- $config := printf "%s\n%s\n" (.Files.Get "files/superset_config.py") .Values.config }}
 apiVersion: v1
 kind: Secret
@@ -72,6 +84,9 @@ data:
     {{- .Files.Get "files/setup.sh" | nindent 4 }}
   admin.py: |
     {{- .Files.Get "files/admin.py" | nindent 4 }}
+  databases.py: |
+    {{- .Files.Get "files/databases.py" | nindent 4 }}
+  databases.json: {{ $databases | quote }}
 ---
 # What a stack reads as outputs: an output cannot read a Secret, so the administrator's is named.
 apiVersion: v1
@@ -123,7 +138,7 @@ spec:
       labels:
         {{- include "superset.selectorLabels" . | nindent 8 }}
       annotations:
-        checksum/config: {{ printf "%s%s%s" $config (.Files.Get "files/setup.sh") (.Files.Get "files/admin.py") | sha256sum }}
+        checksum/config: {{ printf "%s%s%s%s%s" $config (.Files.Get "files/setup.sh") (.Files.Get "files/admin.py") (.Files.Get "files/databases.py") $databases | sha256sum }}
     spec:
       automountServiceAccountToken: false
       enableServiceLinks: false
@@ -168,6 +183,15 @@ spec:
           value: {{ .Values.admin.firstName | quote }}
         - name: ADMIN_LAST_NAME
           value: {{ .Values.admin.lastName | quote }}
+        {{- range $number, $database := .Values.databases }}
+        {{- with $database.passwordSecret }}
+        - name: DATABASE_{{ $number }}_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ .name | quote }}
+              key: {{ .key | default "password" | quote }}
+        {{- end }}
+        {{- end }}
         command: [bash, /etc/superset/setup.sh]
         resources:
           {{- toYaml .Values.web.resources | nindent 10 }}
