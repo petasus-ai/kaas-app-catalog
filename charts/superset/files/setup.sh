@@ -1,4 +1,4 @@
-# Before Superset starts: the drivers, the tables, the roles and the first administrator.
+# Before Superset starts: the drivers, the tables, the roles, the first administrator and the connections.
 set -eu
 if [ -n "$DRIVERS" ]; then
   # shellcheck disable=SC2086
@@ -11,3 +11,6 @@ done
 superset db upgrade
 superset init
 python /etc/superset/admin.py
+if [ "$(cat /etc/superset/databases.json)" != "[]" ]; then
+  python /etc/superset/databases.py
+fi
