@@ -1,6 +1,6 @@
 # The agent builder: a PostgreSQL for each, Valkey and Qdrant side by side, then LiteLLM, the door to the language
-# models, then Langflow, which finds LiteLLM's models and Qdrant by itself, then a route with both pages on one
-# hostname.
+# models, then Langflow, which finds LiteLLM's models and Qdrant by itself, then Langflow's route. LiteLLM has
+# none: whoever has the master key can do everything on its admin page, and Langflow calls it in the cluster.
 # sync-templates (internal/templates) makes it once the cluster has what catalog.petasus.io/requires names, the
 # placeholders filled from the Gateway (${ROUTE_DOMAIN}, ${ROUTE_SCHEME}), released and labelled built-in. A
 # released version never changes: a fix is a new file, the next version.
@@ -11,7 +11,7 @@
 apiVersion: stacks.petasus.io/v1alpha1
 kind: StackTemplate
 metadata:
-  name: agent-builder-1.0.3
+  name: agent-builder-1.0.4
   annotations:
     # The color of its frame in the App Store, and its drawing, from catalog/icons (make icons).
     catalog.petasus.io/area: ai
@@ -19,16 +19,16 @@ metadata:
     catalog.petasus.io/requires: shared-gateway,crd:clusters.postgresql.cnpg.io
 spec:
   name: agent-builder
-  version: 1.0.3
+  version: 1.0.4
   state: Released
   displayName: Agent Builder (Langflow, LiteLLM, Qdrant)
   description: >-
     Lets people draw agents and other applications of language models as flows, try them, and call them over an
-    API (Langflow), with one door to the models (LiteLLM) and a vector database for documents (Qdrant), on the
-    cluster's shared gateway. It runs no model and needs no GPU: add the models of a provider, or of a model
-    server in the cluster, to LiteLLM. One per cluster, in the project agent-builder. Deleting the stack leaves
-    the flows, the models, the documents and the passwords in the project, and installing it again picks them up. The
-    databases run on until you delete them.
+    API (Langflow), with one door to the models (LiteLLM) and a vector database for documents (Qdrant). Langflow
+    is on the cluster's shared gateway; LiteLLM's admin page has no public address. It runs no model and needs
+    no GPU: add the models of a provider, or of a model server in the cluster, to LiteLLM. One per cluster, in
+    the project agent-builder. Deleting the stack leaves the flows, the models, the documents and the passwords
+    in the project, and installing it again picks them up. The databases run on until you delete them.
   parameters:
   - name: host
     type: string
@@ -178,12 +178,11 @@ spec:
       version: 1.2.0
       project: agent-builder
       releaseName: litellm
-      # Its page and API are under /litellm, beside Langflow on the one hostname that HTTPS serves.
-      # In the cluster the API answers without it too.
+      # It keeps the path of the versions before, for programs in the cluster that use it; the API
+      # answers without it too. It is told no address (PROXY_BASE_URL): the admin page would send
+      # whoever signs in through kubectl port-forward there.
       values: |
-        extraEnv:
-        - {name: SERVER_ROOT_PATH, value: /litellm}
-        - {name: PROXY_BASE_URL, value: "{{ .Values.scheme }}://{{ .Values.host }}/litellm"}
+        rootPath: /litellm
         database:
           host: "{{ .Outputs.gatewaydb.host }}"
           port: "{{ .Outputs.gatewaydb.port }}"
@@ -226,7 +225,7 @@ spec:
     - {name: url, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: agent-builder, name: langflow-connection, jsonPath: .data.url}}
     - {name: adminSecret, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: agent-builder, name: langflow-connection, jsonPath: .data.adminSecret}}
   - name: route
-    dependsOn: [litellm, langflow]
+    dependsOn: [langflow]
     manifest:
       project: agent-builder
       # An answer may take minutes, longer than a gateway waits by itself, so there is no time limit.
@@ -238,11 +237,7 @@ spec:
           parentRefs: [{name: kubelb, namespace: kubelb}]
           hostnames: ["{{ .Values.host }}"]
           rules:
-          - matches: [{path: {type: PathPrefix, value: /litellm}}]
-            backendRefs: [{name: litellm, port: 4000}]
-            timeouts: {request: 0s}
-          - matches: [{path: {type: PathPrefix, value: /}}]
-            backendRefs: [{name: langflow, port: 80}]
+          - backendRefs: [{name: langflow, port: 80}]
             timeouts: {request: 0s}
   outputs:
   - name: url
@@ -252,8 +247,10 @@ spec:
     description: The Secret that holds the username and password of Langflow's administrator.
     value: "agent-builder/{{ .Outputs.langflow.adminSecret }}"
   - name: gatewayURL
-    description: The address of LiteLLM's page, where you add the models. The user is admin.
-    value: "{{ .Values.scheme }}://{{ .Values.host }}/litellm/ui/"
+    description: >-
+      The address of LiteLLM's admin page, where you add the models, while kubectl port-forward -n
+      agent-builder svc/litellm 4000 runs on your computer. The user is admin.
+    value: http://localhost:4000/litellm/ui/
   - name: gatewaySecret
     description: The Secret that holds the password for it, under master-key.
     value: agent-builder/litellm
