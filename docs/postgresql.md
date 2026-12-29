@@ -14,6 +14,8 @@ data to three servers and puts another in place of the main one when it fails:
 | [RAG Platform](rag-platform.md) | `rag-platform` | `dify-db` |
 | [Training Platform](training-platform.md) | `training-platform` | `training-db` |
 | [Customer Support](customer-support.md) | `customer-support` | `zammad-db`, `metabase-db` |
+| [Data Analytics](data-analytics.md) | `data-analytics` | `dagster-db`, `superset-db` |
+| [Developer Portal](developer-portal.md) | `developer-portal` | `gitea-db`, `backstage-db` |
 | [ERP with Analytics](erp-analytics.md) | `erp-analytics` | `superset-db` |
 | [Event-Driven App](event-driven-app.md) | `event-driven-app` | `temporal-db` |
 | [Model Serving](model-serving.md) | `model-serving` | `mlflow-db` |
