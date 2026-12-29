@@ -1,0 +1,307 @@
+# Document questions and answers: RAGFlow, which reads documents, finds the passages that a question is about and
+# has a model answer from them, with a language model (vLLM, on the cluster's own GPUs) and an embedding model
+# (Text Embeddings Inference, on processors) beside it, all in one project, then a route on the cluster's shared
+# Gateway. sync-templates (internal/templates) makes it once the cluster has the Gateway and the catalog's GPU
+# switch is on, the placeholders filled from the Gateway (${ROUTE_DOMAIN}, ${ROUTE_SCHEME}), released and labelled
+# built-in. A released version never changes: a fix is a new file, the next version.
+#
+# RAGFlow's server runs as root, so the project has to allow the Pod Security profile baseline.
+#
+# The display name, the description and the outputs' descriptions are a single text, in
+# English; the parameters' labels and descriptions are in the console's five languages, in the
+# terms of ks-console's glossaries (docs/localization/glossary-*.md).
+apiVersion: stacks.petasus.io/v1alpha1
+kind: StackTemplate
+metadata:
+  name: document-qa-1.0.0
+  annotations:
+    # The color of its frame in the App Store, and its drawing, from catalog/icons (make icons).
+    catalog.petasus.io/area: ai
+    catalog.petasus.io/icon: data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMDAwIiBzdHJva2Utd2lkdGg9IjEuOSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJNMTAgMjEuNUg1YTIgMiAwIDAgMS0yLTJ2LTE1YTIgMiAwIDAgMSAyLTJoN2w1IDV2Mi41TTEyIDIuNXY1aDVNNi41IDExLjVoMy41TTYuNSAxNS41aDEuNSIvPjxwYXRoIGQ9Ik0xMyAxM2g2LjVhMiAyIDAgMCAxIDIgMnYzYTIgMiAwIDAgMS0yIDJIMTdsLTIuNSAydi0ySDEzYTIgMiAwIDAgMS0yLTJ2LTNhMiAyIDAgMCAxIDItMnoiLz48L3N2Zz4K
+    # vLLM needs a GPU, and a route anywhere but on the shared Gateway is refused.
+    catalog.petasus.io/requires: gpu,shared-gateway
+spec:
+  name: document-qa
+  version: 1.0.0
+  state: Released
+  displayName: Document Q&A (RAGFlow, vLLM)
+  description: >-
+    People put documents on a page (RAGFlow) and ask questions, which a language model answers from the documents,
+    with the passages named. The models run in the cluster too, vLLM on its GPUs and Text Embeddings Inference on
+    processors, and every account has them from the start, so neither documents nor questions leave the cluster.
+    The page and its API are on the cluster's shared gateway. The models, Qwen3-8B unless you choose another and
+    BAAI/bge-m3, come from Hugging Face at the first start, or from inside the cluster. One per cluster, in the
+    project document-qa. Deleting the stack leaves the documents, the databases, the models and the passwords in
+    the project, and installing it again picks them up.
+  parameters:
+  - name: host
+    type: string
+    required: true
+    # On a cluster with a domain, the one name the project may use that HTTPS serves too: the
+    # enum locks it. Without a domain, the default and the enum go, and the user gives a name.
+    default: document-qa.${ROUTE_DOMAIN}
+    enum: ["document-qa.${ROUTE_DOMAIN}"]
+    pattern: '^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$'
+    label: {en: Hostname, ko: 호스트 이름, zh: 主机名, tc: 主機名稱, ja: ホスト名}
+    description:
+      en: >-
+        Hostname of RAGFlow's route. On a cluster with a domain it is set to
+        document-qa.<domain> and cannot be changed. If it is empty, the cluster has no domain:
+        enter the hostname the cluster administrator assigned to the project document-qa.
+      ko: >-
+        RAGFlow 라우트의 호스트 이름입니다. 클러스터에 도메인이 있으면 document-qa.<도메인>으로 자동
+        설정되며 변경할 수 없습니다. 비어 있으면 클러스터에 도메인이 없으므로, 클러스터 관리자가
+        document-qa 프로젝트에 지정한 호스트 이름을 입력하세요.
+      zh: >-
+        RAGFlow 路由的主机名。集群有域名时，自动设置为 document-qa.<域名>，且不可更改。如果为空，
+        则集群没有域名，请输入集群管理员分配给项目 document-qa 的主机名。
+      tc: >-
+        RAGFlow 路由的主機名稱。叢集有網域時，會自動設定為 document-qa.<網域>，且無法變更。如果為空，
+        表示叢集沒有網域，請輸入叢集管理員指派給專案 document-qa 的主機名稱。
+      ja: >-
+        RAGFlowのルートのホスト名です。クラスターにドメインがある場合は、document-qa.<ドメイン>に
+        自動設定され、変更できません。空の場合はクラスターにドメインがないため、クラスター管理者が
+        プロジェクトdocument-qaに割り当てたホスト名を入力してください。
+  - name: scheme
+    type: string
+    required: true
+    default: ${ROUTE_SCHEME}
+    enum: [http, https]
+    label: {en: Protocol, ko: 프로토콜, zh: 协议, tc: 通訊協定, ja: プロトコル}
+    description:
+      en: Protocol of RAGFlow's URL. The default is https when the shared gateway serves HTTPS.
+      ko: RAGFlow URL의 프로토콜입니다. 공유 게이트웨이가 HTTPS를 제공하면 기본값은 https입니다.
+      zh: RAGFlow URL 的协议。共享网关提供 HTTPS 时，默认值为 https。
+      tc: RAGFlow URL 的通訊協定。共用閘道提供 HTTPS 時，預設值為 https。
+      ja: RAGFlowのURLのプロトコルです。共有ゲートウェイがHTTPSを提供する場合、デフォルト値はhttpsです。
+  - name: model
+    type: string
+    required: true
+    default: Qwen/Qwen3-8B
+    pattern: '^[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*$'
+    label: {en: Model, ko: 모델, zh: 模型, tc: 模型, ja: モデル}
+    description:
+      en: >-
+        The model, by its name on Hugging Face (<owner>/<name>). The default, Qwen/Qwen3-8B,
+        needs a GPU with 24 GB of memory or more. For another family of models, change the
+        arguments of vLLM too.
+      ko: >-
+        Hugging Face에서 쓰는 모델 이름(<소유자>/<이름>)입니다. 기본값 Qwen/Qwen3-8B는 메모리가 24GB
+        이상인 GPU가 필요합니다. 다른 계열의 모델을 쓰려면 vLLM 인수도 변경하세요.
+      zh: >-
+        模型在 Hugging Face 上的名称（<所有者>/<名称>）。默认值 Qwen/Qwen3-8B 需要显存不低于 24 GB
+        的 GPU。使用其他系列的模型时，请同时更改 vLLM 参数。
+      tc: >-
+        模型在 Hugging Face 上的名稱（<擁有者>/<名稱>）。預設值 Qwen/Qwen3-8B 需要記憶體 24 GB 以上的
+        GPU。使用其他系列的模型時，請一併變更 vLLM 引數。
+      ja: >-
+        Hugging Faceでのモデルの名前（<所有者>/<名前>）です。デフォルトのQwen/Qwen3-8Bには、メモリが24 GB
+        以上のGPUが必要です。別の系列のモデルを使用する場合は、vLLMの引数も変更してください。
+  - name: gpuCount
+    type: integer
+    default: 1
+    minimum: 1
+    maximum: 16
+    label: {en: GPUs, ko: GPU 개수, zh: GPU 数量, tc: GPU 數量, ja: GPU数}
+    description:
+      en: >-
+        Number of GPUs, all on one node, that the model is split over. Most models take 1, 2, 4
+        or 8.
+      ko: 모델을 나누어 실행할 GPU 개수입니다. 모두 한 노드에 있어야 합니다. 대부분의 모델은 1, 2, 4, 8개를 지원합니다.
+      zh: 模型拆分运行所用的 GPU 数量，须全部位于同一节点。大多数模型支持 1、2、4 或 8 个。
+      tc: 模型拆分執行所用的 GPU 數量，須全部位於同一節點。大多數模型支援 1、2、4 或 8 個。
+      ja: モデルを分割して実行するGPUの数です。すべて同じノードにある必要があります。ほとんどのモデルは1、2、4、8個に対応します。
+  - name: deviceClass
+    type: string
+    required: true
+    default: gpu.nvidia.com
+    pattern: '^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$'
+    label: {en: Device class, ko: 디바이스클래스, zh: DeviceClass, tc: 裝置類別, ja: デバイスクラス}
+    description:
+      en: >-
+        Device class of the GPUs. gpu.nvidia.com is a whole GPU of any model. If the project's
+        quota limits GPUs by model, enter that model's class, such as b200-180gb.gpu.nvidia.com.
+      ko: >-
+        GPU의 디바이스클래스입니다. gpu.nvidia.com은 모델과 관계없이 GPU 전체를 뜻합니다. 프로젝트 할당량이
+        GPU를 모델별로 제한하면 해당 모델의 클래스를 입력하세요(예: b200-180gb.gpu.nvidia.com).
+      zh: >-
+        GPU 的 DeviceClass。gpu.nvidia.com 表示任意型号的整个 GPU。如果项目配额按型号限制 GPU，请输入该型号的
+        DeviceClass，例如 b200-180gb.gpu.nvidia.com。
+      tc: >-
+        GPU 的裝置類別。gpu.nvidia.com 表示任何型號的整個 GPU。如果專案配額依型號限制 GPU，請輸入該型號的類別，
+        例如 b200-180gb.gpu.nvidia.com。
+      ja: >-
+        GPUのデバイスクラスです。gpu.nvidia.comは、モデルを問わずGPU全体を表します。プロジェクトのクォータがGPUを
+        モデル別に制限している場合は、そのモデルのクラスを入力してください（例: b200-180gb.gpu.nvidia.com）。
+  - name: modelStorage
+    type: string
+    default: 40Gi
+    pattern: '^[1-9][0-9]*Gi$'
+    label: {en: Model volume capacity, ko: 모델 볼륨 용량, zh: 模型卷容量, tc: 模型磁碟區容量, ja: モデルのボリューム容量}
+    description:
+      en: >-
+        Capacity of the volume the model is downloaded to, such as 40Gi. Qwen3-8B takes 16 GB of
+        it. A model used before stays on it.
+      ko: >-
+        모델을 다운로드하는 볼륨의 용량입니다(예: 40Gi). Qwen3-8B는 16GB를 사용합니다. 이전에 쓰던 모델은
+        볼륨에 남습니다.
+      zh: 下载模型所用卷的容量，例如 40Gi。Qwen3-8B 占用 16 GB。以前使用过的模型会保留在卷中。
+      tc: 下載模型所用磁碟區的容量，例如 40Gi。Qwen3-8B 會占用 16 GB。先前使用過的模型會保留在磁碟區中。
+      ja: >-
+        モデルをダウンロードするボリュームの容量です（例: 40Gi）。Qwen3-8Bは16 GBを使用します。以前に使用した
+        モデルはボリュームに残ります。
+  - name: modelImage
+    type: string
+    default: ""
+    pattern: '^\S*$'
+    label: {en: Model image, ko: 모델 이미지, zh: 模型镜像, tc: 模型映像檔, ja: モデルのイメージ}
+    description:
+      en: >-
+        For a cluster without the Internet: a container image with the model's files in /models,
+        such as harbor.example.com/models/qwen3-8b:1. With one, nothing is downloaded. It needs
+        Kubernetes 1.35 or later.
+      ko: >-
+        인터넷에 연결되지 않은 클러스터에 사용합니다. /models에 모델 파일이 들어 있는 컨테이너 이미지를
+        입력하세요(예: harbor.example.com/models/qwen3-8b:1). 입력하면 아무것도 다운로드하지 않습니다.
+        Kubernetes 1.35 이상이 필요합니다.
+      zh: >-
+        用于无法访问互联网的集群：/models 目录中包含模型文件的容器镜像，例如
+        harbor.example.com/models/qwen3-8b:1。填写后不会下载任何内容。需要 Kubernetes 1.35 或更高版本。
+      tc: >-
+        用於無法存取網際網路的叢集：/models 目錄中包含模型檔案的映像檔，例如
+        harbor.example.com/models/qwen3-8b:1。填寫後不會下載任何內容。需要 Kubernetes 1.35 或更新版本。
+      ja: >-
+        インターネットに接続できないクラスター向けです。/modelsにモデルのファイルを格納したコンテナイメージを入力して
+        ください（例: harbor.example.com/models/qwen3-8b:1）。入力すると、何もダウンロードしません。
+        Kubernetes 1.35以降が必要です。
+  - name: vllmArgs
+    type: string
+    default: --enable-auto-tool-choice --tool-call-parser hermes --reasoning-parser qwen3 --default-chat-template-kwargs.enable_thinking=false
+    label: {en: vLLM arguments, ko: vLLM 인수, zh: vLLM 参数, tc: vLLM 引數, ja: vLLMの引数}
+    description:
+      en: >-
+        More arguments of vllm serve, separated by spaces. The default is for Qwen3: how it writes
+        tool calls and its reasoning, and that it answers without reasoning first. Another family of models
+        needs its own.
+      ko: >-
+        vllm serve에 추가할 인수이며, 공백으로 구분합니다. 기본값은 Qwen3용으로, 도구 호출과 추론 내용을 쓰는
+        방식을 지정하고 추론 없이 바로 답하게 합니다. 다른 계열의 모델에는 그에 맞는 인수가 필요합니다.
+      zh: vllm serve 的附加参数，以空格分隔。默认值适用于 Qwen3，指定其工具调用和推理内容的格式，并让它不经推理直接回答。其他系列的模型需要各自的参数。
+      tc: vllm serve 的其他引數，以空格分隔。預設值適用於 Qwen3，指定其工具呼叫和推理內容的格式，並讓它不經推理直接回答。其他系列的模型需要各自的引數。
+      ja: >-
+        vllm serveに追加する引数で、スペースで区切ります。デフォルト値はQwen3用で、ツール呼び出しと推論内容の
+        書式を指定し、推論せずに直接答えさせます。別の系列のモデルには、それに合った引数が必要です。
+  - name: documentStorage
+    type: string
+    default: 20Gi
+    pattern: '^[1-9][0-9]*Gi$'
+    label: {en: Document volume capacity, ko: 문서 볼륨 용량, zh: 文档卷容量, tc: 文件磁碟區容量, ja: ドキュメントのボリューム容量}
+    description:
+      en: 'Capacity, such as 20Gi, of each of two volumes: one holds the documents, the other their text and vectors for the search.'
+      ko: '두 볼륨 각각의 용량입니다(예: 20Gi). 하나에는 문서를, 다른 하나에는 검색에 쓰는 문서의 텍스트와 벡터를 저장합니다.'
+      zh: 两个卷各自的容量，例如 20Gi。一个卷存放文档，另一个卷存放用于搜索的文档文本和向量。
+      tc: 兩個磁碟區各自的容量，例如 20Gi。一個存放文件，另一個存放用於搜尋的文件文字和向量。
+      ja: '2つのボリュームそれぞれの容量です（例: 20Gi）。一方にはドキュメントを、もう一方には検索に使用するテキストとベクトルを保存します。'
+  tasks:
+  - name: vllm
+    # It pulls an image of 10 GB, downloads the model and loads it.
+    timeout: 2h
+    helm:
+      app: vllm
+      version: 1.0.1
+      project: document-qa
+      releaseName: vllm
+      values: |
+        model:
+          id: "{{ .Values.model }}"
+          # The same name for every model: a chat in RAGFlow keeps the name it was made with, and would stop
+          # answering after a change of the model. RAGFlow knows a Qwen3 by its name, and tells it not to
+          # think before it answers: vllmArgs does that instead.
+          servedName: chat-model
+          image: "{{ .Values.modelImage }}"
+        persistence: {size: "{{ .Values.modelStorage }}"}
+        gpu:
+          count: "{{ .Values.gpuCount }}"
+          deviceClass: "{{ .Values.deviceClass }}"
+        extraArgs: "{{ .Values.vllmArgs }}"
+    outputs:
+    - {name: baseURL, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: document-qa, name: vllm-connection, jsonPath: .data.baseURL}}
+    - {name: model, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: document-qa, name: vllm-connection, jsonPath: .data.model}}
+    - {name: apiKeySecret, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: document-qa, name: vllm-connection, jsonPath: .data.apiKeySecret}}
+  - name: embedding
+    # It downloads 2.3 GB.
+    timeout: 1h
+    helm:
+      app: tei
+      version: 1.0.0
+      project: document-qa
+      releaseName: tei
+      # The model is no parameter: the vectors of the documents are this model's, so another one means reading
+      # them all again. It makes them from some 100 languages.
+      values: |
+        model: {id: BAAI/bge-m3}
+        # The start tries the largest batch, and one of the model's 8192 tokens takes more than the pod's 8 GiB. The
+        # passages that RAGFlow cuts are of 512 tokens, or as many as a person sets, up to 2048.
+        extraArgs: [--max-batch-tokens=2048, --auto-truncate]
+    outputs:
+    - {name: baseURL, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: document-qa, name: tei-connection, jsonPath: .data.baseURL}}
+    - {name: model, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: document-qa, name: tei-connection, jsonPath: .data.model}}
+    - {name: apiKeySecret, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: document-qa, name: tei-connection, jsonPath: .data.apiKeySecret}}
+  - name: ragflow
+    dependsOn: [vllm, embedding]
+    timeout: 30m
+    helm:
+      app: ragflow
+      version: 1.0.1
+      project: document-qa
+      releaseName: ragflow
+      values: |
+        defaultModels:
+          chat:
+            name: "{{ .Outputs.vllm.model }}"
+            baseURL: "{{ .Outputs.vllm.baseURL }}"
+            apiKeySecret: {name: "{{ .Outputs.vllm.apiKeySecret }}"}
+          embedding:
+            name: "{{ .Outputs.embedding.model }}"
+            baseURL: "{{ .Outputs.embedding.baseURL }}"
+            apiKeySecret: {name: "{{ .Outputs.embedding.apiKeySecret }}"}
+            contextLength: 2048
+        opensearch: {persistence: {size: "{{ .Values.documentStorage }}"}}
+        seaweedfs: {persistence: {size: "{{ .Values.documentStorage }}"}}
+    outputs:
+    - {name: url, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: document-qa, name: ragflow-connection, jsonPath: .data.url}}
+    - {name: adminSecret, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: document-qa, name: ragflow-connection, jsonPath: .data.adminSecret}}
+  - name: route
+    dependsOn: [ragflow]
+    manifest:
+      project: document-qa
+      # An upload, and an answer, may take minutes, longer than a gateway waits by itself, so there is no time limit.
+      manifest: |
+        apiVersion: gateway.networking.k8s.io/v1
+        kind: HTTPRoute
+        metadata: {name: ragflow}
+        spec:
+          parentRefs: [{name: kubelb, namespace: kubelb}]
+          hostnames: ["{{ .Values.host }}"]
+          rules:
+          - backendRefs: [{name: ragflow, port: 80}]
+            timeouts: {request: 0s}
+  outputs:
+  - name: url
+    description: RAGFlow's address, where people put documents and ask questions.
+    value: "{{ .Values.scheme }}://{{ .Values.host }}/"
+  - name: adminURL
+    description: The address of the administrator's page, where you make the accounts of the people.
+    value: "{{ .Values.scheme }}://{{ .Values.host }}/admin"
+  - name: adminSecret
+    description: The Secret that holds the administrator's email and password, for that page alone.
+    value: "document-qa/{{ .Outputs.ragflow.adminSecret }}"
+  - name: apiURL
+    description: The address of RAGFlow's API inside the cluster. It asks for an API key that a person makes on the page.
+    value: "{{ .Outputs.ragflow.url }}/api/v1"
+  - name: publicApiURL
+    description: The same API's address from outside.
+    value: "{{ .Values.scheme }}://{{ .Values.host }}/api/v1"
+  - name: model
+    description: The language model. RAGFlow and the API know it as chat-model.
+    value: "{{ .Values.model }}"

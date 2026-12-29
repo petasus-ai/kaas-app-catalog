@@ -65,6 +65,7 @@ charts:
   postgresql-cluster: standard
   qdrant: standard
   rabbitmq-operator: standard
+  ragflow: standard
   ray-cluster: standard
   seaweedfs: standard
   slurm: standard
@@ -72,6 +73,7 @@ charts:
   sonarqube: standard
   spark-operator: standard
   strimzi-kafka-operator: standard
+  tei: standard
   tempo: standard
   trino: standard
   trivy-operator: standard
@@ -125,13 +127,11 @@ charts:
   prefect-worker: full
   pulsar: full
   questdb: full
-  ragflow: full
   redash: full
   selenium-grid: full
   signoz: full
   skypilot: full
   superset: full
-  tei: full
   temporal: full
   velero: full
   volcano: full
@@ -149,6 +149,7 @@ templates:
   cicd-suite: standard
   distributed-inference: standard
   distributed-tracing: standard
+  document-qa: standard
   file-sharing: standard
   lakehouse: standard
   llm-gateway: standard

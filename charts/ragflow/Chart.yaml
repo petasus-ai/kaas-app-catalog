@@ -7,13 +7,13 @@ description: >-
   <release>, port 80. The Secret <release>-admin has the email and the password of the administrator,
   who signs in at /admin and makes the accounts there. The administrator's own is for that page alone:
   people sign in at / with theirs, and enter the address and the key of their language models under
-  Model providers. The documents, the databases and the passwords stay when the app is deleted, so
+  Model providers, unless defaultModels gives every account the same. The documents, the databases and the passwords stay when the app is deleted, so
   installing it again with the same name in the same project picks them up. The project has to allow the
   Pod Security profile baseline, as the server runs as root.
 type: application
 # The catalog's own version of the chart; RAGFlow's is appVersion. A change, of the chart or an
 # image, is a new version: a released stack template names this one for good.
-version: 1.0.0
+version: 1.0.1
 appVersion: "1.1.0"
 kubeVersion: ">=1.30.0-0"
 home: https://ragflow.io

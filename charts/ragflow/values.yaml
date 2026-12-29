@@ -19,6 +19,42 @@ admin:
 # page /admin.
 registration: false
 
+# The models every account has from the start, so that nobody has to enter an address and a key under Model
+# providers: a new account has them within some seconds. A default model somebody chose for the own
+# account stays. Off without a name. After a change here, a data set made before keeps its embedding
+# model, as its vectors are that model's.
+defaultModels:
+  # Answers the questions.
+  chat:
+    # The model's name in the API. A chat keeps the name it was made with, and stops answering when that is
+    # gone, so a server whose model may change should give it a name that stays, such as chat-model.
+    # RAGFlow turns off the reasoning of models with qwen3 in their name: under another name, the server
+    # has to do that.
+    name: ""
+    # An OpenAI-compatible API, such as http://vllm.my-project.svc:8000/v1.
+    baseURL: ""
+    # The Secret, in the release's project, with the API's key. Empty: no key.
+    apiKeySecret:
+      name: ""
+      key: api-key
+    # How many tokens the model takes, the question, the passages and the answer together.
+    contextLength: 32768
+  # Makes the vectors of the documents and the questions.
+  embedding:
+    name: ""
+    baseURL: ""
+    apiKeySecret:
+      name: ""
+      key: api-key
+    # A longer passage is cut.
+    contextLength: 8192
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      memory: 128Mi
+
 # How many documents are read at the same time. Each takes processor time and some memory.
 ingestionWorkers: 1
 
