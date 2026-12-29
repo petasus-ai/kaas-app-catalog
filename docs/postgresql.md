@@ -39,8 +39,16 @@ The parameter `dbReplicas` is the number of servers of each database: `3` by def
 |---|---|---|
 | A node is drained, or a server is stopped in order | Another takes over within seconds | The database is away until the server is back |
 | A server dies | Another takes over, after half a minute or so | The same |
+| Two of the three servers die at once | If the one left may lack confirmed data, the database waits until one of the two is back, and loses nothing | |
 | A node is lost for good | The data is on the other servers, if they are on other nodes | The data is lost, if the volume was on that node |
 | Volumes and memory | Three times as much | |
+
+Each commit waits until a second server has it, and a server takes over only when it is sure that it has every
+confirmed commit. While the database waits for a second server, applications cannot connect, though the status
+may still say `Cluster in healthy state`. Bring the servers or their nodes back, and it goes on by itself. If their
+volumes are lost for good, a person has to decide to go on with what the last server has: `kubectl cnpg promote`,
+of the [plugin of CloudNativePG](https://cloudnative-pg.io/docs/current/kubectl-plugin), does it, and what this
+server lacks is gone.
 
 With three, give the cluster three nodes or more: the servers go to different nodes where there are enough.
 
