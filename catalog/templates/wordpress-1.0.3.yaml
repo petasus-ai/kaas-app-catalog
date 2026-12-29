@@ -10,14 +10,14 @@
 apiVersion: stacks.petasus.io/v1alpha1
 kind: StackTemplate
 metadata:
-  name: wordpress-1.0.2
+  name: wordpress-1.0.3
   annotations:
     # The color of its frame in the App Store, and its drawing, from catalog/icons (make icons).
     catalog.petasus.io/area: web
     catalog.petasus.io/icon: data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMDAwIiBzdHJva2Utd2lkdGg9IjEuOSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cmVjdCB4PSIzIiB5PSIzLjUiIHdpZHRoPSIxOCIgaGVpZ2h0PSIxNyIgcng9IjIuMiIvPjxwYXRoIGQ9Ik0zIDhoMThNOC42IDE3LjRsLjctMi45IDUuMi01LjIgMi4yIDIuMi01LjIgNS4yeiIvPjxjaXJjbGUgY3g9IjUuOCIgY3k9IjUuOCIgcj0iMC44IiBmaWxsPSIjMDAwIiBzdHJva2U9Im5vbmUiLz48Y2lyY2xlIGN4PSI4LjQiIGN5PSI1LjgiIHI9IjAuOCIgZmlsbD0iIzAwMCIgc3Ryb2tlPSJub25lIi8+PC9zdmc+Cg==
 spec:
   name: wordpress
-  version: 1.0.2
+  version: 1.0.3
   state: Released
   displayName: WordPress (nginx, PHP, MariaDB)
   description: >-
@@ -137,7 +137,7 @@ spec:
   - name: db
     helm:
       app: mariadb
-      version: 1.1.1
+      version: 1.1.2
       project: wordpress
       releaseName: wordpress-db
       values: |

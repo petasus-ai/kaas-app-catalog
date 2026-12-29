@@ -14,7 +14,7 @@
 apiVersion: stacks.petasus.io/v1alpha1
 kind: StackTemplate
 metadata:
-  name: change-data-capture-1.0.0
+  name: change-data-capture-1.0.1
   annotations:
     # The color of its frame in the App Store, and its drawing, from catalog/icons (make icons).
     catalog.petasus.io/area: data
@@ -22,7 +22,7 @@ metadata:
     catalog.petasus.io/requires: crd:clusters.postgresql.cnpg.io,crd:kafkas.kafka.strimzi.io,crd:debeziumservers.debezium.io
 spec:
   name: change-data-capture
-  version: 1.0.0
+  version: 1.0.1
   state: Released
   displayName: Change Data Capture (Debezium, Kafka, ClickHouse)
   description: >-
@@ -273,7 +273,7 @@ spec:
   - name: clickhouse
     helm:
       app: clickhouse
-      version: 1.0.1
+      version: 1.0.2
       project: change-data-capture
       releaseName: clickhouse
       values: |

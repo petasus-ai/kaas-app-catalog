@@ -133,7 +133,7 @@ spec:
   - name: gatewaydb
     helm:
       app: postgresql-cluster
-      version: 1.0.0
+      version: 1.0.1
       project: voice-assistant
       releaseName: litellm-db
       values: |
@@ -148,7 +148,7 @@ spec:
   - name: chatdb
     helm:
       app: postgresql-cluster
-      version: 1.0.0
+      version: 1.0.1
       project: voice-assistant
       releaseName: open-webui-db
       values: |

@@ -16,7 +16,7 @@
 apiVersion: stacks.petasus.io/v1alpha1
 kind: StackTemplate
 metadata:
-  name: data-pipelines-1.0.0
+  name: data-pipelines-1.0.1
   annotations:
     # The color of its frame in the App Store, and its drawing, from catalog/icons (make icons).
     catalog.petasus.io/area: data
@@ -25,7 +25,7 @@ metadata:
     catalog.petasus.io/requires: shared-gateway,crd:clusters.postgresql.cnpg.io,crd:sparkapplications.sparkoperator.k8s.io
 spec:
   name: data-pipelines
-  version: 1.0.0
+  version: 1.0.1
   state: Released
   displayName: Data Pipelines (Airflow, Spark, Iceberg)
   description: >-
@@ -188,7 +188,7 @@ spec:
   - name: airflowdb
     helm:
       app: postgresql-cluster
-      version: 1.0.0
+      version: 1.0.1
       project: data-pipelines
       releaseName: airflow-db
       values: |
@@ -203,7 +203,7 @@ spec:
   - name: catalogdb
     helm:
       app: postgresql-cluster
-      version: 1.0.0
+      version: 1.0.1
       project: data-pipelines
       releaseName: polaris-db
       values: |

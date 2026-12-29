@@ -11,14 +11,14 @@
 apiVersion: stacks.petasus.io/v1alpha1
 kind: StackTemplate
 metadata:
-  name: slurm-cluster-1.0.1
+  name: slurm-cluster-1.0.2
   annotations:
     # The color of its frame in the App Store, and its drawing, from catalog/icons (make icons).
     catalog.petasus.io/area: ai
     catalog.petasus.io/icon: data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMDAwIiBzdHJva2Utd2lkdGg9IjEuOSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cmVjdCB4PSIyLjUiIHk9IjMiIHdpZHRoPSI1IiBoZWlnaHQ9IjE4IiByeD0iMSIvPjxwYXRoIGQ9Ik00LjAgN2gyTTQuMCAxMC4zaDIiLz48Y2lyY2xlIGN4PSI1LjAiIGN5PSIxNy4zIiByPSIxIiBmaWxsPSIjMDAwIiBzdHJva2U9Im5vbmUiLz48cmVjdCB4PSI5LjUiIHk9IjMiIHdpZHRoPSI1IiBoZWlnaHQ9IjE4IiByeD0iMSIvPjxwYXRoIGQ9Ik0xMS4wIDdoMk0xMS4wIDEwLjNoMiIvPjxjaXJjbGUgY3g9IjEyLjAiIGN5PSIxNy4zIiByPSIxIiBmaWxsPSIjMDAwIiBzdHJva2U9Im5vbmUiLz48cmVjdCB4PSIxNi41IiB5PSIzIiB3aWR0aD0iNSIgaGVpZ2h0PSIxOCIgcng9IjEiLz48cGF0aCBkPSJNMTguMCA3aDJNMTguMCAxMC4zaDIiLz48Y2lyY2xlIGN4PSIxOS4wIiBjeT0iMTcuMyIgcj0iMSIgZmlsbD0iIzAwMCIgc3Ryb2tlPSJub25lIi8+PC9zdmc+Cg==
 spec:
   name: slurm-cluster
-  version: 1.0.1
+  version: 1.0.2
   state: Released
   displayName: Slurm Cluster
   description: >-
@@ -178,7 +178,7 @@ spec:
   - name: db
     helm:
       app: mariadb
-      version: 1.1.1
+      version: 1.1.2
       project: slurm-cluster
       releaseName: slurm-db
       # Without the first option, Slurm's database daemon ends whenever two writes meet; the second
