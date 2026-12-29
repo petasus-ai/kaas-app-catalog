@@ -9,7 +9,7 @@ description: >-
 type: application
 # The catalog's own version of the chart; Langfuse's is appVersion. A change, of the chart or an
 # image, is a new version: a released stack template names this one for good.
-version: 1.0.1
+version: 1.0.2
 appVersion: "4.106.0"
 kubeVersion: ">=1.30.0-0"
 home: https://langfuse.com
@@ -36,7 +36,7 @@ dependencies:
   version: 1.0.1
   condition: valkey.enabled
 - name: clickhouse
-  version: 1.0.1
+  version: 1.0.2
   condition: clickhouse.enabled
 - name: seaweedfs
   version: 1.0.1

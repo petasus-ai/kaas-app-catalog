@@ -11,12 +11,12 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end }}
 
 {{- /*
-The password: the Secret's when there is one, so an upgrade keeps it, else a new one. Helm's
-lookup reads with the rights of whoever installs; the console's project roles that may install
+The password in a Secret, called with (list $ <Secret>): the Secret's when there is one, so an upgrade
+keeps it, else a new one. Helm's lookup reads with the rights of whoever installs; the console's project roles that may install
 an app may read the project's Secrets.
 */ -}}
 {{- define "clickhouse.password" -}}
-{{- $existing := lookup "v1" "Secret" .Release.Namespace (printf "%s%s" .Release.Name .Values.nameSuffix) -}}
+{{- $existing := lookup "v1" "Secret" (index . 0).Release.Namespace (index . 1) -}}
 {{- if and $existing $existing.data (index $existing.data "password") -}}
 {{- index $existing.data "password" | b64dec -}}
 {{- else -}}
@@ -76,7 +76,29 @@ the environment: ClickHouse writes the configuration it has read to its volume.
 }}
 {{- $users := dict "default" (dict "@remove" "1") }}
 {{- $_ := set $users (include "clickhouse.name" (list "auth.username" .Values.auth.username)) $user }}
-{{- dict "profiles" (dict "default" .Values.settings) "users" $users | toYaml }}
+{{- $profiles := dict "default" .Values.settings }}
+{{- /* The grants are all it may do. The profile is over that: no writes, and settings of its queries, which drivers send. */}}
+{{- with .Values.readOnlyUser }}
+{{- if .enabled }}
+{{- $reader := include "clickhouse.name" (list "readOnlyUser.username" .username) }}
+{{- if has $reader (list $.Values.auth.username "default") }}
+{{- fail "readOnlyUser.username is auth.username's, or default: give another name" }}
+{{- end }}
+{{- $grants := list }}
+{{- range .databases | default (list $.Values.auth.database) }}
+{{- $grants = append $grants (printf "GRANT SELECT ON `%s`.*" (include "clickhouse.name" (list "readOnlyUser.databases" .))) }}
+{{- end }}
+{{- $_ := set $profiles "catalog_reader" (dict "profile" "default" "readonly" 2) }}
+{{- $_ := set $users $reader (dict
+  "password_sha256_hex" (dict "@from_env" "CLICKHOUSE_READER_PASSWORD_SHA256")
+  "networks" (dict "ip" "::/0")
+  "profile" "catalog_reader"
+  "quota" "default"
+  "grants" (dict "query" $grants)
+) }}
+{{- end }}
+{{- end }}
+{{- dict "profiles" $profiles "users" $users | toYaml }}
 {{- end }}
 
 {{- /* The restricted Pod Security profile, with the pod's runAsNonRoot and seccomp. */ -}}

@@ -240,7 +240,7 @@ spec:
   - name: db
     helm:
       app: postgresql-cluster
-      version: 1.0.0
+      version: 1.0.1
       project: event-driven-app
       releaseName: temporal-db
       # Temporal has two databases: the workflows, and the list of them that people search.

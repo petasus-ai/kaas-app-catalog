@@ -17,7 +17,7 @@
 apiVersion: stacks.petasus.io/v1alpha1
 kind: StackTemplate
 metadata:
-  name: streaming-analytics-1.0.1
+  name: streaming-analytics-1.0.2
   annotations:
     # The color of its frame in the App Store, and its drawing, from catalog/icons (make icons).
     catalog.petasus.io/area: data
@@ -27,7 +27,7 @@ metadata:
     catalog.petasus.io/requires: shared-gateway,crd:kafkas.kafka.strimzi.io,crd:flinkdeployments.flink.apache.org
 spec:
   name: streaming-analytics
-  version: 1.0.1
+  version: 1.0.2
   state: Released
   displayName: Streaming Analytics
   description: >-
@@ -213,7 +213,7 @@ spec:
   - name: clickhouse
     helm:
       app: clickhouse
-      version: 1.0.1
+      version: 1.0.2
       project: streaming-analytics
       releaseName: clickhouse
       values: |
