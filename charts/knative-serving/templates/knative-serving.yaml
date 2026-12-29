@@ -6,6 +6,9 @@ takes away all it made: its finalizer needs the operator running.
 {{- $config := deepCopy .Values.config }}
 {{- $network := dict "ingress-class" "kourier.ingress.networking.knative.dev" "default-external-scheme" .Values.scheme }}
 {{- $config = mergeOverwrite (dict "network" $network) $config }}
+{{- if .Values.metrics.enabled }}
+{{- $_ := set $config "observability" (mergeOverwrite (dict "request-metrics-protocol" "prometheus") (default (dict) $config.observability)) }}
+{{- end }}
 {{- with .Values.domain }}
 {{- $_ := set $config "domain" (mergeOverwrite (dict . "") (default (dict) $config.domain)) }}
 {{- end }}

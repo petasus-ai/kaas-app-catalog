@@ -173,8 +173,9 @@ Notes:
 | MariaDB | `minimal` | `mariadb` | 1.2.0 | In the catalog |
 | MariaDB HA | `standard` | `mariadb-operator`, `mariadb-cluster` | 1.0.1, 1.1.0 | In the catalog. Operator |
 | MongoDB | `standard` | `mongodb-operator`, `mongodb-cluster` | 1.0.1, 1.1.0 | In the catalog. Operator, License |
-| ClickHouse | `standard` | `clickhouse`, `clickhouse-operator` | 1.1.0, 1.0.1 | In the catalog. `clickhouse` is one server, without the operator |
-| OpenSearch | `standard` | `opensearch-operator`, `opensearch-cluster` | 1.0.1, 1.1.0 | In the catalog. Operator |
+| ClickHouse | `standard` | `clickhouse` | 1.1.0 | In the catalog. One server, without the operator |
+| ClickHouse HA | `standard` | `clickhouse-operator`, `clickhouse-cluster` | 1.0.1, 1.0.0 | In the catalog. Operator. Its Keepers run from the servers' image |
+| OpenSearch | `standard` | `opensearch-operator`, `opensearch-cluster` | 1.0.1, 1.2.0 | In the catalog. Operator |
 | pgAdmin | `standard` | `pgadmin` | 1.0.1 | In the catalog |
 | Neo4j | `full` | `neo4j` | 1.0.0 | In the catalog. GPL. Chart of our own. License: the image holds parts that are not open source; the web page among them is off |
 | Cassandra | `full` | `k8ssandra-operator` | 1.0.0 | In the catalog. Operator |
@@ -187,9 +188,9 @@ Notes:
 
 | App | Level | Charts | Version | Notes |
 |---|---|---|---|---|
-| Kafka | `standard` | `strimzi-kafka-operator` | 1.0.0 | In the catalog. Operator |
+| Kafka | `standard` | `strimzi-kafka-operator`, `kafka-cluster` | 1.0.0, 1.0.0 | In the catalog. Operator |
 | Kafka UI | `standard` | `kafka-ui` | 1.1.0 | In the catalog |
-| RabbitMQ | `standard` | `rabbitmq-operator` | 1.0.1 | In the catalog. Operator |
+| RabbitMQ | `standard` | `rabbitmq-operator`, `rabbitmq-cluster` | 1.0.1, 1.0.0 | In the catalog. Operator |
 | SeaweedFS (S3) | `standard` | `seaweedfs` | 1.1.0 | In the catalog |
 | NATS | `standard` | `nats` | 1.0.1 | In the catalog. One server or three, with JetStream |
 | Pulsar | `full` | `pulsar` | 1.0.0 | In the catalog. Standalone by default |
@@ -247,7 +248,7 @@ Notes:
 | Tempo | `standard` | `tempo` | 1.0.1 | In the catalog. AGPL |
 | Grafana | `standard` | `grafana` | 1.0.1 | In the catalog. AGPL |
 | Uptime Kuma | `standard` | `uptime-kuma` | 1.0.1 | In the catalog |
-| Knative | `full` | `knative-operator`, `knative-serving` | 1.0.0 | In the catalog. Operator. Serving needs Kubernetes 1.35 |
+| Knative | `full` | `knative-operator`, `knative-serving` | 1.0.0, 1.1.0 | In the catalog. Operator. Serving needs Kubernetes 1.35 |
 | Kong | `full` | `kong` | 1.0.0 | In the catalog. Without a database |
 | Temporal | `standard` | `temporal` | 1.1.0 | In the catalog. Chart of our own |
 | Falco | `full` | `falco` | 1.0.0 | In the catalog. Needs the Pod Security level `privileged` |

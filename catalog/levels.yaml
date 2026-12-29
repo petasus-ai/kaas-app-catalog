@@ -21,6 +21,7 @@ charts:
   backstage: standard
   clearml: standard
   clickhouse: standard
+  clickhouse-cluster: standard
   clickhouse-operator: standard
   cloudnative-pg: standard
   coder: standard
@@ -39,6 +40,7 @@ charts:
   jenkins: standard
   jitsi-meet: standard
   jupyterhub: standard
+  kafka-cluster: standard
   kafka-ui: standard
   kai-scheduler: standard
   keda: standard
@@ -74,6 +76,7 @@ charts:
   polaris: standard
   postgresql-cluster: standard
   qdrant: standard
+  rabbitmq-cluster: standard
   rabbitmq-operator: standard
   ragflow: standard
   ray-cluster: standard

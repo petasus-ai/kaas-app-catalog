@@ -1,0 +1,33 @@
+apiVersion: v2
+name: rabbitmq-cluster
+description: >-
+  RabbitMQ, a message broker, as a cluster of three nodes that keeps its queues when one fails. The app
+  rabbitmq-operator runs it, and has to be there first. Its management page is on port 15672 of the
+  Service <release>, for a route. The password is made at random. Deleting the app leaves the broker
+  running, with its volumes and password: installing it again with the same name in the same project
+  takes it back, and kubectl deletes it for good. The ConfigMap <release>-connection holds how to
+  connect, for the next task of a stack.
+type: application
+# The catalog's own version of the chart; RabbitMQ's is appVersion. A change, of the chart or the
+# image, is a new version: a released stack template names this one for good.
+version: 1.0.0
+appVersion: "4.4.2"
+kubeVersion: ">=1.30.0-0"
+home: https://www.rabbitmq.com
+sources:
+- https://github.com/petasus-ai/kaas-app-catalog
+- https://github.com/rabbitmq/rabbitmq-server
+- https://github.com/rabbitmq/cluster-operator
+keywords:
+- rabbitmq
+- amqp
+- message broker
+- queue
+annotations:
+  # The license of what it installs, for docs/apps.md.
+  catalog.petasus.io/license: "MPL-2.0"
+maintainers:
+- name: Petasus
+  url: https://github.com/petasus-ai/kaas-app-catalog
+# RabbitMQ's logo, from catalog/icons (make icons).
+icon: data:image/webp;base64,UklGRrAEAABXRUJQVlA4WAoAAAAQAAAArwAArwAAQUxQSPsBAAABCknbPxmSVLO2bRsfgCfvNk6r0z5znNva1mk/gW2bJ+tm21a7OxtVzzMZvZVx2+mIyIiYAKqKeKNuejvVKgLuppn9bvj2rN4vS9uB9V+W1by4v78Nf6Q0cfoMVOfLGV10uZOfNT2S1a+mAq1UWe0018+6MeSF6iD1fmQBv5vqSlOQPr8hfrU11L2BIIEoxJ/BJf+VyvZ1IkhFAkIChuK5IPsYdKeptjQG6HYN5mIrQ0XH6qs5KwkTn0Fm4sjklppaz8qCz+pmJv59Ydu0QJCIiMnNRETlOy/G4ZJXd1YEiChIbiYiYnIzERGTm4mImNxM1KGmLzCreFQi4skiwiJis0VqI+LJIsLiySLC4skiwuLJIsLy6/vKzr5gVHW5H7I4s64uspip5D+/TUf+WGt/W2vF2mgaPaf2rR452HuQFRteu+96EjN3Zjd2Kt9jxl+83Ghb3dFZI/gIK3faOLqnxpAyS7TRdJwcr+/o7/0cI2q9A1htEUaiYQiai5FfXdDV+r9jHbEVHYsttRGibAFG+HAtgC63URIpr6ZvQhYlfLO1tiF/kcKbdQ25q7CSvhRoVrmyDuP/KsYKM++eayeMco92y8SZ8y9lsuBmY+b3b9xvxf01ky1G4/2DJfg1PYIL2wSOhj9SiHg0wilGewQPdjgVp3RDozhVEQcAVlA4II4CAABwGQCdASqwALAAPj0YikO/oaEWvrw9+APEpu4XHOABmKP5/ZvwW2jLpn4ifsl/gKcB/lvuV4AD9AP1c3gH6AftV74/SAfzD+Af+z1gOsA/hP+f9G/9nPgT/YX2BP5f/VP/N1gH//64g1sQ18KpW1S5BW5bi8Ns0NFv34v2wG6TKEXPUvKu2FOwlTyeivrEAdytEYBFUCrqEl647KvJr4VWF0ySKngSF6smGPpEnuxU80saIRtUJnhOM5NhSpHz38vtXm/bOGvhU/25VihTufiICLFqgAD+/BbIFf+d2kGr/OQ/gn0eOKs/3aGW51bbD+/ViiIf8X2KRyn3+F/8IG8lyI9/pJ6BNb4K/v+d+zBAr7t+9l/s3wR3/4ocKMIMWSZu/dU8TzFFY5Lf3DTgpgyMEbe4Id7gItcAzjSm9Gad9Vp4ztLcHIniPVcsf5TfA6GyMRG2izpVswBOEev2XMq0CdRc6K/4Lan88DWErLzYuWSWCaezY95K8GHWoaKcT/bdUz60dndVf+IulnnoCavbmtfoMvq3XoXKl9wrp0YrqVUdcZb9mmGz6Nu7pd2s65ob552ASilgAa7zNJ2OzzrFSxXhno/DUBTDAoO84tzkW+h+H3/ZWBpD5DtTWAHspgYBG5eXOJ2hlhLwwCTdecmT3/A8sY8GBtmDGt/+0FbOtBg0P5VCB/ysXgKXC+QSLI0PfSzCuQLdy/iLDaInc7qUeWMEsYrp3lNZ8j2Dhp40zu9cQX4aZ1r1BXO4WVunk0d++7d1w3GaXuuYQkZeT6xaIAnAAQDhC/TNTQndCRlwsMb/EfvUlFX7eqw+G8/8C6bDHDFKgpk0ktYZmIvfSYqS4Iq4R8wZENAnAEAAAAA=

@@ -10,7 +10,7 @@ description: >-
 type: application
 # The catalog's own version of the chart; OpenSearch's is appVersion. A change, of the chart or the
 # images, is a new version: a released stack template names this one for good.
-version: 1.1.0
+version: 1.2.0
 appVersion: "3.10.1"
 kubeVersion: ">=1.30.0-0"
 home: https://opensearch.org
@@ -24,7 +24,7 @@ keywords:
 - logs
 annotations:
   # The licenses of what it installs, for docs/apps.md. BusyBox, under GPL-2.0, only runs where
-  # sysctl.set is on.
+  # sysctl.set is on. The plugin for the metrics is Apache-2.0 too (files/exporter).
   catalog.petasus.io/license: "Apache-2.0"
 maintainers:
 - name: Petasus

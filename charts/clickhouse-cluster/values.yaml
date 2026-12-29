@@ -1,0 +1,84 @@
+# A ClickHouse cluster of the Petasus KaaS App Catalog, run by the app clickhouse-operator.
+
+# The official image, of a version with long-term support, for the servers and the Keepers. A site that
+# mirrors the catalog's images has its mirror put before the registry when the catalog puts the chart in the
+# App Store. Its user, clickhouse, is uid 101. With a later version the servers restart one by one.
+image:
+  registry: quay.io
+  repository: petasus-ai/catalog/clickhouse/clickhouse-server
+  tag: 26.8.79.8-alpine
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# The servers that hold the same data, on different machines where there are enough. Two go on when one
+# fails. More later copy what is there.
+replicas: 2
+# The parts the data is spread over, each with that many servers. One is enough for most. With more, a table
+# has a part of the rows on each shard, and a second one, in the database default, writes and reads them all:
+#   CREATE TABLE default.events ON CLUSTER main AS app.events ENGINE = Distributed(main, app, events, rand())
+# A shard added later starts empty.
+shards: 1
+
+# The database, and the user, who may do anything in ClickHouse, such as make other users and databases.
+# Another username replaces the user; another database is made beside the old one. Letters, digits and
+# underscores.
+#
+# The database is replicated: what one server does to its tables, all do, without ON CLUSTER. Give tables the
+# engine ReplicatedMergeTree, or another Replicated one, without parameters, and their rows are on every
+# server of the shard; it is the default. The plain MergeTree is refused there, as its rows would be on one
+# server alone. Users, functions and named collections made with SQL are on all servers too.
+auth:
+  database: app
+  username: app
+
+# How long ClickHouse keeps its records of its own queries and parts, in the database system of each server.
+# The records that grow fast (traces, metrics and its own log as tables) are off.
+systemLogDays: 7
+
+# More of ClickHouse's server configuration, put over the chart's own
+# (https://clickhouse.com/docs/operations/server-configuration-parameters/settings), such as
+# {max_concurrent_queries: 200}. The servers restart one by one for it.
+config: {}
+# Settings of every query (https://clickhouse.com/docs/operations/settings/settings), such as
+# {max_execution_time: 600}. {insert_quorum: 2} has an insert wait until two servers hold it.
+settings: {}
+
+# The volume of each server. A larger size later makes the volumes grow, where their storage class allows
+# it; they do not shrink.
+persistence:
+  size: 20Gi
+  # Empty: the cluster's default storage class.
+  storageClass: ""
+
+# Of each server. ClickHouse takes up to nine tenths of the memory limit, and refuses a query that needs
+# more.
+resources:
+  requests:
+    cpu: 100m
+    memory: 1Gi
+  limits:
+    memory: 4Gi
+
+# ClickHouse Keeper, which holds what the servers have to agree on: the tables, their parts and the users.
+# Without most of its nodes the tables can be read and not written.
+keeper:
+  # 3, or 5, which go on when two fail. 1 is for a trial. Set it at the install.
+  replicas: 3
+  persistence:
+    size: 5Gi
+    storageClass: ""
+  resources:
+    requests:
+      cpu: 50m
+      memory: 256Mi
+    limits:
+      memory: 1Gi
+
+# The metrics of the servers and the Keepers, for the cluster's monitoring and its dashboards, on port 9363.
+# The chart makes PodMonitors where the cluster knows that kind; where monitoring comes later, the next
+# upgrade does. Turned on or off later, the pods restart one by one.
+metrics:
+  enabled: true
+
+nodeSelector: {}
+tolerations: []

@@ -1,0 +1,140 @@
+{{- /*
+RabbitMQ's nodes, as one RabbitmqCluster of the operator, which makes a StatefulSet, the Services <release>
+and <release>-nodes, and the Secret <release>-default-user with the first user's random password.
+
+The volumes and that Secret are the RabbitmqCluster's: they go with it. So it stays when the release goes
+(keep), and the broker runs on. Installed again under the same name in the same project, the release takes
+it back as it is.
+*/ -}}
+{{- $name := .Release.Name }}
+{{- if not (has .Values.defaultQueueType (list "quorum" "classic")) }}
+{{- fail "defaultQueueType is quorum or classic" }}
+{{- end }}
+apiVersion: rabbitmq.com/v1beta1
+kind: RabbitmqCluster
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "rabbitmq-cluster.labels" . | nindent 4 }}
+  {{- if .Values.keepOnDelete }}
+  annotations:
+    helm.sh/resource-policy: keep
+  {{- end }}
+spec:
+  replicas: {{ .Values.replicas }}
+  image: {{ include "rabbitmq-cluster.image" .Values.image }}
+  {{- with .Values.imagePullSecrets }}
+  imagePullSecrets:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  persistence:
+    storage: {{ .Values.persistence.size }}
+    {{- with .Values.persistence.storageClass }}
+    storageClassName: {{ . }}
+    {{- end }}
+  resources:
+    {{- toYaml .Values.resources | nindent 4 }}
+  # What a new version of RabbitMQ brings, once every node has it: the version after wants it.
+  autoEnableAllFeatureFlags: true
+  rabbitmq:
+    {{- with .Values.plugins }}
+    additionalPlugins:
+      {{- toYaml . | nindent 6 }}
+    {{- end }}
+    additionalConfig: |
+      default_user = {{ .Values.auth.username }}
+      default_queue_type = {{ .Values.defaultQueueType }}
+      {{- with .Values.config }}
+      {{- . | trim | nindent 6 }}
+      {{- end }}
+  affinity:
+    {{- with .Values.nodeSelector }}
+    # The operator has no nodeSelector.
+    nodeAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        nodeSelectorTerms:
+        - matchExpressions:
+          {{- range $key, $value := . }}
+          - key: {{ $key }}
+            operator: In
+            values: [{{ $value | quote }}]
+          {{- end }}
+    {{- end }}
+    podAntiAffinity:
+      preferredDuringSchedulingIgnoredDuringExecution:
+      - weight: 100
+        podAffinityTerm:
+          topologyKey: kubernetes.io/hostname
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: {{ $name }}
+              app.kubernetes.io/component: rabbitmq
+  {{- with .Values.tolerations }}
+  tolerations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+{{- if gt (int .Values.replicas) 1 }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "rabbitmq-cluster.labels" . | nindent 4 }}
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: {{ $name }}
+      app.kubernetes.io/component: rabbitmq
+{{- end }}
+---
+# How to connect, without the password: what a stack's next task reads as outputs (an output
+# cannot read a Secret), the password Secret by its name.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-connection
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "rabbitmq-cluster.labels" . | nindent 4 }}
+data:
+  host: {{ printf "%s.%s.svc" $name .Release.Namespace | quote }}
+  port: "5672"
+  managementPort: "15672"
+  virtualHost: "/"
+  username: {{ .Values.auth.username | quote }}
+  passwordSecret: {{ $name }}-default-user
+{{- if and .Values.metrics.enabled (.Capabilities.APIVersions.Has "monitoring.coreos.com/v1/PodMonitor") }}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "rabbitmq-cluster.labels" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: {{ $name }}
+      app.kubernetes.io/component: rabbitmq
+  podMetricsEndpoints:
+  - port: prometheus
+    path: /metrics
+    interval: 30s
+  {{- if .Values.metrics.queues }}
+  # The metrics of each queue, as series of another endpoint than those above: a pod's two answers would
+  # overwrite each other's up else.
+  - port: prometheus
+    path: /metrics/detailed
+    params:
+      family: [queue_coarse_metrics, queue_metrics]
+    interval: 30s
+    relabelings:
+    - targetLabel: endpoint
+      replacement: prometheus-detailed
+  {{- end }}
+{{- end }}

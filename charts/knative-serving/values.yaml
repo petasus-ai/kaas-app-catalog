@@ -21,6 +21,13 @@ scheme: http
 #   deployment: {registries-skipping-tag-resolving: "registry.example.com"}
 config: {}
 
+# The requests of each service, their answers and how long they took, on the port http-usermetric of its pods,
+# for the cluster's monitoring. Prometheus asks once the service's project has a PodMonitor for it:
+# https://github.com/petasus-ai/kaas-app-catalog/blob/main/docs/monitoring.md#knative. Turned on or off later,
+# the pods of the services are replaced one by one.
+metrics:
+  enabled: true
+
 # How many pods each part of Knative has. 2 or more, on several nodes, keep services reachable when a node
 # goes.
 replicas: 1

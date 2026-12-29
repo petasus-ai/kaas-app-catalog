@@ -1,0 +1,65 @@
+# A RabbitMQ cluster of the Petasus KaaS App Catalog, run by the app rabbitmq-operator.
+
+# The official image, with the management page. A site that mirrors the catalog's images has its mirror put
+# before the registry when the catalog puts the chart in the App Store. Its user, rabbitmq, is uid 999. A
+# change restarts the nodes one by one; RabbitMQ goes up one minor version (4.4 to 4.5) at a time, and not
+# back.
+image:
+  registry: quay.io
+  repository: petasus-ai/catalog/library/rabbitmq
+  tag: 4.4.2-management
+imagePullSecrets: []
+
+# The nodes, on different machines where there are enough. Three go on when one fails. Always an odd
+# number: a majority of them decides. 1 is for a trial. More can be added later, and none taken away; a
+# queue that is there already stays on the nodes it was made on (rabbitmq-queues grow adds a node to it).
+replicas: 3
+
+# The first user, who may do everything, also on the management page. The password is made at random, in the
+# Secret <release>-default-user. The name counts at the first install only.
+auth:
+  username: app
+
+# What a queue is when the application that makes it does not say: quorum keeps a copy of each message on
+# three nodes, classic on one alone, which is faster, and lost with that node's volume. A queue that is
+# exclusive, not durable, or deleted with its last consumer is classic either way. A queue that is there stays
+# what it is.
+defaultQueueType: quorum
+
+# The volume of each node. RabbitMQ takes no more messages when less than 2 GB of it are free. A larger size
+# later makes the volumes grow, where their storage class allows it, and the nodes stop for it all at once;
+# they do not shrink.
+persistence:
+  size: 10Gi
+  # Empty: the cluster's default storage class.
+  storageClass: ""
+
+# Of each node. RabbitMQ takes no more messages when it uses 60% of the memory limit.
+resources:
+  requests:
+    cpu: 100m
+    memory: 512Mi
+  limits:
+    memory: 1Gi
+
+# More plugins, such as rabbitmq_mqtt, rabbitmq_stream or rabbitmq_shovel_management. The Service <release>
+# gets the port of those that have one. The management page and the metrics are on.
+plugins: []
+
+# More lines of rabbitmq.conf, such as "consumer_timeout = 3600000". The nodes restart one by one for them.
+config: ""
+
+# RabbitMQ's metrics, for the cluster's monitoring and its dashboards. The chart makes a PodMonitor where the
+# cluster knows that kind; where monitoring comes later, the next upgrade does.
+metrics:
+  enabled: true
+  # Also those of each queue: its messages and consumers. Turn it off with many thousands of queues.
+  queues: true
+
+# Whether the broker and its volumes stay, running, when the app is deleted. To delete them after:
+#   kubectl -n <project> delete rabbitmqclusters.rabbitmq.com <release>
+# false deletes them with the app. It holds from the next upgrade on.
+keepOnDelete: true
+
+nodeSelector: {}
+tolerations: []
