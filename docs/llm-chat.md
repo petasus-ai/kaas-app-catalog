@@ -123,8 +123,9 @@ loaded. Check these with it:
 - **Architecture.** The vLLM in the image must support the model's architecture, the name under
   `architectures` in the model's `config.json`: see
   [its list](https://docs.vllm.ai/en/v0.36.0/models/supported_models/). After the download and before
-  vLLM starts, the container `check` asks vLLM, and stops the pod if it does not. See
-  [Troubleshooting](#troubleshooting).
+  vLLM starts, the container `check` asks vLLM, and stops the pod if it does not. It
+  does so too when the model's files lack the tokenizer, and when the tokenizer or the form of a
+  chat is code that the model brings. See [Troubleshooting](#troubleshooting).
 - **GPU memory.** The weights take about 2 GB for each billion parameters (16-bit), and the
   conversations need room beside them. For a larger model, raise `gpuCount`, or choose a quantized
   one.
@@ -180,7 +181,7 @@ one the database was made with.
 | There is no pod of `vllm`, and its ReplicaSet says `exceeded quota` | The project's quota has no room | Raise the quota, or enter the device class it allows. |
 | The container `download` keeps failing with 401 or 403 | The model needs a token, or its terms are not accepted | Accept them on Hugging Face, and set `hfTokenSecret`. |
 | It fails with `No space left on device` | The model is larger than the volume | Raise `modelStorage`. |
-| The container `check` keeps failing | This vLLM does not support the model, or not without the code the model brings. The message names the architecture and vLLM's version: `kubectl logs -n llm-chat deploy/vllm -c check` | Choose another model. For one that brings its own code, and only if you trust its publisher, add `--trust-remote-code` to `vllmArgs`. |
+| The container `check` keeps failing | This vLLM does not support the model or its tokenizer, or not without the code the model brings. The message says which, and names the architecture and vLLM's version: `kubectl logs -n llm-chat deploy/vllm -c check` | Choose another model. For one that brings its own code, and only if you trust its publisher, add `--trust-remote-code` to `vllmArgs`. |
 | vLLM restarts with `CUDA out of memory`, or says there is no memory for the KV cache | The model does not fit the GPU | Raise `gpuCount`, or choose a smaller model. |
 | A chat fails with `ContextWindowExceededError` | The chat, with Open WebUI's tools, is longer than the model takes | Start a new chat. For a model with a short context, turn off **Builtin Tools** in the model's capabilities under **Admin Panel > Settings > Models**. |
 | A chat fails with `"auto" tool choice requires` | `vllmArgs` has no tool call parser | Add `--enable-auto-tool-choice --tool-call-parser <parser>`. |
