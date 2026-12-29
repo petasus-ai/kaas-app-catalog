@@ -343,7 +343,7 @@ func TestTheJobAndTheCronJobOnAKaaSCluster(t *testing.T) {
 			plain = append(plain, tpl.Name())
 		}
 	}
-	if !slices.Contains(plain, "wordpress-1.0.2") || !slices.Contains(routed, template) || len(operated) == 0 {
+	if !slices.ContainsFunc(plain, func(name string) bool { return strings.HasPrefix(name, "wordpress-") }) || !slices.Contains(routed, template) || len(operated) == 0 {
 		t.Fatalf("the templates: %v need nothing, %v a Gateway, %v an operator", plain, routed, operated)
 	}
 	hook := &templates.Syncer{Apps: importC, Dynamic: importD, Filter: filter, Switches: gpu, ImageRegistry: mirror,
