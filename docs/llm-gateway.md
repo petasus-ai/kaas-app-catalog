@@ -109,8 +109,8 @@ model's name and the provider's key. LiteLLM keeps the key encrypted in its data
 
 For a model server in the cluster that speaks OpenAI's API, such as vLLM, enter its address in the
 cluster as the API base, for example `http://vllm.llm-chat.svc:8000/v1`. A NetworkPolicy of its
-project may have to let the project `llm-gateway` in. The vLLM of the template `llm-chat` lets in
-its own project alone.
+project may have to let the project `llm-gateway` in. The vLLM of the template `llm-chat` does
+not. One you install as the app `vllm` lets it in with `gateway.register: true` in its values.
 
 LiteLLM knows the prices of many models, and the cost in the traces comes from them. For a model it
 does not know, set the prices with the model, or the cost is 0.

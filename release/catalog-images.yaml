@@ -484,7 +484,7 @@ images:
   velero-1.0.0:
   - quay.io/petasus-ai/catalog/velero/velero-plugin-for-aws:v1.14.5
   - quay.io/petasus-ai/catalog/velero/velero:v1.18.2
-  vllm-1.1.1:
+  vllm-1.2.0:
   - quay.io/petasus-ai/catalog/vllm/vllm-openai:v0.36.0
   volcano-1.0.0:
   - quay.io/petasus-ai/catalog/volcanosh/vc-controller-manager:v1.16.1
@@ -639,7 +639,7 @@ levels:
   uptime-kuma-1.0.1: standard
   valkey-1.0.1: minimal
   velero-1.0.0: full
-  vllm-1.1.1: minimal
+  vllm-1.2.0: minimal
   volcano-1.0.0: full
   weaviate-1.0.0: full
   web-app-1.0.1: minimal
