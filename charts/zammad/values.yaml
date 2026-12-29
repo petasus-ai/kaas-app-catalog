@@ -1,0 +1,130 @@
+# Zammad of the Petasus KaaS App Catalog.
+
+# The official image, whose tag is Zammad's version and the number of the build. A site that mirrors the
+# catalog's images has its mirror put before the registry when the catalog puts the chart in the App Store.
+image:
+  registry: ghcr.io
+  repository: zammad/zammad
+  tag: 7.3.1-0066
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# The address people open, such as https://help.example.com, without a slash at the end. Give its host
+# name a route of the project's gateway to the Service <release>, port 80. Zammad's mails link to it, and at
+# another address its pages do not sign in: "CSRF token verification failed". It can change at any time.
+# Empty: http://localhost:8080, by kubectl port-forward service/<release> 8080:80, to look at it first.
+url: ""
+
+# The first administrator, made at the first install, who signs in with this address. The password is made at
+# random, in the Secret <release>-admin; one changed in Zammad is not written back.
+admin:
+  email: admin@example.com
+  firstname: Zammad
+  lastname: Admin
+
+# The language of the pages before someone signs in, such as ko-kr, and the timezone of the calendars.
+locale: en-us
+timezone: UTC
+
+# Zammad asks services of its makers, by the Internet, for the pictures of people by their mail address and
+# for the place of an IP address. true allows that.
+makersServices: false
+
+# Zammad's other variables, as names and values:
+# https://docs.zammad.org/en/latest/install/docker-compose/environment.html
+env: {}
+
+# An Elasticsearch, version 8 or later, for the full search and the reports. OpenSearch is none for Zammad.
+elasticsearch:
+  # Empty: without it.
+  host: ""
+  port: 9200
+  scheme: http
+  username: ""
+  # The Secret, in the release's project, that holds the password.
+  passwordSecret:
+    name: ""
+    key: password
+  # What Zammad's indexes begin with.
+  index: zammad
+
+# The pod has four containers: nginx before it all, the web server, the one for live pages, and the
+# scheduler, which gets the mails.
+resources:
+  nginx:
+    requests: {cpu: 5m, memory: 16Mi}
+    limits: {memory: 128Mi}
+  # Also of the step that makes the tables.
+  web:
+    requests: {cpu: 100m, memory: 768Mi}
+    limits: {memory: 2Gi}
+  websocket:
+    requests: {cpu: 20m, memory: 384Mi}
+    limits: {memory: 1Gi}
+  scheduler:
+    requests: {cpu: 100m, memory: 768Mi}
+    limits: {memory: 2Gi}
+
+# PostgreSQL, a copy of the app postgresql, only for Zammad: its values are those of the app. The attachments
+# are in it too. Its password is made at random, in the Secret <release>-db, and its volume and Secret stay
+# when the release goes.
+postgresql:
+  enabled: true
+  nameSuffix: -db
+  image:
+    registry: quay.io
+    repository: edgestack/postgres
+    tag: 18-alpine
+  auth:
+    database: zammad
+    username: zammad
+  persistence:
+    size: 20Gi
+    # Empty: the cluster's default storage class.
+    storageClass: ""
+  resources:
+    requests:
+      cpu: 50m
+      memory: 256Mi
+    limits:
+      memory: 1Gi
+
+# Another PostgreSQL, with postgresql.enabled false: version 13 or later. The app postgresql says these in
+# its ConfigMap <release>-connection. The database has to be there.
+externalDatabase:
+  host: ""
+  port: 5432
+  name: zammad
+  username: zammad
+  # The Secret, in the release's project, that holds the password.
+  passwordSecret:
+    name: ""
+    key: password
+  # Connections to it for each of Zammad's processes, at most.
+  pool: 30
+
+# Valkey, a copy of the app valkey, only for Zammad: the live pages and the locks. Nothing in it has to
+# last.
+valkey:
+  enabled: true
+  nameSuffix: -cache
+  image:
+    registry: quay.io
+    repository: petasus-ai/catalog/valkey/valkey
+    tag: 9.2.2-alpine
+  persistence:
+    enabled: false
+
+# Another Valkey or Redis, with valkey.enabled false. The app valkey says these in its ConfigMap
+# <release>-connection.
+externalCache:
+  host: ""
+  port: 6379
+  # The Secret, in the release's project, that holds the password: of letters and digits alone, as it is
+  # part of an address. Empty: it asks for none.
+  passwordSecret:
+    name: ""
+    key: password
+
+nodeSelector: {}
+tolerations: []

@@ -1,0 +1,7 @@
+apiVersion: v2
+appVersion: 0.15.0
+description: A Helm chart for deploying SkyPilot API server on Kubernetes
+icon: https://raw.githubusercontent.com/skypilot-org/skypilot/master/charts/skypilot/skypilot.svg
+name: skypilot
+type: application
+version: 0.15.0

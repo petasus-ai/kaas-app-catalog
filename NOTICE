@@ -27,8 +27,15 @@ The catalog redistributes these charts, each under its own license:
   changed as hack/vendor/charts/airflow.patch says.
 - charts/argo-events/charts/argo-events: the Argo community's Helm chart of Argo Events 2.5.1
   (https://github.com/argoproj/argo-helm), by the Argo Project's authors, Apache License 2.0.
+- charts/argo-rollouts/charts/argo-rollouts: the Argo community's Helm chart of Argo Rollouts 2.44.2
+  (https://github.com/argoproj/argo-helm), by the Argo Project's authors, Apache License 2.0, without
+  the descriptions of its CustomResourceDefinitions.
 - charts/argo-workflows/charts/argo-workflows: the Argo community's Helm chart of Argo Workflows
   2.0.23 (https://github.com/argoproj/argo-helm), by the Argo Project's authors, Apache License 2.0.
+- charts/chaos-mesh/charts/chaos-mesh: Chaos Mesh's official Helm chart 2.8.10
+  (https://github.com/chaos-mesh/chaos-mesh), by the Chaos Mesh authors, Apache License 2.0, without
+  the descriptions of its CustomResourceDefinitions, and changed as
+  hack/vendor/charts/chaos-mesh.patch says.
 - charts/clickhouse-operator/charts/altinity-clickhouse-operator: Altinity's Helm chart
   altinity-clickhouse-operator 0.28.1 (https://github.com/Altinity/clickhouse-operator), Copyright (c)
   2019-2026, Altinity Inc and/or its affiliates, Apache License 2.0, without its dashboards.
@@ -36,6 +43,12 @@ The catalog redistributes these charts, each under its own license:
   charts 0.30.0 and 0.9.0 (https://github.com/cloudnative-pg/charts), Copyright © contributors to
   CloudNativePG, established as CloudNativePG a Series of LF Projects, LLC, Apache License 2.0, the
   first without the chart it bundles.
+- charts/debezium-operator/charts/debezium-operator: Debezium's official Helm chart 3.8.0
+  (https://github.com/debezium/debezium-operator), by the Debezium authors, Apache License 2.0,
+  without its README and values schema, and changed as hack/vendor/charts/debezium-operator.patch says.
+- charts/dagster/charts/dagster: Dagster's official Helm chart 1.13.35
+  (https://github.com/dagster-io/dagster), by the Dagster authors (Dagster Labs), Apache License 2.0,
+  without the Bitnami charts it bundles, and changed as hack/vendor/charts/dagster.patch says.
 - charts/dynamo/charts/dynamo-platform: NVIDIA Dynamo's official Helm chart 1.8.0
   (https://github.com/ai-dynamo/dynamo), Copyright (c) 2025-2026 NVIDIA CORPORATION & AFFILIATES,
   Apache License 2.0, without the charts it bundles, and changed as
@@ -43,33 +56,82 @@ The catalog redistributes these charts, each under its own license:
 - charts/external-secrets/charts/external-secrets: External Secrets Operator's official Helm chart
   3.0.0 (https://github.com/external-secrets/external-secrets), Apache License 2.0, without the chart
   bitwarden-sdk-server.
+- charts/falco/charts/falco: Falco's official Helm chart 9.2.2
+  (https://github.com/falcosecurity/charts), by the Falco authors, Apache License 2.0, without the
+  charts it bundles, its dashboards and its tests.
 - charts/flink-operator/charts/flink-kubernetes-operator: the Apache Flink Kubernetes Operator's
   official Helm chart 1.16.1 (https://github.com/apache/flink-kubernetes-operator), Copyright
   2014-2026 The Apache Software Foundation, Apache License 2.0, without its tests.
+- charts/flyte-binary/charts/flyte-binary: Flyte's official Helm chart v2.0.60
+  (https://github.com/flyteorg/flyte), by the Flyte authors, Apache License 2.0, without its web console,
+  its ingresses and the chart it bundles, and changed as hack/vendor/charts/flyte-binary.patch says.
+- charts/gha-runner-scale-set-controller/charts/gha-runner-scale-set-controller and
+  charts/gha-runner-scale-set/charts/gha-runner-scale-set: the official Helm charts 0.15.1 of GitHub's
+  Actions Runner Controller (https://github.com/actions/actions-runner-controller), by its authors,
+  Apache License 2.0, without their tests, the first without the descriptions of its
+  CustomResourceDefinitions, and both changed as hack/vendor/charts/gha-runner-scale-set*.patch say.
+- charts/gitlab/charts/gitlab and charts/gitlab-runner/charts/gitlab-runner: GitLab's official Helm
+  charts 10.7.0 (https://gitlab.com/gitlab-org/charts/gitlab) and 0.96.0
+  (https://gitlab.com/gitlab-org/charts/gitlab-runner), Copyright (c) GitLab B.V. and GitLab Inc., MIT
+  License (charts/gitlab/charts/gitlab/LICENSE.md, and LICENSE and NOTICE of the other), the first
+  without the charts of others that it bundles, and both changed as hack/vendor/charts/gitlab.patch
+  and gitlab-runner.patch say.
 - charts/grafana/charts/grafana: the community's Helm chart of Grafana 15.7.0
   (https://github.com/grafana-community/helm-charts), by the Grafana community's chart authors,
   Apache License 2.0, without its tests.
 - charts/grove/charts/grove-charts: Grove's official Helm chart v0.2.1-beta1
   (https://github.com/ai-dynamo/grove), Copyright 2024 The Grove Authors, Apache License 2.0, without
   its CustomResourceDefinitions.
+- charts/influxdb3-core/charts/influxdb3-core: InfluxData's Helm chart of InfluxDB 3 Core 0.2.0
+  (https://github.com/influxdata/helm-charts), Copyright (c) 2020 InfluxData, MIT License, changed as
+  hack/vendor/charts/influxdb3-core.patch says.
 - charts/jenkins/charts/jenkins: Jenkins's official Helm chart 5.16.3
   (https://github.com/jenkinsci/helm-charts), Copyright The Helm Authors, Apache License 2.0, without
   its tests and changelogs.
+- charts/juicefs-csi-driver/charts/juicefs-csi-driver: the JuiceFS CSI Driver's official Helm chart 0.34.0
+  (https://github.com/juicedata/charts), by Juicedata, Apache License 2.0.
 - charts/jupyterhub/charts/jupyterhub: Zero to JupyterHub, the JupyterHub project's Helm chart 4.5.0
   (https://github.com/jupyterhub/zero-to-jupyterhub-k8s), Copyright (c) 2017, Project Jupyter
   Contributors, BSD 3-Clause License, with parts Copyright 2016 by the authors its LICENSE names,
   Apache License 2.0 (charts/jupyterhub/LICENSE.jupyterhub).
+- charts/k8ssandra-operator/charts/k8ssandra-operator, with its charts cass-operator and
+  k8ssandra-common: K8ssandra's official Helm chart 1.35.0
+  (https://github.com/k8ssandra/k8ssandra-operator), by the K8ssandra authors, Apache License 2.0,
+  without its Bitnami chart and its files for cert-manager, and changed as
+  hack/vendor/charts/k8ssandra-operator.patch says.
+- charts/k6-operator/charts/k6-operator: Grafana's official Helm chart of the k6 operator 4.8.0
+  (https://github.com/grafana/helm-charts), by Grafana Labs, Apache License 2.0, without the
+  descriptions of its CustomResourceDefinitions, and changed as
+  hack/vendor/charts/k6-operator-keep-crds.patch says.
 - charts/kafka-ui/charts/kafka-ui: Kafbat's official Helm chart 1.6.6
   (https://github.com/kafbat/helm-charts), by Kafbat, Apache License 2.0.
+- charts/kagent/charts/kagent and charts/kagent-crds/charts/kagent-crds: kagent's official Helm charts
+  0.10.7 (https://github.com/kagent-dev/kagent), by the kagent authors, Apache License 2.0, without the
+  charts of Substrate, Grafana's MCP server and oauth2-proxy, and changed as
+  hack/vendor/charts/kagent.patch and kagent-crds.patch say.
 - charts/kai-scheduler/charts/kai-scheduler: KAI Scheduler's official Helm chart v0.19.1
   (https://github.com/kai-scheduler/KAI-Scheduler), Copyright 2025 NVIDIA CORPORATION, Apache License
   2.0, without its chart gpu-fractioning, and changed as hack/vendor/charts/kai-scheduler*.patch say.
 - charts/keda/charts/keda: KEDA's official Helm chart 2.21.2 (https://github.com/kedacore/charts), by
   the KEDA authors, Apache License 2.0.
+- charts/kserve-crd/charts/kserve-crd and charts/kserve-resources/charts/kserve-resources: KServe's official
+  Helm charts v0.21.0 (https://github.com/kserve/kserve), by the KServe authors, Apache License 2.0, changed as
+  hack/vendor/charts/kserve-crd-keep.patch and kserve-resources-*.patch say.
+- charts/kubeai/charts/kubeai: KubeAI's official Helm chart 0.25.1 (https://github.com/kubeai-project/kubeai), by
+  the KubeAI authors, Apache License 2.0, without the charts open-webui and k8s-aibom, and changed as
+  hack/vendor/charts/kubeai.patch says.
+- charts/kube-starrocks/charts/operator: StarRocks' official Helm chart of its operator 1.11.8
+  (https://github.com/StarRocks/starrocks-kubernetes-operator), by the StarRocks authors, Apache
+  License 2.0.
 - charts/kubeflow-trainer/charts/kubeflow-trainer: Kubeflow Trainer's official Helm chart 2.4.0
   (https://github.com/kubeflow/trainer), by the Kubeflow authors, with the JobSet chart 0.13.0
   (https://github.com/kubernetes-sigs/jobset), by the Kubernetes authors, both Apache License 2.0,
   changed as hack/vendor/charts/kubeflow-trainer.patch says.
+- charts/knative-operator/charts/knative-operator: the Knative operator's official Helm chart v1.24.2
+  (https://github.com/knative/operator), Copyright 2019-2025 The Knative Authors, Apache License 2.0,
+  changed as hack/vendor/charts/knative-operator.patch says.
+- charts/kong/charts/kong: Kong's official Helm chart 3.4.2 (https://github.com/Kong/charts), Copyright
+  2019 Kong Inc., Apache License 2.0, without the Bitnami chart it bundles.
 - charts/kuberay-operator/charts/kuberay-operator: KubeRay's official Helm chart 1.8.0
   (https://github.com/ray-project/kuberay), by the KubeRay authors, Apache License 2.0.
 - charts/kueue/charts/kueue: Kueue's official Helm chart 0.21.2
@@ -79,10 +141,16 @@ The catalog redistributes these charts, each under its own license:
   official Helm charts 3.10.0 (https://github.com/kyverno/kyverno), Apache License 2.0, the first
   without the charts reports-server, grafana and openreports, some CustomResourceDefinitions, and the
   descriptions of the others.
+- charts/llm-d/charts/llm-d-router-standalone: llm-d's official Helm chart of its router v1.1.0
+  (https://github.com/llm-d/llm-d-router), by the llm-d authors, Apache License 2.0, changed as
+  hack/vendor/charts/llm-d-router-standalone.patch says.
 - charts/mariadb-operator/charts/mariadb-operator: mariadb-operator's official Helm chart 26.10.2
   (https://github.com/mariadb-operator/mariadb-operator), Copyright © 2023 MariaDB plc, MIT License
   (charts/mariadb-operator/LICENSE.mariadb-operator),
   changed as hack/vendor/charts/mariadb-operator-keep-crds.patch says.
+- charts/meilisearch/charts/meilisearch: Meilisearch's official Helm chart 0.42.0
+  (https://github.com/meilisearch/meilisearch-kubernetes), Copyright (c) 2020-2025 Meili SAS, MIT
+  License.
 - charts/milvus-operator/charts/milvus-operator: the Milvus Operator's Helm chart 1.3.15
   (https://github.com/zilliztech/milvus-operator), by Zilliz, Apache License 2.0, changed as
   hack/vendor/charts/milvus-operator.patch says.
@@ -94,10 +162,15 @@ The catalog redistributes these charts, each under its own license:
   (https://github.com/mysql/mysql-operator), Copyright (c) 1997, 2026, Oracle and/or its affiliates,
   Universal Permissive License 1.0 (charts/mysql-operator/LICENSE.mysql-operator), changed as
   hack/vendor/charts/mysql-operator-restricted.patch says.
+- charts/nats/charts/nats: NATS's official Helm chart 2.15.4 (https://github.com/nats-io/k8s), by the
+  NATS authors, Apache License 2.0.
 - charts/openbao/charts/openbao: OpenBao's official Helm chart 0.30.9
   (https://github.com/openbao/openbao-helm), Copyright (c) 2018 HashiCorp, Inc., Mozilla Public
   License 2.0 (https://github.com/openbao/openbao-helm/blob/main/LICENSE), without its tests and
   dashboard.
+- charts/opencost/charts/opencost: OpenCost's official Helm chart 2.5.37
+  (https://github.com/opencost/opencost-helm-chart), by the OpenCost authors, Apache License 2.0,
+  without its tests.
 - charts/opensearch-operator/charts/opensearch-operator: the OpenSearch project's official Helm chart
   3.0.14 (https://github.com/opensearch-project/opensearch-k8s-operator), by the OpenSearch
   contributors, Apache License 2.0, changed as
@@ -108,13 +181,22 @@ The catalog redistributes these charts, each under its own license:
 - charts/polaris/charts/polaris: Apache Polaris's official Helm chart 1.10.0
   (https://polaris.apache.org), Copyright 2026 The Apache Software Foundation, Apache License 2.0
   (charts/polaris/charts/polaris/LICENSE and NOTICE), without its tests.
+- charts/pulsar/charts/pulsar: Apache Pulsar's official Helm chart 4.8.0
+  (https://github.com/apache/pulsar-helm-chart), Copyright 2017-2022 The Apache Software Foundation,
+  Apache License 2.0 (charts/pulsar/charts/pulsar/LICENSE and NOTICE), without its monitoring stack.
 - charts/qdrant/charts/qdrant and charts/dify/charts/qdrant/charts/qdrant: Qdrant's official Helm
   chart 1.21.0 (https://github.com/qdrant/qdrant-helm), by Qdrant's authors, Apache License 2.0
   (charts/qdrant/charts/qdrant/LICENSE).
+- charts/questdb/charts/questdb: QuestDB's official Helm chart 1.0.29
+  (https://github.com/questdb/questdb-kubernetes), by QuestDB's authors, Apache License 2.0, without
+  its tests, and changed as hack/vendor/charts/questdb.patch says.
 - charts/rabbitmq-operator/templates/crd.yaml: the CustomResourceDefinition of the RabbitMQ Cluster
   Operator 2.23.3 (https://github.com/rabbitmq/cluster-operator), Copyright 2020 VMware, Inc.,
   Mozilla Public License 2.0 (https://mozilla.org/MPL/2.0/), with one annotation added.
   templates/rbac.yaml has the rules of its manifest.
+- charts/skypilot/charts/skypilot: SkyPilot's official Helm chart 0.15.0
+  (https://github.com/skypilot-org/skypilot), by the SkyPilot authors, Apache License 2.0, without
+  the charts it bundles and its dashboards, and changed as hack/vendor/charts/skypilot.patch says.
 - charts/slurm-operator/charts/slurm-operator, with its chart slurm-operator-crds, and
   charts/slurm/charts/slurm: Slinky's official Helm charts 1.3.1
   (https://github.com/SlinkyProject/slurm-operator), Copyright (C) SchedMD LLC., Copyright (C) NVIDIA
@@ -134,6 +216,12 @@ The catalog redistributes these charts, each under its own license:
   hack/vendor/charts/trino-catalogs.patch says.
 - charts/trivy-operator/charts/trivy-operator: Trivy Operator's official Helm chart 0.39.0
   (https://github.com/aquasecurity/trivy-operator), Apache License 2.0.
+- charts/velero/charts/velero: Velero's official Helm chart 12.2.6
+  (https://github.com/vmware-tanzu/helm-charts), by the Velero authors, Apache License 2.0, changed as
+  hack/vendor/charts/velero.patch says.
+- charts/volcano/charts/volcano: Volcano's official Helm chart 1.16.1
+  (https://github.com/volcano-sh/volcano), by the Volcano authors, Apache License 2.0, without its
+  monitoring, agents and hooks, and changed as hack/vendor/charts/volcano.patch says.
 
 The Apache License 2.0 is in LICENSE. The full text of a license whose chart holds none is in the
 repository named beside it.

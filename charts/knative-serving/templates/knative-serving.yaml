@@ -1,0 +1,80 @@
+{{- /*
+The resource from which the operator makes Knative Serving and Kourier, in the release's project. The
+operator writes its condition Ready, which the platform waits for. When the resource goes, the operator
+takes away all it made: its finalizer needs the operator running.
+*/ -}}
+{{- $config := deepCopy .Values.config }}
+{{- $network := dict "ingress-class" "kourier.ingress.networking.knative.dev" "default-external-scheme" .Values.scheme }}
+{{- $config = mergeOverwrite (dict "network" $network) $config }}
+{{- with .Values.domain }}
+{{- $_ := set $config "domain" (mergeOverwrite (dict . "") (default (dict) $config.domain)) }}
+{{- end }}
+{{- /* The image beside each service's container is a setting, not a container of the operator's. */}}
+{{- $deployment := dict "queue-sidecar-image" (include "knative-serving.image" .Values.images.queue) }}
+{{- $_ := set $config "deployment" (mergeOverwrite $deployment (default (dict) $config.deployment)) }}
+{{- $containers := dict "net-kourier-controller" "controller" "3scale-kourier-gateway" "kourier-gateway" }}
+{{- if not (has .Values.scheme (list "http" "https")) }}
+{{- fail "scheme is http or https" }}
+{{- end }}
+apiVersion: operator.knative.dev/v1beta1
+kind: KnativeServing
+metadata:
+  name: knative-serving
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "knative-serving.labels" . | nindent 4 }}
+spec:
+  version: {{ .Values.version | quote }}
+  high-availability:
+    replicas: {{ int .Values.replicas }}
+  ingress:
+    kourier:
+      enabled: true
+      # The project's gateway is what people reach from outside.
+      service-type: ClusterIP
+  registry:
+    # By container, or <workload>/<container>.
+    override:
+      {{- with .Values.images }}
+      activator: {{ include "knative-serving.image" .activator }}
+      autoscaler: {{ include "knative-serving.image" .autoscaler }}
+      autoscaler-hpa: {{ include "knative-serving.image" .autoscalerHpa }}
+      controller/controller: {{ include "knative-serving.image" .controller }}
+      webhook: {{ include "knative-serving.image" .webhook }}
+      queue-proxy: {{ include "knative-serving.image" .queue }}
+      migrate: {{ include "knative-serving.image" .migrate }}
+      cleanup: {{ include "knative-serving.image" .cleanup }}
+      net-kourier-controller/controller: {{ include "knative-serving.image" .kourier }}
+      kourier-gateway: {{ include "knative-serving.image" .envoy }}
+      {{- end }}
+    {{- with .Values.imagePullSecrets }}
+    imagePullSecrets:
+      {{- toYaml . | nindent 6 }}
+    {{- end }}
+  config:
+    {{- toYaml $config | nindent 4 }}
+  workloads:
+  {{- range $name, $requests := .Values.resources }}
+  - name: {{ $name | quote }}
+    resources:
+    - container: {{ get $containers $name | default $name }}
+      requests:
+        {{- toYaml $requests | nindent 8 }}
+  {{- end }}
+---
+# How to reach the services: what a stack's next task reads as outputs. A request names its service in
+# the header Host.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-connection
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "knative-serving.labels" . | nindent 4 }}
+data:
+  host: {{ printf "kourier.%s.svc" .Release.Namespace | quote }}
+  port: "80"
+  url: {{ printf "http://kourier.%s.svc" .Release.Namespace | quote }}
+  {{- with .Values.domain }}
+  domain: {{ . | quote }}
+  {{- end }}

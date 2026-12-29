@@ -1,0 +1,44 @@
+# The controller of GitHub's Actions runners of the Petasus KaaS App Catalog: GitHub's official chart
+# (charts/gha-runner-scale-set-controller), for the runners of every project. The runners are the app
+# gha-runner-scale-set.
+#
+# Who may make an AutoscalingRunnerSet, which that app does, says what a pod in this app's project looks like
+# (the listener's, listenerTemplate). So the chart gives that right to nobody: to install the app of the runners
+# takes the role cluster-admin, or one you make for people you trust as much.
+#
+# It reaches GitHub, api.github.com and *.actions.githubusercontent.com, or your GitHub Enterprise Server.
+
+gha-runner-scale-set-controller:
+  # The official image. A site that mirrors the catalog's images has its mirror put before the registry
+  # when the catalog puts the chart in the App Store. The listener, a pod for each scale set, which asks
+  # GitHub for jobs, runs it too, in this app's project.
+  image:
+    repository: ghcr.io/actions/gha-runner-scale-set-controller
+    tag: 0.15.1
+    pullPolicy: IfNotPresent
+
+  # The name the runners' app gives rights in its project to: leave it.
+  serviceAccount:
+    name: gha-runner-scale-set-controller
+
+  podSecurityContext:
+    runAsNonRoot: true
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop: [ALL]
+  resources:
+    requests:
+      cpu: 20m
+      memory: 64Mi
+    limits:
+      memory: 512Mi
+
+  flags:
+    # debug, info, warn or error.
+    logLevel: info
+    # The pod's probes ask here.
+    healthProbeBindAddress: ":8081"

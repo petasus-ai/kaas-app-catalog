@@ -1,0 +1,44 @@
+apiVersion: v2
+name: pulsar
+description: >-
+  Apache Pulsar, a messaging and streaming platform. By default it is standalone: ZooKeeper,
+  BookKeeper and the broker in one pod with one volume. A cluster of many pods is a value, to be
+  set at the install. Clients need a token: the administrator's is in the Secret
+  <release>-token-admin. The messages and the tokens stay when the app is deleted, so installing
+  it again with the same name in the same project picks them up. The ConfigMap
+  <release>-connection holds how to connect, for the next task of a stack.
+type: application
+# The catalog's own version of the chart; Pulsar's is appVersion. A change, of the chart or an
+# image, is a new version: a released stack template names this one for good.
+version: 1.0.0
+appVersion: "5.0.2"
+kubeVersion: ">=1.30.0-0"
+home: https://pulsar.apache.org
+sources:
+- https://github.com/petasus-ai/kaas-app-catalog
+- https://github.com/apache/pulsar-helm-chart
+- https://github.com/apache/pulsar
+keywords:
+- pulsar
+- messaging
+- streaming
+- queue
+annotations:
+  # The licenses of what it installs, for docs/apps.md.
+  catalog.petasus.io/license: "Apache-2.0"
+  # Values that name an image as one string, for the import (README, "Where the images come from").
+  catalog.petasus.io/image-paths: |
+    pulsar/defaultPulsarImageRepository
+    pulsar/images/kubectl/repository
+maintainers:
+- name: Petasus
+  url: https://github.com/petasus-ai/kaas-app-catalog
+# Pulsar's logo, from catalog/icons (make icons).
+icon: data:image/webp;base64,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
+
+# Apache Pulsar's own chart (Apache-2.0), vendored unpacked in charts/pulsar without the
+# monitoring stack it brings (hack/vendor/charts/pulsar.yaml). Without a repository: it comes
+# from charts/.
+dependencies:
+- name: pulsar
+  version: 4.8.0

@@ -1,0 +1,225 @@
+{{- /*
+Weaviate, one replica. Its volume is the StatefulSet's claim data-<release>-0, which stays when the
+release goes, and so does the Secret with the administrator's key (keep, read back by every upgrade).
+Helm's lookup reads with the rights of whoever installs; the console's project roles that may install
+an app may read the project's Secrets. A StatefulSet's claim template cannot change, so an upgrade
+keeps the size the StatefulSet has, whatever persistence.size says.
+*/ -}}
+{{- $name := .Release.Name }}
+{{- $key := randAlphaNum 40 }}
+{{- with lookup "v1" "Secret" .Release.Namespace $name }}
+{{- with .data }}
+{{- with index . "api-key" }}
+{{- $key = b64dec . }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- $size := .Values.persistence.size }}
+{{- with lookup "apps/v1" "StatefulSet" .Release.Namespace $name }}
+{{- range .spec.volumeClaimTemplates }}
+{{- if eq .metadata.name "data" }}
+{{- $size = .spec.resources.requests.storage }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- $host := printf "%s.%s.svc" $name .Release.Namespace }}
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "weaviate.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  api-key: {{ $key | quote }}
+---
+# How to connect, without the key: what a stack's next task reads as outputs (an output cannot read a
+# Secret), the key's Secret by its name.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-connection
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "weaviate.labels" . | nindent 4 }}
+data:
+  host: {{ $host | quote }}
+  port: "8080"
+  # Weaviate's clients need both ports.
+  grpcPort: "50051"
+  url: {{ printf "http://%s:8080" $host | quote }}
+  username: {{ .Values.admin.username | quote }}
+  # The key api-key of this Secret.
+  apiKeySecret: {{ $name | quote }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "weaviate.labels" . | nindent 4 }}
+spec:
+  selector:
+    {{- include "weaviate.selectorLabels" . | nindent 4 }}
+  ports:
+  - name: http
+    port: 8080
+    targetPort: http
+  - name: grpc
+    port: 50051
+    targetPort: grpc
+    appProtocol: kubernetes.io/h2c
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "weaviate.labels" . | nindent 4 }}
+spec:
+  serviceName: {{ $name }}
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "weaviate.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "weaviate.selectorLabels" . | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      # The image is made for root, and runs as any user: it writes to its volume alone.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      # It writes what is in memory to the volume before it ends.
+      terminationGracePeriodSeconds: 120
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+      - name: weaviate
+        image: {{ .Values.image.registry }}/{{ .Values.image.repository }}:{{ .Values.image.tag }}
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        args: [--host=0.0.0.0, --port=8080, --scheme=http, --read-timeout=60s, --write-timeout=60s]
+        env:
+        - name: PERSISTENCE_DATA_PATH
+          value: /var/lib/weaviate
+        # The name the data on the volume belongs to: it may never change.
+        - name: CLUSTER_HOSTNAME
+          value: {{ $name }}-0
+        - name: AUTHENTICATION_ANONYMOUS_ACCESS_ENABLED
+          value: "false"
+        - name: AUTHENTICATION_APIKEY_ENABLED
+          value: "true"
+        - name: AUTHENTICATION_APIKEY_ALLOWED_KEYS
+          valueFrom:
+            secretKeyRef:
+              name: {{ $name }}
+              key: api-key
+        - name: AUTHENTICATION_APIKEY_USERS
+          value: {{ .Values.admin.username | quote }}
+        # The users an administrator makes through the API, and their roles.
+        - name: AUTHENTICATION_DB_USERS_ENABLED
+          value: "true"
+        - name: AUTHORIZATION_RBAC_ENABLED
+          value: "true"
+        - name: AUTHORIZATION_RBAC_ROOT_USERS
+          value: {{ .Values.admin.username | quote }}
+        # Processors and memory as the container has them, not as the node does.
+        - name: LIMIT_RESOURCES
+          value: "true"
+        # Weaviate reports its use to its makers otherwise.
+        - name: DISABLE_TELEMETRY
+          value: "true"
+        {{- with .Values.openai.baseURL }}
+        # Without it, Weaviate refuses to send its own key to an address that a collection names.
+        - name: MODULES_ALLOWED_BASE_URLS
+          value: {{ . | quote }}
+        {{- end }}
+        {{- with .Values.openai.apiKeySecret }}
+        {{- if .name }}
+        - name: OPENAI_APIKEY
+          valueFrom:
+            secretKeyRef:
+              name: {{ .name | quote }}
+              key: {{ .key | quote }}
+        {{- end }}
+        {{- end }}
+        {{- with .Values.extraEnv }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+        ports:
+        - name: http
+          containerPort: 8080
+        - name: grpc
+          containerPort: 50051
+        # Ready once it has read its collections, which takes longer with more data.
+        startupProbe:
+          httpGet:
+            path: /v1/.well-known/ready
+            port: http
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 180
+        readinessProbe:
+          httpGet:
+            path: /v1/.well-known/ready
+            port: http
+          periodSeconds: 10
+          timeoutSeconds: 3
+        livenessProbe:
+          httpGet:
+            path: /v1/.well-known/live
+            port: http
+          periodSeconds: 20
+          timeoutSeconds: 5
+          failureThreshold: 6
+        resources:
+          {{- toYaml .Values.resources | nindent 10 }}
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: [ALL]
+        volumeMounts:
+        - name: data
+          mountPath: /var/lib/weaviate
+        - name: tmp
+          mountPath: /tmp
+      volumes:
+      - name: tmp
+        emptyDir: {}
+  volumeClaimTemplates:
+  - metadata:
+      name: data
+      labels:
+        {{- include "weaviate.selectorLabels" . | nindent 8 }}
+    spec:
+      accessModes: [ReadWriteOnce]
+      {{- with .Values.persistence.storageClass }}
+      storageClassName: {{ . }}
+      {{- end }}
+      resources:
+        requests:
+          storage: {{ $size }}

@@ -1,0 +1,19 @@
+# kagent's own chart, of its branch 0.10, which its developers still release. From 1.0 on, kagent runs its
+# agents on Agent Substrate alone, a platform of its own: it takes three charts more, a DaemonSet with
+# rights on the nodes, and the API server's gates PodCertificateRequest and ClusterTrustBundle, which are off
+# in Kubernetes unless a cluster was made with them. 0.10 runs an agent as a Deployment.
+#
+# Left out: Substrate; the MCP server of Grafana, whose image has only the tag latest, and the agent that
+# needs it; oauth2-proxy, which brings a Redis.
+#
+# The patch takes the database's password from a Secret, and the names of host and Secret as templates, so
+# that they can name the release's PostgreSQL. The chart's own PostgreSQL has the password kagent everywhere.
+- name: kagent
+  version: 0.10.7
+  url: oci://ghcr.io/kagent-dev/kagent/helm/kagent
+  sha256: 557452eadd4df708a2a3ab80bc65921cc702b59c1891d06a0cda43b7d1cf125d
+  drop: [substrate, grafana-mcp, observability-agent, oauth2-proxy]
+  remove: [Chart-template.yaml, templates/NOTES.txt, templates/oauth2-proxy-templates.yaml, tests]
+  patches: [kagent.patch]
+# kagent's database: the catalog's own chart.
+- local: postgresql

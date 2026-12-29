@@ -1,0 +1,50 @@
+The image of the Docker daemon is a value, dind.image: the chart has docker:dind written into it.
+githubConfigSecret is the name of a Secret by default, not a map with a token in it, so that no token goes into
+the values. And maxRunners and minRunners may be strings, as a stack passes them: the chart leaves a string out,
+and there would be no limit.
+
+diff --git a/templates/_helpers.tpl b/templates/_helpers.tpl
+index b3a41ff..28e89e8 100644
+--- a/templates/_helpers.tpl
++++ b/templates/_helpers.tpl
+@@ -261,7 +261,7 @@ volumeMounts:
+ {{- end }}
+ 
+ {{- define "gha-runner-scale-set.dind-container" -}}
+-image: docker:dind
++image: {{ .Values.dind.image.registry }}/{{ .Values.dind.image.repository }}:{{ .Values.dind.image.tag }}
+ args:
+   - dockerd
+   - --host=unix:///var/run/docker.sock
+diff --git a/templates/autoscalingrunnerset.yaml b/templates/autoscalingrunnerset.yaml
+index 41babfc..8c76a2f 100644
+--- a/templates/autoscalingrunnerset.yaml
++++ b/templates/autoscalingrunnerset.yaml
+@@ -2,6 +2,11 @@
+ {{- $hasCustomResourceMeta := (and .Values.resourceMeta .Values.resourceMeta.autoscalingRunnerSet) }}
+ {{- /* .Values.listenerConfig is validated by values.schema.json */ -}}
+ {{- include "gha-runner-scale-set.validateMetadata" . }}
++{{- range list "maxRunners" "minRunners" }}
++{{- if kindIs "string" (index $.Values .) }}
++{{- $_ := set $.Values . (float64 (index $.Values .)) }}
++{{- end }}
++{{- end }}
+ apiVersion: actions.github.com/v1alpha1
+ kind: AutoscalingRunnerSet
+ metadata:
+diff --git a/values.yaml b/values.yaml
+index 0b28657..32e93ec 100644
+--- a/values.yaml
++++ b/values.yaml
+@@ -11,10 +11,7 @@ scaleSetLabels: []
+ ##   C) a pre-defined secret.
+ ## The syntax for each of these variations is documented below.
+ ## (Variation A) When using a PAT token, the syntax is as follows:
+-githubConfigSecret:
+-  # Example:
+-  # github_token: "ghp_sampleSampleSampleSampleSampleSample"
+-  github_token: ""
++githubConfigSecret: ""
+ #
+ ## (Variation B) When using a GitHub App, the syntax is as follows:
+ # githubConfigSecret:

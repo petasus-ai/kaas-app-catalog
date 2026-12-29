@@ -1,0 +1,12 @@
+# Chaos Mesh's official chart (Apache-2.0). The digest is the one the chart index gives:
+# https://charts.chaos-mesh.org/index.yaml.
+# renovate: registryUrl=https://charts.chaos-mesh.org
+- name: chaos-mesh
+  version: 2.8.10
+  url: https://charts.chaos-mesh.org/chaos-mesh-2.8.10.tgz
+  sha256: c0662f5bb277e6b77049486b500fd0ea5017637af5641738ffc108b0c6972028
+  remove: [README.md]
+  # The descriptions of the CRDs, without which a release fits in its Secret.
+  trim: [crds/*.yaml]
+  # They are templates, and stay when the release goes; and two small things more.
+  patches: [chaos-mesh.patch]

@@ -1,0 +1,4 @@
+# Dependency-Track's own chart takes the database's address and the names of its Secrets as fixed
+# values, which cannot follow the release's name, and leaves the administrator with the password admin: the
+# chart is the catalog's, with a copy of its postgresql.
+- local: postgresql

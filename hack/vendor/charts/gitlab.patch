@@ -1,0 +1,226 @@
+GitLab's chart takes the hosts and Secrets of the databases and the storage by fixed names. Here they may hold {{ .Release.Name }}, so that the release's own fit. The administrator's Secret gets the user name too, as in the catalog's other apps.
+
+diff --git a/charts/gitlab/charts/migrations/templates/_migrations-shared.tpl b/charts/gitlab/charts/migrations/templates/_migrations-shared.tpl
+index 8817046..241ccd3 100644
+--- a/charts/gitlab/charts/migrations/templates/_migrations-shared.tpl
++++ b/charts/gitlab/charts/migrations/templates/_migrations-shared.tpl
+@@ -87,7 +87,7 @@ resolves to the chart root exactly as it did inline.
+                   path: postgres/geo-psql-password
+           {{- end }}
+           # Object storage secrets - start
+-          {{- include "gitlab.appConfig.objectStorage.mountSecrets" (dict "name" "object_store" "config" $.Values.global.appConfig.object_store) | nindent 10 }}
++          {{- include "gitlab.appConfig.objectStorage.mountSecrets" (dict "name" "object_store" "release" $.Release "config" $.Values.global.appConfig.object_store) | nindent 10 }}
+           {{- include "gitlab.appConfig.objectStorage.mountSecrets" (dict "name" "artifacts" "config" $.Values.global.appConfig.artifacts) | nindent 10 }}
+           {{- include "gitlab.appConfig.objectStorage.mountSecrets" (dict "name" "lfs" "config" $.Values.global.appConfig.lfs) | nindent 10 }}
+           {{- include "gitlab.appConfig.objectStorage.mountSecrets" (dict "name" "uploads" "config" $.Values.global.appConfig.uploads) | nindent 10 }}
+diff --git a/charts/gitlab/charts/sidekiq/templates/deployment.yaml b/charts/gitlab/charts/sidekiq/templates/deployment.yaml
+index 07b7d88..0282c95 100644
+--- a/charts/gitlab/charts/sidekiq/templates/deployment.yaml
++++ b/charts/gitlab/charts/sidekiq/templates/deployment.yaml
+@@ -346,7 +346,7 @@ spec:
+           {{- include "gitlab.appConfig.knowledgeGraph.mountSecrets" $ | nindent 10 }}
+           {{- include "gitlab.appConfig.servicePing.mountSecrets" $ | nindent 10 }}
+           {{- include "gitlab.appConfig.mobilePush.mountSecrets" $ | nindent 10 }}
+-          {{- include "gitlab.appConfig.objectStorage.mountSecrets" (dict "name" "object_store" "config" $.Values.global.appConfig.object_store) | nindent 10 }}
++          {{- include "gitlab.appConfig.objectStorage.mountSecrets" (dict "name" "object_store" "release" $.Release "config" $.Values.global.appConfig.object_store) | nindent 10 }}
+           {{- include "gitlab.appConfig.objectStorage.mountSecrets" (dict "name" "lfs" "config" $.Values.global.appConfig.lfs) | nindent 10 }}
+           {{- include "gitlab.appConfig.objectStorage.mountSecrets" (dict "name" "artifacts" "config" $.Values.global.appConfig.artifacts) | nindent 10 }}
+           {{- include "gitlab.appConfig.objectStorage.mountSecrets" (dict "name" "uploads" "config" $.Values.global.appConfig.uploads) | nindent 10 }}
+diff --git a/charts/gitlab/charts/toolbox/templates/_helpers.tpl b/charts/gitlab/charts/toolbox/templates/_helpers.tpl
+index ca8ac01..0febb6a 100644
+--- a/charts/gitlab/charts/toolbox/templates/_helpers.tpl
++++ b/charts/gitlab/charts/toolbox/templates/_helpers.tpl
+@@ -40,7 +40,7 @@ spec:
+ Returns the secret configuring access to the object storage for backups.
+ 
+ Usage:
+-  {{ include "toolbox.backups.objectStorage.config.secret" .Values.backups.objectStorage }}
++  {{ include "toolbox.backups.objectStorage.config.secret" (merge (dict "release" .Release) .Values.backups.objectStorage) }}
+ 
+ */}}
+ {{- define "toolbox.backups.objectStorage.config.secret" -}}
+@@ -60,7 +60,7 @@ Usage:
+         path: objectstorage/azure_config
+ {{-   else -}}
+ - secret:
+-    name: {{ .config.secret }}
++    name: {{ tpl .config.secret (dict "Release" .release) }}
+     items:
+       - key: {{ default "config" .config.key }}
+         path: {{ ternary ".s3cfg" "objectstorage/.s3cfg" (eq .backend "s3") }}
+diff --git a/charts/gitlab/charts/toolbox/templates/backup-job.yaml b/charts/gitlab/charts/toolbox/templates/backup-job.yaml
+index 80f1197..9282702 100644
+--- a/charts/gitlab/charts/toolbox/templates/backup-job.yaml
++++ b/charts/gitlab/charts/toolbox/templates/backup-job.yaml
+@@ -193,11 +193,11 @@ spec:
+                         path: registry/gitlab-registry.key
+                 {{- include "gitlab.registry.notificationSecret.mount" $ | nindent 16 -}}
+                 {{- if or .Values.backups.objectStorage.config (not .Values.global.appConfig.object_store.enabled) }}
+-                {{-   include "toolbox.backups.objectStorage.config.secret" .Values.backups.objectStorage | nindent 16 }}
++                {{-   include "toolbox.backups.objectStorage.config.secret" (merge (dict "release" .Release) .Values.backups.objectStorage) | nindent 16 }}
+                 {{- end }}
+                 {{- include "gitlab.kas.mountSecrets" $ | nindent 16 }}
+                 {{- include "gitlab.pages.mountSecrets" $ | nindent 16 }}
+-                {{- include "gitlab.appConfig.objectStorage.mountSecrets" (dict "name" "object_store" "config" $.Values.global.appConfig.object_store) | nindent 16 }}
++                {{- include "gitlab.appConfig.objectStorage.mountSecrets" (dict "name" "object_store" "release" $.Release "config" $.Values.global.appConfig.object_store) | nindent 16 }}
+                 {{- include "gitlab.appConfig.objectStorage.mountSecrets" (dict "name" "artifacts" "config" $.Values.global.appConfig.artifacts) | nindent 16 }}
+                 {{- include "gitlab.appConfig.objectStorage.mountSecrets" (dict "name" "lfs" "config" $.Values.global.appConfig.lfs) | nindent 16 }}
+                 {{- include "gitlab.appConfig.objectStorage.mountSecrets" (dict "name" "uploads" "config" $.Values.global.appConfig.uploads) | nindent 16 }}
+diff --git a/charts/gitlab/charts/toolbox/templates/database-reindex-job.yaml b/charts/gitlab/charts/toolbox/templates/database-reindex-job.yaml
+index 019ffd9..7c811db 100644
+--- a/charts/gitlab/charts/toolbox/templates/database-reindex-job.yaml
++++ b/charts/gitlab/charts/toolbox/templates/database-reindex-job.yaml
+@@ -131,7 +131,7 @@ spec:
+                 {{- include "gitlab.registry.notificationSecret.mount" $ | nindent 16 -}}
+                 {{- include "gitlab.kas.mountSecrets" $ | nindent 16 }}
+                 {{- include "gitlab.pages.mountSecrets" $ | nindent 16 }}
+-                {{- include "gitlab.appConfig.objectStorage.mountSecrets" (dict "name" "object_store" "config" $.Values.global.appConfig.object_store) | nindent 16 }}
++                {{- include "gitlab.appConfig.objectStorage.mountSecrets" (dict "name" "object_store" "release" $.Release "config" $.Values.global.appConfig.object_store) | nindent 16 }}
+                 {{- include "gitlab.appConfig.objectStorage.mountSecrets" (dict "name" "artifacts" "config" $.Values.global.appConfig.artifacts) | nindent 16 }}
+                 {{- include "gitlab.appConfig.objectStorage.mountSecrets" (dict "name" "lfs" "config" $.Values.global.appConfig.lfs) | nindent 16 }}
+                 {{- include "gitlab.appConfig.objectStorage.mountSecrets" (dict "name" "uploads" "config" $.Values.global.appConfig.uploads) | nindent 16 }}
+diff --git a/charts/gitlab/charts/toolbox/templates/deployment.yaml b/charts/gitlab/charts/toolbox/templates/deployment.yaml
+index 6a60e5f..f6698a8 100644
+--- a/charts/gitlab/charts/toolbox/templates/deployment.yaml
++++ b/charts/gitlab/charts/toolbox/templates/deployment.yaml
+@@ -210,7 +210,7 @@ spec:
+                   path: registry/gitlab-registry.key
+           {{- include "gitlab.registry.notificationSecret.mount" $ | nindent 10 -}}
+           {{- if or .Values.backups.objectStorage.config (not .Values.global.appConfig.object_store.enabled) }}
+-          {{-   include "toolbox.backups.objectStorage.config.secret" .Values.backups.objectStorage | nindent 10 }}
++          {{-   include "toolbox.backups.objectStorage.config.secret" (merge (dict "release" .Release) .Values.backups.objectStorage) | nindent 10 }}
+           {{- end }}
+           {{- include "gitlab.pages.mountSecrets" $ | nindent 10 }}
+           {{- include "gitlab.kas.mountSecrets" $ | nindent 10 }}
+@@ -220,7 +220,7 @@ spec:
+           {{- include "gitlab.appConfig.knowledgeGraph.mountSecrets" $ | nindent 10 }}
+           {{- include "gitlab.appConfig.servicePing.mountSecrets" $ | nindent 10 }}
+           {{- include "gitlab.appConfig.mobilePush.mountSecrets" $ | nindent 10 }}
+-          {{- include "gitlab.appConfig.objectStorage.mountSecrets" (dict "name" "object_store" "config" $.Values.global.appConfig.object_store) | nindent 10 }}
++          {{- include "gitlab.appConfig.objectStorage.mountSecrets" (dict "name" "object_store" "release" $.Release "config" $.Values.global.appConfig.object_store) | nindent 10 }}
+           {{- include "gitlab.appConfig.objectStorage.mountSecrets" (dict "name" "artifacts" "config" $.Values.global.appConfig.artifacts) | nindent 10 }}
+           {{- include "gitlab.appConfig.objectStorage.mountSecrets" (dict "name" "lfs" "config" $.Values.global.appConfig.lfs) | nindent 10 }}
+           {{- include "gitlab.appConfig.objectStorage.mountSecrets" (dict "name" "uploads" "config" $.Values.global.appConfig.uploads) | nindent 10 }}
+diff --git a/charts/gitlab/charts/webservice/templates/deployment.yaml b/charts/gitlab/charts/webservice/templates/deployment.yaml
+index e52f18e..c6e211f 100644
+--- a/charts/gitlab/charts/webservice/templates/deployment.yaml
++++ b/charts/gitlab/charts/webservice/templates/deployment.yaml
+@@ -464,7 +464,7 @@ spec:
+           {{- end }}
+           {{- include "workhorse.redis.secrets" $ | nindent 10 }}
+           {{- if $.Values.global.appConfig.object_store.connection }}
+-          {{- include "gitlab.appConfig.objectStorage.mountSecrets" (dict "name" "object_store" "config" $.Values.global.appConfig.object_store) | nindent 10 }}
++          {{- include "gitlab.appConfig.objectStorage.mountSecrets" (dict "name" "object_store" "release" $.Release "config" $.Values.global.appConfig.object_store) | nindent 10 }}
+           {{- end }}
+       - name: webservice-secrets
+         projected:
+@@ -553,7 +553,7 @@ spec:
+           {{- include "gitlab.appConfig.knowledgeGraph.mountSecrets" $ | nindent 10 }}
+           {{- include "gitlab.appConfig.servicePing.mountSecrets" $ | nindent 10 }}
+           {{- include "gitlab.appConfig.mobilePush.mountSecrets" $ | nindent 10 }}
+-          {{- include "gitlab.appConfig.objectStorage.mountSecrets" (dict "name" "object_store" "config" $.Values.global.appConfig.object_store) | nindent 10 }}
++          {{- include "gitlab.appConfig.objectStorage.mountSecrets" (dict "name" "object_store" "release" $.Release "config" $.Values.global.appConfig.object_store) | nindent 10 }}
+           {{- include "gitlab.appConfig.objectStorage.mountSecrets" (dict "name" "artifacts" "config" $.Values.global.appConfig.artifacts) | nindent 10 }}
+           {{- include "gitlab.appConfig.objectStorage.mountSecrets" (dict "name" "lfs" "config" $.Values.global.appConfig.lfs) | nindent 10 }}
+           {{- include "gitlab.appConfig.objectStorage.mountSecrets" (dict "name" "uploads" "config" $.Values.global.appConfig.uploads) | nindent 10 }}
+diff --git a/charts/gitlab/templates/_objectStorage.tpl b/charts/gitlab/templates/_objectStorage.tpl
+index ef7f353..cd22221 100644
+--- a/charts/gitlab/templates/_objectStorage.tpl
++++ b/charts/gitlab/templates/_objectStorage.tpl
+@@ -50,7 +50,7 @@ Usage:
+ # mount secret for {{ .name }}
+ {{- if .config.connection }}
+ - secret:
+-    name: {{ .config.connection.secret }}
++    name: {{ tpl .config.connection.secret (dict "Release" (.release | default dict)) }}
+     items:
+       - key: {{ default "connection" .config.connection.key }}
+         path: objectstorage/{{ .name }}
+diff --git a/charts/gitlab/templates/_redis.tpl b/charts/gitlab/templates/_redis.tpl
+index e5239d3..0c9ea16 100644
+--- a/charts/gitlab/templates/_redis.tpl
++++ b/charts/gitlab/templates/_redis.tpl
+@@ -5,7 +5,7 @@ Return the redis hostname
+ */}}
+ {{- define "gitlab.redis.host" -}}
+ {{- include "gitlab.redis.configMerge" . -}}
+-{{- .redisMergedConfig.host -}}
++{{- tpl (.redisMergedConfig.host | default "") (dict "Release" .Release) -}}
+ {{- end -}}
+ 
+ {{/*
+diff --git a/charts/registry/templates/deployment.yaml b/charts/registry/templates/deployment.yaml
+index 1b0f524..8306f8e 100644
+--- a/charts/registry/templates/deployment.yaml
++++ b/charts/registry/templates/deployment.yaml
+@@ -202,7 +202,7 @@ spec:
+                   path: httpSecret
+           {{- if .Values.storage.secret }}
+           - secret:
+-              name: {{ .Values.storage.secret }}
++              name: {{ tpl .Values.storage.secret . }}
+               items:
+                 - key: {{ default "config" .Values.storage.key }}
+                   path: storage/config
+diff --git a/templates/_helpers.tpl b/templates/_helpers.tpl
+index 5af21f1..e12adb3 100644
+--- a/templates/_helpers.tpl
++++ b/templates/_helpers.tpl
+@@ -138,7 +138,7 @@ Return the db hostname
+ */}}
+ {{- define "gitlab.psql.host" -}}
+ {{- $local := pluck "psql" $.Values | first -}}
+-{{- pluck "host" $local .Values.global.psql | first -}}
++{{- tpl (pluck "host" $local .Values.global.psql | first | default "") (dict "Release" .Release) -}}
+ {{- end -}}
+ 
+ 
+@@ -177,7 +177,7 @@ Requires global.psql.password.secret to be set.
+ {{- define "gitlab.psql.password.secret" -}}
+ {{- $local := pluck "psql" $.Values | first -}}
+ {{- $localPass := pluck "password" $local | first -}}
+-{{- pluck "secret" $localPass $.Values.global.psql.password | first | quote -}}
++{{- tpl (pluck "secret" $localPass $.Values.global.psql.password | first | default "") (dict "Release" .Release) | quote -}}
+ {{- end -}}
+ 
+ {{/*
+diff --git a/templates/_migrations.tpl b/templates/_migrations.tpl
+index 94459e7..9ac6633 100644
+--- a/templates/_migrations.tpl
++++ b/templates/_migrations.tpl
+@@ -4,7 +4,7 @@
+ Return the initial root password secret name
+ */}}
+ {{- define "gitlab.migrations.initialRootPassword.secret" -}}
+-{{- default (printf "%s-gitlab-initial-root-password" .Release.Name) .Values.global.initialRootPassword.secret | quote -}}
++{{- tpl (default (printf "%s-gitlab-initial-root-password" .Release.Name) .Values.global.initialRootPassword.secret) (dict "Release" .Release) | quote -}}
+ {{- end -}}
+ 
+ {{/*
+diff --git a/templates/_redis.tpl b/templates/_redis.tpl
+index ef66d46..5545142 100644
+--- a/templates/_redis.tpl
++++ b/templates/_redis.tpl
+@@ -66,7 +66,7 @@ Return the redis password secret name
+ */}}
+ {{- define "gitlab.redis.password.secret" -}}
+ {{- include "gitlab.redis.configMerge" . -}}
+-{{- default (printf "%s-redis-secret" .Release.Name) .redisMergedConfig.password.secret | quote -}}
++{{- tpl (default (printf "%s-redis-secret" .Release.Name) .redisMergedConfig.password.secret) (dict "Release" .Release) | quote -}}
+ {{- end -}}
+ 
+ {{/*
+diff --git a/templates/shared-secrets/_manifest.tpl b/templates/shared-secrets/_manifest.tpl
+index a7ed8cf..3d0d2a6 100644
+--- a/templates/shared-secrets/_manifest.tpl
++++ b/templates/shared-secrets/_manifest.tpl
+@@ -62,6 +62,9 @@ the controller backend and break the single source of truth.
+ - name: {{ include "gitlab.migrations.initialRootPassword.secret" . }}
+   comment: Initial root password
+   generators:
++    - type: static
++      key: username
++      value: root
+     - type: random
+       key: {{ include "gitlab.migrations.initialRootPassword.key" . }}
+       charset: alphanumeric

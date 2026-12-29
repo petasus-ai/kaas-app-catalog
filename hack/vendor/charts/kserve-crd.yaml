@@ -1,0 +1,7 @@
+# KServe's official chart of its CustomResourceDefinitions (Apache-2.0).
+- name: kserve-crd
+  version: v0.21.0
+  url: oci://ghcr.io/kserve/charts/kserve-crd
+  sha256: d89b164bec2d0097421c6628f4c1ae3129c7d3777c56fe1441f9816696341806
+  remove: [README.md, README.md.gotmpl]
+  patches: [kserve-crd-keep.patch]

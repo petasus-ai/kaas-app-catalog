@@ -1,0 +1,30 @@
+{{- /*
+Volcano's jobs in a project, for those who may edit or view it. The queues are the cluster's, and an
+administrator's. Volcano's own ClusterRoles vcjob-editor-role and vcjob-viewer-role are bound to nobody.
+*/ -}}
+{{- range $role, $verbs := dict "edit" (list "create" "delete" "deletecollection" "get" "list" "patch" "update" "watch") "view" (list "get" "list" "watch") }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ $.Release.Name }}-aggregate-to-{{ $role }}
+  labels:
+    {{- include "catalog-volcano.labels" $ | nindent 4 }}
+    rbac.authorization.k8s.io/aggregate-to-{{ $role }}: "true"
+    {{- if eq $role "edit" }}
+    rbac.authorization.k8s.io/aggregate-to-admin: "true"
+    {{- end }}
+rules:
+- apiGroups: [batch.volcano.sh]
+  resources: [jobs, cronjobs]
+  verbs: {{ toJson $verbs }}
+- apiGroups: [flow.volcano.sh]
+  resources: [jobflows, jobtemplates]
+  verbs: {{ toJson $verbs }}
+- apiGroups: [bus.volcano.sh]
+  resources: [commands]
+  verbs: {{ toJson $verbs }}
+- apiGroups: [scheduling.volcano.sh]
+  resources: [podgroups]
+  verbs: {{ toJson $verbs }}
+{{- end }}

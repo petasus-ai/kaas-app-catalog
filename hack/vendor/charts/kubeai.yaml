@@ -1,0 +1,13 @@
+# KubeAI's official chart (Apache-2.0), without what it brings along: Open WebUI, which is an app of its own
+# in the catalog, and Google's inventory of models. And without the settings for other clouds.
+- name: kubeai
+  version: 0.25.1
+  url: https://github.com/kubeai-project/kubeai/releases/download/helm-chart-kubeai-0.25.1/kubeai-0.25.1.tgz
+  sha256: ada2d34c4f6d0d90a5800eef9e92007281a12e54bb15861b4db2fd79c6bd7b5e
+  drop: [open-webui, k8s-aibom]
+  remove:
+  - values-amd-gpu-device-plugin.yaml
+  - values-nvidia-k8s-device-plugin.yaml
+  - values-eks.yaml
+  - values-gke.yaml
+  patches: [kubeai.patch]

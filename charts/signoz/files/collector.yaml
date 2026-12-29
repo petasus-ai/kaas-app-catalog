@@ -1,0 +1,123 @@
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+        max_recv_msg_size_mib: 16
+      http:
+        endpoint: 0.0.0.0:4318
+connectors:
+  signozmeter:
+    metrics_flush_interval: 1h
+    dimensions:
+    - name: service.name
+    - name: deployment.environment
+    - name: host.name
+processors:
+  batch:
+    send_batch_size: 50000
+    timeout: 1s
+  batch/meter:
+    send_batch_max_size: 25000
+    send_batch_size: 20000
+    timeout: 1s
+  # Older than ClickHouse keeps traces and logs.
+  filter/drop_stale:
+    error_mode: ignore
+    traces:
+      span:
+      - start_time_unix_nano != 0 and start_time < Now() - Duration("360h")
+    metrics:
+      datapoint:
+      - time_unix_nano != 0 and time < Now() - Duration("360h")
+    logs:
+      log_record:
+      - time_unix_nano != 0 and time < Now() - Duration("360h")
+      - time_unix_nano == 0 and observed_time_unix_nano != 0 and observed_time < Now() - Duration("360h")
+  signozlogsnormalizer: {}
+  # SigNoz fills these two in, by its connection to the collector.
+  signozspanmapper:
+    groups: []
+  signozllmpricing:
+    attrs:
+      model: gen_ai.request.model
+      in: gen_ai.usage.input_tokens
+      out: gen_ai.usage.output_tokens
+      cache_read: gen_ai.usage.cache_read.input_tokens
+      cache_write: gen_ai.usage.cache_creation.input_tokens
+    default_pricing:
+      rules: []
+    output_attrs:
+      in: signoz.gen_ai.usage.input_tokens.cost
+      out: signoz.gen_ai.usage.output_tokens.cost
+      cache_read: signoz.gen_ai.usage.cache_read.input_tokens.cost
+      cache_write: signoz.gen_ai.usage.cache_write.input_tokens.cost
+      total: signoz.gen_ai.usage.tokens.cost
+  # The numbers of the page Services, from the spans.
+  signozspanmetrics/delta:
+    aggregation_temporality: AGGREGATION_TEMPORALITY_DELTA
+    metrics_exporter: signozclickhousemetrics
+    dimensions_cache_size: 100000
+    dimensions:
+    - name: service.namespace
+      default: default
+    - name: deployment.environment
+      default: default
+    - name: signoz.collector.id
+    latency_histogram_buckets: [100us, 1ms, 2ms, 6ms, 10ms, 50ms, 100ms, 250ms, 500ms, 1000ms, 1400ms, 2000ms, 5s, 10s, 20s, 40s, 60s]
+exporters:
+  clickhousetraces:
+    datasource: ${env:CLICKHOUSE_DSN}/signoz_traces
+    timeout: 45s
+    use_new_schema: true
+  signozclickhousemetrics:
+    dsn: ${env:CLICKHOUSE_DSN}/signoz_metrics
+    timeout: 45s
+  signozclickhousemeter:
+    dsn: ${env:CLICKHOUSE_DSN}/signoz_meter
+    timeout: 45s
+    sending_queue:
+      enabled: false
+  clickhouselogsexporter:
+    dsn: ${env:CLICKHOUSE_DSN}/signoz_logs
+    timeout: 45s
+    use_new_schema: true
+  metadataexporter:
+    enabled: true
+    dsn: ${env:CLICKHOUSE_DSN}/signoz_metadata
+    timeout: 45s
+    tenant_id: default
+    cache:
+      provider: in_memory
+extensions:
+  health_check:
+    endpoint: 0.0.0.0:13133
+service:
+  extensions: [health_check]
+  telemetry:
+    logs:
+      encoding: json
+    metrics:
+      readers:
+      - pull:
+          exporter:
+            prometheus:
+              host: 0.0.0.0
+              port: 8888
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [signozspanmetrics/delta, signozspanmapper, signozllmpricing, filter/drop_stale, batch]
+      exporters: [clickhousetraces, metadataexporter, signozmeter]
+    metrics:
+      receivers: [otlp]
+      processors: [filter/drop_stale, batch]
+      exporters: [metadataexporter, signozclickhousemetrics, signozmeter]
+    metrics/meter:
+      receivers: [signozmeter]
+      processors: [batch/meter]
+      exporters: [signozclickhousemeter]
+    logs:
+      receivers: [otlp]
+      processors: [signozlogsnormalizer, filter/drop_stale, batch]
+      exporters: [clickhouselogsexporter, metadataexporter, signozmeter]

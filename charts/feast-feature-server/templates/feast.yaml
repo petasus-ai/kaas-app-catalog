@@ -1,0 +1,108 @@
+{{- /*
+Feast's servers, which keep nothing themselves: the registry and the online values are in the PostgreSQL.
+*/ -}}
+{{- $name := .Release.Name }}
+{{- $db := include "feast.database" . | fromYaml }}
+{{- $host := printf "%s.%s.svc" $name .Release.Namespace }}
+{{- $feast := list "feast" "-f" "/etc/feast/feature_store.yaml" }}
+{{- $servers := dict "server" (dict
+      "name" $name "settings" .Values.server "port" 6566 "service" 80 "portName" "http"
+      "command" (concat $feast (list "serve" "--host" "0.0.0.0" "--port" "6566" "--workers" (.Values.server.workers | toString) "--no-access-log" "--registry_ttl_sec" (.Values.registryCacheSeconds | toString)))
+      "probe" (dict "httpGet" (dict "path" "/health" "port" "http"))) }}
+{{- if .Values.registry.enabled }}
+{{- $_ := set $servers "registry" (dict
+      "name" (printf "%s-registry" $name) "settings" .Values.registry "port" 6570 "service" 6570 "portName" "grpc"
+      "command" (concat $feast (list "serve_registry" "--port" "6570"))
+      "probe" (dict "grpc" (dict "port" 6570))) }}
+{{- end }}
+{{- if .Values.ui.enabled }}
+{{- $_ := set $servers "ui" (dict
+      "name" (printf "%s-ui" $name) "settings" .Values.ui "port" 8888 "service" 80 "portName" "http"
+      "command" (concat $feast (list "ui" "--host" "0.0.0.0" "--port" "8888"))
+      "probe" (dict "httpGet" (dict "path" "/health" "port" "http"))) }}
+{{- end }}
+# The settings, without a password. feast apply takes the same file.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "feast.labels" . | nindent 4 }}
+data:
+  feature_store.yaml: |
+    {{- include "feast.config" . | nindent 4 }}
+  prepare.py: |
+    {{- .Files.Get "files/prepare.py" | nindent 4 }}
+---
+# How to connect: what a stack's next task reads as outputs.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-connection
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "feast.labels" . | nindent 4 }}
+data:
+  host: {{ $host | quote }}
+  port: "80"
+  url: {{ printf "http://%s" $host | quote }}
+  project: {{ .Values.project | quote }}
+  configMap: {{ $name | quote }}
+  databaseSecret: {{ $db.secret | quote }}
+  {{- if .Values.registry.enabled }}
+  registry: {{ printf "%s-registry.%s.svc:6570" $name .Release.Namespace | quote }}
+  {{- end }}
+{{- if .Values.networkPolicy.enabled }}
+---
+# Feast has no sign-in of its own: the project's own pods alone.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "feast.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: {{ .Chart.Name }}
+      app.kubernetes.io/instance: {{ $name }}
+  policyTypes: [Ingress]
+  ingress:
+  - from:
+    - podSelector: {}
+{{- end }}
+{{- range $component, $s := $servers }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $s.name }}
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    {{- include "feast.labels" $ | nindent 4 }}
+spec:
+  selector:
+    {{- include "feast.selectorLabels" (list $ $component) | nindent 4 }}
+  ports:
+  - name: {{ $s.portName }}
+    port: {{ $s.service }}
+    targetPort: {{ $s.portName }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $s.name }}
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    {{- include "feast.labels" $ | nindent 4 }}
+spec:
+  replicas: {{ int ($s.settings.replicas | default 1) }}
+  progressDeadlineSeconds: 1200
+  selector:
+    matchLabels:
+      {{- include "feast.selectorLabels" (list $ $component) | nindent 6 }}
+  template:
+    {{- include "feast.pod" (list $ $component $s.settings $s.command $s.portName $s.port $s.probe) | nindent 4 }}
+{{- end }}

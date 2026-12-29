@@ -1,0 +1,12 @@
+# Dagster's official chart, without the Bitnami databases it bundles: the catalog redistributes no Bitnami chart
+# (README, "Licenses"), and has a postgresql of its own. The patch says what it changes. The digest is the one the
+# chart index gives: https://dagster-io.github.io/helm/index.yaml.
+# renovate: registryUrl=https://dagster-io.github.io/helm
+- name: dagster
+  version: 1.13.35
+  url: https://dagster-io.github.io/helm/dagster-1.13.35.tgz
+  sha256: 94d7be2dc069554a66e4f1ce2f80e403564d01ca598d97ac79b4547e556f8915
+  drop: [postgresql, rabbitmq, redis]
+  remove: [.gitattributes]
+  patches: [dagster.patch]
+- local: postgresql

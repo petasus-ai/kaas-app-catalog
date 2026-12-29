@@ -1,0 +1,15 @@
+{{- /* How to reach the API and the page: what a stack's next task reads as outputs. */ -}}
+{{- $host := printf "%s.%s.svc" (include "opencost.fullname" .Subcharts.opencost) .Release.Namespace }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-connection
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "catalog-opencost.labels" . | nindent 4 }}
+data:
+  host: {{ $host | quote }}
+  port: "9003"
+  url: {{ printf "http://%s:9003" $host | quote }}
+  uiPort: "9090"
+  uiUrl: {{ printf "http://%s:9090" $host | quote }}

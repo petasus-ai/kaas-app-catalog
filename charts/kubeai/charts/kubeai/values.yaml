@@ -1,0 +1,265 @@
+# Default values for kubeai.
+# This is a YAML-formatted file.
+# Declare variables to be passed into your templates.
+crds:
+  enabled: true
+
+secrets:
+  alibaba:
+    create: true
+    accessKeyID: ""
+    accessKeySecret: ""
+    # The name of the secret to use.
+    # If not set, and create is true, the name is generated using the fullname template.
+    # The secret values are pulled from the keys, "accessKeyID" and "accessKeySecret".
+    name: ""
+  aws:
+    create: true
+    accessKeyID: ""
+    secretAccessKey: ""
+    # The name of the secret to use.
+    # If not set, and create is true, the name is generated using the fullname template.
+    # The secret values are pulled from the keys, "accessKeyID" and "secretAccessKey".
+    name: ""
+  gcp:
+    create: true
+    jsonKeyfile: ""
+    # The name of the secret to use.
+    # If not set, and create is true, the name is generated using the fullname template.
+    # The secret value is pulled from the key, "jsonKeyfile".
+    name: ""
+  huggingface:
+    create: true
+    token: ""
+    # The name of the secret to use.
+    # If not set, and create is true, the name is generated using the fullname template.
+    # The token value is pulled from the key, "token".
+    name: ""
+  oci:
+    # The name of the secret to use to authenticate to OCI registries.
+    name: ""
+
+modelServers:
+  VLLM:
+    images: {}
+  OLlama:
+    images: {}
+  FasterWhisper:
+    images: {}
+  Infinity:
+    images: {}
+  SGLang:
+    images: {}
+  LlamaCpp:
+    images: {}
+
+modelLoading:
+  image: "ghcr.io/kubeai-project/kubeai-model-loader:v0.14.0"
+  # Opt-in oci://...?via=llmman models: init container image, the
+  # `llmman serve` address (default 127.0.0.1:17434), and the PVC holding the
+  # daemon's store (under store/), shared with the daemon.
+  llmman: ""
+  llmmanHost: ""
+  llmmanStore: ""
+
+modelServerPods:
+  # Security Context for the model pods
+  # Needed for OpenShift
+  securityContext:
+    # runAsUser: 0
+    readOnlyRootFilesystem: false
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop:
+        - ALL
+  # JSONPatch to apply to the model server pods
+  # Invalid patches will be ignored.
+  # jsonPatches:
+  # - op: add
+  #   path: /spec/priorityClassName
+  #   value: kubeai-model-server
+
+modelRollouts:
+  # The number of replicas to add when rolling out a new model.
+  surge: 1
+
+proxy:
+  # Mode controls how the KubeAI proxy handles model endpoints.
+  # "internal" uses pod IPs directly; "external" defers to an external load balancer.
+  # Valid values: internal, external
+  mode: "internal"
+
+# watchNamespaces restricts the set of namespaces that the controller reconciles
+# Model resources in.
+#   - [] (default): watch only the release namespace. Uses a namespace-scoped RoleBinding.
+#   - ["*"]:        watch all namespaces. Uses a ClusterRoleBinding.
+#   - ["a", "b"]:   watch the listed namespaces. Emits one RoleBinding per namespace
+#                   plus the release namespace (which is always watched so that
+#                   leader election and autoscaler state remain functional).
+watchNamespaces: []
+
+metrics:
+  prometheusOperator:
+    vLLMPodMonitor:
+      # Enable creation of PodMonitor resource that scrapes vLLM metrics endpoint.
+      enabled: false
+      # Set the apiVersion to azmonitoring.coreos.com/v1 when using Azure Monitor managed service for Prometheus
+      apiVersion: monitoring.coreos.com/v1
+      labels: {}
+    sGLangPodMonitor:
+      # Enable creation of PodMonitor resource that scrapes the SGLang metrics
+      # endpoint. Requires "--enable-metrics" in the Model's .spec.args.
+      enabled: false
+      apiVersion: monitoring.coreos.com/v1
+      labels: {}
+    llamaCppPodMonitor:
+      # Enable creation of PodMonitor resource that scrapes the llama.cpp
+      # metrics endpoint. Its metric names are prefixed "llamacpp:", so it
+      # needs a PodMonitor of its own rather than the vLLM one.
+      enabled: false
+      apiVersion: monitoring.coreos.com/v1
+      labels: {}
+
+resourceProfiles: {}
+
+cacheProfiles: {}
+
+modelAutoscaling:
+  # Interval that the autoscaler will scrape model server metrics.
+  # and calculate the desired number of replicas.
+  interval: 10s
+  # Time window the autoscaling algorithm will consider when calculating
+  # the desired number of replicas.
+  timeWindow: 10m
+  # The name of the ConfigMap that stores the state of the autoscaler.
+  # Defaults to "{fullname}-autoscaler-state".
+  stateConfigMapName: ""
+
+messaging:
+  errorMaxBackoff: 30s
+  streams: []
+
+replicaCount: 1
+
+image:
+  repository: ghcr.io/kubeai-project/kubeai
+  pullPolicy: IfNotPresent
+  # Overrides the image tag whose default is the chart appVersion.
+  tag: ""
+
+# The imagePullSecrets will be used to pull both the kubeai controller image and the model images.
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: "kubeai"
+
+command:
+- /app/manager
+
+args: []
+
+serviceAccount:
+  # Specifies whether a service account should be created
+  create: true
+  # Automatically mount a ServiceAccount's API credentials?
+  automount: true
+  # Annotations to add to the service account
+  annotations: {}
+  # The name of the service account to use.
+  # If not set and create is true, a name is generated using the fullname template
+  name: ""
+
+modelServiceAccount:
+  # Specifies whether a service account should be created to be used by model pods
+  create: true
+  # Automatically mount a ServiceAccount's API credentials?
+  automount: true
+  # Annotations to add to the service account
+  annotations: {}
+  # If not set and create is true, a name is generated using the fullname template
+  name: ""
+
+podAnnotations: {}
+podLabels: {}
+
+podSecurityContext:
+  runAsNonRoot: true
+  # fsGroup: 2000
+
+# Additional environment variables to add to the KubeAI container
+env: []
+
+securityContext:
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop:
+    - ALL
+  # readOnlyRootFilesystem: true
+  # runAsUser: 1000
+
+service:
+  type: ClusterIP  # ClusterIP, NodePort, LoadBalancer
+  port: 80
+  # kubeai nodeport (Optional): Specify NodePort for kubeai if Nodeport or LoadBalancer service type (leave empty for random assignment)
+  nodePort: ""
+  annotations: {}
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+    # kubernetes.io/ingress.class: nginx
+    # kubernetes.io/tls-acme: "true"
+  rules:
+    - host: kubeai.example.com
+      paths:
+        - path: /
+          pathType: ImplementationSpecific
+  tls: []
+  #  - secretName: chart-example-tls
+  #    hosts:
+  #      - chart-example.local
+
+resources: {}
+  # We usually recommend not to specify default resources and to leave this as a conscious
+  # choice for the user. This also increases chances charts run on environments with little
+  # resources, such as Minikube. If you do want to specify resources, uncomment the following
+  # lines, adjust them as necessary, and remove the curly braces after 'resources:'.
+  # limits:
+  #   cpu: 100m
+  #   memory: 128Mi
+  # requests:
+  #   cpu: 100m
+  #   memory: 128Mi
+
+livenessProbe:
+  httpGet:
+    path: /healthz
+    port: 8081
+  initialDelaySeconds: 120
+  periodSeconds: 20
+
+readinessProbe:
+  httpGet:
+    path: /readyz
+    port: 8081
+  initialDelaySeconds: 5
+  periodSeconds: 10
+
+# Additional volumes on the output Deployment definition.
+volumes: []
+# - name: foo
+#   secret:
+#     secretName: mysecret
+#     optional: false
+
+# Additional volumeMounts on the output Deployment definition.
+volumeMounts: []
+# - name: foo
+#   mountPath: "/etc/foo"
+#   readOnly: true
+
+nodeSelector: {}
+
+tolerations: []
+
+affinity: {}

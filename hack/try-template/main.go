@@ -1,6 +1,7 @@
 // try-template installs a stack template's tasks with helm and kubectl, in order, as the platform's
 // stack controller would, reading each output from the cluster. It is for a test cluster: run it
-// at the repository's top, with KUBECONFIG set to that cluster's file.
+// at the repository's top, with KUBECONFIG set to that cluster's file. Of a manifest task it waits for
+// the Jobs, and not for custom resources.
 //
 //	try-template <template file> [-n] [-domain d] [-from task] [-values task=file.yaml]... [param=value]...
 //
@@ -95,7 +96,7 @@ func main() {
 			fmt.Printf("--- task %s: %s %s as %s in %s\n%s", task.Name, task.Helm.App, task.Helm.Version, task.Helm.ReleaseName, task.Helm.Project, b)
 			die(os.WriteFile(f, b, 0o600), "write")
 			if !dry && !skipping {
-				args := []string{"upgrade", "--install", task.Helm.ReleaseName, filepath.Join(repo, "charts", task.Helm.App), "-n", task.Helm.Project, "--create-namespace", "-f", f, "--wait", "--timeout", "30m"}
+				args := []string{"upgrade", "--install", task.Helm.ReleaseName, filepath.Join(repo, "charts", task.Helm.App), "-n", task.Helm.Project, "--create-namespace", "-f", f, "--wait", "--wait-for-jobs", "--timeout", "30m"}
 				if e := extra[task.Name]; e != "" {
 					args = append(args, "-f", e)
 				}
@@ -109,9 +110,32 @@ func main() {
 			fmt.Printf("--- task %s: manifest in %s\n%s\n", task.Name, task.Manifest.Project, text)
 			die(os.WriteFile(f, []byte(text), 0o600), "write")
 			if !dry && !skipping {
+				// The platform makes the project when it is not there, and so does helm above.
+				if ns, err := run("kubectl", "get", "namespace", task.Manifest.Project, "--ignore-not-found", "-o", "name"); err != nil || ns == "" {
+					_, err = run("kubectl", "create", "namespace", task.Manifest.Project)
+					die(err, "project "+task.Manifest.Project)
+				}
 				out, err := run("kubectl", "apply", "-n", task.Manifest.Project, "-f", f)
 				fmt.Print(out)
 				die(err, "task "+task.Name)
+				for _, doc := range strings.Split("\n"+text, "\n---") {
+					var job struct {
+						Kind     string `json:"kind"`
+						Metadata struct {
+							Name      string `json:"name"`
+							Namespace string `json:"namespace"`
+						} `json:"metadata"`
+					}
+					if yaml.Unmarshal([]byte(doc), &job) != nil || job.Kind != "Job" {
+						continue
+					}
+					if job.Metadata.Namespace == "" {
+						job.Metadata.Namespace = task.Manifest.Project
+					}
+					out, err := run("kubectl", "wait", "--for=condition=complete", "--timeout=15m", "-n", job.Metadata.Namespace, "job/"+job.Metadata.Name)
+					fmt.Print(out)
+					die(err, "task "+task.Name)
+				}
 			}
 		}
 		outputs[task.Name] = map[string]interface{}{}

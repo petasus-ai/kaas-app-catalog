@@ -1,0 +1,69 @@
+# Prefect Server of the Petasus KaaS App Catalog.
+
+# The official image. A site that mirrors the catalog's images has its mirror put before the registry
+# when the catalog puts the chart in the App Store.
+image:
+  registry: quay.io
+  repository: petasus-ai/catalog/prefecthq/prefect
+  tag: 3.9.9-python3.11
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# The address people open, such as https://prefect.example.com, without a slash at the end. Prefect puts
+# it into the links of its notifications. The page itself works at any address.
+url: ""
+
+# The user of the page and of the API: one for all, as Prefect Server has no accounts of its own. The
+# password is made at random at the first install, in the Secret <release>-admin, whose key auth-string
+# has both, as <username>:<password>. The page asks for that whole text, and a Python program takes it
+# from the variable PREFECT_API_AUTH_STRING. To change the password, change the Secret, both its keys,
+# and restart the Deployments of the server and of its workers.
+admin:
+  # Counts at the first install only.
+  username: admin
+
+# The database that comes with it: the catalog's chart postgresql, with one replica. Turn it off to use
+# one of yours, and give that under database.
+postgresql:
+  enabled: true
+  # Its objects are <release>-db.
+  nameSuffix: -db
+  image:
+    registry: quay.io
+    repository: edgestack/postgres
+    tag: 18-alpine
+  auth:
+    database: prefect
+    username: prefect
+  persistence:
+    size: 8Gi
+    # Empty: the cluster's default storage class.
+    storageClass: ""
+
+# A PostgreSQL of yours, with postgresql.enabled: false. The apps postgresql and postgresql-cluster give
+# these in their ConfigMap <release>-connection. The user has to be the database's owner, or somebody
+# makes the extension pg_trgm in it first.
+database:
+  host: ""
+  port: 5432
+  name: prefect
+  username: prefect
+  # The Secret, in the release's project, that holds the password.
+  passwordSecret:
+    name: ""
+    key: password
+
+# More of Prefect's settings, as a container has its variables: PREFECT_<setting>
+# (https://docs.prefect.io/v3/api-ref/settings-ref). Prefect sends no reports of its use to its makers
+# here, and the page shows no advertisements.
+extraEnv: []
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 384Mi
+  limits:
+    memory: 1Gi
+
+nodeSelector: {}
+tolerations: []

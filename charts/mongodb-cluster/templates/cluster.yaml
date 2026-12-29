@@ -10,6 +10,14 @@ Without the last one the data cannot be read.
 {{- if gt (len $name) 47 }}
 {{- fail "the release's name is longer than 47 characters, which the operator does not take" }}
 {{- end }}
+{{- /*
+From three members to one, the one that stays may be without a vote. Then nothing elects a primary, and the
+database stands still until there are three again. The volume of the third is there after a delete too, when the
+first one's data still counts on three.
+*/ -}}
+{{- if and (lt (int .Values.replicas) 3) (lookup "v1" "PersistentVolumeClaim" .Release.Namespace (printf "mongod-data-%s-rs0-2" $name)) }}
+{{- fail (printf "replicas: %s has had three members, and cannot go back to fewer. Set it to 3" $name) }}
+{{- end }}
 apiVersion: v1
 kind: Secret
 type: Opaque
@@ -77,8 +85,15 @@ spec:
       name: {{ $name }}
       key: password
     roles:
+    {{- range prepend .Values.auth.otherDatabases .Values.auth.database | uniq }}
     - name: dbOwner
-      db: {{ .Values.auth.database | quote }}
+      db: {{ . | quote }}
+    {{- end }}
+  {{- if lt (int .Values.replicas) 3 }}
+  # The operator makes no fewer than three members without this.
+  unsafeFlags:
+    replsetSize: true
+  {{- end }}
   sharding:
     enabled: false
   replsets:

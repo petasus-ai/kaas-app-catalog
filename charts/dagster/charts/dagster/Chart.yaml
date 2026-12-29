@@ -1,0 +1,25 @@
+apiVersion: v2
+appVersion: 1.13.35
+dependencies:
+    - condition: dagster-user-deployments.enableSubchart
+      name: dagster-user-deployments
+      repository: ""
+      version: 1.13.35
+description: The data orchestration platform built for productivity.
+icon: https://dagster.io/images/brand/logos/dagster-primary-mark.png
+keywords:
+- analytics
+- data-orchestrator
+- data-pipelines
+- etl
+- workflow
+kubeVersion: '>= 1.18.0-0'
+maintainers:
+- email: support@dagsterlabs.com
+  name: Dagster Labs
+  url: https://dagster.io/about
+name: dagster
+sources:
+- https://github.com/dagster-io/dagster/tree/master/helm/dagster
+type: application
+version: 1.13.35

@@ -1,0 +1,159 @@
+# RAGFlow of the Petasus KaaS App Catalog.
+
+# RAGFlow's official image: the server, the page and nginx. A site that mirrors the catalog's images
+# has its mirror put before the registry when the catalog puts the chart in the App Store.
+image:
+  registry: quay.io
+  repository: petasus-ai/catalog/infiniflow/ragflow
+  tag: v1.1.0
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# The first administrator, made at the first start. What it signs in with is the email. The Secret
+# <release>-admin has both; a password changed in the page is not written back to it.
+admin:
+  email: admin@example.com
+  name: admin
+
+# Whether anybody who reaches the page may make an account. Off, the administrator makes them, on the
+# page /admin.
+registration: false
+
+# How many documents are read at the same time. Each takes processor time and some memory.
+ingestionWorkers: 1
+
+# debug, info, warn or error.
+logLevel: info
+
+# More environment variables, such as HTTPS_PROXY.
+extraEnv: []
+
+# OpenSearch, one server, with the text and the vectors of the documents.
+opensearch:
+  enabled: true
+  image:
+    registry: quay.io
+    repository: petasus-ai/catalog/opensearchproject/opensearch
+    tag: 3.10.1
+    pullPolicy: IfNotPresent
+  # Java's own memory. It wants as much again for the files it reads: give the limit twice this.
+  heapSize: 1g
+  persistence:
+    size: 20Gi
+    # Empty: the cluster's default storage class.
+    storageClass: ""
+  resources:
+    requests:
+      cpu: 200m
+      memory: 1536Mi
+    limits:
+      memory: 2560Mi
+
+# The OpenSearch to use instead, with opensearch.enabled off, such as the app opensearch-cluster's.
+externalOpensearch:
+  # Such as https://search-master.my-project.svc:9200.
+  url: ""
+  username: admin
+  # The Secret, in the release's project, that holds the password.
+  passwordSecret:
+    name: ""
+    key: password
+  # Take any certificate, which a cluster that signs its own has.
+  insecureSkipVerify: false
+
+# MariaDB, with the users, the settings and the state of each document. RAGFlow's own Compose file
+# has a MySQL here.
+mariadb:
+  enabled: true
+  nameSuffix: -db
+  image:
+    registry: quay.io
+    repository: petasus-ai/catalog/library/mariadb
+    tag: 11.8.10
+  auth:
+    database: rag_flow
+    username: ragflow
+  # A document's text goes to it in one statement.
+  args: [--max-allowed-packet=1073741824, --max-connections=1000]
+  persistence:
+    size: 10Gi
+# The MySQL or MariaDB to use instead, with mariadb.enabled off.
+database:
+  host: ""
+  port: 3306
+  name: rag_flow
+  username: ragflow
+  passwordSecret:
+    name: ""
+    key: password
+
+# Valkey, for sessions, locks and the progress of the work.
+valkey:
+  enabled: true
+  nameSuffix: -cache
+  image:
+    registry: quay.io
+    repository: petasus-ai/catalog/valkey/valkey
+    tag: 9.2.2-alpine
+  # Locks are in it: it must refuse, not forget.
+  maxmemoryPolicy: noeviction
+  persistence:
+    enabled: true
+    size: 2Gi
+# The Valkey or Redis to use instead, with valkey.enabled off.
+cache:
+  host: ""
+  port: 6379
+  passwordSecret:
+    name: ""
+    key: password
+
+# SeaweedFS, with the documents as they were uploaded.
+seaweedfs:
+  enabled: true
+  nameSuffix: -s3
+  image:
+    registry: quay.io
+    repository: petasus-ai/catalog/chrislusf/seaweedfs
+    tag: "4.59"
+  buckets: [ragflow]
+  persistence:
+    size: 20Gi
+# The S3 bucket to use instead, with seaweedfs.enabled off. It has to be there.
+objectStorage:
+  # Such as https://s3.example.com. Empty: Amazon S3.
+  endpoint: ""
+  region: us-east-1
+  bucket: ""
+  # The Secret, in the release's project, with the keys accessKey and secretKey.
+  accessKeySecret: ""
+
+# NATS, the queue of the documents to read. It asks for no password, and RAGFlow cannot give one, so it
+# runs in RAGFlow's pod and answers there alone.
+nats:
+  image:
+    registry: quay.io
+    repository: petasus-ai/catalog/library/nats
+    tag: 2.14.4
+    pullPolicy: IfNotPresent
+  persistence:
+    size: 2Gi
+    # Empty: the cluster's default storage class.
+    storageClass: ""
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      memory: 256Mi
+
+# RAGFlow's server. It reads the pages of documents with models of its own, on the processor.
+resources:
+  requests:
+    cpu: 200m
+    memory: 1Gi
+  limits:
+    memory: 6Gi
+
+nodeSelector: {}
+tolerations: []

@@ -1,0 +1,55 @@
+---
+app:
+  envs:
+    QUARKUS_OPERATOR_SDK_CONTROLLERS_DEBEZIUMSERVER_NAMESPACES: JOSDK_ALL_NAMESPACES
+    QUARKUS_OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+    QUARKUS_OTEL_K8S_RESOURCE_CONTAINER_NAME: debezium-operator
+    QUARKUS_OTEL_K8S_RESOURCE_DEPLOYMENT_NAME: debezium-operator
+    QUARKUS_OTEL_METRIC_EXPORT_INTERVAL: "60000"
+    QUARKUS_OTEL_RESOURCE_ATTRIBUTES: service.name=debezium-operator
+  extraEnv: []
+  image:
+    registry: quay.io
+    repository: debezium/operator
+    tag: 3.8.0
+    pullPolicy: IfNotPresent
+  nodeSelector: {}
+  podSecurityContext: {}
+  resources: {}
+  serverImage:
+    registry: quay.io
+    repository: debezium/server
+    tag: 3.8.0
+  securityContext: {}
+  tolerations: []
+  imagePullSecrets: []
+  livenessProbe:
+    failureThreshold: 3
+    httpGet:
+      path: /q/health/live
+      scheme: HTTP
+    initialDelaySeconds: 5
+    periodSeconds: 10
+    successThreshold: 1
+    timeoutSeconds: 10
+  ports:
+    http: 8080
+  readinessProbe:
+    failureThreshold: 3
+    httpGet:
+      path: /q/health/ready
+      scheme: HTTP
+    initialDelaySeconds: 5
+    periodSeconds: 10
+    successThreshold: 1
+    timeoutSeconds: 10
+  replicas: 1
+  startupProbe:
+    failureThreshold: 3
+    httpGet:
+      path: /q/health/started
+      scheme: HTTP
+    initialDelaySeconds: 5
+    periodSeconds: 10
+    successThreshold: 1
+    timeoutSeconds: 10

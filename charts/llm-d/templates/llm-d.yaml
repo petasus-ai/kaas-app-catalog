@@ -1,0 +1,366 @@
+{{- /*
+llm-d: a StatefulSet of vLLM servers of one model, and the router of the chart below, which every request goes
+through. The model's files are on a volume of each server, or in an image volume. The volumes stay when the
+release goes, and so does the API key's Secret (keep, read back by every upgrade): installed again under the
+same name in the same project, the servers start from the model they have, without a download.
+*/ -}}
+{{- $name := .Release.Name }}
+{{- $gpu := .Values.gpu }}
+{{- if not (has $gpu.request (list "dra" "extended" "none")) }}
+{{- fail (printf "gpu.request is dra, extended or none, not %s" $gpu.request) }}
+{{- end }}
+{{- if and (ne $gpu.request "none") (lt (int $gpu.count) 1) }}
+{{- fail "gpu.count is 1 or more" }}
+{{- end }}
+{{- if and .Values.persistence.existingClaim .Values.model.download (not .Values.model.image) }}
+{{- fail "persistence.existingClaim holds the model already: set model.download to false" }}
+{{- end }}
+{{- $size := .Values.persistence.size }}
+{{- with lookup "apps/v1" "StatefulSet" .Release.Namespace $name }}
+{{- range .spec.volumeClaimTemplates }}
+{{- if eq .metadata.name "models" }}
+{{- $size = .spec.resources.requests.storage }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- $dir := printf "/models/%s" .Values.model.id }}
+{{- if .Values.model.image }}
+{{- $dir = printf "/image/%s" (trimPrefix "/" .Values.model.imagePath) }}
+{{- end }}
+{{- /* The name llm-d's chart gives the router (llm-d-router.name in its _helpers.tpl). */}}
+{{- $router := printf "%s-epp" ($name | lower | trim | trunc 40) }}
+{{- $extraArgs := .Values.extraArgs }}
+{{- if kindIs "string" $extraArgs }}
+{{- $extraArgs = regexSplit "\\s+" (trim $extraArgs) -1 | compact }}
+{{- end }}
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "llm-d.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  api-key: {{ include "llm-d.apiKey" . | quote }}
+---
+# How to connect, without the key: what a stack's next task reads as outputs (an output cannot
+# read a Secret), the key's Secret by its name.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-connection
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "llm-d.labels" . | nindent 4 }}
+data:
+  baseURL: {{ printf "http://%s.%s.svc:8000/v1" $name .Release.Namespace | quote }}
+  model: {{ include "llm-d.servedName" . | quote }}
+  apiKeySecret: {{ $name | quote }}
+{{- if eq $gpu.request "dra" }}
+---
+apiVersion: resource.k8s.io/v1
+kind: ResourceClaimTemplate
+metadata:
+  name: {{ include "llm-d.claimTemplateName" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "llm-d.labels" . | nindent 4 }}
+spec:
+  metadata:
+    labels:
+      {{- include "llm-d.selectorLabels" . | nindent 6 }}
+  spec:
+    {{- include "llm-d.claimSpec" . | nindent 4 }}
+{{- end }}
+{{- if .Values.networkPolicy.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "llm-d.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "llm-d.selectorLabels" . | nindent 6 }}
+  policyTypes: [Ingress]
+  ingress:
+  - from:
+    - podSelector: {}
+    ports:
+    - port: http
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}-router
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "llm-d.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      llm-d-router-standalone: {{ $router }}
+  policyTypes: [Ingress]
+  ingress:
+  - from:
+    - podSelector: {}
+{{- end }}
+---
+# The API: the router's proxy.
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "llm-d.labels" . | nindent 4 }}
+spec:
+  selector:
+    llm-d-router-standalone: {{ $router }}
+  ports:
+  - name: http
+    port: 8000
+    targetPort: http-8081
+---
+# The servers' names, which a StatefulSet has to have.
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}-servers
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "llm-d.labels" . | nindent 4 }}
+spec:
+  clusterIP: None
+  selector:
+    {{- include "llm-d.selectorLabels" . | nindent 4 }}
+  ports:
+  - name: http
+    port: 8000
+    targetPort: http
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "llm-d.labels" . | nindent 4 }}
+spec:
+  replicas: {{ int .Values.replicas }}
+  serviceName: {{ $name }}-servers
+  # All at once at the start; an upgrade then replaces one after the other, and the rest go on answering.
+  podManagementPolicy: Parallel
+  selector:
+    matchLabels:
+      {{- include "llm-d.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "llm-d.selectorLabels" . | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      # Kubernetes' variables for a Service named vllm include VLLM_PORT, which vLLM reads as its
+      # own setting.
+      enableServiceLinks: false
+      # The image's user vllm, in group 0 as the image has it.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 2000
+        runAsGroup: 0
+        fsGroup: 2000
+        # A model has large files: change their group only when the volume's top has another.
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- if eq $gpu.request "dra" }}
+      resourceClaims:
+      - name: gpu
+        resourceClaimTemplateName: {{ include "llm-d.claimTemplateName" . }}
+      {{- end }}
+      {{- if and .Values.model.download (not .Values.model.image) }}
+      initContainers:
+      # The file .downloaded says which model and revision the directory holds, whole: with it the
+      # pod starts without Hugging Face. A download cut short goes on where it stopped.
+      - name: download
+        image: {{ .Values.image.registry }}/{{ .Values.image.repository }}:{{ .Values.image.tag }}
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        command: [sh, -euc]
+        args:
+        - |
+          dir="/models/$MODEL_ID"
+          want="$MODEL_ID@$MODEL_REVISION"
+          if [ "$(cat "$dir/.downloaded" 2>/dev/null)" = "$want" ]; then
+            echo "$want is on the volume"
+            exit 0
+          fi
+          rm -f "$dir/.downloaded"
+          hf download "$MODEL_ID" --revision "$MODEL_REVISION" --local-dir "$dir" "$@"
+          echo "$want" > "$dir/.downloaded"
+        - download
+        {{- range .Values.model.exclude }}
+        - {{ printf "--exclude=%s" . | quote }}
+        {{- end }}
+        env:
+        - name: MODEL_ID
+          value: {{ .Values.model.id | quote }}
+        - name: MODEL_REVISION
+          value: {{ .Values.model.revision | default "main" | quote }}
+        - name: HOME
+          value: /home/vllm
+        - name: HF_HUB_DISABLE_TELEMETRY
+          value: "1"
+        {{- with .Values.model.endpoint }}
+        - name: HF_ENDPOINT
+          value: {{ . | quote }}
+        {{- end }}
+        {{- with .Values.model.tokenSecret }}
+        {{- if .name }}
+        - name: HF_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: {{ .name }}
+              key: {{ .key }}
+        {{- end }}
+        {{- end }}
+        resources:
+          {{- toYaml .Values.resources | nindent 10 }}
+        securityContext:
+          {{- include "llm-d.containerSecurityContext" . | nindent 10 }}
+        volumeMounts:
+        - name: models
+          mountPath: /models
+        - name: home
+          mountPath: /home/vllm
+      {{- end }}
+      containers:
+      - name: vllm
+        image: {{ .Values.image.registry }}/{{ .Values.image.repository }}:{{ .Values.image.tag }}
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        command: [vllm, serve]
+        args:
+        - {{ $dir | quote }}
+        - {{ printf "--served-model-name=%s" (include "llm-d.servedName" .) | quote }}
+        - --host=0.0.0.0
+        - --port=8000
+        {{- if ne $gpu.request "none" }}
+        - --tensor-parallel-size={{ int $gpu.count }}
+        {{- end }}
+        - {{ printf "--max-model-len=%v" .Values.maxModelLen | quote }}
+        {{- range $extraArgs }}
+        - {{ . | quote }}
+        {{- end }}
+        env:
+        - name: VLLM_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: {{ $name }}
+              key: api-key
+        # The model is in the pod: nothing is looked up on Hugging Face, and no usage statistics go
+        # to vLLM's makers.
+        - name: HF_HUB_OFFLINE
+          value: "1"
+        - name: TRANSFORMERS_OFFLINE
+          value: "1"
+        - name: VLLM_NO_USAGE_STATS
+          value: "1"
+        - name: HOME
+          value: /home/vllm
+        # The CPU image has no name for the user 2000, which Python looks for.
+        - name: USER
+          value: vllm
+        {{- with .Values.extraEnv }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+        ports:
+        - name: http
+          containerPort: 8000
+        startupProbe:
+          httpGet:
+            path: /health
+            port: http
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: {{ mul (int .Values.startupMinutes) 6 }}
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: http
+          periodSeconds: 10
+          timeoutSeconds: 5
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: http
+          periodSeconds: 20
+          timeoutSeconds: 10
+          failureThreshold: 6
+        {{- $resources := deepCopy .Values.resources }}
+        {{- if eq $gpu.request "dra" }}
+        {{- $_ := set $resources "claims" (list (dict "name" "gpu" "request" "vllm")) }}
+        {{- else if eq $gpu.request "extended" }}
+        {{- $_ := set $resources "limits" (merge (dict $gpu.resourceName (int $gpu.count)) ($resources.limits | default dict)) }}
+        {{- end }}
+        resources:
+          {{- toYaml $resources | nindent 10 }}
+        securityContext:
+          {{- include "llm-d.containerSecurityContext" . | nindent 10 }}
+        volumeMounts:
+        - name: models
+          mountPath: {{ empty .Values.model.image | ternary "/models" "/image" }}
+          readOnly: true
+        - name: home
+          mountPath: /home/vllm
+        - name: shm
+          mountPath: /dev/shm
+      volumes:
+      {{- if .Values.model.image }}
+      - name: models
+        image:
+          reference: {{ .Values.model.image | quote }}
+          pullPolicy: IfNotPresent
+      {{- else if .Values.persistence.existingClaim }}
+      - name: models
+        persistentVolumeClaim:
+          claimName: {{ .Values.persistence.existingClaim }}
+      {{- end }}
+      # Its caches, such as the compiled model's.
+      - name: home
+        emptyDir: {}
+      - name: shm
+        emptyDir:
+          medium: Memory
+          sizeLimit: {{ .Values.shmSize }}
+  {{- if not (or .Values.model.image .Values.persistence.existingClaim) }}
+  volumeClaimTemplates:
+  - metadata:
+      name: models
+      labels:
+        {{- include "llm-d.selectorLabels" . | nindent 8 }}
+    spec:
+      accessModes: [ReadWriteOnce]
+      {{- with .Values.persistence.storageClass }}
+      storageClassName: {{ . }}
+      {{- end }}
+      resources:
+        requests:
+          storage: {{ $size }}
+  {{- end }}

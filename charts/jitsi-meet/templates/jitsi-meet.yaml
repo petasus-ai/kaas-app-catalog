@@ -1,0 +1,465 @@
+{{- /*
+Jitsi Meet, four parts: the web page; Prosody, an XMPP server, which holds the hosts' accounts and by which
+all of them talk; Jicofo, which leads the meetings; and the video bridge.
+
+The accounts are on the claim data-<release>-prosody-0, which stays when the release goes, and so do the
+Secrets <release>-admin, with the first host, and <release>, with the passwords of the parts among
+themselves (keep, read back by every upgrade).
+
+A StatefulSet's claim template cannot change, so an upgrade keeps the size the StatefulSet has, whatever
+prosody.persistence.size says.
+*/ -}}
+{{- $name := .Release.Name }}
+{{- $ns := .Release.Namespace }}
+{{- $admin := printf "%s-admin" $name }}
+{{- $prosody := printf "%s-prosody" $name }}
+{{- $bridge := printf "%s-videobridge" $name }}
+{{- $host := printf "%s.%s.svc" $name $ns }}
+{{- $size := .Values.prosody.persistence.size }}
+{{- with lookup "apps/v1" "StatefulSet" $ns $prosody }}
+{{- range .spec.volumeClaimTemplates }}
+{{- $size = .spec.resources.requests.storage }}
+{{- end }}
+{{- end }}
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $name }}
+  namespace: {{ $ns }}
+  labels:
+    {{- include "jitsi-meet.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  jicofo: {{ include "jitsi-meet.keep" (list . $name "jicofo" (randAlphaNum 32)) | quote }}
+  videobridge: {{ include "jitsi-meet.keep" (list . $name "videobridge" (randAlphaNum 32)) | quote }}
+---
+{{- if .Values.auth.enabled }}
+# The first host, as it was made: a password changed in Prosody is not written back.
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $admin }}
+  namespace: {{ $ns }}
+  labels:
+    {{- include "jitsi-meet.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  username: {{ include "jitsi-meet.keep" (list . $admin "username" .Values.auth.username) | quote }}
+  password: {{ include "jitsi-meet.keep" (list . $admin "password" (randAlphaNum 24)) | quote }}
+---
+{{- end }}
+# What a stack reads as outputs: an output cannot read a Secret, so the host's is named.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-connection
+  namespace: {{ $ns }}
+  labels:
+    {{- include "jitsi-meet.labels" . | nindent 4 }}
+data:
+  host: {{ $host | quote }}
+  port: "80"
+  url: {{ printf "http://%s" $host | quote }}
+  {{- with .Values.url }}
+  publicUrl: {{ . | quote }}
+  {{- end }}
+  {{- if .Values.auth.enabled }}
+  adminSecret: {{ $admin }}
+  {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  namespace: {{ $ns }}
+  labels:
+    {{- include "jitsi-meet.labels" . | nindent 4 }}
+spec:
+  selector:
+    {{- include "jitsi-meet.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: web
+  ports:
+  - name: http
+    port: 80
+    targetPort: http
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $prosody }}
+  namespace: {{ $ns }}
+  labels:
+    {{- include "jitsi-meet.labels" . | nindent 4 }}
+spec:
+  selector:
+    {{- include "jitsi-meet.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: prosody
+  ports:
+  - name: xmpp
+    port: 5222
+    targetPort: xmpp
+  - name: http
+    port: 5280
+    targetPort: http
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $bridge }}
+  namespace: {{ $ns }}
+  labels:
+    {{- include "jitsi-meet.labels" . | nindent 4 }}
+  {{- with .Values.videobridge.service.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  type: {{ .Values.videobridge.service.type }}
+  selector:
+    {{- include "jitsi-meet.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: videobridge
+  ports:
+  - name: media
+    protocol: UDP
+    port: 10000
+    targetPort: media
+    {{- if eq .Values.videobridge.service.type "NodePort" }}
+    nodePort: {{ int .Values.videobridge.service.nodePort }}
+    {{- end }}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ $prosody }}
+  namespace: {{ $ns }}
+  labels:
+    {{- include "jitsi-meet.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  serviceName: {{ $prosody }}
+  selector:
+    matchLabels:
+      {{- include "jitsi-meet.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: prosody
+  template:
+    metadata:
+      labels:
+        {{- include "jitsi-meet.labels" . | nindent 8 }}
+        app.kubernetes.io/component: prosody
+    spec:
+      {{- include "jitsi-meet.pod" . | nindent 6 }}
+      containers:
+      - name: prosody
+        {{- include "jitsi-meet.image" .Values.prosody.image | nindent 8 }}
+        {{- if .Values.auth.enabled }}
+        # Makes the first host. One that is there keeps his password.
+        lifecycle:
+          postStart:
+            exec:
+              command:
+              - bash
+              - -c
+              - |
+                for i in $(seq 1 150); do
+                  curl -sf -o /dev/null http://127.0.0.1:5280/health && break
+                  sleep 2
+                done
+                prosodyctl --config /run/prosody/config/prosody.cfg.lua shell user create "$HOST_USERNAME@meet.jitsi" "$HOST_PASSWORD" || true
+        {{- end }}
+        {{- with .Values.prosody.envSecret }}
+        envFrom:
+        - secretRef:
+            name: {{ . }}
+        {{- end }}
+        env:
+        {{- include "jitsi-meet.env" . | nindent 8 }}
+        {{- include "jitsi-meet.password" (list . "JICOFO_AUTH_PASSWORD" "jicofo") | nindent 8 }}
+        {{- include "jitsi-meet.password" (list . "JVB_AUTH_PASSWORD" "videobridge") | nindent 8 }}
+        {{- if .Values.auth.enabled }}
+        - name: HOST_USERNAME
+          valueFrom:
+            secretKeyRef:
+              name: {{ $admin }}
+              key: username
+        - name: HOST_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ $admin }}
+              key: password
+        {{- end }}
+        ports:
+        - name: xmpp
+          containerPort: 5222
+        - name: http
+          containerPort: 5280
+        startupProbe:
+          exec:
+            command: [healthcheck.sh]
+          periodSeconds: 5
+          timeoutSeconds: 5
+          failureThreshold: 60
+        readinessProbe:
+          exec:
+            command: [healthcheck.sh]
+          periodSeconds: 15
+          timeoutSeconds: 5
+        livenessProbe:
+          exec:
+            command: [healthcheck.sh]
+          periodSeconds: 30
+          timeoutSeconds: 5
+          failureThreshold: 6
+        resources:
+          {{- toYaml .Values.prosody.resources | nindent 10 }}
+        securityContext:
+          {{- include "jitsi-meet.containerSecurityContext" . | nindent 10 }}
+        volumeMounts:
+        - name: data
+          mountPath: /var/lib/prosody
+        - name: run
+          mountPath: /run
+        - name: tmp
+          mountPath: /tmp
+      volumes:
+      - name: run
+        emptyDir: {}
+      - name: tmp
+        emptyDir: {}
+  volumeClaimTemplates:
+  - metadata:
+      name: data
+    spec:
+      accessModes: [ReadWriteOnce]
+      {{- with .Values.prosody.persistence.storageClass }}
+      storageClassName: {{ . }}
+      {{- end }}
+      resources:
+        requests:
+          storage: {{ $size }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}-jicofo
+  namespace: {{ $ns }}
+  labels:
+    {{- include "jitsi-meet.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "jitsi-meet.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: jicofo
+  template:
+    metadata:
+      labels:
+        {{- include "jitsi-meet.labels" . | nindent 8 }}
+        app.kubernetes.io/component: jicofo
+    spec:
+      {{- include "jitsi-meet.pod" . | nindent 6 }}
+      containers:
+      - name: jicofo
+        {{- include "jitsi-meet.image" .Values.jicofo.image | nindent 8 }}
+        env:
+        {{- include "jitsi-meet.env" . | nindent 8 }}
+        {{- include "jitsi-meet.password" (list . "JICOFO_AUTH_PASSWORD" "jicofo") | nindent 8 }}
+        - name: JICOFO_MAX_MEMORY
+          value: {{ .Values.jicofo.maxMemory | quote }}
+        - name: JICOFO_ENABLE_HEALTH_CHECKS
+          value: "1"
+        # Its port has no sign-in, so it answers inside the container alone.
+        startupProbe:
+          exec:
+            command: &health [curl, -sf, -m, "5", -o, /dev/null, "http://127.0.0.1:8888/about/health"]
+          periodSeconds: 5
+          timeoutSeconds: 6
+          failureThreshold: 120
+        readinessProbe:
+          exec:
+            command: *health
+          periodSeconds: 15
+          timeoutSeconds: 6
+        livenessProbe:
+          exec:
+            command: *health
+          periodSeconds: 30
+          timeoutSeconds: 6
+          failureThreshold: 6
+        resources:
+          {{- toYaml .Values.jicofo.resources | nindent 10 }}
+        securityContext:
+          {{- include "jitsi-meet.containerSecurityContext" . | nindent 10 }}
+        volumeMounts:
+        - name: run
+          mountPath: /run
+        - name: tmp
+          mountPath: /tmp
+      volumes:
+      - name: run
+        emptyDir: {}
+      - name: tmp
+        emptyDir: {}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $bridge }}
+  namespace: {{ $ns }}
+  labels:
+    {{- include "jitsi-meet.labels" . | nindent 4 }}
+spec:
+  # One: two behind one Service would get each other's packets.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "jitsi-meet.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: videobridge
+  template:
+    metadata:
+      labels:
+        {{- include "jitsi-meet.labels" . | nindent 8 }}
+        app.kubernetes.io/component: videobridge
+    spec:
+      {{- include "jitsi-meet.pod" . | nindent 6 }}
+      containers:
+      - name: videobridge
+        {{- include "jitsi-meet.image" .Values.videobridge.image | nindent 8 }}
+        env:
+        {{- include "jitsi-meet.env" . | nindent 8 }}
+        {{- include "jitsi-meet.password" (list . "JVB_AUTH_PASSWORD" "videobridge") | nindent 8 }}
+        - name: VIDEOBRIDGE_MAX_MEMORY
+          value: {{ .Values.videobridge.maxMemory | quote }}
+        # It knows its address from the values, and asks nobody.
+        - name: JVB_DISABLE_STUN
+          value: "true"
+        {{- if .Values.videobridge.addresses }}
+        {{- $port := ternary (printf "#%d" (int .Values.videobridge.service.nodePort)) "" (eq .Values.videobridge.service.type "NodePort") }}
+        {{- $all := list }}
+        {{- range .Values.videobridge.addresses }}
+        {{- $all = append $all (printf "%s%s" . $port) }}
+        {{- end }}
+        - name: JVB_ADVERTISE_IPS
+          value: {{ join "," $all | quote }}
+        {{- end }}
+        ports:
+        - name: media
+          containerPort: 10000
+          protocol: UDP
+        - name: http
+          containerPort: 8080
+        startupProbe:
+          httpGet:
+            path: /about/health
+            port: http
+          periodSeconds: 5
+          timeoutSeconds: 5
+          failureThreshold: 60
+        readinessProbe:
+          httpGet:
+            path: /about/health
+            port: http
+          periodSeconds: 15
+          timeoutSeconds: 5
+        livenessProbe:
+          httpGet:
+            path: /about/health
+            port: http
+          periodSeconds: 30
+          timeoutSeconds: 5
+          failureThreshold: 6
+        resources:
+          {{- toYaml .Values.videobridge.resources | nindent 10 }}
+        securityContext:
+          {{- include "jitsi-meet.containerSecurityContext" . | nindent 10 }}
+        volumeMounts:
+        - name: run
+          mountPath: /run
+        - name: tmp
+          mountPath: /tmp
+      volumes:
+      - name: run
+        emptyDir: {}
+      - name: tmp
+        emptyDir: {}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  namespace: {{ $ns }}
+  labels:
+    {{- include "jitsi-meet.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "jitsi-meet.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: web
+  template:
+    metadata:
+      labels:
+        {{- include "jitsi-meet.labels" . | nindent 8 }}
+        app.kubernetes.io/component: web
+    spec:
+      {{- include "jitsi-meet.pod" . | nindent 6 }}
+      containers:
+      - name: web
+        {{- include "jitsi-meet.image" .Values.web.image | nindent 8 }}
+        env:
+        {{- include "jitsi-meet.env" . | nindent 8 }}
+        # The gateway in front ends the HTTPS.
+        - name: DISABLE_HTTPS
+          value: "1"
+        - name: XMPP_BOSH_URL_BASE
+          # nginx asks the DNS for the name as it is, whole.
+          value: {{ printf "http://%s.%s.svc.%s:5280" $prosody $ns .Values.clusterDomain }}
+        {{- with .Values.stunServers }}
+        - name: P2P_STUN_SERVERS
+          value: {{ join "," . | quote }}
+        {{- end }}
+        {{- range $k, $v := .Values.web.env }}
+        - name: {{ $k }}
+          value: {{ $v | quote }}
+        {{- end }}
+        ports:
+        - name: http
+          containerPort: 8000
+        startupProbe:
+          httpGet:
+            path: /
+            port: http
+          periodSeconds: 5
+          failureThreshold: 60
+        readinessProbe:
+          httpGet:
+            path: /
+            port: http
+          periodSeconds: 15
+        livenessProbe:
+          httpGet:
+            path: /
+            port: http
+          periodSeconds: 30
+          failureThreshold: 6
+        resources:
+          {{- toYaml .Values.web.resources | nindent 10 }}
+        securityContext:
+          {{- include "jitsi-meet.containerSecurityContext" . | nindent 10 }}
+        volumeMounts:
+        - name: run
+          mountPath: /run
+        - name: tmp
+          mountPath: /tmp
+      volumes:
+      - name: run
+        emptyDir: {}
+      - name: tmp
+        emptyDir: {}

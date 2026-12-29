@@ -1,0 +1,99 @@
+# GitHub Actions runners of the Petasus KaaS App Catalog: a scale set of GitHub's Actions Runner Controller,
+# by its official chart (charts/gha-runner-scale-set). Install the app gha-runner-scale-set-controller first.
+#
+# A workflow asks for these runners by the release's name, as its runs-on. Each job gets a pod of its own, which
+# is deleted after it.
+#
+# Whoever may change a workflow runs code of their own in those pods. They have no token of Kubernetes, but
+# they reach what the project's network reaches: give runners a project of their own, and never to a public
+# repository, whose pull requests come from anyone.
+
+gha-runner-scale-set:
+  # The repository, organization or enterprise whose jobs come here: https://github.com/<organization>/<repository>,
+  # https://github.com/<organization> or https://github.com/enterprises/<enterprise>, or the same of your GitHub
+  # Enterprise Server. Set it at the install: this one is an example, and does not install.
+  githubConfigUrl: https://github.com/your-organization
+
+  # The Secret, in the release's project, by which GitHub lets the runners in. With a personal access token:
+  #   kubectl create secret generic github-runners -n <project> --from-literal=github_token=<token>
+  # Or, better for an organization, with a GitHub App, whose keys are github_app_id,
+  # github_app_installation_id and github_app_private_key. Which rights either needs:
+  # https://docs.github.com/en/actions/how-tos/manage-runners/use-actions-runner-controller/authenticate-to-the-api
+  githubConfigSecret: github-runners
+
+  # The project of the app gha-runner-scale-set-controller. A wrong one installs, and no runner ever comes.
+  controllerServiceAccount:
+    namespace: gha-runner-scale-set-controller
+    name: gha-runner-scale-set-controller
+
+  # The most jobs at once; the others wait. And how many runners wait for jobs, which start sooner then.
+  maxRunners: 5
+  minRunners: 0
+
+  # A runner's pod: a list, so to change one thing in it, give the whole of it again.
+  template:
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1001
+        runAsGroup: 1001
+        fsGroup: 1001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: runner
+        # The official image, with git and node, and few of the tools GitHub's own runners have. A job in another
+        # image is below (containerMode). GitHub refuses a runner that is some months old: a later version of this
+        # app has a later one. A site that mirrors the catalog's images has its mirror put before the registry when
+        # the catalog puts the chart in the App Store.
+        image: ghcr.io/actions/actions-runner:2.339.1
+        command: [/home/runner/run.sh]
+        # For the restricted Pod Security level. sudo, and with it apt-get, does not work in a job then: put what
+        # it needs into an image, or allow the escalation in a project of the level baseline.
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop: [ALL]
+        resources:
+          requests:
+            cpu: 100m
+            memory: 256Mi
+          limits:
+            memory: 4Gi
+
+  # How a job gets containers (container:, services:, and actions that are Docker images). Empty: it does not.
+  #   type: kubernetes-novolume   Each is a pod beside the runner's, which the runner may make in this project.
+  #                               Every job has to name a container then, and docker build does not work.
+  #   type: dind                  A Docker daemon beside the runner, for docker build too. It is privileged: the
+  #                               project needs the Pod Security level privileged, and a job can take over its
+  #                               node. The runner's allowPrivilegeEscalation above may stay.
+  containerMode:
+    type: ""
+
+  # The daemon of the mode dind.
+  dind:
+    image:
+      registry: quay.io
+      repository: petasus-ai/catalog/library/docker
+      tag: 29.10.2-dind
+
+  # The listener, a pod in the controller's project that asks GitHub for jobs.
+  listenerTemplate:
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: listener
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: [ALL]
+        resources:
+          requests:
+            cpu: 10m
+            memory: 32Mi
+          limits:
+            memory: 256Mi

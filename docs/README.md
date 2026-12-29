@@ -20,9 +20,19 @@ How to use the stack templates of the App Catalog.
 | [Slurm Cluster](slurm-cluster.md) | `slurm-cluster` |
 | [Streaming Analytics](streaming-analytics.md) | `streaming-analytics` |
 | [Training Platform](training-platform.md) | `training-platform` |
+| [Agent Builder](agent-builder.md) | `agent-builder` |
+| [Change Data Capture](change-data-capture.md) | `change-data-capture` |
+| [Data Catalog](data-catalog.md) | `data-catalog` |
+| [Data Pipelines](data-pipelines.md) | `data-pipelines` |
+| [Experiment Tracking](experiment-tracking.md) | `experiment-tracking` |
+| [ML Pipelines](ml-pipelines.md) | `ml-pipelines` |
+| [Supply Chain Security](supply-chain-security.md) | `supply-chain-security` |
 
-What eight of them share: [the database of a stack](postgresql.md), PostgreSQL on three servers.
+What thirteen of them share: [the database of a stack](postgresql.md), PostgreSQL on three servers.
 
 The Helm apps, with their versions and licenses: [Helm apps](apps.md).
+
+To make your own, or to add to the catalog: [Making apps and stacks](authoring.md), where to begin, the rules and the way to a
+release; [Making a Helm app](authoring-apps.md); [Making a stack template](authoring-stacks.md).
 
 For maintainers: [Catalog roadmap](roadmap.md), what the catalog should hold next.

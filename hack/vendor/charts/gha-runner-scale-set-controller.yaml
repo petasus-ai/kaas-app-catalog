@@ -1,0 +1,11 @@
+# The official chart of GitHub's Actions Runner Controller (Apache-2.0).
+# renovate: registryUrl=oci://ghcr.io/actions/actions-runner-controller-charts
+- name: gha-runner-scale-set-controller
+  version: 0.15.1
+  url: oci://ghcr.io/actions/actions-runner-controller-charts/gha-runner-scale-set-controller
+  sha256: 248807b8ff55fd1a5cc7bb5250558092a162637cfb875ba041eddeeaa51cd747
+  remove: [ci, tests]
+  # The descriptions of the CRDs, without which a release fits in its Secret.
+  trim: [crds/*.yaml]
+  # They are templates, and stay when the release goes.
+  patches: [gha-runner-scale-set-controller-crds.patch]

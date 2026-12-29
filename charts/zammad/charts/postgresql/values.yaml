@@ -1,0 +1,35 @@
+# PostgreSQL of the Petasus KaaS App Catalog.
+
+# The official image. A site that mirrors the catalog's images has its mirror put before the
+# registry when the catalog puts the chart in the App Store. Its user, postgres, is uid 70.
+image:
+  registry: quay.io
+  repository: edgestack/postgres
+  tag: 18-alpine
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# Added to the release's name, in the names of what the chart makes. It is for a chart that holds this
+# one as a subchart, beside others that are named after the release too, such as -db.
+nameSuffix: ""
+
+# The database the image makes at the first start, and its owner. They are made once: on a
+# volume that has data, changing them changes nothing in the database.
+auth:
+  database: app
+  username: app
+
+persistence:
+  size: 8Gi
+  # Empty: the cluster's default storage class.
+  storageClass: ""
+
+resources:
+  requests:
+    cpu: 20m
+    memory: 64Mi
+  limits:
+    memory: 512Mi
+
+nodeSelector: {}
+tolerations: []

@@ -1,0 +1,61 @@
+Two changes:
+- K8ssandra's library of templates does without Bitnami's chart common, which the list takes out.
+- The images of DataStax's servers, DSE and HCD, are not known: they need a license bought from IBM.
+  A site that has one adds global.imageConfig.types.dse or hcd to the values.
+
+--- a/charts/cass-operator/charts/k8ssandra-common/Chart.yaml
++++ b/charts/cass-operator/charts/k8ssandra-common/Chart.yaml
+@@ -1,8 +1,4 @@
+ apiVersion: v2
+-dependencies:
+-- name: common
+-  repository: https://charts.bitnami.com/bitnami
+-  version: 1.16.0
+ description: 'Helper library containing functions used by many of the K8ssandra stack
+   Helm charts. '
+ home: https://k8ssandra.io/
+--- a/charts/cass-operator/values.yaml
++++ b/charts/cass-operator/values.yaml
+@@ -55,16 +55,6 @@
+         repository: "k8ssandra"
+         name: "cass-management-api"
+         suffix: "-ubi"
+-      hcd:
+-        registry: "cp.icr.io"
+-        repository: "cp/ibm-ds-mission-control"
+-        name: "hcd"
+-        suffix: "-ubi"
+-      dse:
+-        registry: "cp.icr.io"
+-        repository: "cp/ibm-ds-mission-control"
+-        name: "dse-mgmtapi"
+-        suffix: "-ubi"
+ # -- A name in place of the chart name which is used in the metadata.name of
+ # objects created by this chart.
+ nameOverride: ''
+--- a/charts/k8ssandra-common/Chart.yaml
++++ b/charts/k8ssandra-common/Chart.yaml
+@@ -1,8 +1,4 @@
+ apiVersion: v2
+-dependencies:
+-- name: common
+-  repository: https://charts.bitnami.com/bitnami
+-  version: 1.16.0
+ description: 'Helper library containing functions used by many of the K8ssandra stack
+   Helm charts. '
+ home: https://k8ssandra.io/
+--- a/values.yaml
++++ b/values.yaml
+@@ -26,12 +26,6 @@
+         repository: "k8ssandra"
+         name: "medusa"
+         tag: "0.32.0"
+-    types:
+-      dse:
+-        registry: "docker.io"
+-        repository: "datastax"
+-        name: "dse-mgmtapi-6_8"
+-        suffix: "-ubi"
+ # -- A name in place of the chart name which is used in the metadata.name of
+ # objects created by this chart.
+ nameOverride: ''

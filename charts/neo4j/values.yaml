@@ -1,0 +1,47 @@
+# Neo4j of the Petasus KaaS App Catalog.
+
+# The official image of the Community Edition, at Docker Hub: the licenses of parts of it do not let
+# the catalog give copies. A site that mirrors the catalog's images has its mirror put before the
+# registry when the catalog puts the chart in the App Store. Its user, neo4j, is uid 7474.
+image:
+  registry: docker.io
+  repository: library/neo4j
+  tag: 2026.11.0-community
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# Neo4j Browser, the web console at port 7474. It is not open source. Its license, in the image,
+# allows your own internal use, and forbids to "offer Browser to third parties as a hosted or managed
+# service". Turn it on if that fits you, and make a route to port 7474. It connects to the database
+# from the user's computer by Bolt, so port 7687 has to be reached from there too.
+browser: false
+
+# Plugins the image has: apoc, more procedures (Apache-2.0), and genai, which asks language models
+# (GPL-3.0). Another name of Neo4j's list is downloaded from the Internet at each start.
+# graph-data-science has a license of its own, which allows an evaluation only.
+plugins: []
+
+# The memory Neo4j takes: its heap, all of it from the start, and its cache of the files. Both and
+# some 500 MB more have to fit into the memory limit below.
+memory:
+  heap: 512m
+  pageCache: 512m
+
+# More of Neo4j's settings (https://neo4j.com/docs/operations-manual/current/configuration/configuration-settings/),
+# such as {db.transaction.timeout: 60s}.
+config: {}
+
+persistence:
+  size: 10Gi
+  # Empty: the cluster's default storage class.
+  storageClass: ""
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 1Gi
+  limits:
+    memory: 2Gi
+
+nodeSelector: {}
+tolerations: []

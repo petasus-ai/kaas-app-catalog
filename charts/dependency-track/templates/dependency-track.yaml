@@ -1,0 +1,379 @@
+{{- /*
+Dependency-Track, one pod: the server, nginx with its pages, which also hands /api to the server, and a small
+container that sets it up (files/setup.sh). SBOMs that wait for their turn are on the StatefulSet's claim
+data-<release>-0, which stays when the release goes, and so do the Secrets (keep, read back by every
+upgrade):
+
+  <release>-admin    the administrator, as it was made: a password changed in Dependency-Track is not
+                     written back.
+  <release>-api-key  the key for uploads. Dependency-Track makes it, so the setup writes it there, with a
+                     Role for that one Secret.
+  <release>          the key that Dependency-Track encrypts the passwords people give it with.
+
+A StatefulSet's claim template cannot change, so an upgrade keeps the size the StatefulSet has,
+whatever persistence.size says: a larger volume is the claim's to grow, where its storage class
+allows it (kubectl edit pvc data-<release>-0).
+*/ -}}
+{{- $name := .Release.Name }}
+{{- $admin := printf "%s-admin" $name }}
+{{- $apiKey := printf "%s-api-key" $name }}
+{{- $db := include "dependency-track.database" . | fromYaml }}
+{{- $files := dict
+  "setup.sh" (.Files.Get "files/setup.sh")
+  "nginx.conf" (.Files.Get "files/nginx.conf")
+  "config.json" (mergeOverwrite (.Files.Get "files/config.json" | fromJson) .Values.frontend.config | toPrettyJson)
+}}
+{{- $size := .Values.persistence.size }}
+{{- with lookup "apps/v1" "StatefulSet" .Release.Namespace $name }}
+{{- range .spec.volumeClaimTemplates }}
+{{- if eq .metadata.name "data" }}
+{{- $size = .spec.resources.requests.storage }}
+{{- end }}
+{{- end }}
+{{- end }}
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $admin }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "dependency-track.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  username: admin
+  password: {{ include "dependency-track.keep" (list . $admin "password" (randAlphaNum 32)) | quote }}
+---
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $apiKey }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "dependency-track.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+{{- with include "dependency-track.keep" (list . $apiKey "api-key" "") }}
+stringData:
+  api-key: {{ . | quote }}
+{{- end }}
+---
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "dependency-track.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  # 32 bytes, in base64.
+  encryptionKey: {{ include "dependency-track.keep" (list . $name "encryptionKey" (randBytes 32)) | quote }}
+---
+# How to connect, without the password and the key: what a stack's next task reads as outputs (an
+# output cannot read a Secret), the Secrets by their names.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-connection
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "dependency-track.labels" . | nindent 4 }}
+data:
+  host: {{ printf "%s.%s.svc" $name .Release.Namespace | quote }}
+  port: "80"
+  url: {{ printf "http://%s.%s.svc" $name .Release.Namespace | quote }}
+  adminSecret: {{ $admin | quote }}
+  # The key api-key of this Secret.
+  apiKeySecret: {{ $apiKey | quote }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "dependency-track.labels" . | nindent 4 }}
+data:
+  {{- toYaml $files | nindent 2 }}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "dependency-track.labels" . | nindent 4 }}
+automountServiceAccountToken: false
+---
+# To write the key for uploads into its Secret, and no other.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "dependency-track.labels" . | nindent 4 }}
+rules:
+- apiGroups: [""]
+  resources: [secrets]
+  resourceNames: [{{ $apiKey }}]
+  verbs: [patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "dependency-track.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ $name }}
+subjects:
+- kind: ServiceAccount
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "dependency-track.labels" . | nindent 4 }}
+spec:
+  selector:
+    {{- include "dependency-track.selectorLabels" . | nindent 4 }}
+  ports:
+  - name: http
+    port: 80
+    targetPort: http
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "dependency-track.labels" . | nindent 4 }}
+spec:
+  serviceName: {{ $name }}
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "dependency-track.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "dependency-track.selectorLabels" . | nindent 8 }}
+      annotations:
+        checksum/config: {{ $files | toYaml | sha256sum }}
+    spec:
+      serviceAccountName: {{ $name }}
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      # The user of the server's image. The other two run as any.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      terminationGracePeriodSeconds: 120
+      containers:
+      - name: server
+        image: {{ .Values.image.registry }}/{{ .Values.image.repository }}:{{ .Values.image.tag }}
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        env:
+        - name: DT_DATASOURCE_URL
+          value: {{ printf "jdbc:postgresql://%s:%s/%s?sslmode=%s&reWriteBatchedInserts=true" $db.host $db.port $db.name $db.sslMode | quote }}
+        - name: DT_DATASOURCE_USERNAME
+          value: {{ $db.username | quote }}
+        - name: DT_DATASOURCE_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ $db.secret }}
+              key: {{ $db.key }}
+        - name: DT_SECRET_MANAGEMENT_DATABASE_KEK
+          valueFrom:
+            secretKeyRef:
+              name: {{ $name }}
+              key: encryptionKey
+        - name: DT_FILE_STORAGE_LOCAL_DIRECTORY
+          value: /data/storage
+        # No reports of the use to Dependency-Track's makers. It counts at the first start; later it is a
+        # setting under Administration.
+        - name: DT_TELEMETRY_SUBMISSION_DEFAULT_ENABLED
+          value: "false"
+        {{- with .Values.extraEnv }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+        ports:
+        - name: management
+          containerPort: 9000
+        # The first start makes the tables.
+        startupProbe:
+          httpGet:
+            path: /health/started
+            port: management
+          periodSeconds: 5
+          timeoutSeconds: 5
+          failureThreshold: 180
+        readinessProbe:
+          httpGet:
+            path: /health/ready
+            port: management
+          periodSeconds: 10
+          timeoutSeconds: 5
+        livenessProbe:
+          httpGet:
+            path: /health/live
+            port: management
+          periodSeconds: 20
+          timeoutSeconds: 5
+          failureThreshold: 6
+        resources:
+          {{- toYaml .Values.resources | nindent 10 }}
+        securityContext:
+          {{- include "dependency-track.containerSecurityContext" . | nindent 10 }}
+        volumeMounts:
+        - name: data
+          mountPath: /data
+        - name: tmp
+          mountPath: /tmp
+          subPath: server
+      - name: frontend
+        image: {{ .Values.frontend.image.registry }}/{{ .Values.frontend.image.repository }}:{{ .Values.frontend.image.tag }}
+        imagePullPolicy: {{ .Values.frontend.image.pullPolicy }}
+        # Not the image's start script, which writes the files that are given here.
+        command: [nginx, -g, daemon off;]
+        ports:
+        - name: http
+          containerPort: 8081
+        readinessProbe:
+          httpGet:
+            path: /static/config.json
+            port: http
+          periodSeconds: 5
+        livenessProbe:
+          httpGet:
+            path: /static/config.json
+            port: http
+          periodSeconds: 20
+          timeoutSeconds: 5
+          failureThreshold: 6
+        resources:
+          {{- toYaml .Values.frontend.resources | nindent 10 }}
+        securityContext:
+          {{- include "dependency-track.containerSecurityContext" . | nindent 10 }}
+        volumeMounts:
+        - name: files
+          mountPath: /etc/nginx/conf.d/default.conf
+          subPath: nginx.conf
+          readOnly: true
+        - name: files
+          mountPath: /etc/frontend/config.json
+          subPath: config.json
+          readOnly: true
+        - name: tmp
+          mountPath: /tmp
+          subPath: frontend
+      - name: setup
+        image: {{ .Values.setup.image.registry }}/{{ .Values.setup.image.repository }}:{{ .Values.setup.image.tag }}
+        imagePullPolicy: {{ .Values.setup.image.pullPolicy }}
+        command: [sh, /setup/setup.sh]
+        env:
+        - name: NAMESPACE
+          value: {{ .Release.Namespace | quote }}
+        - name: KEY_SECRET
+          value: {{ $apiKey | quote }}
+        - name: TEAM
+          value: {{ .Values.apiKey.team | quote }}
+        - name: PERMISSIONS
+          value: {{ .Values.apiKey.permissions | toJson | quote }}
+        - name: ADMIN_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ $admin }}
+              key: password
+        # Empty: OSV stays off.
+        - name: OSV_CONFIG
+          value: {{ ternary (dict "enabled" true "dataUrl" .Values.osv.url "ecosystems" .Values.osv.ecosystems "aliasSyncEnabled" false "incrementalMirroringEnabled" true | toJson) "" .Values.osv.enabled | quote }}
+        # Not there before the first start.
+        - name: API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: {{ $apiKey }}
+              key: api-key
+              optional: true
+        readinessProbe:
+          exec:
+            command: [test, -f, /tmp/ready]
+          periodSeconds: 5
+        resources:
+          requests:
+            cpu: 10m
+            memory: 16Mi
+          limits:
+            memory: 64Mi
+        securityContext:
+          {{- include "dependency-track.containerSecurityContext" . | nindent 10 }}
+        volumeMounts:
+        - name: files
+          mountPath: /setup/setup.sh
+          subPath: setup.sh
+          readOnly: true
+        - name: tmp
+          mountPath: /tmp
+          subPath: setup
+        - name: account
+          mountPath: /var/run/secrets/kubernetes.io/serviceaccount
+          readOnly: true
+      volumes:
+      - name: files
+        configMap:
+          name: {{ $name }}
+      - name: tmp
+        emptyDir: {}
+      # What a pod with automountServiceAccountToken gets, for one container.
+      - name: account
+        projected:
+          sources:
+          - serviceAccountToken: {path: token}
+          - configMap:
+              name: kube-root-ca.crt
+              items:
+              - {key: ca.crt, path: ca.crt}
+  volumeClaimTemplates:
+  - metadata:
+      name: data
+      labels:
+        {{- include "dependency-track.selectorLabels" . | nindent 8 }}
+    spec:
+      accessModes: [ReadWriteOnce]
+      {{- with .Values.persistence.storageClass }}
+      storageClassName: {{ . }}
+      {{- end }}
+      resources:
+        requests:
+          storage: {{ $size }}

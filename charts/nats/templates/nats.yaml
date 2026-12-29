@@ -1,0 +1,51 @@
+{{- /*
+The password, which NATS's own chart gives the server from this Secret (nats.container.env), and how to
+connect. The password is the Secret's when there is one, so an upgrade keeps it, else a new one, and the
+Secret stays when the release goes (keep), like the StatefulSet's claims. Helm's lookup reads with the
+rights of whoever installs; the console's project roles that may install an app may read the project's
+Secrets.
+*/ -}}
+{{- $name := include "nats.fullname" .Subcharts.nats }}
+{{- $secret := printf "%s-auth" $name }}
+{{- /* NATS reads the variable as a value of its configuration, where a digit first would begin a number. */}}
+{{- $password := printf "%s%s" (randAlpha 1) (randAlphaNum 31) }}
+{{- with lookup "v1" "Secret" .Release.Namespace $secret }}
+{{- with .data }}
+{{- with index . "password" }}
+{{- $password = b64dec . }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- $port := .Values.nats.config.nats.port | default 4222 }}
+{{- $host := printf "%s.%s.svc" $name .Release.Namespace }}
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $secret }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "catalog-nats.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  password: {{ $password | quote }}
+---
+# How to connect, without the password: what a stack's next task reads as outputs (an output cannot read
+# a Secret), the password's Secret by its name.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-connection
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "catalog-nats.labels" . | nindent 4 }}
+data:
+  host: {{ $host | quote }}
+  port: {{ $port | quote }}
+  url: {{ printf "nats://%s:%v" $host $port | quote }}
+  {{- with .Values.nats.config.merge.authorization }}
+  username: {{ .user | quote }}
+  # The key password of this Secret.
+  passwordSecret: {{ $secret | quote }}
+  {{- end }}

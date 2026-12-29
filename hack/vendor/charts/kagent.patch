@@ -1,0 +1,24 @@
+The database's password comes from a Secret, database.postgres.passwordSecret, and the address and the Secret's name are templates, so
+that they can name the release's PostgreSQL.
+
+diff --git a/templates/controller-deployment.yaml b/templates/controller-deployment.yaml
+index 3c77c19..b2b59fd 100644
+--- a/templates/controller-deployment.yaml
++++ b/templates/controller-deployment.yaml
+@@ -96,8 +96,15 @@ spec:
+             - name: POSTGRES_DATABASE_URL_FILE
+               value: {{ .Values.database.postgres.urlFile | quote }}
+             {{- else if .Values.database.postgres.url }}
++            {{- with .Values.database.postgres.passwordSecret }}
++            - name: POSTGRES_PASSWORD
++              valueFrom:
++                secretKeyRef:
++                  name: {{ tpl .name $ | quote }}
++                  key: {{ .key | quote }}
++            {{- end }}
+             - name: POSTGRES_DATABASE_URL
+-              value: {{ .Values.database.postgres.url | quote }}
++              value: {{ tpl .Values.database.postgres.url . | quote }}
+             {{- else if .Values.database.postgres.bundled.enabled }}
+             - name: POSTGRES_PASSWORD
+               valueFrom:

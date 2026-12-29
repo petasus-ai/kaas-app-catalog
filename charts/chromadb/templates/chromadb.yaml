@@ -1,0 +1,221 @@
+{{- /*
+Chroma, one replica, and nginx before it in the same pod, which asks for the key: Chroma listens to
+the pod itself alone. Its volume is the StatefulSet's claim data-<release>-0, which stays when the
+release goes, and so does the Secret with the key (keep, read back by every upgrade). Helm's lookup
+reads with the rights of whoever installs; the console's project roles that may install an app may
+read the project's Secrets. A StatefulSet's claim template cannot change, so an upgrade keeps the size
+the StatefulSet has, whatever persistence.size says.
+*/ -}}
+{{- $name := .Release.Name }}
+{{- $key := randAlphaNum 40 }}
+{{- with lookup "v1" "Secret" .Release.Namespace $name }}
+{{- with .data }}
+{{- with index . "api-key" }}
+{{- $key = b64dec . }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- $size := .Values.persistence.size }}
+{{- with lookup "apps/v1" "StatefulSet" .Release.Namespace $name }}
+{{- range .spec.volumeClaimTemplates }}
+{{- if eq .metadata.name "data" }}
+{{- $size = .spec.resources.requests.storage }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- $host := printf "%s.%s.svc" $name .Release.Namespace }}
+{{- $maxMB := int .Values.maxRequestMB }}
+{{- $nginx := .Files.Get "files/nginx.conf.template" | replace "MAX_REQUEST_MB" (toString $maxMB) }}
+{{- $own := dict "persist_path" "/data" "listen_address" "127.0.0.1" "port" 8001 "max_payload_size_bytes" (mul $maxMB 1048576) }}
+{{- $config := mergeOverwrite (deepCopy .Values.config) $own | toYaml }}
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "chromadb.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  api-key: {{ $key | quote }}
+---
+# How to connect, without the key: what a stack's next task reads as outputs (an output cannot read a
+# Secret), the key's Secret by its name.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-connection
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "chromadb.labels" . | nindent 4 }}
+data:
+  host: {{ $host | quote }}
+  port: "8000"
+  url: {{ printf "http://%s:8000" $host | quote }}
+  # The key api-key of this Secret.
+  apiKeySecret: {{ $name | quote }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "chromadb.labels" . | nindent 4 }}
+data:
+  chroma.yaml: |
+    {{- $config | nindent 4 }}
+  nginx.conf.template: |
+    {{- $nginx | nindent 4 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "chromadb.labels" . | nindent 4 }}
+spec:
+  selector:
+    {{- include "chromadb.selectorLabels" . | nindent 4 }}
+  ports:
+  - name: http
+    port: 8000
+    targetPort: http
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "chromadb.labels" . | nindent 4 }}
+spec:
+  serviceName: {{ $name }}
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "chromadb.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "chromadb.selectorLabels" . | nindent 8 }}
+      annotations:
+        checksum/config: {{ print $config $nginx | sha256sum }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      # Chroma's image is made for root, and runs as any user, as nginx's does.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+      - name: chroma
+        image: {{ .Values.image.registry }}/{{ .Values.image.repository }}:{{ .Values.image.tag }}
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        args: [run, /etc/chroma/chroma.yaml]
+        # The kubelet cannot reach an address inside the pod, so the probe asks from there.
+        startupProbe:
+          {{- include "chromadb.probe" . | nindent 10 }}
+          periodSeconds: 5
+          failureThreshold: 120
+        livenessProbe:
+          {{- include "chromadb.probe" . | nindent 10 }}
+          periodSeconds: 20
+          failureThreshold: 6
+        resources:
+          {{- toYaml .Values.resources | nindent 10 }}
+        securityContext:
+          {{- include "chromadb.containerSecurityContext" . | nindent 10 }}
+        volumeMounts:
+        - name: data
+          mountPath: /data
+        - name: config
+          mountPath: /etc/chroma/chroma.yaml
+          subPath: chroma.yaml
+          readOnly: true
+        - name: tmp
+          mountPath: /tmp
+          subPath: chroma
+      - name: proxy
+        image: {{ .Values.proxy.image.registry }}/{{ .Values.proxy.image.repository }}:{{ .Values.proxy.image.tag }}
+        imagePullPolicy: {{ .Values.proxy.image.pullPolicy }}
+        command: [/docker-entrypoint.sh]
+        args: [nginx, -c, /tmp/nginx.conf, -g, daemon off;]
+        env:
+        - name: API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: {{ $name }}
+              key: api-key
+        - name: NGINX_ENVSUBST_OUTPUT_DIR
+          value: /tmp
+        - name: NGINX_ENVSUBST_FILTER
+          value: ^API_KEY$
+        ports:
+        - name: http
+          containerPort: 8000
+        # Through nginx to Chroma.
+        readinessProbe:
+          httpGet:
+            path: /api/v2/heartbeat
+            port: http
+          periodSeconds: 5
+          timeoutSeconds: 5
+        livenessProbe:
+          tcpSocket:
+            port: http
+          periodSeconds: 20
+          timeoutSeconds: 5
+          failureThreshold: 6
+        resources:
+          {{- toYaml .Values.proxy.resources | nindent 10 }}
+        securityContext:
+          {{- include "chromadb.containerSecurityContext" . | nindent 10 }}
+        volumeMounts:
+        - name: config
+          mountPath: /etc/nginx/templates/nginx.conf.template
+          subPath: nginx.conf.template
+          readOnly: true
+        # The configuration with the key, and nginx's temporary files.
+        - name: tmp
+          mountPath: /tmp
+          subPath: nginx
+      volumes:
+      - name: config
+        configMap:
+          name: {{ $name }}
+      - name: tmp
+        emptyDir: {}
+  volumeClaimTemplates:
+  - metadata:
+      name: data
+      labels:
+        {{- include "chromadb.selectorLabels" . | nindent 8 }}
+    spec:
+      accessModes: [ReadWriteOnce]
+      {{- with .Values.persistence.storageClass }}
+      storageClassName: {{ . }}
+      {{- end }}
+      resources:
+        requests:
+          storage: {{ $size }}

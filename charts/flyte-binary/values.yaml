@@ -1,0 +1,224 @@
+# Flyte 2 of the Petasus KaaS App Catalog: its official chart (charts/flyte-binary), without the web console,
+# and copies of the catalog's postgresql and seaweedfs.
+#
+# In a pod of the project with Python and pip install flyte:
+#
+#   flyte --endpoint dns:///<release>-flyte-binary-http:8090 --insecure run -p flytesnacks -d development \
+#     hello.py main
+#
+# The ConfigMap <release>-connection says the address. (A release named flyte-binary has
+# flyte-binary-http.) From outside the project two addresses are needed: Flyte's, and one of the S3 store
+# that is the same for you and for Flyte, as the command sends your code there (signedURL below).
+
+global:
+  # Where the password of the database is, and the keys of the S3 store: Secrets in the release's project.
+  # With empty names they are those of the two below, which come with the app. (They are under global because
+  # Flyte's own chart reads them too.)
+  database:
+    passwordSecret:
+      name: ""
+      key: password
+  s3:
+    # Such as http://seaweedfs.my-project.svc:8333.
+    endpoint: ""
+    # A Secret with the keys AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY, as the app seaweedfs makes one.
+    # Every task's pod gets them, as its data is there.
+    secret: ""
+
+# Lets in the pods of the release's project alone. Flyte has no sign-in, so turn it off, or add a policy of your
+# own, only for a proxy in front of Flyte that has one.
+networkPolicy:
+  enabled: true
+
+# Flyte's rights: on the project's own pods, Secrets and events, and to watch the runs and pods of the
+# cluster, as it does by itself. Its own chart (flyte-binary.rbac.create) gives it every Secret of the
+# cluster instead, which a namespaceMapping needs, where tasks run in other projects.
+rbac:
+  create: true
+
+# PostgreSQL, for the runs, named <release>-db.
+postgresql:
+  enabled: true
+  nameSuffix: -db
+  image:
+    registry: quay.io
+    repository: edgestack/postgres
+    tag: 18-alpine
+  auth:
+    database: flyte
+    username: flyte
+  persistence:
+    size: 10Gi
+    # Empty: the cluster's default storage class.
+    storageClass: ""
+
+# SeaweedFS, for the code, inputs and results of the tasks, named <release>-s3.
+seaweedfs:
+  enabled: true
+  nameSuffix: -s3
+  image:
+    registry: quay.io
+    repository: petasus-ai/catalog/chrislusf/seaweedfs
+    tag: "4.59"
+  buckets: [flyte-data]
+  persistence:
+    size: 50Gi
+    # Empty: the cluster's default storage class.
+    storageClass: ""
+
+# Flyte's official chart.
+flyte-binary:
+  rbac:
+    create: false
+
+  flyte-core-components:
+    runs:
+      # The bucket, here and in metadataContainer below.
+      storagePrefix: s3://flyte-data
+    actions:
+      kubernetes:
+        # Where the tasks run.
+        namespace: "{{ .Release.Namespace }}"
+
+  configuration:
+    # Another PostgreSQL: its address here, its password's Secret under global, and postgresql.enabled false.
+    # The app postgresql says these in its ConfigMap <release>-connection.
+    database:
+      postgres:
+        host: "{{ .Release.Name }}-db"
+        port: 5432
+        dbname: flyte
+        username: flyte
+        passwordPath: /etc/flyte/database/password
+        # disable, require, verify-ca or verify-full.
+        options: sslmode=disable
+
+    # Another S3 store: its address and keys under global, its bucket here and above, and seaweedfs.enabled
+    # false.
+    storage:
+      metadataContainer: flyte-data
+      provider: s3
+      providerConfig:
+        s3:
+          region: us-east-1
+          endpoint: '{{ include "catalog-flyte.s3Endpoint" . }}'
+          # From the environment, where the chart puts the keys of the Secret.
+          authType: iam
+
+    co-pilot:
+      image:
+        repository: cr.flyte.org/flyteorg/flyte-binary-v2
+        tag: v2.0.60
+      # For a task that is an image of its own (ContainerTask) with inputs or outputs, which Flyte carries
+      # with a container beside it that gets no environment: a Secret with the S3 store's settings and keys
+      # in one file. Tasks in Python do not need it. Make it once, and name it here:
+      #   kubectl create secret generic flyte-copilot -n <project> --from-literal=storage.yaml="$(cat <<EOF
+      #   storage:
+      #     type: stow
+      #     container: flyte-data
+      #     stow:
+      #       kind: s3
+      #       config: {region: us-east-1, endpoint: "http://<release>-s3:8333", auth_type: accesskey,
+      #                access_key_id: <key>, secret_key: <secret>}
+      #   EOF
+      #   )"
+      storageSecretRef: ""
+
+    # Tasks run in the release's project alone; for a namespace for each of Flyte's projects see
+    # https://github.com/flyteorg/flyte/tree/main/charts/flyte-binary, and turn rbac.create above off and
+    # flyte-binary.rbac.create on.
+    namespaceMapping:
+      createNamespaces: false
+
+    # More of Flyte's configuration, laid over the chart's.
+    inline:
+      # For the command flyte outside the cluster, the S3 store's address there:
+      #   storage:
+      #     signedURL:
+      #       stowConfigOverride: {endpoint: https://s3.example.com}
+      plugins:
+        k8s:
+          # What every task's pod gets.
+          default-env-from-secrets:
+          - '{{ include "catalog-flyte.s3Secret" . }}'
+          default-env-vars:
+          - FLYTE_AWS_ENDPOINT: '{{ include "catalog-flyte.s3Endpoint" . }}'
+          - AWS_REGION: us-east-1
+          - _U_EP_OVERRIDE: '{{ include "flyte-binary.service.http.name" . }}.{{ .Release.Namespace }}:8090'
+          - _U_INSECURE: "true"
+          - _U_USE_ACTIONS: "1"
+          # The restricted Pod Security profile. The user is that of Flyte's own images; one of yours whose
+          # files belong to another user needs that user's number here.
+          default-pod-security-context:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            fsGroup: 1000
+            seccompProfile:
+              type: RuntimeDefault
+          default-security-context:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+      webhook:
+        embeddedSecretManagerConfig:
+          # Puts a secret that a task wants as a file in its place (flyte create secret).
+          fileMountInitContainer:
+            image: quay.io/edgestack/postgres:18-alpine
+
+  deployment:
+    image:
+      repository: cr.flyte.org/flyteorg/flyte-binary-v2
+      tag: v2.0.60
+      pullPolicy: IfNotPresent
+    waitForDB:
+      image:
+        repository: quay.io/edgestack/postgres
+        tag: 18-alpine
+        pullPolicy: IfNotPresent
+      securityContext: &restricted
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: [ALL]
+    extraEnvVars:
+    - name: AWS_ACCESS_KEY_ID
+      valueFrom:
+        secretKeyRef:
+          name: '{{ include "catalog-flyte.s3Secret" . }}'
+          key: AWS_ACCESS_KEY_ID
+    - name: AWS_SECRET_ACCESS_KEY
+      valueFrom:
+        secretKeyRef:
+          name: '{{ include "catalog-flyte.s3Secret" . }}'
+          key: AWS_SECRET_ACCESS_KEY
+    extraVolumes:
+    - name: database
+      secret:
+        secretName: '{{ include "catalog-flyte.databaseSecret" . }}'
+        items:
+        - key: '{{ .Values.global.database.passwordSecret.key }}'
+          path: password
+    extraVolumeMounts:
+    - name: database
+      mountPath: /etc/flyte/database
+      readOnly: true
+    podSecurityContext:
+      enabled: true
+      runAsNonRoot: true
+      runAsUser: 65534
+      runAsGroup: 65534
+      fsGroup: 65534
+      seccompProfile:
+        type: RuntimeDefault
+    securityContext: *restricted
+    # Of the server and of the container before it that waits for the database.
+    resources:
+      requests:
+        cpu: 50m
+        memory: 256Mi
+      limits:
+        memory: 2Gi
+
+  # Reports of errors and use to Flyte's makers, from the server and from the tasks' pods.
+  telemetry:
+    enabled: false

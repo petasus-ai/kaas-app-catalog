@@ -1,0 +1,777 @@
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    helm.sh/resource-policy: keep
+    controller-gen.kubebuilder.io/version: v0.18.0
+  name: physicalmachinechaos.chaos-mesh.org
+spec:
+  group: chaos-mesh.org
+  names:
+    kind: PhysicalMachineChaos
+    listKind: PhysicalMachineChaosList
+    plural: physicalmachinechaos
+    singular: physicalmachinechaos
+  scope: Namespaced
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .spec.action
+      name: action
+      type: string
+    - jsonPath: .spec.duration
+      name: duration
+      type: string
+    name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        properties:
+          apiVersion:
+            type: string
+          kind:
+            type: string
+          metadata:
+            type: object
+          spec:
+            properties:
+              action:
+                enum:
+                - stress-cpu
+                - stress-mem
+                - disk-read-payload
+                - disk-write-payload
+                - disk-fill
+                - network-corrupt
+                - network-duplicate
+                - network-loss
+                - network-delay
+                - network-partition
+                - network-dns
+                - network-bandwidth
+                - network-flood
+                - network-down
+                - process
+                - jvm-exception
+                - jvm-gc
+                - jvm-latency
+                - jvm-return
+                - jvm-stress
+                - jvm-rule-data
+                - jvm-mysql
+                - clock
+                - redis-expiration
+                - redis-penetration
+                - redis-cacheLimit
+                - redis-restart
+                - redis-stop
+                - kafka-fill
+                - kafka-flood
+                - kafka-io
+                - file-create
+                - file-modify
+                - file-delete
+                - file-rename
+                - file-append
+                - file-replace
+                - vm
+                - http-abort
+                - http-delay
+                - http-config
+                - http-request
+                - user_defined
+                type: string
+              address:
+                items:
+                  type: string
+                type: array
+              clock:
+                properties:
+                  clock-ids-slice:
+                    type: string
+                  pid:
+                    type: integer
+                  time-offset:
+                    type: string
+                type: object
+              disk-fill:
+                properties:
+                  fill-by-fallocate:
+                    type: boolean
+                  path:
+                    type: string
+                  size:
+                    type: string
+                type: object
+              disk-read-payload:
+                properties:
+                  path:
+                    type: string
+                  payload-process-num:
+                    type: integer
+                  size:
+                    type: string
+                type: object
+              disk-write-payload:
+                properties:
+                  path:
+                    type: string
+                  payload-process-num:
+                    type: integer
+                  size:
+                    type: string
+                type: object
+              duration:
+                type: string
+              file-append:
+                properties:
+                  count:
+                    type: integer
+                  data:
+                    type: string
+                  file-name:
+                    type: string
+                type: object
+              file-create:
+                properties:
+                  dir-name:
+                    type: string
+                  file-name:
+                    type: string
+                type: object
+              file-delete:
+                properties:
+                  dir-name:
+                    type: string
+                  file-name:
+                    type: string
+                type: object
+              file-modify:
+                properties:
+                  file-name:
+                    type: string
+                  privilege:
+                    format: int32
+                    type: integer
+                type: object
+              file-rename:
+                properties:
+                  dest-file:
+                    type: string
+                  source-file:
+                    type: string
+                type: object
+              file-replace:
+                properties:
+                  dest-string:
+                    type: string
+                  file-name:
+                    type: string
+                  line:
+                    type: integer
+                  origin-string:
+                    type: string
+                type: object
+              http-abort:
+                properties:
+                  code:
+                    type: string
+                  method:
+                    type: string
+                  path:
+                    type: string
+                  port:
+                    format: int32
+                    type: integer
+                  proxy_ports:
+                    items:
+                      type: integer
+                    type: array
+                  target:
+                    type: string
+                required:
+                - proxy_ports
+                - target
+                type: object
+              http-config:
+                properties:
+                  file_path:
+                    type: string
+                type: object
+              http-delay:
+                properties:
+                  code:
+                    type: string
+                  delay:
+                    type: string
+                  method:
+                    type: string
+                  path:
+                    type: string
+                  port:
+                    format: int32
+                    type: integer
+                  proxy_ports:
+                    items:
+                      type: integer
+                    type: array
+                  target:
+                    type: string
+                required:
+                - delay
+                - proxy_ports
+                - target
+                type: object
+              http-request:
+                properties:
+                  count:
+                    type: integer
+                  enable-conn-pool:
+                    type: boolean
+                  url:
+                    type: string
+                type: object
+              jvm-exception:
+                properties:
+                  class:
+                    type: string
+                  exception:
+                    type: string
+                  method:
+                    type: string
+                  pid:
+                    type: integer
+                  port:
+                    format: int32
+                    type: integer
+                type: object
+              jvm-gc:
+                properties:
+                  pid:
+                    type: integer
+                  port:
+                    format: int32
+                    type: integer
+                type: object
+              jvm-latency:
+                properties:
+                  class:
+                    type: string
+                  latency:
+                    type: integer
+                  method:
+                    type: string
+                  pid:
+                    type: integer
+                  port:
+                    format: int32
+                    type: integer
+                type: object
+              jvm-mysql:
+                properties:
+                  database:
+                    type: string
+                  exception:
+                    type: string
+                  latency:
+                    type: integer
+                  mysqlConnectorVersion:
+                    type: string
+                  pid:
+                    type: integer
+                  port:
+                    format: int32
+                    type: integer
+                  sqlType:
+                    type: string
+                  table:
+                    type: string
+                type: object
+              jvm-return:
+                properties:
+                  class:
+                    type: string
+                  method:
+                    type: string
+                  pid:
+                    type: integer
+                  port:
+                    format: int32
+                    type: integer
+                  value:
+                    type: string
+                type: object
+              jvm-rule-data:
+                properties:
+                  pid:
+                    type: integer
+                  port:
+                    format: int32
+                    type: integer
+                  rule-data:
+                    type: string
+                type: object
+              jvm-stress:
+                properties:
+                  cpu-count:
+                    type: integer
+                  mem-type:
+                    type: string
+                  pid:
+                    type: integer
+                  port:
+                    format: int32
+                    type: integer
+                type: object
+              kafka-fill:
+                properties:
+                  authMechanism:
+                    type: string
+                  configFile:
+                    type: string
+                  host:
+                    type: string
+                  maxBytes:
+                    format: int64
+                    type: integer
+                  messageSize:
+                    type: integer
+                  password:
+                    type: string
+                  port:
+                    type: integer
+                  reloadCommand:
+                    type: string
+                  topic:
+                    type: string
+                  username:
+                    type: string
+                type: object
+              kafka-flood:
+                properties:
+                  authMechanism:
+                    type: string
+                  host:
+                    type: string
+                  messageSize:
+                    type: integer
+                  password:
+                    type: string
+                  port:
+                    type: integer
+                  threads:
+                    type: integer
+                  topic:
+                    type: string
+                  username:
+                    type: string
+                type: object
+              kafka-io:
+                properties:
+                  authMechanism:
+                    type: string
+                  configFile:
+                    type: string
+                  host:
+                    type: string
+                  nonReadable:
+                    type: boolean
+                  nonWritable:
+                    type: boolean
+                  password:
+                    type: string
+                  port:
+                    type: integer
+                  topic:
+                    type: string
+                  username:
+                    type: string
+                type: object
+              mode:
+                enum:
+                - one
+                - all
+                - fixed
+                - fixed-percent
+                - random-max-percent
+                type: string
+              network-bandwidth:
+                properties:
+                  buffer:
+                    format: int32
+                    minimum: 1
+                    type: integer
+                  device:
+                    type: string
+                  hostname:
+                    type: string
+                  ip-address:
+                    type: string
+                  limit:
+                    format: int32
+                    minimum: 1
+                    type: integer
+                  minburst:
+                    format: int32
+                    type: integer
+                  peakrate:
+                    format: int64
+                    type: integer
+                  rate:
+                    type: string
+                required:
+                - buffer
+                - limit
+                - rate
+                type: object
+              network-corrupt:
+                properties:
+                  correlation:
+                    type: string
+                  device:
+                    type: string
+                  egress-port:
+                    type: string
+                  hostname:
+                    type: string
+                  ip-address:
+                    type: string
+                  ip-protocol:
+                    type: string
+                  percent:
+                    type: string
+                  source-port:
+                    type: string
+                type: object
+              network-delay:
+                properties:
+                  accept-tcp-flags:
+                    type: string
+                  correlation:
+                    type: string
+                  device:
+                    type: string
+                  egress-port:
+                    type: string
+                  hostname:
+                    type: string
+                  ip-address:
+                    type: string
+                  ip-protocol:
+                    type: string
+                  jitter:
+                    type: string
+                  latency:
+                    type: string
+                  source-port:
+                    type: string
+                type: object
+              network-dns:
+                properties:
+                  dns-domain-name:
+                    type: string
+                  dns-ip:
+                    type: string
+                  dns-server:
+                    type: string
+                type: object
+              network-down:
+                properties:
+                  device:
+                    type: string
+                  duration:
+                    type: string
+                type: object
+              network-duplicate:
+                properties:
+                  correlation:
+                    type: string
+                  device:
+                    type: string
+                  egress-port:
+                    type: string
+                  hostname:
+                    type: string
+                  ip-address:
+                    type: string
+                  ip-protocol:
+                    type: string
+                  percent:
+                    type: string
+                  source-port:
+                    type: string
+                type: object
+              network-flood:
+                properties:
+                  duration:
+                    type: string
+                  ip-address:
+                    type: string
+                  parallel:
+                    format: int32
+                    type: integer
+                  port:
+                    type: string
+                  rate:
+                    type: string
+                required:
+                - duration
+                - rate
+                type: object
+              network-loss:
+                properties:
+                  correlation:
+                    type: string
+                  device:
+                    type: string
+                  egress-port:
+                    type: string
+                  hostname:
+                    type: string
+                  ip-address:
+                    type: string
+                  ip-protocol:
+                    type: string
+                  percent:
+                    type: string
+                  source-port:
+                    type: string
+                type: object
+              network-partition:
+                properties:
+                  accept-tcp-flags:
+                    type: string
+                  device:
+                    type: string
+                  direction:
+                    type: string
+                  hostname:
+                    type: string
+                  ip-address:
+                    type: string
+                  ip-protocol:
+                    type: string
+                type: object
+              process:
+                properties:
+                  process:
+                    type: string
+                  recoverCmd:
+                    type: string
+                  signal:
+                    type: integer
+                type: object
+              redis-cacheLimit:
+                properties:
+                  addr:
+                    type: string
+                  cacheSize:
+                    type: string
+                  password:
+                    type: string
+                  percent:
+                    type: string
+                type: object
+              redis-expiration:
+                properties:
+                  addr:
+                    type: string
+                  expiration:
+                    type: string
+                  key:
+                    type: string
+                  option:
+                    type: string
+                  password:
+                    type: string
+                type: object
+              redis-penetration:
+                properties:
+                  addr:
+                    type: string
+                  password:
+                    type: string
+                  requestNum:
+                    type: integer
+                type: object
+              redis-restart:
+                properties:
+                  addr:
+                    type: string
+                  conf:
+                    type: string
+                  flushConfig:
+                    type: boolean
+                  password:
+                    type: string
+                  redisPath:
+                    type: string
+                type: object
+              redis-stop:
+                properties:
+                  addr:
+                    type: string
+                  conf:
+                    type: string
+                  flushConfig:
+                    type: boolean
+                  password:
+                    type: string
+                  redisPath:
+                    type: string
+                type: object
+              remoteCluster:
+                type: string
+              selector:
+                properties:
+                  annotationSelectors:
+                    additionalProperties:
+                      type: string
+                    type: object
+                  expressionSelectors:
+                    items:
+                      properties:
+                        key:
+                          type: string
+                        operator:
+                          type: string
+                        values:
+                          items:
+                            type: string
+                          type: array
+                          x-kubernetes-list-type: atomic
+                      required:
+                      - key
+                      - operator
+                      type: object
+                    type: array
+                  fieldSelectors:
+                    additionalProperties:
+                      type: string
+                    type: object
+                  labelSelectors:
+                    additionalProperties:
+                      type: string
+                    type: object
+                  namespaces:
+                    items:
+                      type: string
+                    type: array
+                  physicalMachines:
+                    additionalProperties:
+                      items:
+                        type: string
+                      type: array
+                    type: object
+                type: object
+              stress-cpu:
+                properties:
+                  load:
+                    type: integer
+                  options:
+                    items:
+                      type: string
+                    type: array
+                  workers:
+                    type: integer
+                type: object
+              stress-mem:
+                properties:
+                  options:
+                    items:
+                      type: string
+                    type: array
+                  size:
+                    type: string
+                type: object
+              uid:
+                type: string
+              user_defined:
+                properties:
+                  attackCmd:
+                    type: string
+                  recoverCmd:
+                    type: string
+                type: object
+              value:
+                type: string
+              vm:
+                properties:
+                  vm-name:
+                    type: string
+                type: object
+            required:
+            - action
+            - mode
+            type: object
+          status:
+            properties:
+              conditions:
+                items:
+                  properties:
+                    reason:
+                      type: string
+                    status:
+                      type: string
+                    type:
+                      type: string
+                  required:
+                  - status
+                  - type
+                  type: object
+                type: array
+              experiment:
+                properties:
+                  containerRecords:
+                    items:
+                      properties:
+                        events:
+                          items:
+                            properties:
+                              message:
+                                type: string
+                              operation:
+                                type: string
+                              timestamp:
+                                format: date-time
+                                type: string
+                              type:
+                                type: string
+                            required:
+                            - operation
+                            - timestamp
+                            - type
+                            type: object
+                          type: array
+                        id:
+                          type: string
+                        injectedCount:
+                          type: integer
+                        phase:
+                          type: string
+                        recoveredCount:
+                          type: integer
+                        selectorKey:
+                          type: string
+                      required:
+                      - id
+                      - injectedCount
+                      - phase
+                      - recoveredCount
+                      - selectorKey
+                      type: object
+                    type: array
+                  desiredPhase:
+                    enum:
+                    - Run
+                    - Stop
+                    type: string
+                type: object
+            required:
+            - experiment
+            type: object
+        required:
+        - spec
+        type: object
+    served: true
+    storage: true
+    subresources: {}

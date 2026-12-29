@@ -1,0 +1,62 @@
+{{- /*
+The first user, twice: <release>-admin with the password, for people, and <release>-login with its bcrypt
+hash, as SkyPilot reads it. Both stay when the release goes, with the volume that has the user in it. The hash
+is a new one each time it is made, so an upgrade reads it back.
+*/ -}}
+{{- $admin := printf "%s-admin" .Release.Name }}
+{{- $login := printf "%s-login" .Release.Name }}
+{{- $username := .Values.admin.username }}
+{{- $password := randAlphaNum 32 }}
+{{- with lookup "v1" "Secret" .Release.Namespace $admin }}
+{{- with .data }}
+{{- $username = index . "username" | b64dec }}
+{{- $password = index . "password" | b64dec }}
+{{- end }}
+{{- end }}
+{{- $auth := htpasswd $username $password }}
+{{- with lookup "v1" "Secret" .Release.Namespace $login }}
+{{- with .data }}
+{{- $auth = index . "auth" | b64dec }}
+{{- end }}
+{{- end }}
+{{- $host := printf "%s-api-service.%s.svc" .Release.Name .Release.Namespace }}
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $admin }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "catalog-skypilot.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  username: {{ $username | quote }}
+  password: {{ $password | quote }}
+---
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $login }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "catalog-skypilot.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  auth: {{ $auth | quote }}
+---
+# How to connect: what a stack's next task reads as outputs.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-connection
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "catalog-skypilot.labels" . | nindent 4 }}
+data:
+  host: {{ $host | quote }}
+  port: "80"
+  url: {{ printf "http://%s" $host | quote }}
+  adminSecret: {{ $admin | quote }}

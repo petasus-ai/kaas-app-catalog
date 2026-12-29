@@ -1,0 +1,50 @@
+{{- /*
+The password, which QuestDB's own chart gives the server from this Secret (questdb.questdb.secretFiles),
+and how to connect. The password is the Secret's when there is one, so an upgrade keeps it, else a new
+one, and the Secret stays when the release goes (keep), like the StatefulSet's claim. Helm's lookup reads
+with the rights of whoever installs; the console's project roles that may install an app may read the
+project's Secrets.
+*/ -}}
+{{- $name := include "questdb.fullname" .Subcharts.questdb }}
+{{- $secret := printf "%s-auth" $name }}
+{{- $password := randAlphaNum 32 }}
+{{- with lookup "v1" "Secret" .Release.Namespace $secret }}
+{{- with .data }}
+{{- with index . "password" }}
+{{- $password = b64dec . }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- $env := .Values.questdb.questdb.env }}
+{{- $host := printf "%s.%s.svc" $name .Release.Namespace }}
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $secret }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "catalog-questdb.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  password: {{ $password | quote }}
+---
+# How to connect, without the password: what a stack's next task reads as outputs (an output cannot
+# read a Secret), the password's Secret by its name. The database of PostgreSQL's protocol is always qdb.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-connection
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "catalog-questdb.labels" . | nindent 4 }}
+data:
+  host: {{ $host | quote }}
+  port: {{ .Values.questdb.service.expose.postgresql.port | quote }}
+  httpPort: {{ .Values.questdb.service.port | quote }}
+  url: {{ printf "http://%s:%v" $host .Values.questdb.service.port | quote }}
+  database: qdb
+  username: {{ $env.QDB_PG_USER | quote }}
+  # The key password of this Secret.
+  passwordSecret: {{ $secret | quote }}

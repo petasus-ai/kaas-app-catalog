@@ -1,0 +1,110 @@
+The kinds stay when the release goes: else Kubernetes would delete every agent of the cluster with them.
+
+diff --git a/charts/kmcp-crds/templates/mcpserver-crd.yaml b/charts/kmcp-crds/templates/mcpserver-crd.yaml
+index de1da0a..061209c 100644
+--- a/charts/kmcp-crds/templates/mcpserver-crd.yaml
++++ b/charts/kmcp-crds/templates/mcpserver-crd.yaml
+@@ -3,6 +3,7 @@ apiVersion: apiextensions.k8s.io/v1
+ kind: CustomResourceDefinition
+ metadata:
+   annotations:
++    helm.sh/resource-policy: keep
+     controller-gen.kubebuilder.io/version: v0.17.1
+   name: mcpservers.kagent.dev
+ spec:
+diff --git a/templates/kagent.dev_agentharnesses.yaml b/templates/kagent.dev_agentharnesses.yaml
+index 9b77411..2c8285f 100644
+--- a/templates/kagent.dev_agentharnesses.yaml
++++ b/templates/kagent.dev_agentharnesses.yaml
+@@ -3,6 +3,7 @@ apiVersion: apiextensions.k8s.io/v1
+ kind: CustomResourceDefinition
+ metadata:
+   annotations:
++    helm.sh/resource-policy: keep
+     controller-gen.kubebuilder.io/version: v0.19.0
+   name: agentharnesses.kagent.dev
+ spec:
+diff --git a/templates/kagent.dev_agents.yaml b/templates/kagent.dev_agents.yaml
+index 3c76aae..705aca7 100644
+--- a/templates/kagent.dev_agents.yaml
++++ b/templates/kagent.dev_agents.yaml
+@@ -3,6 +3,7 @@ apiVersion: apiextensions.k8s.io/v1
+ kind: CustomResourceDefinition
+ metadata:
+   annotations:
++    helm.sh/resource-policy: keep
+     controller-gen.kubebuilder.io/version: v0.19.0
+   name: agents.kagent.dev
+ spec:
+diff --git a/templates/kagent.dev_memories.yaml b/templates/kagent.dev_memories.yaml
+index 3bf0d0b..f4a03b4 100644
+--- a/templates/kagent.dev_memories.yaml
++++ b/templates/kagent.dev_memories.yaml
+@@ -3,6 +3,7 @@ apiVersion: apiextensions.k8s.io/v1
+ kind: CustomResourceDefinition
+ metadata:
+   annotations:
++    helm.sh/resource-policy: keep
+     controller-gen.kubebuilder.io/version: v0.19.0
+   name: memories.kagent.dev
+ spec:
+diff --git a/templates/kagent.dev_modelconfigs.yaml b/templates/kagent.dev_modelconfigs.yaml
+index d3600d0..48c644a 100644
+--- a/templates/kagent.dev_modelconfigs.yaml
++++ b/templates/kagent.dev_modelconfigs.yaml
+@@ -3,6 +3,7 @@ apiVersion: apiextensions.k8s.io/v1
+ kind: CustomResourceDefinition
+ metadata:
+   annotations:
++    helm.sh/resource-policy: keep
+     controller-gen.kubebuilder.io/version: v0.19.0
+   name: modelconfigs.kagent.dev
+ spec:
+diff --git a/templates/kagent.dev_modelproviderconfigs.yaml b/templates/kagent.dev_modelproviderconfigs.yaml
+index 4c1d0af..9eac231 100644
+--- a/templates/kagent.dev_modelproviderconfigs.yaml
++++ b/templates/kagent.dev_modelproviderconfigs.yaml
+@@ -3,6 +3,7 @@ apiVersion: apiextensions.k8s.io/v1
+ kind: CustomResourceDefinition
+ metadata:
+   annotations:
++    helm.sh/resource-policy: keep
+     controller-gen.kubebuilder.io/version: v0.19.0
+   name: modelproviderconfigs.kagent.dev
+ spec:
+diff --git a/templates/kagent.dev_remotemcpservers.yaml b/templates/kagent.dev_remotemcpservers.yaml
+index 63cd58a..8634959 100644
+--- a/templates/kagent.dev_remotemcpservers.yaml
++++ b/templates/kagent.dev_remotemcpservers.yaml
+@@ -3,6 +3,7 @@ apiVersion: apiextensions.k8s.io/v1
+ kind: CustomResourceDefinition
+ metadata:
+   annotations:
++    helm.sh/resource-policy: keep
+     controller-gen.kubebuilder.io/version: v0.19.0
+   name: remotemcpservers.kagent.dev
+ spec:
+diff --git a/templates/kagent.dev_sandboxagents.yaml b/templates/kagent.dev_sandboxagents.yaml
+index 0aae6f6..9743558 100644
+--- a/templates/kagent.dev_sandboxagents.yaml
++++ b/templates/kagent.dev_sandboxagents.yaml
+@@ -3,6 +3,7 @@ apiVersion: apiextensions.k8s.io/v1
+ kind: CustomResourceDefinition
+ metadata:
+   annotations:
++    helm.sh/resource-policy: keep
+     controller-gen.kubebuilder.io/version: v0.19.0
+   name: sandboxagents.kagent.dev
+ spec:
+diff --git a/templates/kagent.dev_toolservers.yaml b/templates/kagent.dev_toolservers.yaml
+index 4f13c71..8f69f09 100644
+--- a/templates/kagent.dev_toolservers.yaml
++++ b/templates/kagent.dev_toolservers.yaml
+@@ -3,6 +3,7 @@ apiVersion: apiextensions.k8s.io/v1
+ kind: CustomResourceDefinition
+ metadata:
+   annotations:
++    helm.sh/resource-policy: keep
+     controller-gen.kubebuilder.io/version: v0.19.0
+   name: toolservers.kagent.dev
+ spec:

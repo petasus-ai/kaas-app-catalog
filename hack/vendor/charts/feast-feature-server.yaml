@@ -1,0 +1,3 @@
+# Feast's own chart takes the whole configuration, with the database's password, as one of its values, and has
+# no store of its own: the chart is the catalog's, with a copy of its postgresql.
+- local: postgresql

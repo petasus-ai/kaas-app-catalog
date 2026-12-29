@@ -1,0 +1,55 @@
+# The StarRocks operator of the Petasus KaaS App Catalog: the project's own chart (charts/operator), set to
+# watch every project, and an example of a StarRocks.
+#
+# Its CustomResourceDefinition is in that chart's crds/: Helm installs it once, and neither upgrades nor deletes
+# it. Before a later version of this app, apply that version's with kubectl apply --server-side.
+#
+# Before you delete the app, delete the StarRocksClusters you do not need.
+
+# The ConfigMap <release>-example holds a small StarRocks: one frontend, which takes the queries, and one
+# backend, which has the data. It asks for 2 CPUs and 6 GiB, and 60 GiB of volumes.
+#   kubectl get cm kube-starrocks-example -n <operator's project> -o jsonpath='{.data.starrocks\.yaml}' \
+#     | kubectl apply -n <project> -f -
+# Its images are the values here, and a StarRocks of your own names its images itself: with a
+# starRocksFeProxySpec, the proxy's too, or the operator takes nginx:1.24.0 of Docker Hub.
+example:
+  # StarRocks' official images. A site that mirrors the catalog's images has its mirror put before the registry
+  # when the catalog puts the chart in the App Store.
+  fe:
+    image:
+      registry: quay.io
+      repository: petasus-ai/catalog/starrocks/fe-ubuntu
+      tag: 4.2.1
+  be:
+    image:
+      registry: quay.io
+      repository: petasus-ai/catalog/starrocks/be-ubuntu
+      tag: 4.2.1
+
+# The operator's own chart.
+operator:
+  timeZone: UTC
+  starrocksOperator:
+    image:
+      repository: quay.io/petasus-ai/catalog/starrocks/operator
+      tag: v1.11.8
+    imagePullPolicy: IfNotPresent
+    # Every project. With the name of one here, it watches that one alone and asks for no rights elsewhere.
+    watchNamespace: ""
+    resources:
+      requests:
+        cpu: 20m
+        memory: 128Mi
+      limits:
+        cpu: 500m
+        memory: 800Mi
+    # The restricted Pod Security profile. What it runs has less: the operator gives the pods of a StarRocks
+    # no seccomp profile, which that level asks for, so their project needs the level baseline.
+    securityContext:
+      runAsNonRoot: true
+      allowPrivilegeEscalation: false
+      readOnlyRootFilesystem: true
+      capabilities:
+        drop: [ALL]
+      seccompProfile:
+        type: RuntimeDefault

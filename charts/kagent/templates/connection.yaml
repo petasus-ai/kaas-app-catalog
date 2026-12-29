@@ -1,0 +1,22 @@
+{{- /* What a stack reads as outputs. */ -}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-connection
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/name: {{ .Chart.Name }}
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+data:
+  host: kagent-ui.{{ .Release.Namespace }}.svc
+  port: "8080"
+  url: http://kagent-ui.{{ .Release.Namespace }}.svc:8080
+  # The agents' own API, A2A, is under /api/a2a.
+  apiUrl: http://kagent-controller.{{ .Release.Namespace }}.svc:8083
+  # The images are here for the list of what a site mirrors: the controller starts them, not this chart.
+  {{- with .Values.kagent.controller }}
+  agentImage: {{ printf "%s/%s:%s" .agentImage.registry .agentImage.repository .agentImage.tag | quote }}
+  goAgentImage: {{ printf "%s/%s:%s" .goAgentImage.registry .goAgentImage.repository .goAgentImage.tag | quote }}
+  skillsInitImage: {{ printf "%s/%s:%s" .skillsInitImage.registry .skillsInitImage.repository .skillsInitImage.tag | quote }}
+  {{- end }}

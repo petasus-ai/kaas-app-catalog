@@ -1,0 +1,36 @@
+apiVersion: v2
+name: kagent-crds
+description: >-
+  The kinds of resources that kagent adds to the cluster: Agent, ModelConfig, RemoteMCPServer, MCPServer
+  and others. Install it before the app kagent. One per cluster. Deleting the app leaves them in place, as
+  every agent would go with them; to install it again, use the same name in the same project.
+type: application
+# The catalog's own version of the chart; kagent's is appVersion. A change is a new version: a released
+# stack template names this one for good.
+version: 1.0.0
+appVersion: "0.10.7"
+kubeVersion: ">=1.30.0-0"
+home: https://kagent.dev
+sources:
+- https://github.com/petasus-ai/kaas-app-catalog
+- https://github.com/kagent-dev/kagent
+- https://github.com/kagent-dev/kmcp
+keywords:
+- kagent
+- agent
+- crds
+annotations:
+  # The licenses of what it installs, for docs/apps.md.
+  catalog.petasus.io/license: "Apache-2.0"
+  # A cluster takes one release of it.
+  catalog.petasus.io/single-instance: "true"
+  catalog.petasus.io/badge: CRD
+maintainers:
+- name: Petasus
+  url: https://github.com/petasus-ai/kaas-app-catalog
+# kagent's logo, from catalog/icons (make icons).
+icon: data:image/webp;base64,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
+# kagent's own chart, vendored by hack/vendor. Without a repository: it comes from charts/.
+dependencies:
+- name: kagent-crds
+  version: 0.10.7

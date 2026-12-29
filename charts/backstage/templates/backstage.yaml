@@ -1,0 +1,199 @@
+{{- /*
+Backstage, one pod. All it keeps is in the database.
+
+  <release>-api  token: for pipelines and scripts, which sign in with it at Backstage's API. It stays
+                 when the release goes (keep), as the database does.
+*/ -}}
+{{- $name := .Release.Name }}
+{{- $api := printf "%s-api" $name }}
+{{- $db := include "catalog-backstage.database" . | fromYaml }}
+{{- $config := mergeOverwrite (include "catalog-backstage.config" . | fromYaml) (deepCopy (.Values.config | default dict)) | toYaml }}
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $api }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "catalog-backstage.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  token: {{ include "catalog-backstage.keep" (list . $api "token" (randAlphaNum 32)) | quote }}
+---
+# How to connect, without the token: what a stack's next task reads as outputs (an output cannot read
+# a Secret), the Secret by its name.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-connection
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "catalog-backstage.labels" . | nindent 4 }}
+data:
+  host: {{ printf "%s.%s.svc" $name .Release.Namespace | quote }}
+  port: "7007"
+  url: {{ printf "http://%s.%s.svc:7007" $name .Release.Namespace | quote }}
+  # Its key is token.
+  tokenSecret: {{ $api | quote }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "catalog-backstage.labels" . | nindent 4 }}
+data:
+  app-config.yaml: |
+    {{- $config | nindent 4 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "catalog-backstage.labels" . | nindent 4 }}
+spec:
+  selector:
+    {{- include "catalog-backstage.selectorLabels" . | nindent 4 }}
+  ports:
+  - name: http
+    port: 7007
+    targetPort: http
+{{- if .Values.networkPolicy.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "catalog-backstage.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "catalog-backstage.selectorLabels" . | nindent 6 }}
+  policyTypes: [Ingress]
+  ingress:
+  - from:
+    - podSelector: {}
+{{- end }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "catalog-backstage.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  # A newer Backstage changes the database's tables when it starts.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "catalog-backstage.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "catalog-backstage.selectorLabels" . | nindent 8 }}
+      annotations:
+        checksum/config: {{ $config | sha256sum }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      # The image's user node.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+      - name: backstage
+        image: {{ .Values.image.registry }}/{{ .Values.image.repository }}:{{ .Values.image.tag }}
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        command: [node, packages/backend, --config, app-config.yaml, --config, /config/app-config.yaml]
+        env:
+        - name: POSTGRES_HOST
+          value: {{ $db.host | quote }}
+        - name: POSTGRES_PORT
+          value: {{ $db.port | quote }}
+        - name: POSTGRES_DATABASE
+          value: {{ $db.name | quote }}
+        - name: POSTGRES_USER
+          value: {{ $db.username | quote }}
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ $db.passwordSecret.name | quote }}
+              key: {{ $db.passwordSecret.key | quote }}
+        - name: API_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: {{ $api }}
+              key: token
+        {{- with .Values.github.tokenSecret }}
+        {{- if .name }}
+        - name: GITHUB_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: {{ .name | quote }}
+              key: {{ .key | quote }}
+        {{- end }}
+        {{- end }}
+        {{- with .Values.extraEnv }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+        ports:
+        - name: http
+          containerPort: 7007
+        startupProbe:
+          httpGet:
+            path: /.backstage/health/v1/readiness
+            port: http
+          periodSeconds: 5
+          timeoutSeconds: 5
+          failureThreshold: 120
+        readinessProbe:
+          httpGet:
+            path: /.backstage/health/v1/readiness
+            port: http
+          periodSeconds: 10
+          timeoutSeconds: 5
+        livenessProbe:
+          httpGet:
+            path: /.backstage/health/v1/liveness
+            port: http
+          periodSeconds: 20
+          timeoutSeconds: 10
+          failureThreshold: 6
+        resources:
+          {{- toYaml .Values.resources | nindent 10 }}
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop: [ALL]
+        volumeMounts:
+        - name: config
+          mountPath: /config
+          readOnly: true
+      volumes:
+      - name: config
+        configMap:
+          name: {{ $name }}

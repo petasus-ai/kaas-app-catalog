@@ -1,0 +1,43 @@
+apiVersion: v2
+name: clearml
+description: >-
+  ClearML, which keeps the experiments, models, datasets, reports and queues of machine learning, on a web
+  page and by its Python package, with its MongoDB, OpenSearch, Valkey and file server. Set url to the
+  address people open, and add a route of the project's gateway for its host name to the Service <release>,
+  port 80. The Secret <release>-admin has the name and the password of the first user. Its project has to
+  allow the Pod Security profile baseline, as ClearML's image runs as root alone. It has no agent that runs
+  the queued tasks: people start clearml-agent where their GPUs are. The experiments, the files and the
+  passwords stay when the app is deleted, so installing it again with the same name in the same project
+  picks them up.
+type: application
+# The catalog's own version of the chart; ClearML's is appVersion. A change, of the chart or an image, is a
+# new version: a released stack template names this one for good.
+version: 1.0.0
+appVersion: "2.6.0"
+kubeVersion: ">=1.30.0-0"
+home: https://clear.ml
+sources:
+- https://github.com/petasus-ai/kaas-app-catalog
+- https://github.com/clearml/clearml-server
+- https://github.com/opensearch-project/OpenSearch
+- https://github.com/percona/percona-server-mongodb
+- https://github.com/nginx/docker-nginx
+keywords:
+- clearml
+- mlops
+- experiments
+- machine learning
+annotations:
+  # The licenses of what it installs, for docs/apps.md. Under the SSPL, who offers the software itself to
+  # others as a service has to publish the source of the whole service (section 13).
+  catalog.petasus.io/license: "ClearML Server SSPL-1.0: who offers ClearML itself as a service has to publish the source of that service; OpenSearch Apache-2.0; Percona Server for MongoDB SSPL-1.0; Valkey BSD-3-Clause; nginx BSD-2-Clause"
+maintainers:
+- name: Petasus
+  url: https://github.com/petasus-ai/kaas-app-catalog
+# ClearML's logo, from catalog/icons (make icons).
+icon: data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA4OCA4OCI+CiAgPHBhdGggZD0iTTQ0Ljk0NCw2OC41NjQ0NGEyNi44OTgzNiwyNi44OTgzNiwwLDAsMS0yNi44Njc5NS0yNi44NjhIMTMuOTQyNTRBMzEuMDAxNDcsMzEuMDAxNDcsMCwwLDAsNDQuOTQ0LDcyLjY5OFoiIGZpbGw9IiM4MmRkMjIiLz4KICA8cGF0aCBkPSJNNDQuOTQ0LDE4Ljk2MjA3QTIyLjY2MzUyLDIyLjY2MzUyLDAsMCwxLDYxLjAxMjEzLDI1LjYyODRMNjMuOTQyNTEsMjIuNjk4YTI2Ljg2NzkzLDI2Ljg2NzkzLDAsMCwwLTQ1Ljg2NjQ0LDE4Ljk5ODVIMjIuMjA5NkEyMi43NjAxOSwyMi43NjAxOSwwLDAsMSw0NC45NDQsMTguOTYyMDdaIiBmaWxsPSIjMTRhYThjIi8+CiAgPHBhdGggZD0iTTQ0Ljk0NCw2NC40MzA5MUEyMi43NjAxOSwyMi43NjAxOSwwLDAsMSwyMi4yMDk2LDQxLjY5NjQ5SDE4LjA3NjA3YTI2Ljg2Nzk0LDI2Ljg2Nzk0LDAsMCwwLDI2Ljg2OCwyNi44NjhaIiBmaWxsPSIjYWZlNjFlIi8+CiAgPHBhdGggZD0iTTYzLjk0MjU0LDYwLjY5NWwtMi45MzAzOC0yLjkzMDQxaDBsLTIuOTIxNDUtMi45MjE0M2ExOC41NzEyMiwxOC41NzEyMiwwLDAsMS0yNi4yOTMzMywwbC0yLjkyOSwyLjkyOUEyMi42NjMxNCwyMi42NjMxNCwwLDAsMCw0NC45NDQsNjQuNDMwOTF2NC4xMzM1M0EyNi43ODM5LDI2Ljc4MzksMCwwLDAsNjMuOTQyNTQsNjAuNjk1WiIgZmlsbD0iIzE0YWE4YyIvPgogIDxwYXRoIGQ9Ik0zMS43OTEyMiw1NC44NDkzMWwyLjkyNzYzLTIuOTI3NjhBMTQuNDYwNTgsMTQuNDYwNTgsMCwxLDEsNTUuMTY5MjEsMzEuNDcxM2wyLjkyNzYzLTIuOTI3NjNBMTguNjAwODksMTguNjAwODksMCwxLDAsMzEuNzkxMjIsNTQuODQ5MzFaIiBmaWxsPSIjMDA5NmZmIi8+CiAgPHBhdGggZD0iTTMxLjc5NzM4LDU0Ljg0MzE1YTE4LjU5MjE5LDE4LjU5MjE5LDAsMSwxLDI2LjI5MzMtMjYuMjkzMzNsMi45MjktMi45MjlBMjIuNzM0NDEsMjIuNzM0NDEsMCwxLDAsMjguODY4MzYsNTcuNzcyMTVaIiBmaWxsPSIjNTBiZWZmIi8+CiAgPHBhdGggZD0iTTM4LjE1MTc2LDQzLjY3NDE1di0uMDQyMzhhNy42MjYzLDcuNjI2MywwLDAsMSw3LjgyNTU2LTcuNzE5NTlBNy4yNjg4OCw3LjI2ODg4LDAsMCwxLDUyLjI3NiwzOS4wMDg1NWwtMy4wOTYzNywyLjM5NjM4QTMuOTc0NjcsMy45NzQ2NywwLDAsMCw0NS45MzQ5MywzOS42NjZhMy42NzExOCwzLjY3MTE4LDAsMCwwLTMuNTQxNzQsMy45MjMzN3YuMDQyMzlhMy42NzIyNSwzLjY3MjI1LDAsMCwwLDMuNTQxNzQsMy45NjU5MUE0LjA1NDM1LDQuMDU0MzUsMCwwLDAsNDkuMjg1NzcsNDUuNzk1TDUyLjM4Miw0OC4wMDA2NmE3LjgxNTYyLDcuODE1NjIsMCwwLDEtMTQuMjMwMjQtNC4zMjY1MVoiIGZpbGw9IiMwYjI0NzEiLz4KPC9zdmc+Cg==
+dependencies:
+# A copy of the catalog's valkey, in charts/ (hack/vendor/charts/clearml.yaml).
+- name: valkey
+  version: 1.0.1
+  condition: valkey.enabled

@@ -1,0 +1,123 @@
+{{- /*
+The pods with browsers, a Deployment for each kind. A pod that is to stop takes no new test and lets the one
+it runs end (browser.gracePeriod); its container ends by itself after that.
+*/ -}}
+{{- $name := .Release.Name }}
+{{- $browser := .Values.browser }}
+{{- range $kind := list "chromium" "firefox" }}
+{{- $node := index $.Values $kind }}
+{{- if $node.enabled }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}-{{ $kind }}
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    {{- include "catalog-selenium-grid.labels" $ | nindent 4 }}
+spec:
+  replicas: {{ $node.replicas }}
+  selector:
+    matchLabels:
+      {{- include "catalog-selenium-grid.selectorLabels" $ | nindent 6 }}
+      app.kubernetes.io/component: browser
+      catalog.petasus.io/browser: {{ $kind }}
+  template:
+    metadata:
+      labels:
+        {{- include "catalog-selenium-grid.selectorLabels" $ | nindent 8 }}
+        app.kubernetes.io/component: browser
+        catalog.petasus.io/browser: {{ $kind }}
+    spec:
+      {{- include "catalog-selenium-grid.pod" $ | nindent 6 }}
+      terminationGracePeriodSeconds: {{ $browser.gracePeriod }}
+      containers:
+      - name: browser
+        image: {{ $node.image.registry }}/{{ $node.image.repository }}:{{ $node.image.tag }}
+        imagePullPolicy: {{ $.Values.imagePullPolicy }}
+        env:
+        {{- include "catalog-selenium-grid.env" $ | nindent 8 }}
+        - name: SE_EVENT_BUS_HOST
+          value: {{ printf "%s-bus.%s.svc" $name $.Release.Namespace | quote }}
+        - name: SE_NODE_GRID_URL
+          value: {{ $.Values.url | default (printf "http://%s.%s.svc:4444" $name $.Release.Namespace) | trimSuffix "/" | quote }}
+        # The hub reaches the pod by its address.
+        - name: SE_NODE_HOST
+          valueFrom:
+            fieldRef:
+              fieldPath: status.podIP
+        - name: SE_NODE_PORT
+          value: "5555"
+        - name: SE_NODE_MAX_SESSIONS
+          value: {{ $node.maxSessions | quote }}
+        # Without it, Selenium runs no more browsers than the machine has processors.
+        - name: SE_NODE_OVERRIDE_MAX_SESSIONS
+          value: "true"
+        - name: SE_NODE_SESSION_TIMEOUT
+          value: {{ $browser.sessionTimeout | quote }}
+        - name: SE_SCREEN_WIDTH
+          value: {{ $browser.screen.width | quote }}
+        - name: SE_SCREEN_HEIGHT
+          value: {{ $browser.screen.height | quote }}
+        - name: SE_START_VNC
+          value: {{ $browser.liveView | quote }}
+        - name: SE_START_NO_VNC
+          value: {{ $browser.liveView | quote }}
+        # The images' own is known to all.
+        - name: SE_VNC_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ $name }}-admin
+              key: liveViewPassword
+        {{- with $browser.extraEnv }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+        ports:
+        - name: http
+          containerPort: 5555
+        startupProbe:
+          httpGet:
+            path: /status
+            port: http
+          periodSeconds: 5
+          timeoutSeconds: 5
+          failureThreshold: 60
+        readinessProbe:
+          httpGet:
+            path: /status
+            port: http
+          periodSeconds: 10
+          timeoutSeconds: 10
+        livenessProbe:
+          httpGet:
+            path: /status
+            port: http
+          periodSeconds: 30
+          timeoutSeconds: 20
+          failureThreshold: 6
+        lifecycle:
+          preStop:
+            exec:
+              command:
+              - bash
+              - -c
+              - |
+                node="http://${SE_NODE_HOST}:5555"
+                curl -s -m 5 -X POST -H "X-REGISTRATION-SECRET: ${SE_REGISTRATION_SECRET}" "${node}/se/grid/node/drain"
+                while curl -sf -m 5 "${node}/status" | jq -e 'any(.value.node.slots[]; .session != null)' >/dev/null; do
+                  sleep 2
+                done
+        resources:
+          {{- toYaml $node.resources | nindent 10 }}
+        securityContext:
+          {{- include "catalog-selenium-grid.containerSecurityContext" $ | nindent 10 }}
+        volumeMounts:
+        - name: shm
+          mountPath: /dev/shm
+      volumes:
+      - name: shm
+        emptyDir:
+          medium: Memory
+          sizeLimit: {{ $browser.sharedMemory }}
+{{- end }}
+{{- end }}

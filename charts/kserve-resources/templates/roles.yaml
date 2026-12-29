@@ -1,0 +1,27 @@
+# Who may edit a project may make its models, and who may view it sees them.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: kserve-models-edit
+  labels:
+    {{- include "catalog-kserve.labels" . | nindent 4 }}
+    rbac.authorization.k8s.io/aggregate-to-admin: "true"
+    rbac.authorization.k8s.io/aggregate-to-edit: "true"
+rules:
+- apiGroups: [serving.kserve.io]
+  resources: [inferenceservices, inferencegraphs, servingruntimes, trainedmodels]
+  verbs: [create, delete, deletecollection, patch, update]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: kserve-models-view
+  labels:
+    {{- include "catalog-kserve.labels" . | nindent 4 }}
+    rbac.authorization.k8s.io/aggregate-to-admin: "true"
+    rbac.authorization.k8s.io/aggregate-to-edit: "true"
+    rbac.authorization.k8s.io/aggregate-to-view: "true"
+rules:
+- apiGroups: [serving.kserve.io]
+  resources: [inferenceservices, inferencegraphs, servingruntimes, trainedmodels]
+  verbs: [get, list, watch]

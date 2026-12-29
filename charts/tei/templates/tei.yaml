@@ -1,0 +1,255 @@
+{{- /*
+Text Embeddings Inference, one pod, one model. The model is on the claim <release>-models. The claim stays
+when the release goes, and so does the API key's Secret (keep, read back by every upgrade): installed
+again under the same name in the same project, TEI starts from the model it has.
+*/ -}}
+{{- $name := .Release.Name }}
+{{- $gpu := .Values.gpu }}
+{{- if not (has $gpu.request (list "dra" "extended" "none")) }}
+{{- fail (printf "gpu.request is dra, extended or none, not %s" $gpu.request) }}
+{{- end }}
+{{- if and (ne $gpu.request "none") (ne (int $gpu.count) 1) }}
+{{- fail "gpu.count is 1: Text Embeddings Inference uses one GPU" }}
+{{- end }}
+{{- $image := eq $gpu.request "none" | ternary .Values.image .Values.gpuImage }}
+{{- $key := printf "sk-%s" (randAlphaNum 40) }}
+{{- with lookup "v1" "Secret" .Release.Namespace $name }}
+{{- with .data }}
+{{- with index . "api-key" }}
+{{- $key = b64dec . }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- $host := printf "%s.%s.svc" $name .Release.Namespace }}
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "tei.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  api-key: {{ $key | quote }}
+---
+# How to connect, without the key: what a stack's next task reads as outputs (an output cannot read a
+# Secret), the key's Secret by its name.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-connection
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "tei.labels" . | nindent 4 }}
+data:
+  host: {{ $host | quote }}
+  port: "80"
+  # TEI's own API: /embed, /rerank and the others.
+  url: {{ printf "http://%s" $host | quote }}
+  # The OpenAI-compatible one, of an embedding model.
+  baseURL: {{ printf "http://%s/v1" $host | quote }}
+  model: {{ .Values.model.servedName | default .Values.model.id | quote }}
+  apiKeySecret: {{ $name | quote }}
+{{- if not .Values.persistence.existingClaim }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "tei.claimName" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "tei.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  accessModes: [ReadWriteOnce]
+  {{- with .Values.persistence.storageClass }}
+  storageClassName: {{ . }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ include "tei.volumeSize" . }}
+{{- end }}
+{{- if eq $gpu.request "dra" }}
+---
+apiVersion: resource.k8s.io/v1
+kind: ResourceClaimTemplate
+metadata:
+  name: {{ include "tei.claimTemplateName" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "tei.labels" . | nindent 4 }}
+spec:
+  metadata:
+    labels:
+      {{- include "tei.selectorLabels" . | nindent 6 }}
+  spec:
+    {{- include "tei.claimSpec" . | nindent 4 }}
+{{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "tei.labels" . | nindent 4 }}
+spec:
+  selector:
+    {{- include "tei.selectorLabels" . | nindent 4 }}
+  ports:
+  - name: http
+    port: 80
+    targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "tei.labels" . | nindent 4 }}
+  annotations:
+    # Both images, for the list a closed site mirrors (make images): a pod has only one of them.
+    catalog.petasus.io/gpu-image: {{ printf "%s/%s:%s" .Values.gpuImage.registry .Values.gpuImage.repository .Values.gpuImage.tag }}
+spec:
+  replicas: 1
+  # The old pod goes first: a new one beside it would wait for the volume, and for the GPU it holds.
+  strategy:
+    type: Recreate
+  # A first start pulls the image and downloads the model. After the default 10 minutes Kubernetes would
+  # call that a failure.
+  progressDeadlineSeconds: 14400
+  selector:
+    matchLabels:
+      {{- include "tei.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "tei.selectorLabels" . | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      # The images have no user but root. TEI needs none by name.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        # A model has large files: change their group only when the volume's top has another.
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- if eq $gpu.request "dra" }}
+      resourceClaims:
+      - name: gpu
+        resourceClaimTemplateName: {{ include "tei.claimTemplateName" . }}
+      {{- end }}
+      containers:
+      - name: tei
+        image: {{ $image.registry }}/{{ $image.repository }}:{{ $image.tag }}
+        imagePullPolicy: {{ $image.pullPolicy }}
+        args:
+        - {{ printf "--model-id=%s" .Values.model.id | quote }}
+        {{- /* A directory has no revision. */}}
+        {{- if not (hasPrefix "/" .Values.model.id) }}
+        - {{ printf "--revision=%s" (.Values.model.revision | default "main") | quote }}
+        {{- end }}
+        {{- with .Values.model.servedName }}
+        - {{ printf "--served-model-name=%s" . | quote }}
+        {{- end }}
+        - --port=8080
+        - --json-output
+        {{- range .Values.extraArgs }}
+        - {{ . | quote }}
+        {{- end }}
+        env:
+        - name: API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: {{ $name }}
+              key: api-key
+        - name: HF_HOME
+          value: /data
+        - name: HUGGINGFACE_HUB_CACHE
+          value: /data
+        # The pod's name otherwise, which TEI takes for the address to listen on.
+        - name: HOSTNAME
+          value: 0.0.0.0
+        {{- with .Values.model.endpoint }}
+        - name: HF_ENDPOINT
+          value: {{ . | quote }}
+        {{- end }}
+        {{- with .Values.model.tokenSecret }}
+        {{- if .name }}
+        - name: HF_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: {{ .name }}
+              key: {{ .key }}
+        {{- end }}
+        {{- end }}
+        {{- with .Values.extraEnv }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+        ports:
+        - name: http
+          containerPort: 8080
+        startupProbe:
+          httpGet:
+            path: /health
+            port: http
+          periodSeconds: 5
+          timeoutSeconds: 5
+          failureThreshold: {{ mul (int .Values.startupMinutes) 12 }}
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: http
+          periodSeconds: 10
+          timeoutSeconds: 5
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: http
+          periodSeconds: 20
+          timeoutSeconds: 10
+          failureThreshold: 6
+        {{- $resources := deepCopy .Values.resources }}
+        {{- if eq $gpu.request "dra" }}
+        {{- $_ := set $resources "claims" (list (dict "name" "gpu" "request" "tei")) }}
+        {{- else if eq $gpu.request "extended" }}
+        {{- $_ := set $resources "limits" (merge (dict $gpu.resourceName (int $gpu.count)) ($resources.limits | default dict)) }}
+        {{- end }}
+        resources:
+          {{- toYaml $resources | nindent 10 }}
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: [ALL]
+        volumeMounts:
+        - name: models
+          mountPath: /data
+        - name: tmp
+          mountPath: /tmp
+      volumes:
+      - name: models
+        persistentVolumeClaim:
+          claimName: {{ include "tei.claimName" . }}
+      - name: tmp
+        emptyDir: {}

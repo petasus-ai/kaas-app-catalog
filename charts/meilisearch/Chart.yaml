@@ -1,0 +1,41 @@
+apiVersion: v2
+name: meilisearch
+description: >-
+  Meilisearch, a search engine for the search box of a website or an app, which forgives typing
+  errors, with one replica, from the image of its Community Edition. Its API needs a key: the
+  master key is in the Secret <name>-master-key, where <name> is the release's, with
+  -meilisearch after it unless it has meilisearch in it. The data and the key stay when the app
+  is deleted, so installing it again with the same name in the same project picks them up. The
+  ConfigMap <release>-connection holds how to connect, for the next task of a stack.
+type: application
+# The catalog's own version of the chart; Meilisearch's is appVersion. A change, of the chart or
+# an image, is a new version: a released stack template names this one for good.
+version: 1.0.0
+appVersion: "1.60.2"
+kubeVersion: ">=1.30.0-0"
+home: https://www.meilisearch.com
+sources:
+- https://github.com/petasus-ai/kaas-app-catalog
+- https://github.com/meilisearch/meilisearch-kubernetes
+- https://github.com/meilisearch/meilisearch
+keywords:
+- meilisearch
+- search
+- database
+annotations:
+  # The licenses of what it installs, for docs/apps.md.
+  catalog.petasus.io/license: "MIT"
+  # Values that name an image as one string, for the import (README, "Where the images come from").
+  catalog.petasus.io/image-paths: |
+    meilisearch/image/repository
+maintainers:
+- name: Petasus
+  url: https://github.com/petasus-ai/kaas-app-catalog
+# Meilisearch's logo, from catalog/icons (make icons).
+icon: data:image/webp;base64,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
+
+# Meilisearch's own chart (MIT), vendored unpacked in charts/meilisearch
+# (hack/vendor/charts/meilisearch.yaml). Without a repository: it comes from charts/.
+dependencies:
+- name: meilisearch
+  version: 0.42.0

@@ -1,0 +1,130 @@
+# OpenCost of the Petasus KaaS App Catalog: OpenCost's official chart (charts/opencost), with its own
+# collector in place of a Prometheus.
+#
+# Open the page:  kubectl port-forward -n <project> service/<release>-opencost 9090, http://localhost:9090
+#   (service/opencost, when the release is called opencost)
+# Ask the API:    http://<release>-opencost:9003/allocation/compute?window=1d&aggregate=namespace
+
+# Projects whose pods may reach the page and the API, beside the app's own: they have no sign-in. For a
+# route of a gateway with a sign-in in front, the gateway's project is one.
+allowedProjects: []
+networkPolicy:
+  # false takes the rule away: then every pod of the cluster reads the costs of all.
+  enabled: true
+
+# The prices of a cluster outside the clouds, in dollars a month: of a CPU, a GB of memory, a GPU and a GB
+# of storage; and the traffic, of a GB. Those of a spot node are for nodes that OpenCost knows as such. A
+# change is taken without a restart. On Amazon, Azure, Google and others OpenCost knows the list prices, by
+# the Internet: enabled: false.
+prices:
+  enabled: true
+  CPU: 23.07
+  RAM: 3.09
+  GPU: 693.50
+  storage: 0.04
+  spotCPU: 4.86
+  spotRAM: 0.65
+  zoneNetworkEgress: 0.01
+  regionNetworkEgress: 0.01
+  internetNetworkEgress: 0.12
+
+opencost:
+  # Two pods never write to the volume at once.
+  updateStrategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 0
+      maxUnavailable: 1
+
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 1001
+    runAsGroup: 1001
+    fsGroup: 1001
+    fsGroupChangePolicy: OnRootMismatch
+    seccompProfile:
+      type: RuntimeDefault
+
+  opencost:
+    exporter:
+      # The images, at the project's own registry. A site that mirrors the catalog's images has its mirror
+      # put before each registry when the catalog puts the chart in the App Store.
+      image:
+        registry: ghcr.io
+        repository: opencost/opencost
+        tag: "1.122.0"
+
+      # The name the costs carry, when more than one cluster is looked at together.
+      defaultClusterId: cluster
+
+      # Reads the use of CPU, memory and disks from the kubelets, each scrapeInterval, and adds it up by
+      # 10 minutes, hours and days. false: a Prometheus instead, which scrapes the kubelets,
+      # kube-state-metrics and OpenCost itself, and is named in prometheus below.
+      collectorDataSource:
+        enabled: true
+        scrapeInterval: 30s
+        # How many of each are kept.
+        retention10m: 36
+        retention1h: 49
+        retention1d: 15
+
+      # The collector's numbers and the prices; without it they begin anew with each start.
+      persistence:
+        enabled: true
+        # Where OpenCost keeps them; leave it.
+        mountPath: /var/configs
+        accessMode: ReadWriteOnce
+        # The StorageClass; empty takes the cluster's default.
+        storageClass: ""
+        size: 10Gi
+        annotations:
+          # Deleting the app leaves the volume.
+          helm.sh/resource-policy: keep
+
+      extraEnv:
+        PRICING_CONFIGMAP_NAME: opencost-prices
+      resources:
+        requests:
+          cpu: 20m
+          memory: 128Mi
+        limits:
+          memory: 1Gi
+      startupProbe:
+        failureThreshold: 60
+      livenessProbe:
+        failureThreshold: 6
+        timeoutSeconds: 5
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop: [ALL]
+
+    # Only with collectorDataSource.enabled: false.
+    prometheus:
+      internal:
+        enabled: true
+        serviceName: prometheus-k8s
+        namespaceName: monitoring
+        port: 9090
+
+    # The server for AI agents (MCP), port 8081, which has no sign-in either.
+    mcp:
+      enabled: false
+
+    ui:
+      enabled: true
+      image:
+        registry: ghcr.io
+        repository: opencost/opencost-ui
+        tag: "1.122.0"
+      resources:
+        requests:
+          cpu: 5m
+          memory: 16Mi
+        limits:
+          memory: 128Mi
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: [ALL]

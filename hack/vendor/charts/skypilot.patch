@@ -1,0 +1,15 @@
+The name of the first user's Secret may be a template, so that it can have the release's name.
+
+diff --git a/templates/_helpers.tpl b/templates/_helpers.tpl
+index b7cbf88..736f886 100644
+--- a/templates/_helpers.tpl
++++ b/templates/_helpers.tpl
+@@ -137,7 +137,7 @@ false
+ {{/* Get initial basic auth secret name */}}
+ {{- define "skypilot.initialBasicAuthSecretName" -}}
+ {{- if .Values.apiService.initialBasicAuthSecret -}}
+-{{ .Values.apiService.initialBasicAuthSecret }}
++{{ tpl .Values.apiService.initialBasicAuthSecret . }}
+ {{- else if .Values.apiService.initialBasicAuthCredentials -}}
+ {{ printf "%s-initial-basic-auth" (include "skypilot.fullname" .) }}
+ {{- else -}}

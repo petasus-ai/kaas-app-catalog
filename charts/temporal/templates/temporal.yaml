@@ -1,0 +1,346 @@
+{{- /*
+Temporal's server, all of its services in one process, which is how a small one runs; several pods find
+each other by the database and share the work. Before it starts, its pod makes or updates the tables,
+which changes nothing when there is nothing to do.
+*/ -}}
+{{- $name := .Release.Name }}
+{{- $db := include "temporal.database" . | fromYaml }}
+{{- /* Each of the four services opens its own connections, two parts to the workflows, one to their list. */}}
+{{- $third := max 1 (div (int .Values.database.maxConnections) 12) | int }}
+# How to connect: what a stack's next task reads as outputs. namespace is Temporal's.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-connection
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "temporal.labels" . | nindent 4 }}
+data:
+  host: {{ printf "%s.%s.svc" $name .Release.Namespace | quote }}
+  port: "7233"
+  {{- with .Values.namespaces }}
+  namespace: {{ (first .).name | quote }}
+  {{- end }}
+  {{- if .Values.ui.enabled }}
+  url: {{ printf "http://%s-ui.%s.svc" $name .Release.Namespace | quote }}
+  {{- end }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-config
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "temporal.labels" . | nindent 4 }}
+data:
+  # Temporal reads the variables itself, by the first line.
+  config.yaml: |
+    # enable-template
+    log:
+      stdout: true
+      level: info
+    persistence:
+      numHistoryShards: {{ int .Values.historyShards }}
+      defaultStore: default
+      visibilityStore: visibility
+      datastores:
+        {{- range $store, $database := dict "default" $db.name "visibility" $db.visibilityName }}
+        {{ $store }}:
+          sql:
+            pluginName: postgres12
+            databaseName: {{ $database | quote }}
+            connectAddr: {{ printf "%s:%v" $db.host $db.port | quote }}
+            connectProtocol: tcp
+            user: {{ $db.username | quote }}
+            password: {{ `{{ env "DB_PASSWORD" | quote }}` }}
+            maxConns: {{ ternary (mul 2 $third) $third (eq $store "default") }}
+            maxIdleConns: {{ ternary (mul 2 $third) $third (eq $store "default") }}
+            maxConnLifetime: 1h
+            {{- if $db.tls.enabled }}
+            tls:
+              enabled: true
+              enableHostVerification: {{ $db.tls.verify }}
+              serverName: {{ $db.host | quote }}
+            {{- end }}
+        {{- end }}
+    global:
+      membership:
+        maxJoinDuration: 30s
+        broadcastAddress: {{ `{{ env "POD_IP" | quote }}` }}
+      metrics:
+        prometheus:
+          timerType: histogram
+          listenAddress: 0.0.0.0:9090
+    services:
+      frontend:
+        rpc: {grpcPort: 7233, httpPort: 7243, membershipPort: 6933, bindOnIP: 0.0.0.0}
+      history:
+        rpc: {grpcPort: 7234, membershipPort: 6934, bindOnIP: 0.0.0.0}
+      matching:
+        rpc: {grpcPort: 7235, membershipPort: 6935, bindOnIP: 0.0.0.0}
+      worker:
+        rpc: {membershipPort: 6939, bindOnIP: 0.0.0.0}
+    clusterMetadata:
+      enableGlobalNamespace: false
+      failoverVersionIncrement: 10
+      masterClusterName: active
+      currentClusterName: active
+      clusterInformation:
+        active:
+          enabled: true
+          initialFailoverVersion: 1
+          rpcName: frontend
+          rpcAddress: 127.0.0.1:7233
+          httpAddress: 127.0.0.1:7243
+    dcRedirectionPolicy:
+      policy: noop
+    archival:
+      status: disabled
+    publicClient:
+      hostPort: 127.0.0.1:7233
+    dynamicConfigClient:
+      filepath: /etc/temporal/config/dynamic.yaml
+      pollInterval: 10s
+  dynamic.yaml: |
+    {{- if .Values.dynamicConfig }}
+    {{- toYaml .Values.dynamicConfig | nindent 4 }}
+    {{- else }}
+    {}
+    {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "temporal.labels" . | nindent 4 }}
+spec:
+  selector:
+    {{- include "temporal.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: server
+  ports:
+  - name: grpc
+    port: 7233
+    targetPort: grpc
+    appProtocol: kubernetes.io/h2c
+  - name: http
+    port: 7243
+    targetPort: http
+---
+{{- if .Values.networkPolicy.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "temporal.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "temporal.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: server
+  policyTypes: [Ingress]
+  ingress:
+  - from:
+    - podSelector: {}
+  {{- with .Values.allowedProjects }}
+  - from:
+    - namespaceSelector:
+        matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: In
+          values:
+            {{- toYaml . | nindent 12 }}
+    ports:
+    - port: grpc
+    - port: http
+  {{- end }}
+---
+{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "temporal.labels" . | nindent 4 }}
+spec:
+  replicas: {{ int .Values.replicas }}
+  progressDeadlineSeconds: 1200
+  selector:
+    matchLabels:
+      {{- include "temporal.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: server
+  template:
+    metadata:
+      labels:
+        {{- include "temporal.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: server
+      annotations:
+        # Not the settings that Temporal reads again while it runs.
+        checksum/config: {{ list $db .Values.historyShards $third | toJson | sha256sum }}
+    spec:
+      {{- include "temporal.pod" . | nindent 6 }}
+      terminationGracePeriodSeconds: 60
+      initContainers:
+      - name: tables
+        {{- include "temporal.image" .Values.toolsImage | nindent 8 }}
+        command: [sh, -euc]
+        args:
+        - |
+          tables() {
+            export SQL_DATABASE="$1"
+            {{- if $db.create }}
+            until temporal-sql-tool create-database; do
+            {{- else }}
+            until temporal-sql-tool setup-schema -v 0.0; do
+            {{- end }}
+              echo "waiting for the database"
+              sleep 3
+            done
+            {{- if $db.create }}
+            temporal-sql-tool setup-schema -v 0.0
+            {{- end }}
+            temporal-sql-tool update-schema --schema-dir "/etc/temporal/schema/postgresql/v12/$2/versioned"
+          }
+          tables {{ $db.name | squote }} temporal
+          tables {{ $db.visibilityName | squote }} visibility
+        env:
+        - name: SQL_PLUGIN
+          value: postgres12
+        - name: SQL_HOST
+          value: {{ $db.host | quote }}
+        - name: SQL_PORT
+          value: {{ $db.port | quote }}
+        - name: SQL_USER
+          value: {{ $db.username | quote }}
+        - name: SQL_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ $db.secret }}
+              key: {{ $db.key }}
+        {{- if $db.tls.enabled }}
+        - name: SQL_TLS
+          value: "true"
+        - name: SQL_TLS_SERVER_NAME
+          value: {{ $db.host | quote }}
+        - name: SQL_TLS_DISABLE_HOST_VERIFICATION
+          value: {{ not $db.tls.verify | quote }}
+        {{- end }}
+        resources:
+          requests:
+            cpu: 20m
+            memory: 32Mi
+          limits:
+            memory: 256Mi
+        securityContext:
+          {{- include "temporal.containerSecurityContext" . | nindent 10 }}
+      containers:
+      - name: temporal
+        {{- include "temporal.image" .Values.image | nindent 8 }}
+        command: [temporal-server, start]
+        env:
+        - name: TEMPORAL_SERVER_CONFIG_FILE_PATH
+          value: /etc/temporal/config/config.yaml
+        # No look for newer versions at Temporal's site.
+        - name: TEMPORAL_VERSION_CHECK_DISABLED
+          value: "1"
+        - name: POD_IP
+          valueFrom:
+            fieldRef:
+              fieldPath: status.podIP
+        - name: DB_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ $db.secret }}
+              key: {{ $db.key }}
+        ports:
+        - name: grpc
+          containerPort: 7233
+        - name: http
+          containerPort: 7243
+        - name: metrics
+          containerPort: 9090
+        startupProbe:
+          grpc:
+            port: 7233
+            service: temporal.api.workflowservice.v1.WorkflowService
+          periodSeconds: 5
+          failureThreshold: 60
+        readinessProbe:
+          grpc:
+            port: 7233
+            service: temporal.api.workflowservice.v1.WorkflowService
+          periodSeconds: 10
+          timeoutSeconds: 5
+        livenessProbe:
+          tcpSocket:
+            port: grpc
+          periodSeconds: 20
+          failureThreshold: 6
+        resources:
+          {{- toYaml .Values.resources | nindent 10 }}
+        securityContext:
+          {{- include "temporal.containerSecurityContext" . | nindent 10 }}
+        volumeMounts:
+        - name: config
+          mountPath: /etc/temporal/config
+      volumes:
+      - name: config
+        configMap:
+          name: {{ $name }}-config
+{{- with .Values.namespaces }}
+---
+{{- /* The name says what the Job does: another one, for a change, as a Job cannot change. */}}
+# Makes the namespaces that are missing, once the server answers.
+{{- $what := list . $.Values.toolsImage $.Values.nodeSelector $.Values.tolerations | toJson | sha256sum | trunc 8 }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ $name }}-namespaces-{{ $what }}
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    {{- include "temporal.labels" $ | nindent 4 }}
+spec:
+  backoffLimit: 20
+  template:
+    metadata:
+      labels:
+        {{- include "temporal.selectorLabels" $ | nindent 8 }}
+        app.kubernetes.io/component: namespaces
+    spec:
+      {{- include "temporal.pod" $ | nindent 6 }}
+      restartPolicy: OnFailure
+      containers:
+      - name: namespaces
+        {{- include "temporal.image" $.Values.toolsImage | nindent 8 }}
+        command: [sh, -euc]
+        args:
+        - |
+          until temporal operator cluster health; do sleep 3; done
+          {{- range . }}
+          temporal operator namespace describe -n {{ .name | squote }} >/dev/null 2>&1 ||
+            temporal operator namespace create -n {{ .name | squote }} --retention {{ .retention | squote }}
+          {{- end }}
+        env:
+        - name: TEMPORAL_ADDRESS
+          value: {{ printf "%s.%s.svc:7233" $name $.Release.Namespace | quote }}
+        - name: HOME
+          value: /tmp
+        resources:
+          requests:
+            cpu: 10m
+            memory: 32Mi
+          limits:
+            memory: 256Mi
+        securityContext:
+          {{- include "temporal.containerSecurityContext" $ | nindent 10 }}
+        volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+      volumes:
+      - name: tmp
+        emptyDir: {}
+{{- end }}

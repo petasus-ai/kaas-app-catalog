@@ -1,0 +1,85 @@
+{{- /* Falcosidekick, only when Falco sends its alerts to it. */ -}}
+{{- $out := .Values.falco.falco.http_output }}
+{{- if and $out.enabled (eq $out.url "${SIDEKICK_URL}") }}
+{{- $name := printf "%s-sidekick" .Release.Name }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "catalog-falco.labels" . | nindent 4 }}
+spec:
+  selector:
+    {{- include "catalog-falco.selectorLabels" . | nindent 4 }}
+  ports:
+  - name: http
+    port: 2801
+    targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "catalog-falco.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "catalog-falco.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "catalog-falco.labels" . | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1234
+        runAsGroup: 1234
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: sidekick
+        {{- with .Values.sidekick.image }}
+        image: {{ .registry }}/{{ .repository }}:{{ .tag }}
+        imagePullPolicy: {{ .pullPolicy }}
+        {{- end }}
+        {{- with .Values.sidekick.configSecret }}
+        envFrom:
+        - secretRef:
+            name: {{ . }}
+        {{- end }}
+        ports:
+        - name: http
+          containerPort: 2801
+        startupProbe:
+          httpGet:
+            path: /ping
+            port: http
+          periodSeconds: 5
+          failureThreshold: 60
+        readinessProbe:
+          httpGet:
+            path: /ping
+            port: http
+        livenessProbe:
+          httpGet:
+            path: /ping
+            port: http
+          failureThreshold: 6
+        resources:
+          {{- toYaml .Values.sidekick.resources | nindent 10 }}
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: [ALL]
+{{- end }}

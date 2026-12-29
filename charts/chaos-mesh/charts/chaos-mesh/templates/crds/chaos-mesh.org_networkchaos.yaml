@@ -1,0 +1,365 @@
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    helm.sh/resource-policy: keep
+    controller-gen.kubebuilder.io/version: v0.18.0
+  name: networkchaos.chaos-mesh.org
+spec:
+  group: chaos-mesh.org
+  names:
+    kind: NetworkChaos
+    listKind: NetworkChaosList
+    plural: networkchaos
+    singular: networkchaos
+  scope: Namespaced
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .spec.action
+      name: action
+      type: string
+    - jsonPath: .spec.duration
+      name: duration
+      type: string
+    name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        properties:
+          apiVersion:
+            type: string
+          kind:
+            type: string
+          metadata:
+            type: object
+          spec:
+            properties:
+              action:
+                enum:
+                - netem
+                - delay
+                - loss
+                - duplicate
+                - corrupt
+                - partition
+                - bandwidth
+                type: string
+              bandwidth:
+                properties:
+                  buffer:
+                    format: int32
+                    minimum: 1
+                    type: integer
+                  limit:
+                    format: int32
+                    minimum: 1
+                    type: integer
+                  minburst:
+                    format: int32
+                    minimum: 0
+                    type: integer
+                  peakrate:
+                    format: int64
+                    minimum: 0
+                    type: integer
+                  rate:
+                    type: string
+                required:
+                - buffer
+                - limit
+                - rate
+                type: object
+              corrupt:
+                properties:
+                  correlation:
+                    type: string
+                  corrupt:
+                    type: string
+                required:
+                - corrupt
+                type: object
+              delay:
+                properties:
+                  correlation:
+                    type: string
+                  jitter:
+                    pattern: ^[0-9]+(\.[0-9]+)?(ns|us|ms|s|m|h)$
+                    type: string
+                  latency:
+                    pattern: ^[0-9]+(\.[0-9]+)?(ns|us|ms|s|m|h)$
+                    type: string
+                  reorder:
+                    properties:
+                      correlation:
+                        type: string
+                      gap:
+                        type: integer
+                      reorder:
+                        type: string
+                    required:
+                    - gap
+                    - reorder
+                    type: object
+                required:
+                - latency
+                type: object
+              device:
+                type: string
+              direction:
+                default: to
+                enum:
+                - to
+                - from
+                - both
+                type: string
+              duplicate:
+                properties:
+                  correlation:
+                    type: string
+                  duplicate:
+                    type: string
+                required:
+                - duplicate
+                type: object
+              duration:
+                type: string
+              externalTargets:
+                items:
+                  type: string
+                type: array
+              loss:
+                properties:
+                  correlation:
+                    type: string
+                  loss:
+                    type: string
+                required:
+                - loss
+                type: object
+              mode:
+                enum:
+                - one
+                - all
+                - fixed
+                - fixed-percent
+                - random-max-percent
+                type: string
+              rate:
+                properties:
+                  rate:
+                    type: string
+                required:
+                - rate
+                type: object
+              remoteCluster:
+                type: string
+              selector:
+                properties:
+                  annotationSelectors:
+                    additionalProperties:
+                      type: string
+                    type: object
+                  expressionSelectors:
+                    items:
+                      properties:
+                        key:
+                          type: string
+                        operator:
+                          type: string
+                        values:
+                          items:
+                            type: string
+                          type: array
+                          x-kubernetes-list-type: atomic
+                      required:
+                      - key
+                      - operator
+                      type: object
+                    type: array
+                  fieldSelectors:
+                    additionalProperties:
+                      type: string
+                    type: object
+                  labelSelectors:
+                    additionalProperties:
+                      type: string
+                    type: object
+                  namespaces:
+                    items:
+                      type: string
+                    type: array
+                  nodeSelectors:
+                    additionalProperties:
+                      type: string
+                    type: object
+                  nodes:
+                    items:
+                      type: string
+                    type: array
+                  podPhaseSelectors:
+                    items:
+                      type: string
+                    type: array
+                  pods:
+                    additionalProperties:
+                      items:
+                        type: string
+                      type: array
+                    type: object
+                type: object
+              target:
+                properties:
+                  mode:
+                    enum:
+                    - one
+                    - all
+                    - fixed
+                    - fixed-percent
+                    - random-max-percent
+                    type: string
+                  selector:
+                    properties:
+                      annotationSelectors:
+                        additionalProperties:
+                          type: string
+                        type: object
+                      expressionSelectors:
+                        items:
+                          properties:
+                            key:
+                              type: string
+                            operator:
+                              type: string
+                            values:
+                              items:
+                                type: string
+                              type: array
+                              x-kubernetes-list-type: atomic
+                          required:
+                          - key
+                          - operator
+                          type: object
+                        type: array
+                      fieldSelectors:
+                        additionalProperties:
+                          type: string
+                        type: object
+                      labelSelectors:
+                        additionalProperties:
+                          type: string
+                        type: object
+                      namespaces:
+                        items:
+                          type: string
+                        type: array
+                      nodeSelectors:
+                        additionalProperties:
+                          type: string
+                        type: object
+                      nodes:
+                        items:
+                          type: string
+                        type: array
+                      podPhaseSelectors:
+                        items:
+                          type: string
+                        type: array
+                      pods:
+                        additionalProperties:
+                          items:
+                            type: string
+                          type: array
+                        type: object
+                    type: object
+                  value:
+                    type: string
+                required:
+                - mode
+                - selector
+                type: object
+              targetDevice:
+                type: string
+              value:
+                type: string
+            required:
+            - action
+            - mode
+            - selector
+            type: object
+          status:
+            properties:
+              conditions:
+                items:
+                  properties:
+                    reason:
+                      type: string
+                    status:
+                      type: string
+                    type:
+                      type: string
+                  required:
+                  - status
+                  - type
+                  type: object
+                type: array
+              experiment:
+                properties:
+                  containerRecords:
+                    items:
+                      properties:
+                        events:
+                          items:
+                            properties:
+                              message:
+                                type: string
+                              operation:
+                                type: string
+                              timestamp:
+                                format: date-time
+                                type: string
+                              type:
+                                type: string
+                            required:
+                            - operation
+                            - timestamp
+                            - type
+                            type: object
+                          type: array
+                        id:
+                          type: string
+                        injectedCount:
+                          type: integer
+                        phase:
+                          type: string
+                        recoveredCount:
+                          type: integer
+                        selectorKey:
+                          type: string
+                      required:
+                      - id
+                      - injectedCount
+                      - phase
+                      - recoveredCount
+                      - selectorKey
+                      type: object
+                    type: array
+                  desiredPhase:
+                    enum:
+                    - Run
+                    - Stop
+                    type: string
+                type: object
+              instances:
+                additionalProperties:
+                  format: int64
+                  type: integer
+                type: object
+            required:
+            - experiment
+            type: object
+        required:
+        - spec
+        type: object
+    served: true
+    storage: true
+    subresources: {}

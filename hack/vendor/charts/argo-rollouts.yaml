@@ -1,0 +1,10 @@
+# Argo Rollouts' chart of the Argo community. The digest is the one the chart index gives:
+# https://argoproj.github.io/argo-helm/index.yaml.
+# renovate: registryUrl=https://argoproj.github.io/argo-helm
+- name: argo-rollouts
+  version: 2.44.2
+  url: https://github.com/argoproj/argo-helm/releases/download/argo-rollouts-2.44.2/argo-rollouts-2.44.2.tgz
+  sha256: b18653d5b25ae50e46cf856570d2794a35f81e8affbb843590fd496abf6aff13
+  remove: [README.md]
+  # The descriptions of the CRDs, without which a release fits in its Secret.
+  trim: [templates/crds/*.yaml]

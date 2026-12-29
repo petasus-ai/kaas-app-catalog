@@ -1,0 +1,18 @@
+The image of the ART explainer is one value, with its tag, as the other images are: the catalog's list of images
+to copy finds it so. KServe wants the two apart.
+
+diff --git a/files/common/configmap-patch.yaml b/files/common/configmap-patch.yaml
+index c95718d..31012a4 100644
+--- a/files/common/configmap-patch.yaml
++++ b/files/common/configmap-patch.yaml
+@@ -63,8 +63,8 @@ data:
+   explainers: |-
+     {
+         "art": {
+-            "image" : "{{ .Values.kserve.servingruntime.art.image }}",
+-            "defaultImageVersion": "{{ .Values.kserve.servingruntime.art.defaultVersion | default .Values.kserve.version }}"
++            "image" : "{{ .Values.kserve.servingruntime.art.image | regexFind "^.*[^:/]+[^/]*/[^:/]+" }}",
++            "defaultImageVersion": "{{ .Values.kserve.servingruntime.art.image | regexFind "[^:/]+$" }}"
+         }
+     }
+   ingress: |-

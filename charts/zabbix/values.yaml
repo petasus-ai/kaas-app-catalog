@@ -1,0 +1,115 @@
+# Zabbix of the Petasus KaaS App Catalog: Zabbix server, its web page, an agent beside the server, and
+# PostgreSQL.
+#
+# Have a host watched: in the page, Data collection, Hosts, Create host, with a template such as "Linux by
+# Zabbix agent active". On the host, in zabbix_agent2.conf: ServerActive=<address of the Service>:10051 and
+# Hostname=<the name given in the page>.
+
+# The official images. A site that mirrors the catalog's images has its mirror put before each registry
+# when the catalog puts the chart in the App Store. The three have the same version.
+server:
+  image:
+    registry: quay.io
+    repository: petasus-ai/catalog/zabbix/zabbix-server-pgsql
+    tag: alpine-8.0.1
+    pullPolicy: IfNotPresent
+  # Zabbix's settings, as the variables of its image: a setting CacheSize is ZBX_CACHESIZE
+  # (https://www.zabbix.com/documentation/current/en/manual/appendix/config/zabbix_server). A larger
+  # Zabbix needs larger caches, and more memory for them.
+  env:
+    ZBX_CACHESIZE: 32M
+    ZBX_VALUECACHESIZE: 16M
+  resources:
+    requests:
+      cpu: 50m
+      memory: 256Mi
+    limits:
+      memory: 1Gi
+
+web:
+  image:
+    registry: quay.io
+    repository: petasus-ai/catalog/zabbix/zabbix-web-nginx-pgsql
+    tag: alpine-8.0.1
+    pullPolicy: IfNotPresent
+  replicas: 1
+  # The name the page shows of this Zabbix.
+  title: Zabbix
+  # Where the page's times are, such as Asia/Seoul; each user can choose another.
+  timezone: UTC
+  # Other variables of its image: https://github.com/zabbix/zabbix-docker, web-nginx-pgsql.
+  env: {}
+  resources:
+    requests:
+      cpu: 20m
+      memory: 128Mi
+    limits:
+      memory: 512Mi
+
+# The agent beside the server, for the host "Zabbix server" that a new Zabbix has: it watches Zabbix itself,
+# and the node the pod is on in part.
+agent:
+  enabled: true
+  image:
+    registry: quay.io
+    repository: petasus-ai/catalog/zabbix/zabbix-agent2
+    tag: alpine-8.0.1
+    pullPolicy: IfNotPresent
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      memory: 128Mi
+
+imagePullSecrets: []
+
+# The Service <release>, port 10051, to which agents and proxies report. ClusterIP: those in the cluster.
+# LoadBalancer or NodePort lets in those outside. Zabbix takes what a host says without a password, unless
+# the host has a key (PSK) or a certificate in the page: give it one before you open the port.
+service:
+  type: ClusterIP
+  annotations: {}
+
+# PostgreSQL, a copy of the app postgresql, only for Zabbix: its values are those of the app. Its password
+# is made at random, in the Secret <release>-db, and its volume and Secret stay when the release goes.
+postgresql:
+  enabled: true
+  nameSuffix: -db
+  # Also of the step that gives Admin his password, with a PostgreSQL from outside too.
+  image:
+    registry: quay.io
+    repository: edgestack/postgres
+    tag: 18-alpine
+  auth:
+    database: zabbix
+    username: zabbix
+  persistence:
+    # A thousand values a second, kept for the default 31 days, are some 250 GB: the housekeeper takes away
+    # what is older.
+    size: 20Gi
+    # Empty: the cluster's default storage class.
+    storageClass: ""
+  resources:
+    requests:
+      cpu: 50m
+      memory: 256Mi
+    limits:
+      memory: 2Gi
+
+# Another PostgreSQL, with postgresql.enabled false. The app postgresql says these in its ConfigMap
+# <release>-connection. The database has to be there, in UTF-8, and belong to the user.
+externalDatabase:
+  host: ""
+  port: 5432
+  name: zabbix
+  username: zabbix
+  # The Secret, in the release's project, that holds the password.
+  passwordSecret:
+    name: ""
+    key: password
+  # true: only by TLS. The certificate is not checked.
+  tls: false
+
+nodeSelector: {}
+tolerations: []

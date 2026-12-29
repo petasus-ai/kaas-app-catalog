@@ -1,0 +1,61 @@
+# Argo Rollouts of the Petasus KaaS App Catalog: the Argo community's chart (charts/argo-rollouts),
+# with its CustomResourceDefinitions, for the Rollouts of every project.
+#
+# Whoever may edit a project may make Rollouts there: the chart adds them to Kubernetes' roles view, edit
+# and admin. A Rollout is a Deployment with a strategy: https://argoproj.github.io/argo-rollouts/. Follow
+# one with the kubectl plugin (kubectl argo rollouts get rollout <name> --watch), or on the dashboard below.
+#
+# Without more, a canary's part of the users is its part of the pods. To give it a part of the requests,
+# a Rollout names what routes them. For the routes of the Gateway API that is a plugin, which the
+# controller downloads when it starts, from the address you give (controller.trafficRouterPlugins):
+# https://rollouts-plugin-trafficrouter-gatewayapi.readthedocs.io. A site without the Internet gives the
+# address of a copy of its own.
+
+argo-rollouts:
+  # The CustomResourceDefinitions stay when the app is deleted, for Kubernetes deletes the Rollouts, and
+  # their pods, with them. Helm takes them back only for a release of the same name in the same project.
+  installCRDs: true
+  keepCRDs: true
+
+  controller:
+    # The official image. A site that mirrors the catalog's images has its mirror put before the registry
+    # when the catalog puts the chart in the App Store.
+    image:
+      registry: quay.io
+      repository: argoproj/argo-rollouts
+      tag: v1.11.0
+    # One works at a time; a second one only takes over sooner when a node fails.
+    replicas: 1
+    resources:
+      requests:
+        cpu: 20m
+        memory: 64Mi
+      limits:
+        memory: 512Mi
+    readinessProbe:
+      httpGet:
+        path: /healthz
+        port: healthz
+      periodSeconds: 10
+    trafficRouterPlugins: []
+    # - name: argoproj-labs/gatewayAPI
+    #   location: https://<address of gatewayapi-plugin-linux-amd64>
+
+  # The web page of the Rollouts. It has no sign-in and shows those of every project, so it is off, only
+  # shows them when on (readonly), and lets nobody in from another project (a NetworkPolicy, which the
+  # cluster's network has to enforce). Give it no route. Open it with
+  #   kubectl port-forward -n <project> svc/argo-rollouts-dashboard 3100
+  # when the release is named argo-rollouts, and svc/<release>-argo-rollouts-dashboard else.
+  dashboard:
+    enabled: false
+    readonly: true
+    image:
+      registry: quay.io
+      repository: argoproj/kubectl-argo-rollouts
+      tag: v1.11.0
+    resources:
+      requests:
+        cpu: 10m
+        memory: 64Mi
+      limits:
+        memory: 256Mi

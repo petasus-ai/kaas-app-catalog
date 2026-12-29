@@ -1,0 +1,127 @@
+# Temporal of the Petasus KaaS App Catalog.
+
+# The official images: the server, the tools that make its tables, and the web page. A site that mirrors
+# the catalog's images has its mirror put before each registry when the catalog puts the chart in the App
+# Store. The server moves up one minor version at a time, 1.33 to 1.34, and the tools with it.
+image:
+  registry: quay.io
+  repository: petasus-ai/catalog/temporalio/server
+  tag: 1.33.0
+  pullPolicy: IfNotPresent
+toolsImage:
+  registry: quay.io
+  repository: petasus-ai/catalog/temporalio/admin-tools
+  tag: 1.33.0
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# Temporal's own namespaces, which hold workflows; they have nothing to do with Kubernetes'. Those that
+# are missing are made, and none is changed or deleted later. retention is how long a workflow that ended
+# can be looked at.
+namespaces:
+- name: default
+  retention: 72h
+
+# How many parts the workflows are divided in. It counts at the first install only, and can never change
+# after: 512 is enough for some thousand steps a second.
+historyShards: 512
+
+# Each pod does all of the server's work (frontend, history, matching and worker), and pods share it. With
+# more, look at database.maxConnections.
+replicas: 1
+
+# Temporal's settings that change while it runs, as in
+# https://docs.temporal.io/references/dynamic-configuration:
+# dynamicConfig:
+#   limit.blobSize.error: [{value: 4194304}]
+dynamicConfig: {}
+
+# Whoever reaches Temporal's API may start, read and end any workflow. So only the pods of the app's own
+# project are let in, and those of the projects named here, for their workers and clients.
+networkPolicy:
+  enabled: true
+allowedProjects: []
+
+ui:
+  enabled: true
+  image:
+    registry: quay.io
+    repository: petasus-ai/catalog/temporalio/ui
+    tag: 2.61.0
+    pullPolicy: IfNotPresent
+  # The address people open, such as https://temporal.example.com, without a slash at the end. Give its
+  # host name a route of the project's gateway to the Service <release>-ui, port 80, after signIn below.
+  # Empty: only http://localhost:8080, by kubectl port-forward service/<release>-ui 8080:80.
+  url: ""
+  # The sign-in, by OpenID Connect, such as Keycloak's: a client whose redirect address is
+  # <url>/auth/sso/callback. With it the page is open to other projects, the gateway's among them.
+  # Whoever signs in sees and may do everything. Without it, the page is for the app's own project.
+  signIn:
+    # Such as https://keycloak.example.com/realms/team.
+    providerUrl: ""
+    clientId: ""
+    # The Secret, in the release's project, that holds the client's secret.
+    clientSecret:
+      name: ""
+      key: clientSecret
+  # More of its variables (https://docs.temporal.io/references/web-ui-environment-variables), as a
+  # container has them.
+  extraEnv: []
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      memory: 256Mi
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    memory: 2Gi
+
+nodeSelector: {}
+tolerations: []
+
+database:
+  # Connections of one pod to the database at most. Of a PostgreSQL's 100, the catalog's default, each pod
+  # takes up to that many.
+  maxConnections: 60
+
+# PostgreSQL, a copy of the app postgresql, named <release>-db: its data and its password (the Secret
+# <release>-db) stay when the app is deleted.
+postgresql:
+  enabled: true
+  nameSuffix: -db
+  image:
+    registry: quay.io
+    repository: edgestack/postgres
+    tag: 18-alpine
+  auth:
+    database: temporal
+    username: temporal
+  persistence:
+    size: 10Gi
+    # Empty: the cluster's default storage class.
+    storageClass: ""
+
+# Another PostgreSQL, with postgresql.enabled false: version 12 or later. The app postgresql says these in
+# its ConfigMap <release>-connection.
+externalDatabase:
+  host: ""
+  port: 5432
+  # Two databases: the workflows, and the list of them that people search.
+  name: temporal
+  visibilityName: temporal_visibility
+  # Make the two when they are missing, for which the user has to be allowed to. Else make them before.
+  create: true
+  username: temporal
+  # The Secret, in the release's project, that holds the password.
+  passwordSecret:
+    name: ""
+    key: password
+  tls:
+    enabled: false
+    # Whether the server's certificate has to be for its host name, by an authority that the image knows.
+    verify: false

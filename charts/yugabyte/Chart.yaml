@@ -1,0 +1,36 @@
+apiVersion: v2
+name: yugabyte
+description: >-
+  YugabyteDB, a distributed SQL database that applications use as PostgreSQL, from the official
+  image. It starts with one server of each kind; for one that survives the loss of a node, set
+  the replication factor and the servers to 3 at the install. Applications connect as the
+  superuser yugabyte, with the password in the Secret <release>. Its own servers talk to each
+  other without a password, so a NetworkPolicy lets others reach the port of SQL only; the
+  network of the cluster has to enforce it. The API of Cassandra is off. The data and the
+  password stay when the app is deleted, so installing it again with the same name in the same
+  project picks them up. The ConfigMap <release>-connection holds how to connect, for the next
+  task of a stack.
+type: application
+# The catalog's own version of the chart; YugabyteDB's is appVersion. A change, of the chart or
+# an image, is a new version: a released stack template names this one for good.
+version: 1.0.0
+appVersion: "2026.1.3.3"
+kubeVersion: ">=1.30.0-0"
+home: https://www.yugabyte.com
+sources:
+- https://github.com/petasus-ai/kaas-app-catalog
+- https://github.com/yugabyte/yugabyte-db
+keywords:
+- yugabytedb
+- database
+- postgresql
+- sql
+- distributed
+annotations:
+  # The licenses of what it installs, for docs/apps.md.
+  catalog.petasus.io/license: "Apache-2.0"
+maintainers:
+- name: Petasus
+  url: https://github.com/petasus-ai/kaas-app-catalog
+# YugabyteDB's logo, from catalog/icons (make icons).
+icon: data:image/webp;base64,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

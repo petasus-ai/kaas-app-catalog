@@ -1,0 +1,75 @@
+{{- if .Values.networkPolicy.enabled }}
+# The collector takes telemetry without a password: from this project and those of allowedProjects.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-otel-collector
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "signoz.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "signoz.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: otel-collector
+  policyTypes: [Ingress]
+  ingress:
+  - from:
+    - podSelector: {}
+  {{- with .Values.allowedProjects }}
+  - from:
+    - namespaceSelector:
+        matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: In
+          values:
+            {{- toYaml . | nindent 12 }}
+  {{- end }}
+---
+# The server: its pages, which have a sign-in, to all, and the port that has none to the collector.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-server
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "signoz.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "signoz.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: server
+  policyTypes: [Ingress]
+  ingress:
+  - ports:
+    - port: http
+  - from:
+    - podSelector:
+        matchLabels:
+          {{- include "signoz.selectorLabels" . | nindent 10 }}
+    ports:
+    - port: opamp
+{{- if .Values.clickhouse.enabled }}
+---
+# ClickHouse's own ports ask for a password; its Keeper, on another, does not.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-clickhouse
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "signoz.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: clickhouse
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  policyTypes: [Ingress]
+  ingress:
+  - from:
+    - podSelector: {}
+    ports:
+    - port: http
+    - port: native
+{{- end }}
+{{- end }}

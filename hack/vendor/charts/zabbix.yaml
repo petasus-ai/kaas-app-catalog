@@ -1,0 +1,3 @@
+# The community's chart for Zabbix leaves the password of its database and of the first administrator at
+# the known ones, and keeps no volume: the chart is the catalog's, with a copy of its postgresql.
+- local: postgresql

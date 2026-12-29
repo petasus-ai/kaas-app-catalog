@@ -1,0 +1,4 @@
+# The databases and the bucket Onyx has unless it is given others: the catalog's own charts.
+- local: postgresql
+- local: valkey
+- local: seaweedfs

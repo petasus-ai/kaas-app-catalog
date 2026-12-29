@@ -1,0 +1,40 @@
+apiVersion: v2
+name: gha-runner-scale-set
+description: >-
+  Self-hosted runners for GitHub Actions, for a repository, an organization or an enterprise: a pod for each
+  job, as many as there are jobs up to a limit, and none when idle. It needs the app
+  gha-runner-scale-set-controller, and a Secret with a token or a GitHub App's key, which you make before.
+  A workflow asks for them by the release's name (runs-on). Jobs that need Docker need another mode, which
+  values.yaml tells of. Delete it before the controller, which takes the runners away on GitHub.
+type: application
+# The catalog's own version of the chart; that of the controller it is made for is appVersion. A change
+# of either is a new version: a released stack template names this one for good.
+version: 1.0.0
+appVersion: "0.15.1"
+kubeVersion: ">=1.30.0-0"
+home: https://docs.github.com/en/actions/concepts/runners/runner-scale-sets
+sources:
+- https://github.com/petasus-ai/kaas-app-catalog
+- https://github.com/actions/actions-runner-controller
+- https://github.com/actions/runner
+keywords:
+- github
+- github actions
+- runner
+- ci
+annotations:
+  # The licenses of what it installs, for docs/apps.md.
+  catalog.petasus.io/license: "Chart Apache-2.0; GitHub Actions runner MIT; Docker Apache-2.0"
+  catalog.petasus.io/image-paths: gha-runner-scale-set/template/spec/containers/0/image
+maintainers:
+- name: Petasus
+  url: https://github.com/petasus-ai/kaas-app-catalog
+# GitHub's logo, from catalog/icons (make icons).
+icon: data:image/webp;base64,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
+
+# GitHub's official chart (Apache-2.0), vendored unpacked in charts/gha-runner-scale-set
+# (hack/vendor/charts/gha-runner-scale-set.yaml); the dependency names no repository, so Helm takes it from
+# charts/.
+dependencies:
+- name: gha-runner-scale-set
+  version: 0.15.1

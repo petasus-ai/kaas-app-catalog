@@ -1,6 +1,6 @@
 # The Database of a Stack
 
-Eight stack templates keep their data in PostgreSQL run by the operator CloudNativePG, which copies the
+Thirteen stack templates keep their data in PostgreSQL run by the operator CloudNativePG, which copies the
 data to three servers and puts another in place of the main one when it fails:
 
 | Template | Project | Databases |
@@ -13,6 +13,11 @@ data to three servers and puts another in place of the main one when it fails:
 | [ML Workbench](ml-workbench.md) | `ml-workbench` | `mlflow-db` |
 | [RAG Platform](rag-platform.md) | `rag-platform` | `dify-db` |
 | [Training Platform](training-platform.md) | `training-platform` | `training-db` |
+| [Agent Builder](agent-builder.md) | `agent-builder` | `litellm-db`, `langflow-db` |
+| [Data Catalog](data-catalog.md) | `data-catalog` | `datahub-db` |
+| [Data Pipelines](data-pipelines.md) | `data-pipelines` | `airflow-db`, `polaris-db` |
+| [ML Pipelines](ml-pipelines.md) | `ml-pipelines` | `mlflow-db` |
+| [Supply Chain Security](supply-chain-security.md) | `supply-chain-security` | `dependency-track-db` |
 
 This page is for the user who installs one of them. The examples are for `files-db` in the project
 `file-sharing`.

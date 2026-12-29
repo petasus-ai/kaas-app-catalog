@@ -1,0 +1,299 @@
+{{- /*
+Zabbix: the server, which makes the tables in the database at its first start, with an agent beside it, and
+the web page. Before the web page starts, its init container gives the first administrator the password of
+the Secret <release>-admin in place of the known one, so the page never opens with that.
+
+What was measured is in the database. The Secret stays when the release goes, as the database does (keep,
+read back by every upgrade).
+*/ -}}
+{{- $name := .Release.Name }}
+{{- $web := printf "%s-web" $name }}
+{{- $admin := printf "%s-admin" $name }}
+{{- $ns := .Release.Namespace }}
+# The first administrator, as it was made: a password changed in Zabbix is not written back.
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $admin }}
+  namespace: {{ $ns }}
+  labels:
+    {{- include "zabbix.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  username: Admin
+  password: {{ include "zabbix.keep" (list . $admin "password" (randAlphaNum 24)) | quote }}
+---
+# What a stack reads as outputs: an output cannot read a Secret, so the administrator's is named.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-connection
+  namespace: {{ $ns }}
+  labels:
+    {{- include "zabbix.labels" . | nindent 4 }}
+data:
+  host: {{ printf "%s.%s.svc" $web $ns | quote }}
+  port: "80"
+  url: {{ printf "http://%s.%s.svc" $web $ns | quote }}
+  apiUrl: {{ printf "http://%s.%s.svc/api_jsonrpc.php" $web $ns | quote }}
+  # Where agents and proxies report.
+  serverHost: {{ printf "%s.%s.svc" $name $ns | quote }}
+  serverPort: "10051"
+  adminSecret: {{ $admin }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $web }}
+  namespace: {{ $ns }}
+  labels:
+    {{- include "zabbix.labels" . | nindent 4 }}
+data:
+  {{- (.Files.Glob "files/admin-password.sh").AsConfig | nindent 2 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  namespace: {{ $ns }}
+  labels:
+    {{- include "zabbix.labels" . | nindent 4 }}
+  {{- with .Values.service.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  type: {{ .Values.service.type }}
+  selector:
+    {{- include "zabbix.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: server
+  ports:
+  - name: trapper
+    port: 10051
+    targetPort: trapper
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $web }}
+  namespace: {{ $ns }}
+  labels:
+    {{- include "zabbix.labels" . | nindent 4 }}
+spec:
+  selector:
+    {{- include "zabbix.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: web
+  ports:
+  - name: http
+    port: 80
+    targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  namespace: {{ $ns }}
+  labels:
+    {{- include "zabbix.labels" . | nindent 4 }}
+spec:
+  # Two servers on one database damage each other's work.
+  replicas: 1
+  strategy:
+    type: Recreate
+  progressDeadlineSeconds: 1200
+  selector:
+    matchLabels:
+      {{- include "zabbix.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: server
+  template:
+    metadata:
+      labels:
+        {{- include "zabbix.labels" . | nindent 8 }}
+        app.kubernetes.io/component: server
+    spec:
+      {{- include "zabbix.pod" . | nindent 6 }}
+      # Time to write what is in its caches.
+      terminationGracePeriodSeconds: 120
+      initContainers:
+      # The checks by ping run fping, which the image marks to run as root; that is refused here. A copy
+      # without the mark sends its pings as any user may.
+      - name: fping
+        {{- include "zabbix.image" .Values.server.image | nindent 8 }}
+        command: [cp, /usr/sbin/fping, /fping/fping]
+        resources:
+          {{- toYaml .Values.server.resources | nindent 10 }}
+        securityContext:
+          {{- include "zabbix.containerSecurityContext" . | nindent 10 }}
+        volumeMounts:
+        - name: fping
+          mountPath: /fping
+      containers:
+      - name: server
+        {{- include "zabbix.image" .Values.server.image | nindent 8 }}
+        env:
+        {{- include "zabbix.databaseEnv" . | nindent 8 }}
+        - name: ZBX_FPINGLOCATION
+          value: /fping/fping
+        {{- range $k, $v := .Values.server.env }}
+        - name: {{ $k }}
+          value: {{ $v | quote }}
+        {{- end }}
+        ports:
+        - name: trapper
+          containerPort: 10051
+        # The first start makes the tables, a minute or more.
+        startupProbe:
+          tcpSocket:
+            port: trapper
+          periodSeconds: 5
+          failureThreshold: 240
+        readinessProbe:
+          tcpSocket:
+            port: trapper
+          periodSeconds: 15
+        livenessProbe:
+          tcpSocket:
+            port: trapper
+          periodSeconds: 30
+          timeoutSeconds: 5
+          failureThreshold: 6
+        resources:
+          {{- toYaml .Values.server.resources | nindent 10 }}
+        securityContext:
+          {{- include "zabbix.containerSecurityContext" . | nindent 10 }}
+        volumeMounts:
+        - name: fping
+          mountPath: /fping
+      {{- if .Values.agent.enabled }}
+      # At 127.0.0.1:10050, where the host "Zabbix server" of a new Zabbix has its agent.
+      - name: agent
+        {{- include "zabbix.image" .Values.agent.image | nindent 8 }}
+        env:
+        - name: ZBX_HOSTNAME
+          value: Zabbix server
+        - name: ZBX_SERVER_HOST
+          value: 127.0.0.1
+        # The server asks; the agent sends nothing by itself.
+        - name: ZBX_ACTIVE_ALLOW
+          value: "false"
+        resources:
+          {{- toYaml .Values.agent.resources | nindent 10 }}
+        securityContext:
+          {{- include "zabbix.containerSecurityContext" . | nindent 10 }}
+      {{- end }}
+      volumes:
+      - name: fping
+        emptyDir: {}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $web }}
+  namespace: {{ $ns }}
+  labels:
+    {{- include "zabbix.labels" . | nindent 4 }}
+spec:
+  replicas: {{ int .Values.web.replicas }}
+  progressDeadlineSeconds: 1200
+  selector:
+    matchLabels:
+      {{- include "zabbix.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: web
+  template:
+    metadata:
+      labels:
+        {{- include "zabbix.labels" . | nindent 8 }}
+        app.kubernetes.io/component: web
+    spec:
+      {{- include "zabbix.pod" . | nindent 6 }}
+      initContainers:
+      - name: admin-password
+        {{- include "zabbix.image" .Values.postgresql.image | nindent 8 }}
+        command: [sh, /scripts/admin-password.sh]
+        env:
+        {{- $db := include "zabbix.database" . | fromYaml }}
+        - name: PGHOST
+          value: {{ $db.host | quote }}
+        - name: PGPORT
+          value: {{ $db.port | quote }}
+        - name: PGDATABASE
+          value: {{ $db.name | quote }}
+        - name: PGUSER
+          value: {{ $db.username | quote }}
+        - name: PGPASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ $db.secret }}
+              key: {{ $db.key }}
+        {{- if $db.tls }}
+        - name: PGSSLMODE
+          value: require
+        {{- end }}
+        - name: ADMIN_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ $admin }}
+              key: password
+        volumeMounts:
+        - name: scripts
+          mountPath: /scripts
+        resources:
+          requests:
+            cpu: 5m
+            memory: 16Mi
+          limits:
+            memory: 128Mi
+        securityContext:
+          {{- include "zabbix.containerSecurityContext" . | nindent 10 }}
+          readOnlyRootFilesystem: true
+      containers:
+      - name: web
+        {{- include "zabbix.image" .Values.web.image | nindent 8 }}
+        env:
+        {{- include "zabbix.databaseEnv" . | nindent 8 }}
+        - name: ZBX_SERVER_HOST
+          value: {{ printf "%s.%s.svc" $name $ns }}
+        - name: ZBX_SERVER_PORT
+          value: "10051"
+        - name: ZBX_SERVER_NAME
+          value: {{ .Values.web.title | quote }}
+        - name: PHP_TZ
+          value: {{ .Values.web.timezone | quote }}
+        {{- range $k, $v := .Values.web.env }}
+        - name: {{ $k }}
+          value: {{ $v | quote }}
+        {{- end }}
+        ports:
+        - name: http
+          containerPort: 8080
+        startupProbe:
+          httpGet:
+            path: /
+            port: http
+          periodSeconds: 5
+          timeoutSeconds: 5
+          failureThreshold: 120
+        # The page of the sign-in, which reads the database.
+        readinessProbe:
+          httpGet:
+            path: /
+            port: http
+          periodSeconds: 15
+          timeoutSeconds: 10
+        livenessProbe:
+          httpGet:
+            path: /favicon.ico
+            port: http
+          periodSeconds: 30
+          timeoutSeconds: 5
+          failureThreshold: 6
+        resources:
+          {{- toYaml .Values.web.resources | nindent 10 }}
+        securityContext:
+          {{- include "zabbix.containerSecurityContext" . | nindent 10 }}
+      volumes:
+      - name: scripts
+        configMap:
+          name: {{ $web }}

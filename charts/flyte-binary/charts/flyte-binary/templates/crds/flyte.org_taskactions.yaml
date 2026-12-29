@@ -1,0 +1,308 @@
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.19.0
+    helm.sh/resource-policy: keep
+  name: taskactions.flyte.org
+spec:
+  group: flyte.org
+  names:
+    kind: TaskAction
+    listKind: TaskActionList
+    plural: taskactions
+    singular: taskaction
+  scope: Namespaced
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .spec.runName
+      name: Run
+      type: string
+    - jsonPath: .spec.actionName
+      name: Action
+      type: string
+    - jsonPath: .spec.taskType
+      name: TaskType
+      type: string
+    - jsonPath: .status.conditions[?(@.type=='Progressing')].reason
+      name: Status
+      type: string
+    - jsonPath: .metadata.creationTimestamp
+      name: Age
+      type: date
+    - jsonPath: .status.conditions[?(@.type=='Progressing')].status
+      name: Progressing
+      priority: 1
+      type: string
+    - jsonPath: .status.conditions[?(@.type=='Succeeded')].status
+      name: Succeeded
+      priority: 1
+      type: string
+    - jsonPath: .status.conditions[?(@.type=='Failed')].status
+      name: Failed
+      priority: 1
+      type: string
+    name: v1
+    schema:
+      openAPIV3Schema:
+        properties:
+          apiVersion:
+            type: string
+          kind:
+            type: string
+          metadata:
+            type: object
+          spec:
+            properties:
+              actionName:
+                maxLength: 30
+                minLength: 1
+                type: string
+              actionType:
+                enum:
+                - task
+                - condition
+                type: string
+              cacheKey:
+                maxLength: 256
+                type: string
+              conditionSpec:
+                format: byte
+                type: string
+              domain:
+                maxLength: 63
+                minLength: 1
+                type: string
+              envVars:
+                additionalProperties:
+                  type: string
+                type: object
+              group:
+                maxLength: 256
+                type: string
+              inputUri:
+                type: string
+              interruptible:
+                type: boolean
+              overwriteCache:
+                type: boolean
+              parentActionName:
+                maxLength: 30
+                minLength: 1
+                type: string
+              podTemplateName:
+                maxLength: 253
+                type: string
+              project:
+                maxLength: 63
+                minLength: 1
+                type: string
+              rawDataPrefix:
+                type: string
+              recoveredFrom:
+                properties:
+                  attempts:
+                    format: int32
+                    type: integer
+                  cacheStatus:
+                    format: int32
+                    type: integer
+                  output:
+                    format: byte
+                    type: string
+                  outputUri:
+                    type: string
+                  sourceRunName:
+                    maxLength: 30
+                    minLength: 1
+                    type: string
+                required:
+                - sourceRunName
+                type: object
+              recoveryContext:
+                properties:
+                  forceRerunActions:
+                    items:
+                      type: string
+                    type: array
+                  relation:
+                    format: byte
+                    type: string
+                type: object
+              runName:
+                maxLength: 30
+                minLength: 1
+                type: string
+              runOutputBase:
+                type: string
+              runStartTime:
+                type: string
+              serviceAccount:
+                maxLength: 253
+                type: string
+              shortName:
+                maxLength: 63
+                type: string
+              taskResourceDefaults:
+                format: byte
+                type: string
+              taskTemplate:
+                format: byte
+                type: string
+              taskType:
+                maxLength: 63
+                type: string
+            required:
+            - actionName
+            - domain
+            - project
+            - runName
+            type: object
+          status:
+            properties:
+              address:
+                properties:
+                  attempt:
+                    format: int32
+                    type: integer
+                  cluster:
+                    type: string
+                  path:
+                    type: string
+                  pod:
+                    properties:
+                      ip:
+                        type: string
+                      name:
+                        type: string
+                      namespace:
+                        type: string
+                      port:
+                        format: int32
+                        type: integer
+                    type: object
+                  systemRetries:
+                    format: int32
+                    type: integer
+                  url:
+                    type: string
+                type: object
+              attemptInitializedAt:
+                format: date-time
+                type: string
+              attemptQueuedAt:
+                format: date-time
+                type: string
+              attemptStartedAt:
+                format: date-time
+                type: string
+              attempts:
+                format: int32
+                type: integer
+              cacheStatus:
+                format: int32
+                type: integer
+              conditions:
+                items:
+                  properties:
+                    lastTransitionTime:
+                      format: date-time
+                      type: string
+                    message:
+                      maxLength: 32768
+                      type: string
+                    observedGeneration:
+                      format: int64
+                      minimum: 0
+                      type: integer
+                    reason:
+                      maxLength: 1024
+                      minLength: 1
+                      pattern: ^[A-Za-z]([A-Za-z0-9_,:]*[A-Za-z0-9_])?$
+                      type: string
+                    status:
+                      enum:
+                      - "True"
+                      - "False"
+                      - Unknown
+                      type: string
+                    type:
+                      maxLength: 316
+                      pattern: ^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*/)?(([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9])$
+                      type: string
+                  required:
+                  - lastTransitionTime
+                  - message
+                  - reason
+                  - status
+                  - type
+                  type: object
+                type: array
+                x-kubernetes-list-map-keys:
+                - type
+                x-kubernetes-list-type: map
+              errorState:
+                properties:
+                  code:
+                    type: string
+                  kind:
+                    type: string
+                  message:
+                    type: string
+                type: object
+              nextAttemptAt:
+                format: date-time
+                type: string
+              phaseHistory:
+                items:
+                  properties:
+                    message:
+                      type: string
+                    occurredAt:
+                      format: date-time
+                      type: string
+                    phase:
+                      type: string
+                  required:
+                  - occurredAt
+                  - phase
+                  type: object
+                type: array
+              pluginPhase:
+                type: string
+              pluginPhaseVersion:
+                format: int32
+                type: integer
+              pluginState:
+                format: byte
+                type: string
+              pluginStateVersion:
+                type: integer
+              signalValue:
+                format: byte
+                type: string
+              signalledAt:
+                format: date-time
+                type: string
+              signalledBy:
+                type: string
+              stateJson:
+                type: string
+              systemFailures:
+                format: int32
+                type: integer
+              systemRetries:
+                format: int32
+                type: integer
+              timeoutAt:
+                format: date-time
+                type: string
+            type: object
+        required:
+        - spec
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}

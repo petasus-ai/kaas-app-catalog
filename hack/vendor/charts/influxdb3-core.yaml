@@ -1,0 +1,9 @@
+# InfluxData's own chart of InfluxDB 3 Core. The digest is the one the chart index gives:
+# https://helm.influxdata.com/index.yaml.
+# renovate: registryUrl=https://helm.influxdata.com
+- name: influxdb3-core
+  version: 0.2.0
+  url: https://github.com/influxdata/helm-charts/releases/download/influxdb3-core-0.2.0/influxdb3-core-0.2.0.tgz
+  sha256: c18b2efd8c62baa3847405846d84947cacd8115b774f154c9fac7fdd8101c2d5
+  remove: [README.md, UPGRADING-3.10-TO-3.12.md, ci]
+  patches: [influxdb3-core.patch]

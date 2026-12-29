@@ -1,0 +1,132 @@
+# JuiceFS CSI Driver of the Petasus KaaS App Catalog: its official chart (charts/juicefs-csi-driver).
+#
+# The driver runs on every node, and starts a pod beside itself for each volume that a node uses, which
+# mounts it. A file system of JuiceFS has two halves:
+#
+# - the names, sizes and places of its files, in a database: a PostgreSQL or a Valkey. Who loses it loses
+#   every file. A Valkey has to write to a volume and may not evict keys (maxmemory-policy noeviction);
+# - what is in the files, cut in blocks, in an S3 bucket, which only JuiceFS can put together again.
+#
+# Make a Secret with both in the project of this app, once for each file system. JuiceFS prepares them at
+# the first volume:
+#
+#   kubectl create secret generic shared-files -n <project> \
+#     --from-literal=name=shared-files \
+#     --from-literal=metaurl='postgres://juicefs:<password>@<host>:5432/juicefs?sslmode=disable' \
+#     --from-literal=storage=s3 \
+#     --from-literal=bucket=http://<S3 host>:8333/<bucket> \
+#     --from-literal=access-key=<key> --from-literal=secret-key=<secret>
+#
+# For a Valkey, metaurl is redis://:<password>@<host>:6379/1.
+juicefs-csi-driver:
+  # A storage class for each file system. Its volumes are folders of the file system, and a claim may be
+  # ReadWriteMany. For example:
+  #   storageClasses:
+  #   - name: juicefs
+  #     enabled: true
+  #     existingSecret: shared-files
+  #     # Delete deletes a volume's files with its claim.
+  #     reclaimPolicy: Retain
+  #     allowVolumeExpansion: true
+  #     # Options of juicefs mount, such as the size of each node's cache, in MiB.
+  #     mountOptions: [cache-size=10240]
+  #     # What the pod of each volume, on each node that uses it, may take.
+  #     mountPod:
+  #       resources:
+  #         requests: {cpu: 100m, memory: 256Mi}
+  #         limits: {memory: 2Gi}
+  # A storage class never changes: for other options, add one of another name.
+  storageClasses: []
+
+  # The official images. A site that mirrors the catalog's images has its mirror put before each when the
+  # catalog puts the chart in the App Store. The driver's is not copied to quay.io, as it has the client of
+  # JuiceFS's commercial edition in it (release/docker-hub-images.yaml).
+  image:
+    repository: docker.io/juicedata/juicefs-csi-driver
+    tag: v0.34.0
+    pullPolicy: IfNotPresent
+  dashboardImage:
+    repository: quay.io/petasus-ai/catalog/juicedata/csi-dashboard
+    tag: v0.34.0
+    pullPolicy: IfNotPresent
+  # The pods that mount the volumes: JuiceFS Community Edition. A volume whose Secret has a token of the
+  # Enterprise Edition takes an image of that edition from Docker Hub instead, which ee can name.
+  defaultMountImage:
+    ce: quay.io/petasus-ai/catalog/juicedata/mount:ce-v1.4.2
+    ee: ""
+  sidecars:
+    livenessProbeImage:
+      repository: registry.k8s.io/sig-storage/livenessprobe
+      tag: v2.12.0
+    nodeDriverRegistrarImage:
+      repository: registry.k8s.io/sig-storage/csi-node-driver-registrar
+      tag: v2.9.0
+    csiResizerImage:
+      repository: registry.k8s.io/sig-storage/csi-resizer
+      tag: v1.9.0
+    # Used with controller.provisioner: false, and with snapshot.enabled.
+    csiProvisionerImage:
+      repository: registry.k8s.io/sig-storage/csi-provisioner
+      tag: v2.2.2
+    csiSnapshotterImage:
+      repository: registry.k8s.io/sig-storage/csi-snapshotter
+      tag: v8.4.0
+  imagePullSecrets: []
+
+  # The kubelet's folder on the nodes, where it is another one.
+  kubeletDir: /var/lib/kubelet
+
+  # The driver's entry in the cluster, an object like the others: as the hook the chart makes of it, each
+  # upgrade would delete it for a moment, and no pod could mount a volume then.
+  csidriver:
+    disableHooks: true
+
+  # Makes and deletes volumes.
+  controller:
+    replicas: 1
+    resources:
+      requests:
+        cpu: 20m
+        memory: 64Mi
+      limits:
+        cpu: null
+        memory: 1Gi
+
+  # On every node.
+  node:
+    resources:
+      requests:
+        cpu: 20m
+        memory: 64Mi
+      limits:
+        cpu: null
+        memory: 1Gi
+    # Nodes with a taint have no driver, and pods there no volumes of it, unless the taint is here.
+    tolerations:
+    - operator: Exists
+
+  # A web page that shows the volumes, their pods and logs. Whoever signs in may restart them and open a
+  # shell in them.
+  dashboard:
+    enabled: true
+    # The Secret this chart makes, with a password at random: keep the name.
+    auth:
+      existingSecret: juicefs-csi-dashboard-admin
+    # Whether the page may show and change the file systems' Secrets.
+    secretManagement:
+      enabled: false
+    resources:
+      requests:
+        cpu: 10m
+        memory: 64Mi
+      limits:
+        cpu: null
+        memory: 512Mi
+    podSecurityContext:
+      runAsNonRoot: true
+      runAsUser: 1000
+      runAsGroup: 1000
+      seccompProfile:
+        type: RuntimeDefault
+    securityContext:
+      runAsNonRoot: true

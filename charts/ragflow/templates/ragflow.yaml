@@ -1,0 +1,264 @@
+{{- /*
+RAGFlow: a StatefulSet of one pod with the server, which does everything (the API, the administration,
+reading documents and following outside sources), nginx with the page before it, and NATS, its queue,
+which asks for no password and so listens to 127.0.0.1 alone. The queue is on the claim
+data-<release>-0, which stays when the release goes, and so do the Secrets: <release>, with the keys it
+signs sessions and encrypts outside sources' passwords with, and <release>-admin (keep, read back by
+every upgrade).
+
+A StatefulSet's claim template cannot change, so an upgrade keeps the size the StatefulSet has,
+whatever nats.persistence.size says.
+*/ -}}
+{{- $name := .Release.Name }}
+{{- $admin := printf "%s-admin" $name }}
+{{- $labels := list . "ragflow" }}
+{{- $size := .Values.nats.persistence.size }}
+{{- with lookup "apps/v1" "StatefulSet" .Release.Namespace $name }}
+{{- range .spec.volumeClaimTemplates }}
+{{- if eq .metadata.name "data" }}
+{{- $size = .spec.resources.requests.storage }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- $start := .Files.Get "files/start.sh" }}
+{{- $nginx := .Files.Get "files/nginx.conf" }}
+{{- $host := printf "%s.%s.svc" $name .Release.Namespace }}
+{{- $image := printf "%s/%s:%s" .Values.image.registry .Values.image.repository .Values.image.tag }}
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "ragflow.labels" $labels | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  secret-key: {{ include "ragflow.keep" (list . $name "secret-key" (randAlphaNum 64)) | quote }}
+  # 32 bytes, in base64.
+  connector-key: {{ include "ragflow.keep" (list . $name "connector-key" (randAlphaNum 32 | b64enc)) | quote }}
+---
+# The first administrator, as it was made: a password changed in RAGFlow is not written back.
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $admin }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "ragflow.labels" $labels | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  # What people sign in with is the email.
+  username: {{ include "ragflow.keep" (list . $admin "username" .Values.admin.email) | quote }}
+  password: {{ include "ragflow.keep" (list . $admin "password" (randAlphaNum 24)) | quote }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "ragflow.labels" $labels | nindent 4 }}
+data:
+  start.sh: |
+    {{- $start | nindent 4 }}
+  nginx.conf: |
+    {{- $nginx | nindent 4 }}
+---
+# What a stack reads as outputs: an output cannot read a Secret, so the administrator's is named.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-connection
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "ragflow.labels" $labels | nindent 4 }}
+data:
+  host: {{ $host | quote }}
+  port: "80"
+  url: {{ printf "http://%s" $host | quote }}
+  adminSecret: {{ $admin | quote }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "ragflow.labels" $labels | nindent 4 }}
+spec:
+  selector:
+    {{- include "ragflow.selectorLabels" $labels | nindent 4 }}
+  ports:
+  - name: http
+    port: 80
+    targetPort: http
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "ragflow.labels" $labels | nindent 4 }}
+spec:
+  serviceName: {{ $name }}
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "ragflow.selectorLabels" $labels | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "ragflow.selectorLabels" $labels | nindent 8 }}
+      annotations:
+        checksum/config: {{ print $start $nginx | sha256sum }}
+    spec:
+      {{- include "ragflow.pod" . | nindent 6 }}
+      # The images say root. Only the server needs it, see below.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      terminationGracePeriodSeconds: 60
+      containers:
+      - name: ragflow
+        image: {{ $image }}
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        command: [bash, /etc/ragflow/start.sh]
+        env:
+        {{- include "ragflow.storesEnv" . | trim | nindent 8 }}
+        {{- include "ragflow.secretEnv" (list "RAGFLOW_SECRET_KEY" $name "secret-key") | nindent 8 }}
+        {{- include "ragflow.secretEnv" (list "RAGFLOW_CONNECTOR_KEY" $name "connector-key") | nindent 8 }}
+        {{- include "ragflow.secretEnv" (list "DEFAULT_SUPERUSER_EMAIL" $admin "username") | nindent 8 }}
+        {{- include "ragflow.secretEnv" (list "DEFAULT_SUPERUSER_PASSWORD" $admin "password") | nindent 8 }}
+        - name: DEFAULT_SUPERUSER_NICKNAME
+          value: {{ .Values.admin.name | quote }}
+        - name: ENABLE_REGISTER
+          value: {{ .Values.registration | quote }}
+        - name: DOC_ENGINE
+          value: opensearch
+        - name: INGESTION_WORKERS
+          value: {{ .Values.ingestionWorkers | quote }}
+        - name: LOG_LEVEL
+          value: {{ .Values.logLevel | quote }}
+        - name: HOME
+          value: /tmp
+        {{- with .Values.extraEnv }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+        # Once it has waited for the databases and made its tables. It listens to 127.0.0.1, so nginx,
+        # which has the page, asks it.
+        startupProbe:
+          exec:
+            command: [curl, -fsS, -o, /dev/null, "http://127.0.0.1:9380/health"]
+          periodSeconds: 5
+          timeoutSeconds: 5
+          failureThreshold: 180
+        readinessProbe:
+          exec:
+            command: [curl, -fsS, -o, /dev/null, "http://127.0.0.1:9380/health"]
+          periodSeconds: 10
+          timeoutSeconds: 5
+        livenessProbe:
+          exec:
+            command: [curl, -fsS, -o, /dev/null, "http://127.0.0.1:9380/health"]
+          periodSeconds: 30
+          timeoutSeconds: 10
+          failureThreshold: 6
+        resources:
+          {{- toYaml .Values.resources | nindent 10 }}
+        # Root, but without its rights over others' files, and with a file system it cannot write: a table
+        # the server cannot start without, deps/cl100k_base.tiktoken, is for root's eyes only in the
+        # image. So the project has to allow the Pod Security profile baseline.
+        securityContext:
+          runAsNonRoot: false
+          runAsUser: 0
+          {{- include "ragflow.containerSecurityContext" . | nindent 10 }}
+        volumeMounts:
+        - name: config
+          mountPath: /etc/ragflow
+          readOnly: true
+        - name: tmp
+          mountPath: /tmp
+        - name: run
+          mountPath: /run/ragflow
+        - name: logs
+          mountPath: /ragflow/logs
+      - name: page
+        image: {{ $image }}
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        command: [nginx, -c, /etc/ragflow/nginx.conf, -g, "daemon off;"]
+        ports:
+        - name: http
+          containerPort: 8080
+        startupProbe:
+          tcpSocket:
+            port: http
+          periodSeconds: 2
+          failureThreshold: 60
+        readinessProbe:
+          tcpSocket:
+            port: http
+          periodSeconds: 10
+        resources:
+          requests:
+            cpu: 10m
+            memory: 32Mi
+          limits:
+            memory: 256Mi
+        securityContext:
+          {{- include "ragflow.containerSecurityContext" . | nindent 10 }}
+        volumeMounts:
+        - name: config
+          mountPath: /etc/ragflow
+          readOnly: true
+        - name: tmp
+          mountPath: /tmp
+          subPath: nginx
+      - name: nats
+        {{- with .Values.nats.image }}
+        image: {{ .registry }}/{{ .repository }}:{{ .tag }}
+        imagePullPolicy: {{ .pullPolicy }}
+        {{- end }}
+        args: [--addr, 127.0.0.1, --jetstream, --store_dir, /data]
+        resources:
+          {{- toYaml .Values.nats.resources | nindent 10 }}
+        securityContext:
+          {{- include "ragflow.containerSecurityContext" . | nindent 10 }}
+        volumeMounts:
+        - name: data
+          mountPath: /data
+      volumes:
+      - name: config
+        configMap:
+          name: {{ $name }}
+      - name: tmp
+        emptyDir: {}
+      # The configuration with the passwords, in memory.
+      - name: run
+        emptyDir:
+          medium: Memory
+          sizeLimit: 1Mi
+      - name: logs
+        emptyDir: {}
+  volumeClaimTemplates:
+  - metadata:
+      name: data
+      labels:
+        {{- include "ragflow.selectorLabels" $labels | nindent 8 }}
+    spec:
+      accessModes: [ReadWriteOnce]
+      {{- with .Values.nats.persistence.storageClass }}
+      storageClassName: {{ . }}
+      {{- end }}
+      resources:
+        requests:
+          storage: {{ $size }}

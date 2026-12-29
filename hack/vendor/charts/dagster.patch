@@ -1,0 +1,212 @@
+Four things of Dagster's chart for the catalog.
+
+The password of the database comes from a Secret whose name is a value and whose key is always
+postgresql-password. With a name that follows the release's, and the key as a value too, the chart reads the
+Secret that the catalog's postgresql makes, and no second one holds the password. So the values that say where
+the database is may hold templates. Dagster itself, when it starts a run, knows the old key alone: with another
+one the run gets the variable from containerConfig, which may hold a template now.
+
+The Services of the user code have the names of the deployments alone, and a second release in the project
+fails on them: the release's name comes before it. And the volumes of the user code may hold templates, for the
+ConfigMap with the code of the value global.code, which counts for the id of the code's server: by that the page
+sees that the code is another.
+
+--- a/charts/dagster-user-deployments/templates/deployment-user.yaml	2026-12-29 11:30:44
++++ b/charts/dagster-user-deployments/templates/deployment-user.yaml	2026-12-29 11:30:44
+@@ -1,6 +1,6 @@
+ {{- $celeryConfigSecretName := .Values.global.celeryConfigSecretName | default .Values.celeryConfigSecretName }}
+ {{ range $deployment := .Values.deployments }}
+-{{- $userDeploymentChecksum := $deployment | toJson | sha256sum }}
++{{- $userDeploymentChecksum := list $deployment ($.Values.global | default dict).code | toJson | sha256sum }}
+ {{- if and $deployment.codeServerArgs (gt (int ($deployment.replicaCount | default 1)) 1) }}
+ {{- fail (printf "deployment %q: codeServerArgs cannot be used with replicaCount > 1. A reloadable code server cannot be reloaded consistently across multiple replicas behind a round-robin service." $deployment.name) }}
+ {{- end }}
+@@ -73,7 +73,7 @@
+               valueFrom:
+                 secretKeyRef:
+                   name: {{ include "dagsterUserDeployments.postgresql.secretName" $ }}
+-                  key: postgresql-password
++                  key: {{ tpl ($global.postgresqlSecretKey | default "postgresql-password") $ }}
+             {{- end }}
+             {{- $includeConfigInLaunchedRuns := $deployment.includeConfigInLaunchedRuns | default (dict "enabled" true) }}
+             {{- if $includeConfigInLaunchedRuns.enabled }}
+@@ -222,7 +222,7 @@
+         {{- end }}
+         {{- if $deployment.volumes }}
+         {{- range $volume := $deployment.volumes }}
+-        - {{- $volume | toYaml | nindent 10 }}
++        - {{- tpl ($volume | toYaml) $ | nindent 10 }}
+         {{- end }}
+         {{- end }}
+       {{- if $deployment.schedulerName }}
+--- a/charts/dagster-user-deployments/templates/helpers/_helpers.tpl	2026-12-29 11:30:44
++++ b/charts/dagster-user-deployments/templates/helpers/_helpers.tpl	2026-12-29 11:30:44
+@@ -128,7 +128,7 @@
+ 
+ {{- define "dagsterUserDeployments.postgresql.secretName" -}}
+ {{- $global := .Values.global | default dict }}
+-{{- $global.postgresqlSecretName | default .Values.postgresqlSecretName }}
++{{- tpl ($global.postgresqlSecretName | default .Values.postgresqlSecretName) . }}
+ {{- end -}}
+ 
+ {{/*
+@@ -171,7 +171,7 @@
+     volume_mounts: {{- .volumeMounts | toYaml | nindent 6 }}
+     {{- end }}
+     {{- if .volumes }}
+-    volumes: {{- .volumes | toYaml | nindent 6 }}
++    volumes: {{- tpl (.volumes | toYaml) $ | nindent 6 }}
+     {{- end }}
+     {{- if .labels }}
+     labels: {{- .labels | toYaml | nindent 6 }}
+--- a/charts/dagster-user-deployments/templates/service-user.yaml	2026-12-29 11:30:44
++++ b/charts/dagster-user-deployments/templates/service-user.yaml	2026-12-29 11:30:55
+@@ -2,7 +2,7 @@
+ apiVersion: v1
+ kind: Service
+ metadata:
+-  name: {{ $deployment.name }}
++  name: {{ $.Release.Name }}-{{ $deployment.name }}
+   labels:
+     {{- include "dagster.labels" $ | nindent 4 }}
+     component: user-deployments
+--- a/templates/configmap-workspace.yaml	2026-12-29 11:30:44
++++ b/templates/configmap-workspace.yaml	2026-12-29 11:30:55
+@@ -31,7 +31,7 @@
+     {{- if $deployments }}
+     load_from:
+       {{- range $deployment := $deployments }}
+-      {{- $deploymentHost := ternary $deployment.host $deployment.name $webserverWorkspace.enabled }}
++      {{- $deploymentHost := ternary $deployment.host (printf "%s-%s" $.Release.Name $deployment.name) $webserverWorkspace.enabled }}
+       - grpc_server:
+           host: {{ $deploymentHost }}
+           port: {{ $deployment.port }}
+--- a/templates/deployment-celery-queues.yaml	2026-12-29 11:30:44
++++ b/templates/deployment-celery-queues.yaml	2026-12-29 11:30:44
+@@ -70,7 +70,7 @@
+               valueFrom:
+                 secretKeyRef:
+                   name: {{ include "dagster.postgresql.secretName" $ | quote }}
+-                  key: postgresql-password
++                  key: {{ tpl ($.Values.global.postgresqlSecretKey | default "postgresql-password") $ }}
+             {{- end }}
+           envFrom:
+             - configMapRef:
+--- a/templates/deployment-daemon.yaml	2026-12-29 11:30:44
++++ b/templates/deployment-daemon.yaml	2026-12-29 11:30:55
+@@ -68,7 +68,7 @@
+         {{- range $deployment := $userDeployments.deployments }}
+         - name: "init-user-deployment-{{- $deployment.name -}}"
+           image: {{ include "dagster.externalImage.name" $.Values.busybox.image | quote }}
+-          command: ['sh', '-c', "until nslookup {{ $deployment.name }} 2>/dev/null | grep -q '^Name:'; do echo waiting for user service; sleep 2; done"]
++          command: ['sh', '-c', "until nslookup {{ $.Release.Name }}-{{ $deployment.name }} 2>/dev/null | grep -q '^Name:'; do echo waiting for user service; sleep 2; done"]
+           securityContext:
+             {{- toYaml $.Values.dagsterDaemon.securityContext | nindent 12 }}
+           {{- if $.Values.dagsterDaemon.initContainerResources }}
+@@ -94,7 +94,7 @@
+               valueFrom:
+                 secretKeyRef:
+                   name: {{ include "dagster.postgresql.secretName" $ | quote }}
+-                  key: postgresql-password
++                  key: {{ tpl ($.Values.global.postgresqlSecretKey | default "postgresql-password") $ }}
+             {{- end }}
+             - name: DAGSTER_DAEMON_HEARTBEAT_TOLERANCE
+               value: "{{ .Values.dagsterDaemon.heartbeatTolerance }}"
+--- a/templates/helpers/_deployment-webserver.tpl	2026-12-29 11:30:44
++++ b/templates/helpers/_deployment-webserver.tpl	2026-12-29 11:30:55
+@@ -68,7 +68,7 @@
+         {{- range $deployment := $userDeployments.deployments }}
+         - name: "init-user-deployment-{{- $deployment.name -}}"
+           image: {{ include "dagster.externalImage.name" $.Values.busybox.image | quote }}
+-          command: ['sh', '-c', "until nslookup {{ $deployment.name }} 2>/dev/null | grep -q '^Name:'; do echo waiting for user service; sleep 2; done"]
++          command: ['sh', '-c', "until nslookup {{ $.Release.Name }}-{{ $deployment.name }} 2>/dev/null | grep -q '^Name:'; do echo waiting for user service; sleep 2; done"]
+           securityContext:
+             {{- toYaml $_.Values.dagsterWebserver.securityContext | nindent 12 }}
+           {{- if $_.Values.dagsterWebserver.initContainerResources }}
+@@ -94,7 +94,7 @@
+               valueFrom:
+                 secretKeyRef:
+                   name: {{ include "dagster.postgresql.secretName" . | quote }}
+-                  key: postgresql-password
++                  key: {{ tpl ($.Values.global.postgresqlSecretKey | default "postgresql-password") $ }}
+             {{- end }}
+             # This is a list by default, but for backcompat it can be a map. As
+             # a map it's written to the webserver-env configmap.
+--- a/templates/helpers/_helpers.tpl	2026-12-29 11:30:44
++++ b/templates/helpers/_helpers.tpl	2026-12-29 11:30:44
+@@ -117,7 +117,7 @@
+ {{- end -}}
+ 
+ {{- define "dagster.postgresql.pgisready" -}}
+-until pg_isready -h {{ include "dagster.postgresql.host" . }} -p {{ .Values.postgresql.service.port }} -U {{ .Values.postgresql.postgresqlUsername }}; do echo waiting for database; sleep 2; done;
++until pg_isready -h {{ include "dagster.postgresql.host" . }} -p {{ tpl (toString (.Values.global.postgresqlPort | default .Values.postgresql.service.port)) . }} -U {{ tpl .Values.postgresql.postgresqlUsername . }}; do echo waiting for database; sleep 2; done;
+ {{- end -}}
+ 
+ {{/*
+@@ -162,13 +162,13 @@
+ {{- if .Values.postgresql.enabled -}}
+ {{- template "dagster.postgresql.fullname" . -}}
+ {{- else -}}
+-{{- .Values.postgresql.postgresqlHost | quote -}}
++{{- tpl .Values.postgresql.postgresqlHost . | quote -}}
+ {{- end -}}
+ {{- end -}}
+ 
+ {{- define "dagster.postgresql.secretName" -}}
+ {{- if .Values.global.postgresqlSecretName }}
+-{{- .Values.global.postgresqlSecretName }}
++{{- tpl .Values.global.postgresqlSecretName . }}
+ {{- else }}
+ {{- printf "%s-postgresql-secret" (include "dagster.fullname" .) }}
+ {{- end }}
+--- a/templates/helpers/instance/_postgresql.tpl	2026-12-29 11:30:44
++++ b/templates/helpers/instance/_postgresql.tpl	2026-12-29 11:30:44
+@@ -1,13 +1,13 @@
+ {{- define "dagsterYaml.postgresql.config" }}
+ postgres_db:
+-  username: {{ .Values.postgresql.postgresqlUsername }}
++  username: {{ tpl .Values.postgresql.postgresqlUsername . | quote }}
+   {{- if not .Values.global.postgresqlAuthWifEnabled }}
+   password:
+     env: DAGSTER_PG_PASSWORD
+   {{- end }}
+   hostname: {{ include "dagster.postgresql.host" . }}
+-  db_name: {{ .Values.postgresql.postgresqlDatabase	}}
+-  port: {{ .Values.postgresql.service.port }}
++  db_name: {{ tpl .Values.postgresql.postgresqlDatabase . | quote }}
++  port: {{ tpl (toString (.Values.global.postgresqlPort | default .Values.postgresql.service.port)) . }}
+   params: {{- .Values.postgresql.postgresqlParams | toYaml | nindent 4 }}
+   {{- if .Values.postgresql.postgresqlScheme }}
+   scheme: {{ .Values.postgresql.postgresqlScheme }}
+--- a/templates/helpers/instance/_run-launcher.tpl	2026-12-29 11:30:44
++++ b/templates/helpers/instance/_run-launcher.tpl	2026-12-29 11:30:44
+@@ -81,7 +81,9 @@
+   {{- end }}
+   dagster_home: {{ .Values.global.dagsterHome | quote }}
+   instance_config_map: "{{ template "dagster.fullname" .}}-instance"
++  {{- if eq (.Values.global.postgresqlSecretKey | default "postgresql-password") "postgresql-password" }}
+   postgres_password_secret: {{ include "dagster.postgresql.secretName" . | quote }}
++  {{- end }}
+   {{- if $k8sRunLauncherConfig.envConfigMaps }}
+   env_config_maps:
+     {{- range $envConfigMap := $k8sRunLauncherConfig.envConfigMaps }}
+@@ -135,7 +137,7 @@
+   {{- if $k8sRunLauncherConfig.runK8sConfig }}
+   run_k8s_config:
+     {{- if $k8sRunLauncherConfig.runK8sConfig.containerConfig }}
+-    container_config: {{- $k8sRunLauncherConfig.runK8sConfig.containerConfig | toYaml | nindent 6 }}
++    container_config: {{- tpl ($k8sRunLauncherConfig.runK8sConfig.containerConfig | toYaml) . | nindent 6 }}
+     {{- end }}
+     {{- if $k8sRunLauncherConfig.runK8sConfig.podSpecConfig }}
+     pod_spec_config: {{- $k8sRunLauncherConfig.runK8sConfig.podSpecConfig | toYaml | nindent 6 }}
+--- a/templates/job-instance-migrate.yaml	2026-12-29 11:30:44
++++ b/templates/job-instance-migrate.yaml	2026-12-29 11:30:44
+@@ -41,7 +41,7 @@
+               valueFrom:
+                 secretKeyRef:
+                   name: {{ include "dagster.postgresql.secretName" . | quote }}
+-                  key: postgresql-password
++                  key: {{ tpl ($.Values.global.postgresqlSecretKey | default "postgresql-password") $ }}
+             {{- end }}
+           envFrom:
+             - configMapRef:

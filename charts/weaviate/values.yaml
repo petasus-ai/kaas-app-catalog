@@ -1,0 +1,62 @@
+# Weaviate of the Petasus KaaS App Catalog.
+
+# The official image, at Docker Hub: Weaviate's own registry, cr.weaviate.io, sends each pull on to it. A
+# site that mirrors the catalog's images has its mirror put before the registry when the catalog puts
+# the chart in the App Store.
+#
+# It also holds the enterprise features (the directory wl of its source), which work only with a
+# license key bought from Weaviate. This chart gives none.
+image:
+  registry: docker.io
+  repository: semitechnologies/weaviate
+  tag: 1.41.3
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# Who may do what. The administrator's key is made at random at the first install, in the Secret
+# <release>, key api-key; Weaviate knows it as the user of this name, who may do everything. More
+# users, each with a key and a role of its own, are made through Weaviate's API
+# (client.users.db.create). Nobody gets in without a key.
+admin:
+  username: admin
+
+# Weaviate makes no vectors itself: an application gives them, or a collection names a module that
+# asks a server for them, such as text2vec-openai, and generative-openai for answers. All modules that
+# ask a server are on, and which one is used is up to each collection. This is for one server with an
+# OpenAI-compatible API, such as that of the app litellm or vllm.
+openai:
+  # Its address, such as http://litellm.llm-chat.svc:4000/v1. Weaviate sends the key below there and to
+  # OpenAI, and to no other address. A collection has to name the address too, without /v1:
+  #   Configure.Vectors.text2vec_openai(model="...", base_url="http://litellm.llm-chat.svc:4000")
+  baseURL: ""
+  # The Secret, in the release's project, with the key. Empty: each request brings its key, in the
+  # header X-OpenAI-Api-Key.
+  apiKeySecret:
+    name: ""
+    key: api-key
+
+# More settings, as environment variables (https://docs.weaviate.io/deploy/configuration/env-vars), such
+# as ENABLE_MODULES: backup-s3 with BACKUP_S3_BUCKET and BACKUP_S3_ENDPOINT for backups to S3, or the
+# keys of other model providers (COHERE_APIKEY). A password belongs in a Secret (valueFrom).
+extraEnv: []
+
+# The volume, kept when the app is deleted. Set the size at the install: an upgrade keeps the size that
+# is there. A larger volume is the claim's to grow, where its storage class allows it
+# (kubectl edit pvc data-<release>-0). Weaviate turns read-only at 90% full.
+persistence:
+  size: 10Gi
+  # Empty: the cluster's default storage class.
+  storageClass: ""
+
+# Weaviate keeps the vectors' index in memory: about twice the size of the vectors (a million vectors
+# of 1,024 numbers take 8 GiB), less with the compression that a collection sets. It uses up to 80% of
+# the limit for its own memory. Raise the limit with the data.
+resources:
+  requests:
+    cpu: 50m
+    memory: 256Mi
+  limits:
+    memory: 2Gi
+
+nodeSelector: {}
+tolerations: []

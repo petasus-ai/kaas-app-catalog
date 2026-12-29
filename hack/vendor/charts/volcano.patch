@@ -1,0 +1,95 @@
+Probes for the webhooks, the scheduler and the controllers, which have none: without them the platform calls
+each ready before it answers, and a job made then is refused. And the CustomResourceDefinition of
+NamespaceQueues stays when the release goes, as the chart's other eleven do.
+
+diff --git a/crd/bases/scheduling.volcano.sh_namespacequeues.yaml b/crd/bases/scheduling.volcano.sh_namespacequeues.yaml
+index 3611340..792910a 100644
+--- a/crd/bases/scheduling.volcano.sh_namespacequeues.yaml
++++ b/crd/bases/scheduling.volcano.sh_namespacequeues.yaml
+@@ -2,6 +2,7 @@ apiVersion: apiextensions.k8s.io/v1
+ kind: CustomResourceDefinition
+ metadata:
+   annotations:
++    helm.sh/resource-policy: keep
+     controller-gen.kubebuilder.io/version: v0.20.0
+   name: namespacequeues.scheduling.volcano.sh
+ spec:
+diff --git a/templates/admission.yaml b/templates/admission.yaml
+index 1b1fa25..2719fba 100644
+--- a/templates/admission.yaml
++++ b/templates/admission.yaml
+@@ -166,6 +166,26 @@ spec:
+           resources:
+           {{- toYaml .Values.custom.admission_resources | nindent 12 }}
+           {{- end }}
++          # The webhooks listen last, once the API server has been given their certificate.
++          startupProbe:
++            tcpSocket:
++              port: {{ .Values.basic.admission_port }}
++            periodSeconds: 2
++            failureThreshold: 150
++          readinessProbe:
++            httpGet:
++              path: /healthz
++              port: 11251
++              scheme: HTTPS
++            periodSeconds: 10
++          livenessProbe:
++            httpGet:
++              path: /healthz
++              port: 11251
++              scheme: HTTPS
++            periodSeconds: 20
++            timeoutSeconds: 5
++            failureThreshold: 6
+           volumeMounts:
+             - mountPath: /admission.local.config/certificates
+               name: admission-certs
+diff --git a/templates/controllers.yaml b/templates/controllers.yaml
+index fd7b186..7778eb3 100644
+--- a/templates/controllers.yaml
++++ b/templates/controllers.yaml
+@@ -231,6 +231,19 @@ spec:
+           securityContext:
+               {{- toYaml $controller_main_csc | nindent 14 }}
+             {{- end }}
++          startupProbe:
++            httpGet:
++              path: /healthz
++              port: 11251
++            periodSeconds: 2
++            failureThreshold: 150
++          livenessProbe:
++            httpGet:
++              path: /healthz
++              port: 11251
++            periodSeconds: 20
++            timeoutSeconds: 5
++            failureThreshold: 6
+           env:
+           - name: KUBE_POD_NAMESPACE
+             value: {{ .Release.Namespace }}
+diff --git a/templates/scheduler.yaml b/templates/scheduler.yaml
+index eeecb0d..2cd9572 100644
+--- a/templates/scheduler.yaml
++++ b/templates/scheduler.yaml
+@@ -287,6 +287,19 @@ spec:
+                   divisor: "1"
+             {{- end }}
+           imagePullPolicy: {{ .Values.basic.image_pull_policy }}
++          startupProbe:
++            httpGet:
++              path: /healthz
++              port: 11251
++            periodSeconds: 2
++            failureThreshold: 150
++          livenessProbe:
++            httpGet:
++              path: /healthz
++              port: 11251
++            periodSeconds: 20
++            timeoutSeconds: 5
++            failureThreshold: 6
+           volumeMounts:
+             - name: scheduler-config
+               mountPath: /volcano.scheduler

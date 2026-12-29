@@ -1,0 +1,320 @@
+{{- /*
+ComfyUI, one pod. Its volume, the claim <release>-data, stays when the release goes: installed again under the
+same name in the same project, it has its models, workflows and results.
+*/ -}}
+{{- $name := .Release.Name }}
+{{- $gpu := .Values.gpu }}
+{{- if not (has $gpu.request (list "dra" "extended" "none")) }}
+{{- fail (printf "gpu.request is dra, extended or none, not %s" $gpu.request) }}
+{{- end }}
+{{- if and (ne $gpu.request "none") (ne (int $gpu.count) 1) }}
+{{- fail "gpu.count is 1: ComfyUI uses one GPU" }}
+{{- end }}
+{{- range .Values.models }}
+{{- if not (and .url .path) }}
+{{- fail "models: each needs its url, and its path under models/, such as checkpoints/a.safetensors" }}
+{{- end }}
+{{- end }}
+{{- $image := printf "%s/%s:%s" .Values.image.registry .Values.image.repository .Values.image.tag }}
+{{- $install := .Values.install }}
+{{- $source := $install.source | replace "{version}" (toString $install.version) }}
+{{- /* The image by its tag alone: a site's mirror before its name is no other image. */}}
+{{- $installKey := list $install.version $source .Values.image.tag $install.packages .Values.manager (.Files.Get "files/install.sh") | toJson | sha256sum | trunc 12 }}
+{{- $dir := printf "/data/comfyui/%s" $installKey }}
+{{- $scripts := dict "install.sh" (.Files.Get "files/install.sh") "models.py" (.Files.Get "files/models.py") "models.json" (.Values.models | default list | toJson) }}
+{{- $host := printf "%s.%s.svc" $name .Release.Namespace }}
+# How to connect: what a stack's next task reads as outputs.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-connection
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "comfyui.labels" . | nindent 4 }}
+data:
+  host: {{ $host | quote }}
+  port: "80"
+  url: {{ printf "http://%s" $host | quote }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-install
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "comfyui.labels" . | nindent 4 }}
+data:
+  {{- toYaml $scripts | nindent 2 }}
+{{- if not .Values.persistence.existingClaim }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "comfyui.claimName" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "comfyui.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  accessModes: [ReadWriteOnce]
+  {{- with .Values.persistence.storageClass }}
+  storageClassName: {{ . }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ include "comfyui.volumeSize" . }}
+{{- end }}
+{{- if eq $gpu.request "dra" }}
+---
+apiVersion: resource.k8s.io/v1
+kind: ResourceClaimTemplate
+metadata:
+  name: {{ include "comfyui.claimTemplateName" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "comfyui.labels" . | nindent 4 }}
+spec:
+  metadata:
+    labels:
+      {{- include "comfyui.selectorLabels" . | nindent 6 }}
+  spec:
+    {{- include "comfyui.claimSpec" . | nindent 4 }}
+{{- end }}
+{{- if .Values.networkPolicy.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "comfyui.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "comfyui.selectorLabels" . | nindent 6 }}
+  policyTypes: [Ingress]
+  ingress:
+  - from:
+    - podSelector: {}
+    ports:
+    - port: http
+{{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "comfyui.labels" . | nindent 4 }}
+spec:
+  selector:
+    {{- include "comfyui.selectorLabels" . | nindent 4 }}
+  ports:
+  - name: http
+    port: 80
+    targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "comfyui.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  # The old pod goes first: a new one beside it would wait for the volume, and for the GPU it holds.
+  strategy:
+    type: Recreate
+  # A first start pulls the image, installs ComfyUI and downloads the models. After the default 10 minutes
+  # Kubernetes would call that a failure.
+  progressDeadlineSeconds: 14400
+  selector:
+    matchLabels:
+      {{- include "comfyui.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "comfyui.selectorLabels" . | nindent 8 }}
+      annotations:
+        checksum/install: {{ $scripts | toJson | sha256sum }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      # ComfyUI does not end when it is asked to, and saves nothing then: no use to wait the default 30 seconds.
+      terminationGracePeriodSeconds: 5
+      # The image has no user but root. ComfyUI needs none by name.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        # Models are large files: change their group only when the volume's top has another.
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- if eq $gpu.request "dra" }}
+      resourceClaims:
+      - name: gpu
+        resourceClaimTemplateName: {{ include "comfyui.claimTemplateName" . }}
+      {{- end }}
+      initContainers:
+      - name: install
+        image: {{ $image }}
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        command: [sh, /config/install.sh]
+        {{- with $install.packages }}
+        args:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
+        env:
+        - name: INSTALL_KEY
+          value: {{ $installKey | quote }}
+        - name: COMFYUI_VERSION
+          value: {{ $install.version | quote }}
+        - name: COMFYUI_SOURCE
+          value: {{ $source | quote }}
+        - name: COMFYUI_MANAGER
+          value: {{ .Values.manager | quote }}
+        - name: HOME
+          value: /tmp
+        {{- with $install.pypiIndex }}
+        - name: PIP_INDEX_URL
+          value: {{ . | quote }}
+        {{- end }}
+        resources: &small
+          requests:
+            cpu: 100m
+            memory: 256Mi
+          limits:
+            memory: 4Gi
+        securityContext: &security
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: [ALL]
+        volumeMounts: &mounts
+        - name: data
+          mountPath: /data
+        - name: tmp
+          mountPath: /tmp
+        - name: config
+          mountPath: /config
+          readOnly: true
+      {{- if .Values.models }}
+      - name: models
+        image: {{ $image }}
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        command: [python, /config/models.py]
+        {{- if .Values.tokenSecret.name }}
+        env:
+        - name: HF_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: {{ .Values.tokenSecret.name }}
+              key: {{ .Values.tokenSecret.key }}
+        {{- end }}
+        resources: *small
+        securityContext: *security
+        volumeMounts: *mounts
+      {{- end }}
+      containers:
+      - name: comfyui
+        image: {{ $image }}
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        workingDir: {{ $dir }}/app
+        command: [{{ $dir }}/venv/bin/python, main.py]
+        args:
+        - --listen=0.0.0.0
+        - --port=8188
+        # models, custom_nodes, input, output and user, beside the installation, which a new version replaces.
+        - --base-directory=/data
+        - --temp-directory=/tmp
+        - --log-stdout
+        - --disable-product-tips
+        {{- if eq $gpu.request "none" }}
+        - --cpu
+        {{- end }}
+        {{- if .Values.offline }}
+        - --offline
+        {{- end }}
+        {{- if .Values.manager }}
+        - --enable-manager
+        {{- end }}
+        {{- range .Values.extraArgs }}
+        - {{ . | quote }}
+        {{- end }}
+        env:
+        - name: HOME
+          value: /tmp
+        - name: HF_HUB_DISABLE_TELEMETRY
+          value: "1"
+        - name: DO_NOT_TRACK
+          value: "1"
+        {{- with .Values.extraEnv }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+        ports:
+        - name: http
+          containerPort: 8188
+        startupProbe:
+          httpGet: &health
+            path: /system_stats
+            port: http
+          periodSeconds: 5
+          timeoutSeconds: 5
+          failureThreshold: {{ mul (int .Values.startupMinutes) 12 }}
+        readinessProbe:
+          httpGet: *health
+          periodSeconds: 10
+          timeoutSeconds: 5
+        # The page's server shares the process with the work, and may answer late.
+        livenessProbe:
+          httpGet: *health
+          periodSeconds: 30
+          timeoutSeconds: 30
+          failureThreshold: 10
+        {{- $resources := deepCopy .Values.resources }}
+        {{- if eq $gpu.request "dra" }}
+        {{- $_ := set $resources "claims" (list (dict "name" "gpu" "request" "comfyui")) }}
+        {{- else if eq $gpu.request "extended" }}
+        {{- $_ := set $resources "limits" (merge (dict $gpu.resourceName (int $gpu.count)) ($resources.limits | default dict)) }}
+        {{- end }}
+        resources:
+          {{- toYaml $resources | nindent 10 }}
+        securityContext: *security
+        volumeMounts:
+        - name: data
+          mountPath: /data
+        - name: tmp
+          mountPath: /tmp
+        - name: shm
+          mountPath: /dev/shm
+      volumes:
+      - name: data
+        persistentVolumeClaim:
+          claimName: {{ include "comfyui.claimName" . }}
+      - name: config
+        configMap:
+          name: {{ $name }}-install
+      - name: tmp
+        emptyDir: {}
+      - name: shm
+        emptyDir:
+          medium: Memory
+          sizeLimit: {{ .Values.shmSize }}

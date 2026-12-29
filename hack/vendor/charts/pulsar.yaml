@@ -1,0 +1,8 @@
+# Apache Pulsar's own chart, without the VictoriaMetrics stack it brings for monitoring. The digest is
+# the one the chart index gives: https://pulsar.apache.org/charts/index.yaml.
+# renovate: registryUrl=https://pulsar.apache.org/charts
+- name: pulsar
+  version: 4.8.0
+  url: https://archive.apache.org/dist/pulsar/helm-chart/4.8.0/pulsar-4.8.0.tgz
+  sha256: 464f4a268463d187c9bc83b365b31de0b4a460533d948a04f846ba9b026068f5
+  drop: [victoria-metrics-k8s-stack]

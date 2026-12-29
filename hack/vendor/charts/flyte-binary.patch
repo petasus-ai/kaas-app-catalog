@@ -1,0 +1,15 @@
+The CustomResourceDefinition stays when the release goes, or Kubernetes would delete every run that is
+under way with it.
+
+diff --git a/templates/crds/flyte.org_taskactions.yaml b/templates/crds/flyte.org_taskactions.yaml
+index 764e2fc..d5053a1 100644
+--- a/templates/crds/flyte.org_taskactions.yaml
++++ b/templates/crds/flyte.org_taskactions.yaml
+@@ -4,6 +4,7 @@ kind: CustomResourceDefinition
+ metadata:
+   annotations:
+     controller-gen.kubebuilder.io/version: v0.19.0
++    helm.sh/resource-policy: keep
+   name: taskactions.flyte.org
+ spec:
+   group: flyte.org

@@ -1,0 +1,156 @@
+{{- /*
+OpenSearch for Onyx alone, one server: a cluster is the app opensearch-cluster's, which needs its
+operator. It has one user, admin, whose password is in the Secret <release>-search. Its volume is the
+StatefulSet's claim data-<release>-search-0, which stays when the release goes, and so does the Secret.
+A StatefulSet's claim template cannot change, so an upgrade keeps the size the StatefulSet has,
+whatever opensearch.persistence.size says.
+*/ -}}
+{{- if .Values.opensearch.enabled }}
+{{- $name := printf "%s-search" .Release.Name }}
+{{- $labels := list . "opensearch" }}
+{{- $size := .Values.opensearch.persistence.size }}
+{{- with lookup "apps/v1" "StatefulSet" .Release.Namespace $name }}
+{{- range .spec.volumeClaimTemplates }}
+{{- if eq .metadata.name "data" }}
+{{- $size = .spec.resources.requests.storage }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- $start := .Files.Get "files/opensearch.sh" }}
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "onyx.labels" $labels | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  username: admin
+  # OpenSearch wants a small letter, a capital, a digit and another character.
+  password: {{ include "onyx.keep" (list . $name "password" (printf "%s-aA1" (randAlphaNum 32))) | quote }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "onyx.labels" $labels | nindent 4 }}
+data:
+  opensearch.sh: |
+    {{- $start | nindent 4 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "onyx.labels" $labels | nindent 4 }}
+spec:
+  selector:
+    {{- include "onyx.selectorLabels" $labels | nindent 4 }}
+  ports:
+  - name: http
+    port: 9200
+    targetPort: http
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "onyx.labels" $labels | nindent 4 }}
+spec:
+  serviceName: {{ $name }}
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "onyx.selectorLabels" $labels | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "onyx.selectorLabels" $labels | nindent 8 }}
+      annotations:
+        checksum/config: {{ $start | sha256sum }}
+    spec:
+      {{- include "onyx.pod" . | nindent 6 }}
+      # The image's user opensearch.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      terminationGracePeriodSeconds: 60
+      containers:
+      - name: opensearch
+        {{- with .Values.opensearch.image }}
+        image: {{ .registry }}/{{ .repository }}:{{ .tag }}
+        imagePullPolicy: {{ .pullPolicy }}
+        {{- end }}
+        command: [bash, /etc/opensearch-start/opensearch.sh]
+        env:
+        - name: OPENSEARCH_JAVA_OPTS
+          value: -Xms{{ .Values.opensearch.heapSize }} -Xmx{{ .Values.opensearch.heapSize }}
+        {{- include "onyx.secretEnv" (list "ADMIN_PASSWORD" $name "password") | nindent 8 }}
+        ports:
+        - name: http
+          containerPort: 9200
+        startupProbe:
+          exec:
+            command: &ready
+            - bash
+            - -c
+            - curl -fsS -o /dev/null -u "admin:$ADMIN_PASSWORD" http://127.0.0.1:9200/_cluster/health
+          periodSeconds: 5
+          timeoutSeconds: 5
+          failureThreshold: 120
+        readinessProbe:
+          exec:
+            command: *ready
+          periodSeconds: 10
+          timeoutSeconds: 5
+        livenessProbe:
+          tcpSocket:
+            port: http
+          periodSeconds: 20
+          timeoutSeconds: 5
+          failureThreshold: 6
+        resources:
+          {{- toYaml .Values.opensearch.resources | nindent 10 }}
+        # Its start writes into the image's directories config and logs.
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop: [ALL]
+        volumeMounts:
+        - name: start
+          mountPath: /etc/opensearch-start
+          readOnly: true
+        - name: data
+          mountPath: /usr/share/opensearch/data
+      volumes:
+      - name: start
+        configMap:
+          name: {{ $name }}
+  volumeClaimTemplates:
+  - metadata:
+      name: data
+      labels:
+        {{- include "onyx.selectorLabels" $labels | nindent 8 }}
+    spec:
+      accessModes: [ReadWriteOnce]
+      {{- with .Values.opensearch.persistence.storageClass }}
+      storageClassName: {{ . }}
+      {{- end }}
+      resources:
+        requests:
+          storage: {{ $size }}
+{{- end }}

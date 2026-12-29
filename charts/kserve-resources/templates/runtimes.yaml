@@ -1,0 +1,115 @@
+{{- /*
+The runtimes of KServe that the values turn on: what serves a model of a format, in any project. They are
+those of KServe's own chart kserve-runtime-configs, with containers that the restricted Pod Security profile
+takes.
+*/ -}}
+{{- $root := . }}
+{{- $formats := dict "sklearn" "sklearn" "xgboost" "xgboost" "lightgbm" "lightgbm" }}
+{{- range $runtime, $format := $formats }}
+{{- $r := index $root.Values.runtimes $runtime }}
+{{- if $r.enabled }}
+---
+apiVersion: serving.kserve.io/v1alpha1
+kind: ClusterServingRuntime
+metadata:
+  name: kserve-{{ $runtime }}
+  labels:
+    {{- include "catalog-kserve.labels" $root | nindent 4 }}
+spec:
+  annotations:
+    prometheus.kserve.io/path: /metrics
+    prometheus.kserve.io/port: "8080"
+  protocolVersions: [v1, v2]
+  supportedModelFormats:
+  - name: {{ $format }}
+    version: {{ eq $runtime "lightgbm" | ternary "4" "1" | quote }}
+    autoSelect: true
+    priority: 1
+  containers:
+  - name: kserve-container
+    image: {{ $r.image.registry }}/{{ $r.image.repository }}:{{ $r.image.tag }}
+    imagePullPolicy: IfNotPresent
+    args:
+    - --model_name={{ "{{.Name}}" }}
+    - --model_dir=/mnt/models
+    - --http_port=8080
+    {{- if ne $runtime "sklearn" }}
+    - --nthread=1
+    {{- end }}
+    securityContext:
+      runAsNonRoot: true
+      allowPrivilegeEscalation: false
+      capabilities:
+        drop: [ALL]
+      seccompProfile:
+        type: RuntimeDefault
+    resources:
+      {{- toYaml (index $root.Values "kserve-resources").kserve.inferenceservice.resources | nindent 6 }}
+{{- end }}
+{{- end }}
+{{- with .Values.runtimes.vllm }}
+{{- if .enabled }}
+---
+apiVersion: serving.kserve.io/v1alpha1
+kind: ClusterServingRuntime
+metadata:
+  name: kserve-vllm
+  labels:
+    {{- include "catalog-kserve.labels" $root | nindent 4 }}
+spec:
+  annotations:
+    prometheus.kserve.io/path: /metrics
+    prometheus.kserve.io/port: "8080"
+  supportedModelFormats:
+  - name: vLLM
+    version: "1"
+    autoSelect: true
+    priority: 1
+  containers:
+  - name: kserve-container
+    image: {{ .image.registry }}/{{ .image.repository }}:{{ .image.tag }}
+    imagePullPolicy: IfNotPresent
+    command: [vllm, serve, /mnt/models]
+    args:
+    - --served-model-name={{ "{{.Name}}" }}
+    - --host=0.0.0.0
+    - --port=8080
+    env:
+    - name: HOME
+      value: /tmp
+    - name: HF_HUB_OFFLINE
+      value: "1"
+    - name: VLLM_NO_USAGE_STATS
+      value: "1"
+    startupProbe:
+      httpGet:
+        path: /health
+        port: 8080
+      periodSeconds: 10
+      timeoutSeconds: 5
+      failureThreshold: 360
+    readinessProbe:
+      httpGet:
+        path: /health
+        port: 8080
+      periodSeconds: 10
+      timeoutSeconds: 5
+    # The image's user vllm.
+    securityContext:
+      runAsNonRoot: true
+      runAsUser: 2000
+      allowPrivilegeEscalation: false
+      capabilities:
+        drop: [ALL]
+      seccompProfile:
+        type: RuntimeDefault
+    volumeMounts:
+    - name: shm
+      mountPath: /dev/shm
+  volumes:
+  - name: shm
+    emptyDir:
+      medium: Memory
+      sizeLimit: 8Gi
+{{- end }}
+{{- end }}

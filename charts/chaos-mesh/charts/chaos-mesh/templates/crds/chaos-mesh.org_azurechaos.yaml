@@ -1,0 +1,136 @@
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    helm.sh/resource-policy: keep
+    controller-gen.kubebuilder.io/version: v0.18.0
+  name: azurechaos.chaos-mesh.org
+spec:
+  group: chaos-mesh.org
+  names:
+    kind: AzureChaos
+    listKind: AzureChaosList
+    plural: azurechaos
+    singular: azurechaos
+  scope: Namespaced
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .spec.action
+      name: action
+      type: string
+    - jsonPath: .spec.duration
+      name: duration
+      type: string
+    name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        properties:
+          apiVersion:
+            type: string
+          kind:
+            type: string
+          metadata:
+            type: object
+          spec:
+            properties:
+              action:
+                enum:
+                - vm-stop
+                - vm-restart
+                - disk-detach
+                type: string
+              diskName:
+                type: string
+              duration:
+                type: string
+              lun:
+                type: integer
+              remoteCluster:
+                type: string
+              resourceGroupName:
+                type: string
+              secretName:
+                type: string
+              subscriptionID:
+                type: string
+              vmName:
+                type: string
+            required:
+            - action
+            - resourceGroupName
+            - subscriptionID
+            - vmName
+            type: object
+          status:
+            properties:
+              conditions:
+                items:
+                  properties:
+                    reason:
+                      type: string
+                    status:
+                      type: string
+                    type:
+                      type: string
+                  required:
+                  - status
+                  - type
+                  type: object
+                type: array
+              experiment:
+                properties:
+                  containerRecords:
+                    items:
+                      properties:
+                        events:
+                          items:
+                            properties:
+                              message:
+                                type: string
+                              operation:
+                                type: string
+                              timestamp:
+                                format: date-time
+                                type: string
+                              type:
+                                type: string
+                            required:
+                            - operation
+                            - timestamp
+                            - type
+                            type: object
+                          type: array
+                        id:
+                          type: string
+                        injectedCount:
+                          type: integer
+                        phase:
+                          type: string
+                        recoveredCount:
+                          type: integer
+                        selectorKey:
+                          type: string
+                      required:
+                      - id
+                      - injectedCount
+                      - phase
+                      - recoveredCount
+                      - selectorKey
+                      type: object
+                    type: array
+                  desiredPhase:
+                    enum:
+                    - Run
+                    - Stop
+                    type: string
+                type: object
+            required:
+            - experiment
+            type: object
+        required:
+        - spec
+        type: object
+    served: true
+    storage: true
+    subresources: {}

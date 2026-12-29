@@ -1,0 +1,246 @@
+{{- /*
+NetBox, one pod: the web server and the worker, which share the files, on a volume that one node may
+have. The container database makes and updates the database's tables, and the first administrator, at
+each start; it changes nothing when there is nothing to do.
+
+The files are on the claim <release>-files, which stays when the release goes, and so do the Secrets
+<release>-admin, with the first administrator, and <release>, with the key of the sessions and that of
+the API's tokens (keep, read back by every upgrade).
+
+A claim cannot shrink, and not every storage class lets one grow, so an upgrade keeps the size it has,
+whatever persistence.size says: a larger volume is the claim's to grow, where its storage class allows
+it (kubectl edit pvc <release>-files).
+*/ -}}
+{{- $name := .Release.Name }}
+{{- $admin := printf "%s-admin" $name }}
+{{- $host := printf "%s.%s.svc" $name .Release.Namespace }}
+{{- $size := .Values.persistence.size }}
+{{- with lookup "v1" "PersistentVolumeClaim" .Release.Namespace (printf "%s-files" $name) }}
+{{- $size = .spec.resources.requests.storage }}
+{{- end }}
+# The first administrator, as it was made: a password changed in NetBox is not written back. The end of
+# the password is for NetBox's rules: a small and a capital letter, and a digit.
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $admin }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "netbox.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  username: {{ include "netbox.keep" (list . $admin "username" .Values.admin.username) | quote }}
+  password: {{ include "netbox.keep" (list . $admin "password" (printf "%saA1" (randAlphaNum 24))) | quote }}
+---
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "netbox.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  secretKey: {{ include "netbox.keep" (list . $name "secretKey" (randAlphaNum 64)) | quote }}
+  apiTokenPepper: {{ include "netbox.keep" (list . $name "apiTokenPepper" (randAlphaNum 64)) | quote }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ $name }}-files
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "netbox.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  accessModes: [ReadWriteOnce]
+  {{- with .Values.persistence.storageClass }}
+  storageClassName: {{ . }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ $size }}
+---
+# What a stack reads as outputs: an output cannot read a Secret, so the administrator's is named.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-connection
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "netbox.labels" . | nindent 4 }}
+data:
+  host: {{ $host | quote }}
+  port: "80"
+  url: {{ printf "http://%s" $host | quote }}
+  adminSecret: {{ $admin | quote }}
+---
+{{- if .Values.extraConfig }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-config
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "netbox.labels" . | nindent 4 }}
+data:
+  zz_values.py: |
+    {{- .Values.extraConfig | nindent 4 }}
+---
+{{- end }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "netbox.labels" . | nindent 4 }}
+spec:
+  selector:
+    {{- include "netbox.selectorLabels" . | nindent 4 }}
+  ports:
+  - name: http
+    port: 80
+    targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "netbox.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  # The volume is one pod's.
+  strategy:
+    type: Recreate
+  # A first start makes some hundred tables.
+  progressDeadlineSeconds: 1800
+  selector:
+    matchLabels:
+      {{- include "netbox.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "netbox.selectorLabels" . | nindent 8 }}
+      {{- with .Values.extraConfig }}
+      annotations:
+        checksum/config: {{ sha256sum . }}
+      {{- end }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      # The image's user netbox, of the group root.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 0
+        fsGroup: 999
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+      # Python takes the folder of the scripts for a module only with the image's file in it.
+      - name: files
+        {{- include "netbox.image" .Values.image | nindent 8 }}
+        command: [sh, -euc]
+        args:
+        - |
+          mkdir -p /files/media /files/scripts
+          cp -n scripts/__init__.py /files/scripts/ || true
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: [ALL]
+        volumeMounts:
+        - name: files
+          mountPath: /files
+        resources:
+          requests:
+            cpu: 10m
+            memory: 16Mi
+          limits:
+            memory: 128Mi
+      - name: database
+        command: [/opt/netbox/docker-entrypoint.sh, "true"]
+        {{- include "netbox.container" . | nindent 8 }}
+        - name: SUPERUSER_NAME
+          valueFrom:
+            secretKeyRef:
+              name: {{ $admin }}
+              key: username
+        - name: SUPERUSER_EMAIL
+          value: {{ .Values.admin.email | quote }}
+        - name: SUPERUSER_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ $admin }}
+              key: password
+        - name: MAX_DB_WAIT_TIME
+          value: "600"
+        resources:
+          {{- toYaml .Values.resources | nindent 10 }}
+      containers:
+      - name: web
+        command: [tini, --, /opt/netbox/launch-netbox.sh]
+        {{- include "netbox.container" . | nindent 8 }}
+        - name: GRANIAN_WORKERS
+          value: {{ .Values.webWorkers | quote }}
+        ports:
+        - name: http
+          containerPort: 8080
+        startupProbe:
+          tcpSocket:
+            port: http
+          periodSeconds: 5
+          failureThreshold: 60
+        readinessProbe:
+          httpGet:
+            path: /login/
+            port: http
+          periodSeconds: 15
+          timeoutSeconds: 10
+          failureThreshold: 4
+        livenessProbe:
+          tcpSocket:
+            port: http
+          periodSeconds: 20
+          timeoutSeconds: 5
+          failureThreshold: 6
+        resources:
+          {{- toYaml .Values.resources | nindent 10 }}
+      - name: worker
+        command: [tini, --, python, manage.py, rqworker]
+        {{- include "netbox.container" . | nindent 8 }}
+        resources:
+          {{- toYaml .Values.worker.resources | nindent 10 }}
+      volumes:
+      - name: files
+        persistentVolumeClaim:
+          claimName: {{ $name }}-files
+      - name: tmp
+        emptyDir: {}
+      {{- if .Values.extraConfig }}
+      - name: config
+        configMap:
+          name: {{ $name }}-config
+      {{- end }}

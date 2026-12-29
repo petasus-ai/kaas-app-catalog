@@ -1,0 +1,141 @@
+# SigNoz of the Petasus KaaS App Catalog, community edition.
+
+# The catalog's own copies of the official images, whose Docker Hub allows few pulls without an account. A
+# site that mirrors the catalog's images has its mirror put before the registry when the catalog puts the
+# chart in the App Store. signoz-community has no code of the enterprise edition: keep it to that one.
+image:
+  registry: quay.io
+  repository: petasus-ai/catalog/signoz/signoz-community
+  tag: v0.157.2
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# The address people open, such as https://signoz.example.com, for the links in alerts. Give its host name a
+# route of the project's gateway to the Service <release>, port 8080.
+# Empty: http://localhost:8080, by kubectl port-forward service/<release> 8080, to look at it first.
+url: ""
+
+# The first administrator, whom SigNoz calls the root user: nobody can remove it, and its password is the
+# one of the Secret <release>-admin, made at random. To change it, change the Secret and restart the pod: at
+# least 12 characters, with a capital and a small letter, a digit and a sign.
+admin:
+  email: admin@example.com
+  # The organization's name, as it is at the first install: another one later is another organization.
+  organization: default
+
+# Other projects whose apps may send telemetry, beside the app's own: the collector asks for no password.
+allowedProjects: []
+
+networkPolicy:
+  # false: any pod of the cluster may send telemetry.
+  enabled: true
+
+# More of SigNoz's variables, as Kubernetes writes them: a name with a value, or with valueFrom for one of a
+# Secret (https://signoz.io/docs/manage/administrator-guide/configuration/). Mail, for example, is
+# SIGNOZ_EMAILING_ENABLED and what follows SIGNOZ_EMAILING_SMTP_.
+env: []
+
+# Users, dashboards and alerts, in SQLite.
+persistence:
+  size: 1Gi
+  # Empty: the cluster's default storage class.
+  storageClass: ""
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 256Mi
+  limits:
+    memory: 2Gi
+
+# What takes the telemetry in, and also makes ClickHouse's tables.
+collector:
+  image:
+    registry: quay.io
+    repository: petasus-ai/catalog/signoz/signoz-otel-collector
+    tag: v0.166.1
+    pullPolicy: IfNotPresent
+  # More of the collector's configuration, put over the chart's own: a list replaces the one there
+  # (https://opentelemetry.io/docs/collector/configuration/).
+  config: {}
+  resources:
+    requests:
+      cpu: 50m
+      memory: 256Mi
+    limits:
+      memory: 2Gi
+
+# ClickHouse, a copy of the app clickhouse, only for SigNoz: its values are those of the app. Its password is
+# made at random, in the Secret <release>-clickhouse, and its volume and Secret stay when the release goes.
+clickhouse:
+  enabled: true
+  nameSuffix: -clickhouse
+  image:
+    registry: quay.io
+    repository: petasus-ai/catalog/clickhouse/clickhouse-server
+    tag: 26.8.79.8-alpine
+  auth:
+    database: signoz
+    username: signoz
+  # SigNoz makes its tables ON CLUSTER: a cluster of this one server, named cluster, and a Keeper within it.
+  config:
+    remote_servers:
+      cluster:
+        shard:
+          replica:
+            host: localhost
+            port: 9000
+    keeper_server:
+      tcp_port: 9181
+      server_id: 1
+      log_storage_path: /var/lib/clickhouse/coordination/log
+      snapshot_storage_path: /var/lib/clickhouse/coordination/snapshots
+      raft_configuration:
+        server:
+          id: 1
+          hostname: localhost
+          port: 9234
+    zookeeper:
+      node:
+        host: localhost
+        port: 9181
+    distributed_ddl:
+      path: /clickhouse/task_queue/ddl
+    macros:
+      cluster: cluster
+      shard: "01"
+      replica: "01"
+  # What SigNoz's own chart sets.
+  settings:
+    allow_nondeterministic_mutations: 1
+    query_plan_max_limit_for_lazy_materialization: 0
+    secondary_indices_enable_bulk_filtering: 0
+  persistence:
+    size: 50Gi
+    # Empty: the cluster's default storage class.
+    storageClass: ""
+  resources:
+    requests:
+      cpu: 100m
+      memory: 1Gi
+    limits:
+      memory: 4Gi
+
+# Another ClickHouse, with clickhouse.enabled false: version 25.12 or later, with a cluster and a Keeper. The
+# user has to be allowed to make databases, functions and tables ON CLUSTER.
+externalClickhouse:
+  host: ""
+  port: 9000
+  # The cluster's name in ClickHouse's configuration.
+  cluster: cluster
+  # true: tables with a copy on each replica of a shard.
+  replication: false
+  username: signoz
+  # The Secret, in the release's project, that holds the password: of letters and digits alone, as it is
+  # part of an address.
+  passwordSecret:
+    name: ""
+    key: password
+
+nodeSelector: {}
+tolerations: []

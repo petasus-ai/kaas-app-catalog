@@ -16,6 +16,10 @@
 # of Docker Hub is here and that the charts name it where this file says. Read the license again when
 # an image moves to a new major version. This is the maintainers' reading, not legal advice.
 images:
+  acryldata/datahub-actions: {copy: true, license: Apache-2.0, source: https://github.com/datahub-project/datahub, why: The tags -slim alone. The others hold Oracle's client and Microsoft's ODBC driver.}
+  acryldata/datahub-frontend-react: {copy: true, license: Apache-2.0, source: https://github.com/datahub-project/datahub}
+  acryldata/datahub-gms: {copy: true, license: Apache-2.0, source: https://github.com/datahub-project/datahub}
+  acryldata/datahub-upgrade: {copy: true, license: Apache-2.0, source: https://github.com/datahub-project/datahub}
   alpine/kubectl: {copy: true, license: Apache-2.0, source: https://github.com/kubernetes/kubernetes}
   altinity/clickhouse-operator: {copy: true, license: Apache-2.0, source: https://github.com/Altinity/clickhouse-operator}
   altinity/metrics-exporter: {copy: true, license: Apache-2.0, source: https://github.com/Altinity/clickhouse-operator}
@@ -24,21 +28,65 @@ images:
     license: Apache-2.0, and the Microsoft Software License Terms of its ODBC driver
     source: https://github.com/apache/airflow
     why: The image holds Microsoft's ODBC driver (msodbcsql18), whose own terms are for its user.
+  apache/kafka: {copy: true, license: Apache-2.0, source: https://github.com/apache/kafka}
   apache/polaris: {copy: true, license: Apache-2.0, source: https://github.com/apache/polaris}
   apache/polaris-admin-tool: {copy: true, license: Apache-2.0, source: https://github.com/apache/polaris}
+  apache/spark: {copy: true, license: Apache-2.0, source: https://github.com/apache/spark}
+  apachepulsar/pulsar: {copy: true, license: Apache-2.0, source: https://github.com/apache/pulsar}
+  berkeleyskypilot/skypilot:
+    copy: false
+    license: Apache-2.0, and the licenses of the command line tools of the clouds in it
+    source: https://github.com/skypilot-org/skypilot
+    why: The image holds the command line of Nebius, for which no license was found.
+  apache/superset: {copy: true, license: Apache-2.0, source: https://github.com/apache/superset}
   chrislusf/seaweedfs: {copy: true, license: Apache-2.0, source: https://github.com/seaweedfs/seaweedfs}
   clickhouse/clickhouse-server: {copy: true, license: Apache-2.0, source: https://github.com/ClickHouse/ClickHouse}
   collabora/code: {copy: true, license: MPL-2.0, source: https://github.com/CollaboraOnline/online}
   curlimages/curl: {copy: true, license: curl, source: https://github.com/curl/curl, tags: [8.24.0]}
+  clearml/server:
+    copy: true
+    license: SSPL-1.0
+    source: https://github.com/clearml/clearml-server
+    why: >-
+      Copies are allowed. Who offers ClearML itself to others as a service has to publish the source of the
+      whole service (section 13), with or without this copy.
+  dagster/dagster-celery-k8s: {copy: true, license: Apache-2.0, source: https://github.com/dagster-io/dagster, tags: [1.13.35]}
+  dagster/dagster-k8s: {copy: true, license: Apache-2.0, source: https://github.com/dagster-io/dagster}
   dpage/pgadmin4: {copy: true, license: PostgreSQL, source: https://github.com/pgadmin-org/pgadmin4}
+  getmeili/meilisearch: {copy: true, license: MIT, source: https://github.com/meilisearch/meilisearch, why: The Enterprise Edition is another image.}
+  envoyproxy/envoy: {copy: true, license: Apache-2.0, source: https://github.com/envoyproxy/envoy}
+  frappe/erpnext: {copy: true, license: GPL-3.0-only, source: https://github.com/frappe/erpnext}
   grafana/grafana: {copy: true, license: AGPL-3.0-only, source: https://github.com/grafana/grafana}
   grafana/tempo: {copy: true, license: AGPL-3.0-only, source: https://github.com/grafana/tempo}
   grafana/tempo-query: {copy: true, license: AGPL-3.0-only, source: https://github.com/grafana/tempo, tags: [3.1.2]}
   hashicorp/vault-k8s: {copy: true, license: MPL-2.0, source: https://github.com/hashicorp/vault-k8s, tags: [1.7.6]}
   heartexlabs/label-studio: {copy: true, license: Apache-2.0, source: https://github.com/HumanSignal/label-studio}
+  infiniflow/ragflow: {copy: true, license: Apache-2.0, source: https://github.com/infiniflow/ragflow}
   jenkins/inbound-agent: {copy: true, license: MIT, source: https://github.com/jenkinsci/docker-agents}
   jenkins/jenkins: {copy: true, license: MIT, source: https://github.com/jenkinsci/jenkins}
+  k8ssandra/k8ssandra-operator: {copy: true, license: Apache-2.0, source: https://github.com/k8ssandra/k8ssandra-operator}
+  k8ssandra/medusa: {copy: true, license: Apache-2.0, source: https://github.com/thelastpickle/cassandra-medusa}
+  juicedata/csi-dashboard: {copy: true, license: Apache-2.0, source: https://github.com/juicedata/juicefs-csi-driver}
+  juicedata/juicefs-csi-driver:
+    copy: false
+    license: Apache-2.0, and Juicedata's terms for the client of the JuiceFS Enterprise Edition
+    source: https://github.com/juicedata/juicefs-csi-driver
+    why: >-
+      The image holds the client of the commercial edition too, and the terms that Juicedata gives for its
+      service (https://juicefs.com/en/terms-of-service) forbid to copy.
+  juicedata/mount: {copy: true, license: Apache-2.0, source: https://github.com/juicedata/juicefs, why: The tags ce- are the Community Edition; those of the Enterprise Edition (ee-) are not to be copied.}
+  kestra/kestra: {copy: true, license: Apache-2.0, source: https://github.com/kestra-io/kestra}
   kiwigrid/k8s-sidecar: {copy: true, license: MIT, source: https://github.com/kiwigrid/k8s-sidecar, tags: [2.20.0]}
+  langflowai/langflow-all: {copy: true, license: MIT, source: https://github.com/langflow-ai/langflow}
+  kserve/agent: {copy: true, license: Apache-2.0, source: https://github.com/kserve/kserve}
+  kserve/art-explainer: {copy: true, license: Apache-2.0, source: https://github.com/kserve/kserve, tags: [v0.21.0]}
+  kserve/kserve-controller: {copy: true, license: Apache-2.0, source: https://github.com/kserve/kserve}
+  kserve/lgbserver: {copy: true, license: Apache-2.0, source: https://github.com/kserve/kserve}
+  kserve/router: {copy: true, license: Apache-2.0, source: https://github.com/kserve/kserve}
+  kserve/sklearnserver: {copy: true, license: Apache-2.0, source: https://github.com/kserve/kserve}
+  kserve/storage-initializer: {copy: true, license: Apache-2.0, source: https://github.com/kserve/kserve}
+  kserve/xgbserver: {copy: true, license: Apache-2.0, source: https://github.com/kserve/kserve}
+  kong/kubernetes-ingress-controller: {copy: true, license: Apache-2.0, source: https://github.com/Kong/kubernetes-ingress-controller}
   langfuse/langfuse: &langfuse
     copy: false
     license: MIT, and the Langfuse Enterprise License for the directories ee
@@ -55,11 +103,22 @@ images:
   langgenius/dify-plugin-daemon: {copy: true, license: Apache-2.0, source: https://github.com/langgenius/dify-plugin-daemon}
   langgenius/dify-sandbox: {copy: true, license: Apache-2.0, source: https://github.com/langgenius/dify-sandbox}
   langgenius/dify-web: *dify
+  library/alpine: {copy: true, license: "MIT, and that of each package, such as GPL-2.0-only for BusyBox", source: https://gitlab.alpinelinux.org/alpine/aports, tags: [3.25.1]}
   library/busybox: {copy: true, license: GPL-2.0-only, source: https://busybox.net/downloads}
+  library/docker: {copy: true, license: Apache-2.0, source: https://github.com/moby/moby, tags: [29.10.2-dind]}
   library/flink: {copy: true, license: Apache-2.0, source: https://github.com/apache/flink}
+  library/influxdb: {copy: true, license: MIT or Apache-2.0, source: https://github.com/influxdata/influxdb}
+  library/kong: {copy: true, license: Apache-2.0, source: https://github.com/Kong/kong}
   library/mariadb: {copy: true, license: GPL-2.0-only, source: https://github.com/MariaDB/server}
   library/memcached: {copy: true, license: BSD-3-Clause, source: https://github.com/memcached/memcached}
   library/nats: {copy: true, license: Apache-2.0, source: https://github.com/nats-io/nats-server}
+  library/neo4j:
+    copy: false
+    license: GPL-3.0-only, and Neo4j's own licenses for Neo4j Browser and the Graph Data Science library
+    source: https://github.com/neo4j/neo4j
+    why: >-
+      The image holds a build of the Graph Data Science library, whose license forbids to distribute
+      it, and Neo4j Browser, which may be given to others under conditions only.
   library/nextcloud: {copy: true, license: AGPL-3.0-or-later, source: https://github.com/nextcloud/server}
   library/nginx: {copy: true, license: BSD-2-Clause, source: https://github.com/nginx/nginx}
   library/python: {copy: true, license: PSF-2.0, source: https://github.com/python/cpython}
@@ -80,8 +139,10 @@ images:
     source: https://github.com/mattermost/mattermost
     why: The image carries plugins whose license forbids to distribute them.
   metabase/metabase: {copy: true, license: AGPL-3.0-only, source: https://github.com/metabase/metabase}
+  mher/flower: {copy: true, license: BSD-3-Clause, source: https://github.com/mher/flower, tags: [0.9.5]}
   milvusdb/milvus: {copy: true, license: Apache-2.0, source: https://github.com/milvus-io/milvus}
   milvusdb/milvus-operator: {copy: true, license: Apache-2.0, source: https://github.com/zilliztech/milvus-operator}
+  natsio/nats-box: {copy: true, license: Apache-2.0, source: https://github.com/nats-io/nats-box, tags: [0.20.2]}
   natsio/nats-server-config-reloader: {copy: true, license: Apache-2.0, source: https://github.com/nats-io/nack}
   natsio/prometheus-nats-exporter: {copy: true, license: Apache-2.0, source: https://github.com/nats-io/prometheus-nats-exporter}
   ollama/ollama:
@@ -92,6 +153,17 @@ images:
       The image holds NVIDIA's CUDA libraries. Their license lets them be given to others as a part of
       one's own application, and does not say so of a copy of another's image. The maintainers decided to
       keep a copy, as the images are public at Docker Hub too.
+  onyxdotapp/onyx-backend: &onyx
+    copy: false
+    license: MIT, and the Onyx Enterprise License for the directories ee
+    source: https://github.com/onyx-dot-app/onyx
+    why: The image holds the enterprise code, whose license (backend/ee/LICENSE) forbids to distribute it.
+  onyxdotapp/onyx-model-server:
+    copy: true
+    license: MIT, and the NVIDIA CUDA EULA for its libraries
+    source: https://github.com/onyx-dot-app/onyx
+    why: *cuda
+  onyxdotapp/onyx-web-server: *onyx
   openproject/openproject: {copy: true, license: GPL-3.0-only, source: https://github.com/opf/openproject}
   opensearchproject/opensearch: {copy: true, license: Apache-2.0, source: https://github.com/opensearch-project/OpenSearch}
   opensearchproject/opensearch-dashboards: {copy: true, license: Apache-2.0, source: https://github.com/opensearch-project/OpenSearch-Dashboards}
@@ -108,6 +180,7 @@ images:
       Copies are allowed, as the AGPL allows them. Who offers MongoDB itself to others as a service has to
       publish the source of the whole service (section 13), with or without this copy.
   percona/percona-server-mongodb-operator: {copy: true, license: Apache-2.0, source: https://github.com/percona/percona-server-mongodb-operator}
+  prefecthq/prefect: {copy: true, license: Apache-2.0, source: https://github.com/PrefectHQ/prefect}
   prom/mysqld-exporter: {copy: true, license: Apache-2.0, source: https://github.com/prometheus/mysqld_exporter}
   pytorch/pytorch:
     copy: true
@@ -115,18 +188,49 @@ images:
     source: https://github.com/pytorch/pytorch
     why: *cuda
   qdrant/qdrant: {copy: true, license: Apache-2.0, source: https://github.com/qdrant/qdrant, tags: [v1.21.0]}
+  questdb/questdb: {copy: true, license: Apache-2.0, source: https://github.com/questdb/questdb}
   rayproject/ray:
     copy: true
     license: Apache-2.0, and in the GPU image the NVIDIA CUDA EULA for its libraries
     source: https://github.com/ray-project/ray
     tags: [2.61.0-py312-gpu]
     why: *cuda
+  selenium/hub: {copy: true, license: Apache-2.0, source: https://github.com/SeleniumHQ/docker-selenium}
+  selenium/node-chromium: {copy: true, license: "Apache-2.0; Chromium BSD-3-Clause and others", source: https://github.com/SeleniumHQ/docker-selenium}
+  selenium/node-firefox: {copy: true, license: "Apache-2.0; Firefox MPL-2.0", source: https://github.com/SeleniumHQ/docker-selenium}
+  signoz/signoz-community: {copy: true, license: MIT, source: https://github.com/SigNoz/signoz}
+  signoz/signoz-otel-collector: {copy: true, license: AGPL-3.0-only, source: https://github.com/SigNoz/signoz-otel-collector}
+  semitechnologies/weaviate:
+    copy: false
+    license: BSD-3-Clause, and the Weaviate License for the directory wl
+    source: https://github.com/weaviate/weaviate
+    why: The image holds the enterprise code of wl, all rights reserved without an agreement (wl/LICENSE-WEAVIATE).
+  redash/redash:
+    license: BSD-2-Clause, the Microsoft Software License Terms of its ODBC driver, and Databricks' for its own
+    source: https://github.com/getredash/redash
+    why: The image holds Microsoft's ODBC driver (msodbcsql18), whose own terms are for its user.
   sonarsource/sonar-scanner-cli: {copy: true, license: LGPL-3.0-only, source: https://github.com/SonarSource/sonar-scanner-cli}
+  thelastpickle/cassandra-reaper: {copy: true, license: Apache-2.0, source: https://github.com/thelastpickle/cassandra-reaper}
+  temporalio/admin-tools: {copy: true, license: MIT, source: https://github.com/temporalio/temporal}
+  temporalio/server: {copy: true, license: MIT, source: https://github.com/temporalio/temporal}
+  temporalio/ui: {copy: true, license: MIT, source: https://github.com/temporalio/ui}
+  starrocks/be-ubuntu: {copy: true, license: Apache-2.0, source: https://github.com/StarRocks/starrocks}
+  starrocks/fe-ubuntu: {copy: true, license: Apache-2.0, source: https://github.com/StarRocks/starrocks}
+  starrocks/operator: {copy: true, license: Apache-2.0, source: https://github.com/StarRocks/starrocks-kubernetes-operator}
   trinodb/trino: {copy: true, license: Apache-2.0, source: https://github.com/trinodb/trino}
   ubuntu/squid: {copy: true, license: GPL-2.0-or-later, source: https://github.com/squid-cache/squid, why: Ubuntu's terms allow copies of an image that is not changed.}
   valkey/valkey: {copy: true, license: BSD-3-Clause, source: https://github.com/valkey-io/valkey}
+  velero/velero: {copy: true, license: Apache-2.0, source: https://github.com/vmware-tanzu/velero}
+  velero/velero-plugin-for-aws: {copy: true, license: Apache-2.0, source: https://github.com/vmware-tanzu/velero-plugin-for-aws}
   vllm/vllm-openai:
     copy: true
     license: Apache-2.0, and the NVIDIA CUDA EULA for its libraries
     source: https://github.com/vllm-project/vllm
     why: *cuda
+  yugabytedb/yugabyte: {copy: true, license: Apache-2.0, source: https://github.com/yugabyte/yugabyte-db}
+  volcanosh/vc-controller-manager: {copy: true, license: Apache-2.0, source: https://github.com/volcano-sh/volcano}
+  volcanosh/vc-scheduler: {copy: true, license: Apache-2.0, source: https://github.com/volcano-sh/volcano}
+  volcanosh/vc-webhook-manager: {copy: true, license: Apache-2.0, source: https://github.com/volcano-sh/volcano}
+  zabbix/zabbix-agent2: {copy: true, license: AGPL-3.0-only, source: https://github.com/zabbix/zabbix-docker}
+  zabbix/zabbix-server-pgsql: {copy: true, license: AGPL-3.0-only, source: https://github.com/zabbix/zabbix-docker}
+  zabbix/zabbix-web-nginx-pgsql: {copy: true, license: AGPL-3.0-only, source: https://github.com/zabbix/zabbix-docker}

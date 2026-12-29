@@ -1,0 +1,85 @@
+# Volcano of the Petasus KaaS App Catalog: Volcano's official chart (charts/volcano), set for one replica
+# of each part.
+#
+# Volcano schedules the pods that name it, with schedulerName: volcano, and those of its own Jobs. Do not
+# give the same job to Kueue too: each holds pods back by rules of its own.
+volcano:
+  basic:
+    # The official images. A site that mirrors the catalog's images has its mirror put before the registry
+    # when the catalog puts the chart in the App Store.
+    image_registry: quay.io/petasus-ai/catalog
+    controller_image_name: volcanosh/vc-controller-manager
+    scheduler_image_name: volcanosh/vc-scheduler
+    admission_image_name: volcanosh/vc-webhook-manager
+    image_tag_version: v1.16.1
+    image_pull_policy: IfNotPresent
+    # The name of a Secret with a registry's login, in the release's project.
+    image_pull_secret: ""
+
+  custom:
+    # The scheduler's rules: its actions and plugins (https://volcano.sh/en/docs/schduler_introduction/).
+    # Empty: gang scheduling, priorities, fair shares of each queue, and packing pods onto few nodes. Taking
+    # running pods back for a waiting job (the actions preempt and reclaim) is not among them. For example:
+    #   scheduler_config_override: |
+    #     actions: "enqueue, allocate, preempt, reclaim, backfill"
+    #     tiers:
+    #     - plugins:
+    #       - name: priority
+    #       - name: gang
+    #       - name: conformance
+    #     - plugins:
+    #       - name: drf
+    #       - name: predicates
+    #       - name: proportion
+    #       - name: nodeorder
+    #       - name: binpack
+    scheduler_config_override: ""
+
+    # More than one of each takes over when a node fails. One at a time works, whatever the number.
+    scheduler_replicas: 1
+    controller_replicas: 1
+    admission_replicas: 1
+    leader_elect_enable: true
+
+    scheduler_resources:
+      requests:
+        cpu: 50m
+        memory: 128Mi
+      limits:
+        memory: 1Gi
+    controller_resources:
+      requests:
+        cpu: 50m
+        memory: 128Mi
+      limits:
+        memory: 1Gi
+    admission_resources:
+      requests:
+        cpu: 20m
+        memory: 64Mi
+      limits:
+        memory: 512Mi
+
+    # Where the three run.
+    default_ns: {}
+    default_tolerations: []
+
+    # How much the three write to their logs, 0 to 10.
+    scheduler_log_level: 2
+    controller_log_level: 2
+    admission_log_level: 2
+
+    # The Pod Security level restricted: the images need no more.
+    default_sc:
+      runAsNonRoot: true
+      runAsUser: 1000
+      runAsGroup: 1000
+      seccompProfile:
+        type: RuntimeDefault
+    default_csc:
+      runAsNonRoot: true
+      runAsUser: 1000
+      allowPrivilegeEscalation: false
+      capabilities:
+        add: []
+        drop: [ALL]

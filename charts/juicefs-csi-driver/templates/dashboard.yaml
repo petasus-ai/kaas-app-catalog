@@ -1,0 +1,47 @@
+{{- /*
+The dashboard's password, made at the first install, which stays when the release goes, and how to reach it.
+The driver's own chart gives its objects these names in every release, of which a cluster takes one.
+*/ -}}
+{{- $dashboard := (index .Values "juicefs-csi-driver").dashboard }}
+{{- if $dashboard.enabled }}
+{{- $admin := "juicefs-csi-dashboard-admin" }}
+{{- if ne $dashboard.auth.existingSecret $admin }}
+{{- $admin = $dashboard.auth.existingSecret }}
+{{- else }}
+{{- $username := "admin" }}
+{{- $password := randAlphaNum 32 }}
+{{- with lookup "v1" "Secret" .Release.Namespace $admin }}
+{{- with .data }}
+{{- $username = index . "username" | b64dec }}
+{{- $password = index . "password" | b64dec }}
+{{- end }}
+{{- end }}
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $admin }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "catalog-juicefs.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  username: {{ $username | quote }}
+  password: {{ $password | quote }}
+---
+{{- end }}
+{{- $host := printf "juicefs-csi-dashboard.%s.svc" .Release.Namespace }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-connection
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "catalog-juicefs.labels" . | nindent 4 }}
+data:
+  host: {{ $host | quote }}
+  port: "8088"
+  url: {{ printf "http://%s:8088" $host | quote }}
+  adminSecret: {{ $admin | quote }}
+{{- end }}

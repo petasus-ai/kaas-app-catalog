@@ -1,0 +1,39 @@
+apiVersion: v2
+name: zabbix
+description: >-
+  Zabbix, which watches servers, network devices, applications and services, by agents, SNMP and HTTP, and
+  sends alerts, with its web page and its PostgreSQL. Give the web page, the Service <release>-web, port
+  80, a route. Agents and proxies report to the Service <release>, port 10051, which is TCP and not HTTP:
+  for those outside the cluster set service.type. The administrator, Admin, has a password made at random,
+  in the Secret <release>-admin. What was measured stays when the app is deleted, so installing it again
+  with the same name in the same project picks it up.
+type: application
+# The catalog's own version of the chart; Zabbix's is appVersion. A change, of the chart or an image, is a
+# new version: a released stack template names this one for good.
+version: 1.0.0
+appVersion: "8.0.1"
+kubeVersion: ">=1.30.0-0"
+home: https://www.zabbix.com
+sources:
+- https://github.com/petasus-ai/kaas-app-catalog
+- https://github.com/zabbix/zabbix
+- https://github.com/zabbix/zabbix-docker
+keywords:
+- zabbix
+- monitoring
+- snmp
+- alerting
+annotations:
+  # The licenses of what it installs, for docs/apps.md.
+  catalog.petasus.io/license: "Zabbix AGPL-3.0; PostgreSQL PostgreSQL License"
+maintainers:
+- name: Petasus
+  url: https://github.com/petasus-ai/kaas-app-catalog
+# Zabbix's logo, from catalog/icons (make icons).
+icon: data:image/webp;base64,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
+
+# A copy of the catalog's postgresql, in charts/postgresql (hack/vendor/charts/zabbix.yaml).
+dependencies:
+- name: postgresql
+  version: 1.0.0
+  condition: postgresql.enabled

@@ -1,0 +1,93 @@
+# Selenium Grid of the Petasus KaaS App Catalog.
+#
+# A test connects to http://<release>.<project>.svc:4444 with the user name and the password of the
+# Secret <release>-admin, and asks for the browser chrome (which is Chromium here) or firefox. A test that
+# finds every browser taken waits for one, up to hub.sessionRequestTimeout.
+
+# The hub: it takes the tests, and gives each a browser. There is one, and tests that run end when it
+# starts anew.
+hub:
+  image:
+    registry: quay.io
+    repository: petasus-ai/catalog/selenium/hub
+    tag: 4.55.0-20261212
+  # How long a test waits for a free browser, in seconds.
+  sessionRequestTimeout: 300
+  resources:
+    requests:
+      cpu: 50m
+      memory: 512Mi
+    limits:
+      memory: 1Gi
+
+# The pods with Chromium. Google Chrome and Microsoft Edge are not free software, and not in the catalog.
+chromium:
+  enabled: true
+  image:
+    registry: quay.io
+    repository: petasus-ai/catalog/selenium/node-chromium
+    tag: 4.55.0-20261212
+  # The number of pods. They do not grow by themselves with the tests that wait.
+  replicas: 1
+  # The browsers a pod runs at once. One is the steadiest; each more wants about 1 CPU and 1 GB.
+  maxSessions: 1
+  resources:
+    requests:
+      cpu: 100m
+      memory: 768Mi
+    limits:
+      memory: 3Gi
+
+# The pods with Firefox, as above.
+firefox:
+  enabled: true
+  image:
+    registry: quay.io
+    repository: petasus-ai/catalog/selenium/node-firefox
+    tag: 4.55.0-20261212
+  replicas: 1
+  maxSessions: 1
+  resources:
+    requests:
+      cpu: 100m
+      memory: 768Mi
+    limits:
+      memory: 3Gi
+
+imagePullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# The user name of the sign-in. Its password is made at random, in the Secret <release>-admin.
+admin:
+  username: selenium
+
+# The address people and tests outside the cluster use, such as https://selenium.example.com. Tests that
+# use BiDi or the DevTools are sent to it. Empty: the address inside the cluster.
+url: ""
+
+# For the pods with browsers.
+browser:
+  # A browser whose test has been silent for so long, in seconds, is closed.
+  sessionTimeout: 300
+  # When a pod is to stop, the test it runs may go on for so long, in seconds.
+  gracePeriod: 300
+  # The size of the screen.
+  screen:
+    width: 1920
+    height: 1080
+  # Watch the tests as they run, on the hub's page. It asks for the key liveViewPassword of the Secret
+  # <release>-admin.
+  liveView: true
+  # Shared memory for the browsers. It counts as the pod's memory.
+  sharedMemory: 1Gi
+  # More variables of the images, such as SE_BROWSER_ARGS_LANG with --lang=de for Chromium.
+  extraEnv: []
+
+# Lets only the hub reach the pods with browsers, and only these the hub's inner ports. The browsers
+# themselves can go anywhere, as the pages they test may be anywhere. It works where the
+# cluster's network enforces NetworkPolicies.
+networkPolicy:
+  enabled: true
+
+nodeSelector: {}
+tolerations: []

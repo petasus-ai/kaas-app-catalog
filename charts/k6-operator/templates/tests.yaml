@@ -1,0 +1,38 @@
+{{- /* What a TestRun names, and who may make one: those who may edit a project. The official chart's
+roles are for PrivateLoadZones, of Grafana's cloud, alone. */ -}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-connection
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "catalog-k6-operator.labels" . | nindent 4 }}
+data:
+  {{- range $key, $image := .Values.testImages }}
+  {{ $key }}Image: {{ printf "%s/%s:%s" $image.registry $image.repository $image.tag | quote }}
+  {{- end }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ .Release.Name }}-edit
+  labels:
+    {{- include "catalog-k6-operator.labels" . | nindent 4 }}
+    rbac.authorization.k8s.io/aggregate-to-edit: "true"
+    rbac.authorization.k8s.io/aggregate-to-admin: "true"
+rules:
+- apiGroups: [k6.io]
+  resources: [testruns]
+  verbs: [create, delete, deletecollection, get, list, patch, update, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ .Release.Name }}-view
+  labels:
+    {{- include "catalog-k6-operator.labels" . | nindent 4 }}
+    rbac.authorization.k8s.io/aggregate-to-view: "true"
+rules:
+- apiGroups: [k6.io]
+  resources: [testruns]
+  verbs: [get, list, watch]

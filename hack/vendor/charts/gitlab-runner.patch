@@ -1,0 +1,15 @@
+GitLab's runners sign in with a token of their own (glrt-...). The registration token, which GitLab gave up, had to be in the Secret too, if only empty.
+
+diff --git a/templates/deployment.yaml b/templates/deployment.yaml
+index fd7d1f3..bc83f88 100644
+--- a/templates/deployment.yaml
++++ b/templates/deployment.yaml
+@@ -168,8 +168,6 @@ spec:
+             - secret:
+                 name: {{ include "gitlab-runner.secret" . }}
+                 items:
+-                  - key: runner-registration-token
+-                    path: runner-registration-token
+                   - key: runner-token
+                     path: runner-token
+             {{- end }}

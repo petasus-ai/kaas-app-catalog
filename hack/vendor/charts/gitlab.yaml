@@ -1,0 +1,16 @@
+# GitLab's official chart (MIT), without the charts of the gateway, the certificates, the monitoring, the
+# runner and others that a cluster brings itself or that only the Enterprise Edition uses. The patch
+# lets the names of the databases' and the storage's hosts and Secrets follow the release's name, and gives
+# the administrator's Secret the user name.
+# renovate: registryUrl=https://charts.gitlab.io
+- name: gitlab
+  version: 10.7.0
+  url: https://gitlab-charts.s3.amazonaws.com/gitlab-10.7.0.tgz
+  sha256: 51858088a9172ec574fc13fcae5accad25ce19addadf832db1c2a567d9b8a275
+  drop: [ai-gateway, cert-manager, certmanager-issuer, gateway-helm, gitlab-runner, gitlab-zoekt, kubernetes-ingress, nginx-ingress, openbao, prometheus, traefik]
+  remove: [CHANGELOG.md, CONTRIBUTING.md]
+  patches: [gitlab.patch]
+# The databases, the cache and the file storage GitLab has of its own, unless it is given others.
+- local: postgresql
+- local: valkey
+- local: seaweedfs

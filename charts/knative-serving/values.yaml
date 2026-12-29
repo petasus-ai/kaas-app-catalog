@@ -1,0 +1,86 @@
+# Knative Serving of the Petasus KaaS App Catalog: the resource KnativeServing, from which the app
+# knative-operator makes Knative Serving and Kourier in the release's project.
+
+# The domain of the services: each is at <service>.<project>.<domain>, such as
+# hello.team-a.apps.example.com for the domain apps.example.com. Point a wildcard name of the domain,
+# *.team-a.apps.example.com or *.apps.example.com, at the project's gateway, and give it a route to the
+# Service kourier, port 80. Empty: services are reached inside the cluster alone, at
+# <service>.<project>.svc.cluster.local. It can change at any time.
+domain: ""
+
+# How people open the services: https when the gateway serves HTTPS. Only the addresses that Knative shows
+# change with it.
+scheme: http
+
+# More of Knative's settings, by ConfigMap without its config- (https://knative.dev/docs/serving/configuration/),
+# all values strings:
+# config:
+#   autoscaler: {scale-to-zero-grace-period: 60s}
+#   # Knative asks the registry of a service's image for the digest of its tag. It cannot for a registry
+#   # with a certificate of its own, or one it cannot reach: name it here.
+#   deployment: {registries-skipping-tag-resolving: "registry.example.com"}
+config: {}
+
+# How many pods each part of Knative has. 2 or more, on several nodes, keep services reachable when a node
+# goes.
+replicas: 1
+
+# Knative's own images, which the operator starts, and Envoy's, for Kourier. They belong to the operator's
+# version: change them only with it. A site that mirrors the catalog's images has its mirror put before
+# each registry when the catalog puts the chart in the App Store.
+version: "1.24.0"
+images:
+  activator:
+    registry: gcr.io
+    repository: knative-releases/knative.dev/serving/cmd/activator
+    tag: v1.24.0
+  autoscaler:
+    registry: gcr.io
+    repository: knative-releases/knative.dev/serving/cmd/autoscaler
+    tag: v1.24.0
+  autoscalerHpa:
+    registry: gcr.io
+    repository: knative-releases/knative.dev/serving/cmd/autoscaler-hpa
+    tag: v1.24.0
+  controller:
+    registry: gcr.io
+    repository: knative-releases/knative.dev/serving/cmd/controller
+    tag: v1.24.0
+  webhook:
+    registry: gcr.io
+    repository: knative-releases/knative.dev/serving/cmd/webhook
+    tag: v1.24.0
+  # Beside each container of a service: it counts the requests.
+  queue:
+    registry: gcr.io
+    repository: knative-releases/knative.dev/serving/cmd/queue
+    tag: v1.24.0
+  # Two jobs of an install and an upgrade.
+  migrate:
+    registry: gcr.io
+    repository: knative-releases/knative.dev/pkg/apiextensions/storageversion/cmd/migrate
+    tag: v1.24.0
+  cleanup:
+    registry: gcr.io
+    repository: knative-releases/knative.dev/serving/pkg/cleanup/cmd/cleanup
+    tag: v1.24.0
+  kourier:
+    registry: gcr.io
+    repository: knative-releases/knative.dev/net-kourier/cmd/kourier
+    tag: v1.24.1
+  envoy:
+    registry: quay.io
+    repository: petasus-ai/catalog/envoyproxy/envoy
+    tag: v1.37.11
+imagePullSecrets: []
+
+# What each part asks for. Its limits are Knative's own.
+resources:
+  activator: {cpu: 20m, memory: 60Mi}
+  autoscaler: {cpu: 20m, memory: 60Mi}
+  autoscaler-hpa: {cpu: 10m, memory: 40Mi}
+  controller: {cpu: 20m, memory: 100Mi}
+  webhook: {cpu: 20m, memory: 60Mi}
+  net-kourier-controller: {cpu: 20m, memory: 60Mi}
+  # Envoy, which every request goes through.
+  3scale-kourier-gateway: {cpu: 50m, memory: 100Mi}

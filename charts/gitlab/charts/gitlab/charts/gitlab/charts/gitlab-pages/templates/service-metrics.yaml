@@ -1,0 +1,33 @@
+{{- if .Values.metrics.enabled -}}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "gitlab.suffixedName" (dict "context" . "suffix" "metrics") }}
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    {{- include "gitlab.standardLabels" . | nindent 4 }}
+    {{- include "gitlab.commonLabels" . | nindent 4 }}
+    {{- include "gitlab.serviceLabels" . | nindent 4 }}
+    gitlab.com/metrics-service: "true"
+  annotations:
+    {{- include "gitlab.serviceAnnotations" . | nindent 4 }}
+    {{- if .Values.service.metrics.annotations -}}
+    {{-   toYaml .Values.service.metrics.annotations | nindent 4 }}
+    {{- end }}
+spec:
+  type: {{ .Values.service.metrics.type | default "ClusterIP" }}
+  {{- if eq (.Values.service.metrics.type | default "ClusterIP") "LoadBalancer" }}
+  externalTrafficPolicy: {{ .Values.service.metrics.externalTrafficPolicy | default "Cluster" }}
+  {{- end }}
+  {{- if .Values.service.metrics.trafficDistribution }}
+  trafficDistribution: {{ .Values.service.metrics.trafficDistribution }}
+  {{- end }}
+  ports:
+    - port: {{ .Values.metrics.port | int }}
+      targetPort: http-metrics
+      protocol: TCP
+      name: {{ .Values.metrics.tls.enabled | ternary "https" "http" }}-metrics
+  selector:
+    app: {{ template "name" . }}
+    release: {{ .Release.Name }}
+{{- end -}}

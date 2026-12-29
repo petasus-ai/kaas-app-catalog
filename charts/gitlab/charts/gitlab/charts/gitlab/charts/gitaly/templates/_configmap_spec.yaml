@@ -1,0 +1,166 @@
+data:
+  {{- if .Values.storagePathFormat }}
+  storage-path: |
+    set -e
+    {{- /*
+    Gitaly refuses to start when the storage path does not exist. Create it on a
+    fresh volume, but fail on a populated volume so that a changed
+    storagePathFormat does not start Gitaly on an empty storage. The fsGroup
+    group must be able to write the new directories, as it can write the volume
+    root.
+    */}}
+    umask 002
+    {{- if not .skipStorages }}
+    set --{{ include "gitlab.gitaly.storageNames" . }}
+    {{- end }}
+    storage_index="${HOSTNAME##*-}"
+    case "${storage_index}" in
+      ''|*[!0-9]*) storage_index=0 ;;
+    esac
+    if [ "$#" -le "${storage_index}" ]; then
+      echo "Storage for node ${storage_index} is not present in the storageNames array." >&2
+      exit 1
+    fi
+    shift "${storage_index}"
+    storage_name="$1"
+    storage_path="$(printf {{ .Values.storagePathFormat | squote }} "${storage_name}")"
+    if [ ! -d "${storage_path}" ]; then
+      if ! volume_entries="$(ls -A /home/git/repositories)"; then
+        echo "Cannot list /home/git/repositories." >&2
+        echo "Refusing to create the storage path ${storage_path}." >&2
+        exit 1
+      fi
+      {{- /* A shell pattern needs no external command that can fail open. */}}
+      case "${volume_entries}" in
+        '' | 'lost+found') ;;
+        *)
+          echo "Storage path ${storage_path} does not exist or is not accessible, but /home/git/repositories is not empty." >&2
+          echo "Refusing to create an empty storage. Check gitaly.storagePathFormat." >&2
+          exit 1
+          ;;
+      esac
+      mkdir -p "${storage_path}"
+    fi
+  {{- end }}
+  config.toml.tpl: |
+    {{- /*
+    TLS and metrics listen addresses are chart-managed (see
+    gitlab.gitaly.configuration.static) and hand-written here. As top-level TOML
+    keys they must precede any table, so they are emitted before the block below.
+    */}}
+    {{- if $.Values.global.gitaly.tls.enabled }}
+    tls_listen_addr = ":{{ coalesce .Values.service.tls.internalPort .Values.global.gitaly.service.tls.internalPort }}"
+    {{- end }}
+    {{- if .Values.metrics.enabled }}
+    prometheus_listen_addr = ":{{ default .Values.metrics.port .Values.metrics.metricsPort }}"
+    {{- end }}
+
+    {{- /*
+    Most of the configuration is assembled by merging the legacy Helm values
+    with the new .Values.configuration block, with the latter taking precedence.
+    A few sections below are appended manually. See
+    gitlab.gitaly.configuration.static helper for more details.
+    */}}
+    {{- include "gitlab.gitaly.tomlFromValues" (include "gitlab.gitaly.configuration.static" . | fromYaml) | nindent 4 }}
+
+    # Storage configuration
+    {{- if .storage }}
+
+    {{- /*
+    Passing in "skipStorages=true" below prevents changes in the Gitaly replica counts from modifying
+    the contents of the ConfigMap, which would cause existing pods to restart unnecessarily.
+    */}}
+    {{- if not .skipStorages }}
+    {% $storages := coll.Slice {{ include "gitlab.praefect.gitaly.storageNames" . }} %}
+    {{- end }}
+    {% $hostname := .Env.HOSTNAME | strings.TrimSpace %}
+    {% if coll.Has $storages $hostname %}
+    [[storage]]
+    name = "{% $hostname %}"
+    path = "/home/git/repositories"
+    {% else %}
+    {% printf "Storage for node %q is not present in the storageNames array. Did you use kubectl to scale up? You need to solely use helm for this purpose." $hostname | fail %}
+    {% end %}
+
+    {{- else }}
+
+    {{- /*
+    Passing in "skipStorages=true" below prevents changes in the Gitaly replica counts from modifying
+    the contents of the ConfigMap, which would cause existing pods to restart unnecessarily.
+    */}}
+    {{- if not .skipStorages }}
+    {% $storages := coll.Slice {{ include "gitlab.gitaly.storageNames" . }} %}
+    {{- end }}
+    {% $hostid := index (.Env.HOSTNAME | strings.Split "-" | coll.Reverse) 0 %}
+    {% $index := 0 %}
+    {% if regexp.Match "^[0-9]+$" $hostid %}
+      {% $index = conv.ToInt64 $hostid %}
+    {% end %}
+    {% if len $storages | lt $index %}
+    [[storage]]
+    name = "{% index $storages $index %}"
+    {{- if .Values.storagePathFormat }}
+    path = "{% printf {{ .Values.storagePathFormat | quote }} (index $storages $index) %}"
+    {{- else }}
+    path = "/home/git/repositories"
+    {{- end }}
+    {% else %}
+    {% printf "Storage for node %d is not present in the storageNames array. Did you use kubectl to scale up? You need to solely use helm for this purpose." $index | fail %}
+    {% end %}
+
+    {{- end }}
+
+    {{- if $.Values.global.gitaly.tls.enabled }}
+    [tls]
+    certificate_path = '/etc/gitlab-secrets/gitaly/gitaly.crt'
+    key_path = '/etc/gitlab-secrets/gitaly/gitaly.key'
+    {{- end }}
+
+    {{- if .Values.prometheus.grpcLatencyBuckets }}
+    [prometheus]
+    grpc_latency_buckets = {{ .Values.prometheus.grpcLatencyBuckets }}
+    {{- end }}
+
+    [auth]
+    token = {% file.Read "/etc/gitlab-secrets/gitaly/gitaly_token" | strings.TrimSpace | data.ToJSON %}
+
+    {{- if .Values.cgroups.enabled }}
+    {{-   with .Values.cgroups }}
+    [cgroups]
+    {{-     if .mountpoint }}
+    {{- /* The cgroup path file moved out of the read-only secrets volume. */}}
+    mountpoint = "{{ .mountpoint | replace "/etc/gitlab-secrets/gitaly-pod-cgroup" "/etc/gitaly-cgroup/gitaly-pod-cgroup" }}"
+    {{-     end }}
+    {{-     if .hierarchyRoot }}
+    hierarchy_root = {{ .hierarchyRoot | quote }}
+    {{-     end }}
+    {{-     if .memoryBytes }}
+    memory_bytes = {{ .memoryBytes | int64 }}
+    {{-     end }}
+    {{-     if .cpuShares }}
+    cpu_shares = {{ .cpuShares | int64 }}
+    {{-     end }}
+    {{-     if .cpuQuotaUs }}
+    cpu_quota_us = {{ .cpuQuotaUs | int64 }}
+    {{-     end }}
+    {{-  end }}
+
+    {{-   with .Values.cgroups.repositories }}
+    [cgroups.repositories]
+    {{-     if .count }}
+    count = {{ .count | int64 }}
+    {{-     end }}
+    {{-     if .memoryBytes }}
+    memory_bytes = {{ .memoryBytes | int64 }}
+    {{-     end }}
+    {{-     if .cpuShares }}
+    cpu_shares = {{ .cpuShares | int64 }}
+    {{-     end }}
+    {{-     if .cpuQuotaUs }}
+    cpu_quota_us = {{ .cpuQuotaUs | int64 }}
+    {{-     end }}
+    {{-     if .maxCgroupsPerRepo }}
+    max_cgroups_per_repo = {{ .maxCgroupsPerRepo | int64 }}
+    {{-     end }}
+    {{-   end }}
+    {{- end }}

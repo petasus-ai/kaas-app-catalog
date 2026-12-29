@@ -1,0 +1,27 @@
+# Who may edit a project may make its models, and who may view it sees them.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: kubeai-models-edit
+  labels:
+    {{- include "catalog-kubeai.labels" . | nindent 4 }}
+    rbac.authorization.k8s.io/aggregate-to-admin: "true"
+    rbac.authorization.k8s.io/aggregate-to-edit: "true"
+rules:
+- apiGroups: [kubeai.org]
+  resources: [models, models/scale]
+  verbs: [create, delete, deletecollection, patch, update]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: kubeai-models-view
+  labels:
+    {{- include "catalog-kubeai.labels" . | nindent 4 }}
+    rbac.authorization.k8s.io/aggregate-to-admin: "true"
+    rbac.authorization.k8s.io/aggregate-to-edit: "true"
+    rbac.authorization.k8s.io/aggregate-to-view: "true"
+rules:
+- apiGroups: [kubeai.org]
+  resources: [models]
+  verbs: [get, list, watch]

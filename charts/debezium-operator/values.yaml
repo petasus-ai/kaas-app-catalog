@@ -1,0 +1,100 @@
+# The Debezium Operator of the Petasus KaaS App Catalog: Debezium's official chart (debezium-operator, below).
+# A cluster takes one: it watches every project.
+#
+# A DebeziumServer that sends the changes of a PostgreSQL to a Kafka. The database's log has to have
+# wal_level=logical, and the user the right REPLICATION, or be a superuser, and to be the owner of the tables, or
+# somebody else makes the publication (publication.autocreate.mode: disabled).
+#
+#   apiVersion: debezium.io/v1alpha1
+#   kind: DebeziumServer
+#   metadata: {name: shop}
+#   spec:
+#     runtime:
+#       environment:                  # the keys of a Secret as variables: password is DB_password
+#         from: [{secretRef: {name: shop-db}, prefix: DB_}]
+#       storage: {data: {type: persistent}}           # a claim, at /debezium/data, which goes with the DebeziumServer
+#       templates:
+#         volumeClaim: {accessModes: [ReadWriteOnce], resources: {requests: {storage: 1Gi}}}
+#         pod: {securityContext: {runAsNonRoot: true, runAsUser: 185, fsGroup: 185, seccompProfile: {type: RuntimeDefault}}}
+#         container:
+#           securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+#           resources: {requests: {cpu: 100m, memory: 512Mi}, limits: {memory: 1Gi}}
+#     quarkus: {config: {log.console.json: false}}
+#     source:
+#       class: io.debezium.connector.postgresql.PostgresConnector
+#       offset: {file: {fileName: /debezium/data/offsets.dat}, flushMs: 5000}     # how far it has read
+#       schemaHistory: {memory: {}}                   # PostgreSQL has none
+#       config:
+#         database.hostname: shop-db
+#         database.port: 5432
+#         database.user: shop
+#         database.password: ${DB_password}
+#         database.dbname: shop
+#         topic.prefix: shop                          # the topics are shop.<schema>.<table>
+#         plugin.name: pgoutput
+#         decimal.handling.mode: string               # or else numeric comes in base64
+#     transforms:                                     # the row alone, with __deleted, __op and __lsn
+#     - type: io.debezium.transforms.ExtractNewRecordState
+#       config: {delete.tombstone.handling.mode: rewrite, add.fields: "op,lsn"}
+#     format:
+#       key: {config: {schemas.enable: false}}
+#       value: {config: {schemas.enable: false}}
+#     sink:
+#       type: kafka
+#       config:
+#         producer.bootstrap.servers: kafka-kafka-bootstrap:9092
+#         producer.key.serializer: org.apache.kafka.common.serialization.StringSerializer
+#         producer.value.serializer: org.apache.kafka.common.serialization.StringSerializer
+#
+# A DebeziumServer that is deleted leaves its replication slot in the database, which then keeps its log until
+# the disk is full: SELECT pg_drop_replication_slot('debezium').
+
+debezium-operator:
+  app:
+    # The official images: the operator, and Debezium Server, for a DebeziumServer whose spec.image is empty. A site
+    # that mirrors the catalog's images has its mirror put before the registries when the catalog puts the
+    # chart in the App Store.
+    image:
+      registry: quay.io
+      repository: debezium/operator
+      tag: 3.8.0.Final
+      pullPolicy: IfNotPresent
+    serverImage:
+      registry: quay.io
+      repository: debezium/server
+      tag: 3.8.0.Final
+    imagePullSecrets: []
+
+    # More variables of the operator, as a container has them.
+    extraEnv:
+    # No reports to an OpenTelemetry collector, which a cluster may not have.
+    - name: QUARKUS_OTEL_SDK_DISABLED
+      value: "true"
+
+    resources:
+      requests:
+        cpu: 50m
+        memory: 256Mi
+      limits:
+        memory: 512Mi
+
+    # Java starts slowly on a busy node.
+    startupProbe:
+      periodSeconds: 5
+      failureThreshold: 60
+
+    # The restricted Pod Security profile. 185 is the image's own user.
+    podSecurityContext:
+      runAsNonRoot: true
+      runAsUser: 185
+      runAsGroup: 185
+      seccompProfile:
+        type: RuntimeDefault
+    securityContext:
+      allowPrivilegeEscalation: false
+      readOnlyRootFilesystem: true
+      capabilities:
+        drop: [ALL]
+
+    nodeSelector: {}
+    tolerations: []

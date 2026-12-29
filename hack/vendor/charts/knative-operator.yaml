@@ -1,0 +1,8 @@
+# The Knative operator's official chart, with its CustomResourceDefinitions. The digest is the one the
+# chart index gives: https://knative.github.io/operator/index.yaml.
+# renovate: registryUrl=https://knative.github.io/operator
+- name: knative-operator
+  version: 1.24.2
+  url: https://github.com/knative/operator/releases/download/knative-v1.24.2/knative-operator-v1.24.2.tgz
+  sha256: 39cec747bdb1892da96db82ffe0d1410a132737304e9656272c0e716d739a88f
+  patches: [knative-operator.patch]

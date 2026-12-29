@@ -1,0 +1,13 @@
+{{- /*
+Stops an install that cannot work, with what to do. On paper (helm template, the catalog's checks) there is no
+cluster to look into, and the example address passes: a project always has its ServiceAccount default.
+*/ -}}
+{{- $sub := index .Values "gha-runner-scale-set" }}
+{{- if lookup "v1" "ServiceAccount" .Release.Namespace "default" }}
+{{- if eq (trimSuffix "/" $sub.githubConfigUrl) "https://github.com/your-organization" }}
+{{- fail "gha-runner-scale-set.githubConfigUrl is the example's: set the address of your repository, organization or enterprise on GitHub" }}
+{{- end }}
+{{- if not (lookup "v1" "Secret" .Release.Namespace $sub.githubConfigSecret) }}
+{{- fail (printf "the project %s has no Secret %s with GitHub's token: make it first, as the comment of gha-runner-scale-set.githubConfigSecret says" .Release.Namespace $sub.githubConfigSecret) }}
+{{- end }}
+{{- end }}

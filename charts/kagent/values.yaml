@@ -1,0 +1,196 @@
+# kagent of the Petasus KaaS App Catalog: kagent's own chart (charts/kagent) with a PostgreSQL.
+
+# kagent has no sign-in: whoever reaches it may make agents, which are programs in any project with
+# the models' keys. So only the pods of its own project are let in.
+networkPolicy:
+  enabled: true
+  # Others to let in, as in a NetworkPolicy, such as another project with agents, which keep their
+  # talks at kagent:
+  #   - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: my-project}}
+  from: []
+
+# PostgreSQL, with the talks of the agents.
+postgresql:
+  enabled: true
+  nameSuffix: -db
+  image:
+    registry: quay.io
+    repository: edgestack/postgres
+    tag: 18-alpine
+  auth:
+    database: kagent
+    username: kagent
+  persistence:
+    size: 8Gi
+
+# kagent's own chart. It watches every project.
+kagent:
+  # The agents ask for its Services and tools by this name.
+  fullnameOverride: kagent
+
+  # The language model the agents have unless they name another: an OpenAI-compatible API, such as that of
+  # the app litellm or vllm. The page can add more. For another kind of provider, see providers in
+  # charts/kagent/values.yaml.
+  providers:
+    default: openAI
+    openAI:
+      provider: OpenAI
+      # The model's name, as the API has it.
+      model: gpt-4.1-mini
+      # The Secret, in the release's project, with the key of the API. The agents start once it is
+      # there: kubectl create secret generic kagent-models --from-literal=api-key=...
+      apiKeySecretRef: kagent-models
+      apiKeySecretKey: api-key
+      # The address, such as http://litellm.llm-chat.svc:4000/v1. Without one it is OpenAI's.
+      #   baseUrl: http://litellm.llm-chat.svc:4000/v1
+      config: {}
+
+  database:
+    postgres:
+      # The release's PostgreSQL. For another, set postgresql.enabled to false and give its address,
+      # with $(POSTGRES_PASSWORD) in the password's place, and the Secret that has the password.
+      url: "postgres://kagent:$(POSTGRES_PASSWORD)@{{ .Release.Name }}-db.{{ .Release.Namespace }}.svc:5432/kagent?sslmode=disable"
+      passwordSecret:
+        name: "{{ .Release.Name }}-db"
+        key: password
+      # The memory of agents needs the extension pgvector, which the catalog's PostgreSQL has not.
+      vectorEnabled: false
+      bundled:
+        enabled: false
+
+  # kagent's official images. A site that mirrors the catalog's images has its mirror put before the
+  # registries when the catalog puts the chart in the App Store.
+  controller:
+    image:
+      registry: ghcr.io
+      repository: kagent-dev/kagent/controller
+      tag: 0.10.7
+    # What the agents run in: those of runtime python, those of runtime go, and what fetches skills.
+    agentImage:
+      registry: ghcr.io
+      repository: kagent-dev/kagent/app
+      tag: 0.10.7
+    goAgentImage:
+      registry: ghcr.io
+      repository: kagent-dev/kagent/golang-adk
+      tag: 0.10.7
+    skillsInitImage:
+      registry: ghcr.io
+      repository: kagent-dev/kagent/skills-init
+      tag: 0.10.7
+    # It waits for the database.
+    startupProbe:
+      httpGet:
+        path: /health
+        port: http
+      periodSeconds: 5
+      failureThreshold: 120
+    resources:
+      requests:
+        cpu: 20m
+        memory: 128Mi
+      limits:
+        cpu: null
+        memory: 512Mi
+
+  ui:
+    image:
+      registry: ghcr.io
+      repository: kagent-dev/kagent/ui
+      tag: 0.10.7
+    startupProbe:
+      httpGet:
+        path: /health
+        port: http
+      periodSeconds: 5
+      failureThreshold: 60
+    resources:
+      requests:
+        cpu: 20m
+        memory: 256Mi
+      limits:
+        cpu: null
+        memory: 1Gi
+
+  # Runs the MCP servers people describe with the kind MCPServer.
+  kmcp:
+    enabled: true
+    image:
+      repository: ghcr.io/kagent-dev/kmcp/controller
+      tag: 0.3.0
+    securityContext:
+      readOnlyRootFilesystem: true
+      capabilities:
+        drop: [ALL]
+
+  # kagent's tools for Kubernetes, Helm, Prometheus and others, as an MCP server.
+  kagent-tools:
+    enabled: true
+    # The agents may look at the cluster, but not at Secrets, and change nothing. Upstream they may do
+    # everything in it: set readOnly to false for that, and take --read-only out of tools.args.
+    rbac:
+      readOnly: true
+    tools:
+      loglevel: info
+      args: [--read-only]
+      image:
+        registry: ghcr.io
+        repository: kagent-dev/kagent/tools
+        tag: 0.3.2
+      resources:
+        requests:
+          cpu: 20m
+          memory: 128Mi
+        limits:
+          cpu: null
+          memory: 512Mi
+      # Where Prometheus and Grafana are, for the agents that ask them.
+      prometheus:
+        url: ""
+      grafana:
+        url: ""
+
+  # The agents that kagent brings, each a pod of its own. More can be made in the page. These fit the Pod
+  # Security profile restricted; one made in the page fits baseline, unless its resource says the same.
+  k8s-agent:
+    enabled: true
+    podSecurityContext: &agentPod
+      runAsNonRoot: true
+      seccompProfile:
+        type: RuntimeDefault
+    securityContext: &agentContainer
+      allowPrivilegeEscalation: false
+      capabilities:
+        drop: [ALL]
+  helm-agent:
+    enabled: false
+    podSecurityContext: *agentPod
+    securityContext: *agentContainer
+  promql-agent:
+    enabled: false
+    podSecurityContext: *agentPod
+    securityContext: *agentContainer
+  istio-agent:
+    enabled: false
+    podSecurityContext: *agentPod
+    securityContext: *agentContainer
+  kgateway-agent:
+    enabled: false
+    podSecurityContext: *agentPod
+    securityContext: *agentContainer
+  argo-rollouts-agent:
+    enabled: false
+    podSecurityContext: *agentPod
+    securityContext: *agentContainer
+  cilium-policy-agent:
+    enabled: false
+    podSecurityContext: *agentPod
+    securityContext: *agentContainer
+  cilium-manager-agent:
+    enabled: false
+    podSecurityContext: *agentPod
+    securityContext: *agentContainer
+  cilium-debug-agent:
+    enabled: false
+    podSecurityContext: *agentPod
+    securityContext: *agentContainer

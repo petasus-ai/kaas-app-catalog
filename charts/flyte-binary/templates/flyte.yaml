@@ -1,0 +1,141 @@
+{{- /* What Flyte's own chart leaves out: smaller rights, a wall, and an owner for the webhook's entry. */ -}}
+{{- $flyte := index .Subcharts "flyte-binary" }}
+{{- $values := index .Values "flyte-binary" }}
+{{- $fullname := include "flyte-binary.fullname" $flyte }}
+{{- $service := include "flyte-binary.service.http.name" $flyte }}
+{{- $host := printf "%s.%s.svc" $service .Release.Namespace }}
+{{- if and .Values.rbac.create $values.rbac.create }}
+{{- fail "turn rbac.create off to give Flyte the rights of its own chart (flyte-binary.rbac.create)" }}
+{{- end }}
+{{- if and (not .Values.seaweedfs.enabled) (not (and .Values.global.s3.endpoint .Values.global.s3.secret)) }}
+{{- fail "without seaweedfs.enabled, global.s3.endpoint and global.s3.secret have to say where the S3 store is" }}
+{{- end }}
+{{- if and (not .Values.postgresql.enabled) (not .Values.global.database.passwordSecret.name) }}
+{{- fail "without postgresql.enabled, global.database.passwordSecret.name has to name the password's Secret" }}
+{{- end }}
+# How to connect: what a stack's next task reads as outputs.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-connection
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "catalog-flyte.labels" . | nindent 4 }}
+data:
+  host: {{ $host | quote }}
+  port: "8090"
+  endpoint: {{ printf "dns:///%s:8090" $host | quote }}
+  databaseSecret: {{ include "catalog-flyte.databaseSecret" . | quote }}
+  s3Endpoint: {{ include "catalog-flyte.s3Endpoint" . | quote }}
+  s3Secret: {{ include "catalog-flyte.s3Secret" . | quote }}
+---
+# Flyte fills this in when it starts, and would make it by itself, as an object that stays in the cluster
+# when the release goes.
+apiVersion: admissionregistration.k8s.io/v1
+kind: MutatingWebhookConfiguration
+metadata:
+  name: {{ include "flyte-binary.webhook.serviceName" $flyte }}
+  labels:
+    {{- include "catalog-flyte.labels" . | nindent 4 }}
+{{- if .Values.networkPolicy.enabled }}
+---
+# Flyte has no sign-in: the project's own pods alone. The webhook is for the API server, whose address is
+# not known.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $fullname }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "catalog-flyte.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "flyte-binary.selectorLabels" $flyte | nindent 6 }}
+  policyTypes: [Ingress]
+  ingress:
+  - from:
+    - podSelector: {}
+  - ports:
+    - port: 9443
+{{- end }}
+{{- if .Values.rbac.create }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $fullname }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "catalog-flyte.labels" . | nindent 4 }}
+rules:
+- apiGroups: [""]
+  resources: [pods, secrets]
+  verbs: [get, list, watch, create, update, patch, delete]
+- apiGroups: [""]
+  resources: [pods/log]
+  verbs: [get]
+- apiGroups: ["", events.k8s.io]
+  resources: [events]
+  verbs: [create, update, patch]
+- apiGroups: [flyte.org]
+  resources: [taskactions, taskactions/status, taskactions/finalizers]
+  verbs: [get, list, watch, create, update, patch, delete]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $fullname }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "catalog-flyte.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ $fullname }}
+subjects:
+- kind: ServiceAccount
+  name: {{ include "flyte-binary.serviceAccountName" $flyte }}
+  namespace: {{ .Release.Namespace }}
+---
+# Flyte watches the whole cluster whatever its settings, so it may read these everywhere.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ printf "%s-%s" .Release.Namespace $fullname }}
+  labels:
+    {{- include "catalog-flyte.labels" . | nindent 4 }}
+rules:
+- apiGroups: [""]
+  resources: [namespaces, pods, podtemplates, events]
+  verbs: [get, list, watch]
+- apiGroups: [events.k8s.io]
+  resources: [events]
+  verbs: [get, list, watch]
+- apiGroups: [flyte.org]
+  resources: [taskactions]
+  verbs: [get, list, watch]
+- apiGroups: [admissionregistration.k8s.io]
+  resources: [mutatingwebhookconfigurations]
+  resourceNames: [{{ include "flyte-binary.webhook.serviceName" $flyte }}]
+  verbs: [get, update, patch]
+# Its first try is to make the entry, which has to fail because it is there, not for want of the right.
+- apiGroups: [admissionregistration.k8s.io]
+  resources: [mutatingwebhookconfigurations]
+  verbs: [create]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ printf "%s-%s" .Release.Namespace $fullname }}
+  labels:
+    {{- include "catalog-flyte.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ printf "%s-%s" .Release.Namespace $fullname }}
+subjects:
+- kind: ServiceAccount
+  name: {{ include "flyte-binary.serviceAccountName" $flyte }}
+  namespace: {{ .Release.Namespace }}
+{{- end }}

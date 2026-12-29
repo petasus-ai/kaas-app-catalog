@@ -1,0 +1,46 @@
+# The Knative operator of the Petasus KaaS App Catalog: the official chart (charts/knative-operator),
+# which watches all projects.
+#
+# The CustomResourceDefinitions stay when the release goes, and with them Knative and what runs on it.
+# Helm takes them back only for a release of the same name in the same project.
+#
+# The operator starts Knative's own images. The app knative-serving names them, so that a site's
+# mirror reaches them. Who writes a KnativeServing or KnativeEventing by hand has to name them in it
+# (spec.registry), or they are pulled from gcr.io.
+knative-operator:
+  knative_operator:
+    # A site that mirrors the catalog's images has its mirror put before each registry when the catalog
+    # puts the chart in the App Store.
+    knative_operator:
+      image: gcr.io/knative-releases/knative.dev/operator/cmd/operator
+      tag: v1.24.2
+      securityContext: &podSecurity
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      # The chart needs all four of the resources.
+      resources:
+        requests:
+          cpu: 20m
+          memory: 100Mi
+        limits:
+          cpu: 1000m
+          memory: 1000Mi
+
+    # Converts and checks the resources that users make. It makes its own certificate, so that it needs no
+    # cert-manager.
+    operator_webhook:
+      image: gcr.io/knative-releases/knative.dev/operator/cmd/webhook
+      tag: v1.24.2
+      securityContext: *podSecurity
+      resources:
+        requests:
+          cpu: 10m
+          memory: 64Mi
+        limits:
+          cpu: 500m
+          memory: 500Mi
+
+    # Knative in other clusters, by the operator of this one.
+    multicluster:
+      enabled: false

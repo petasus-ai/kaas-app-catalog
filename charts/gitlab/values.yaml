@@ -1,0 +1,356 @@
+# GitLab Community Edition of the Petasus KaaS App Catalog, by GitLab's official chart (charts/gitlab).
+# All the settings of that chart: https://docs.gitlab.com/charts/charts/globals/ for global, and
+# https://docs.gitlab.com/charts/installation/command-line-options/ for the others, which go under gitlab here.
+
+global:
+  # The Community Edition. The Enterprise Edition's images are not in the catalog.
+  edition: ce
+  gitlabVersion: 19.7.0
+
+  hosts:
+    # The hostname people open, with a route to the Service <release>-webservice-default, port 8181. Set it at
+    # the install: links, pipelines and sign-ins use it.
+    gitlab:
+      name: gitlab.example.com
+    # The registry's hostname, with a route to the Service <release>-registry, port 5000.
+    registry:
+      name: registry.example.com
+    # Whether these are served over https, by the route. With false, the sign-in works over http.
+    https: true
+
+  # Git over ssh: the Service <release>-gitlab-shell, port 22, which needs a way in of its own. The port that
+  # people reach it at:
+  shell:
+    port: 22
+
+  # The agent that connects clusters to GitLab. It wants a route of its own, for WebSockets.
+  kas:
+    enabled: false
+  pages:
+    enabled: false
+
+  # GitLab sends mail with a mail server. Its password comes from a Secret of this project.
+  smtp:
+    enabled: false
+    address: smtp.example.com
+    port: 587
+    user_name: ""
+    password:
+      secret: ""
+      key: password
+    authentication: login
+    starttls_auto: true
+  email:
+    from: ""
+    reply_to: ""
+
+  appConfig:
+    # Nobody can make an account but an administrator. Only the first start reads it; after, it is a setting on
+    # the administrator's pages.
+    initialDefaults:
+      signupEnabled: false
+      gitlabProductUsageData: false
+    # No data about the use is sent to GitLab.
+    enableUsagePing: false
+    enableSeatLink: false
+
+    # The file storage: the connection is made for the storage below, or is a Secret of yours. How it looks:
+    # https://docs.gitlab.com/charts/charts/globals/#connection
+    object_store:
+      enabled: true
+      proxy_download: true
+      connection:
+        secret: '{{ .Release.Name }}-object-storage'
+        key: connection
+    # The buckets. All have to be there: with a storage of yours, make them first.
+    lfs:
+      bucket: git-lfs
+    artifacts:
+      bucket: gitlab-artifacts
+    uploads:
+      bucket: gitlab-uploads
+    packages:
+      bucket: gitlab-packages
+    terraformState:
+      enabled: true
+      bucket: gitlab-terraform-state
+    ciSecureFiles:
+      enabled: true
+      bucket: gitlab-ci-secure-files
+    dependencyProxy:
+      enabled: true
+      bucket: gitlab-dependency-proxy
+    backups:
+      bucket: gitlab-backups
+      tmpBucket: gitlab-tmp
+
+  # Where the database is: the PostgreSQL below. For another, 17 or 18, set postgresql.enabled false, the host and
+  # the Secret here. The user has to own the database, and to be allowed to make its extensions:
+  # https://docs.gitlab.com/administration/postgresql/extensions/
+  psql:
+    host: '{{ .Release.Name }}-db'
+    port: 5432
+    database: gitlab
+    username: gitlab
+    password:
+      secret: '{{ .Release.Name }}-db'
+      key: password
+
+  # Where the cache is: the Valkey below. For another, 7.2 or later, set valkey.enabled false, the host and the
+  # Secret here. Its maxmemory-policy must be noeviction.
+  redis:
+    host: '{{ .Release.Name }}-cache'
+    port: 6379
+    auth:
+      enabled: true
+      secret: '{{ .Release.Name }}-cache'
+      key: password
+
+  # The password of root, made at the first install. A password changed in GitLab is not written back.
+  initialRootPassword:
+    secret: '{{ .Release.Name }}-admin'
+    key: password
+
+  # An account of Kubernetes for each part, whose token no pod gets.
+  serviceAccount:
+    enabled: true
+    create: true
+    automountServiceAccountToken: false
+
+  # The routes are the console's: no gateway and no Ingress comes with the app.
+  gatewayApi:
+    enabled: false
+    installEnvoy: false
+    configureCertmanager: false
+  ingress:
+    enabled: false
+    configureCertmanager: false
+    tls:
+      enabled: false
+
+  # The images of GitLab's project CNG, whose Community Edition is all free software. A site that mirrors the
+  # catalog's images has its mirror put before the registry when the catalog puts the chart in the App Store.
+  communityImages:
+    migrations:
+      repository: registry.gitlab.com/gitlab-org/build/cng/gitlab-toolbox-ce
+    sidekiq:
+      repository: registry.gitlab.com/gitlab-org/build/cng/gitlab-sidekiq-ce
+    toolbox:
+      repository: registry.gitlab.com/gitlab-org/build/cng/gitlab-toolbox-ce
+    webservice:
+      repository: registry.gitlab.com/gitlab-org/build/cng/gitlab-webservice-ce
+    workhorse:
+      repository: registry.gitlab.com/gitlab-org/build/cng/gitlab-workhorse-ce
+  certificates:
+    image:
+      repository: registry.gitlab.com/gitlab-org/build/cng/certificates
+      tag: v19.7.0
+  kubectl:
+    image:
+      repository: registry.gitlab.com/gitlab-org/build/cng/kubectl
+      tag: v19.7.0
+  gitlabBase:
+    image:
+      repository: registry.gitlab.com/gitlab-org/build/cng/gitlab-base
+      tag: v19.7.0
+
+# GitLab's parts. Each runs in one pod, which is enough for some dozens of people; for more, raise
+# maxReplicas, for which the cluster needs a metrics server.
+gitlab:
+  installCertmanager: false
+  certmanager-issuer:
+    email: ""
+  gitlab-runner:
+    install: false
+  prometheus:
+    install: false
+
+  gitlab:
+    # The pages and the API.
+    webservice:
+      minReplicas: 1
+      maxReplicas: 1
+      # Each takes 4 requests at once, and about 1.2 GB of memory.
+      workerProcesses: 2
+      helmTests:
+        enabled: false
+      resources:
+        requests:
+          cpu: 300m
+          memory: 2Gi
+        limits:
+          memory: 4Gi
+      workhorse:
+        resources:
+          requests:
+            cpu: 50m
+            memory: 64Mi
+          limits:
+            memory: 1Gi
+    # The work in the background: mail, pipelines, imports.
+    sidekiq:
+      minReplicas: 1
+      maxReplicas: 1
+      concurrency: 10
+      resources:
+        requests:
+          cpu: 200m
+          memory: 1Gi
+        limits:
+          memory: 3Gi
+    # The repositories, on a volume that stays: repo-data-<release>-gitaly-0.
+    gitaly:
+      image:
+        repository: registry.gitlab.com/gitlab-org/build/cng/gitaly
+        tag: v19.7.0
+      persistence:
+        size: 20Gi
+        # Empty: the cluster's default storage class.
+        storageClass: ""
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      resources:
+        requests:
+          cpu: 100m
+          memory: 200Mi
+        limits:
+          memory: 2Gi
+    gitlab-shell:
+      image:
+        repository: registry.gitlab.com/gitlab-org/build/cng/gitlab-shell
+        tag: v14.63.0
+      minReplicas: 1
+      maxReplicas: 1
+      resources:
+        requests:
+          cpu: 10m
+          memory: 32Mi
+        limits:
+          memory: 256Mi
+    # For the administrator: gitlab-rails, gitlab-rake and backup-utility, by kubectl exec.
+    toolbox:
+      resources:
+        requests:
+          cpu: 10m
+          memory: 64Mi
+        limits:
+          memory: 3Gi
+      backups:
+        # A backup of all of GitLab, but for the Secrets, into the bucket gitlab-backups. That lies in the same
+        # storage as the files, so copy it to elsewhere, with the Secret <release>-rails-secret.
+        cron:
+          enabled: false
+          schedule: "0 1 * * *"
+          # Room to put the backup together: twice the size of the repositories and the files.
+          persistence:
+            enabled: true
+            useGenericEphemeralVolume: true
+            size: 20Gi
+        objectStorage:
+          config:
+            secret: '{{ .Release.Name }}-object-storage'
+            key: s3cmd
+    # GitLab Pages, with global.pages.enabled. It wants a hostname with all the names under it.
+    gitlab-pages:
+      image:
+        repository: registry.gitlab.com/gitlab-org/build/cng/gitlab-pages
+        tag: v19.7.0
+    # Repositories on several Gitalys at once, with global.praefect.enabled. It wants a database of its own.
+    praefect:
+      image:
+        repository: registry.gitlab.com/gitlab-org/build/cng/gitaly
+        tag: v19.7.0
+    # The agent's server, with global.kas.enabled.
+    kas:
+      image:
+        repository: registry.gitlab.com/gitlab-org/build/cng/gitlab-kas
+        tag: v19.7.0
+      minReplicas: 1
+      maxReplicas: 1
+    # Metrics about the database, for a Prometheus.
+    gitlab-exporter:
+      enabled: false
+
+  # The registry of images.
+  registry:
+    image:
+      repository: registry.gitlab.com/gitlab-org/build/cng/gitlab-container-registry
+      tag: v4.43.0-gitlab
+    hpa:
+      minReplicas: 1
+      maxReplicas: 1
+    storage:
+      secret: '{{ .Release.Name }}-object-storage'
+      key: registry
+      # Who pulls an image does not reach the storage: the registry hands the layers out itself.
+      redirect:
+        disable: true
+    resources:
+      requests:
+        cpu: 20m
+        memory: 64Mi
+      limits:
+        memory: 512Mi
+
+# The PostgreSQL of its own, the catalog's app postgresql. For many people take a larger one: the app
+# postgresql-cluster, or the settings of https://docs.gitlab.com/administration/postgresql/tune/.
+postgresql:
+  enabled: true
+  # Its names are <release>-db.
+  nameSuffix: -db
+  image:
+    registry: quay.io
+    repository: edgestack/postgres
+    tag: 18-alpine
+  auth:
+    database: gitlab
+    username: gitlab
+  persistence:
+    size: 10Gi
+  resources:
+    requests:
+      cpu: 50m
+      memory: 256Mi
+    limits:
+      memory: 2Gi
+
+# The Valkey of its own, the catalog's app valkey: sessions, the cache and the queue of the work.
+valkey:
+  enabled: true
+  # Its names are <release>-cache.
+  nameSuffix: -cache
+  image:
+    registry: quay.io
+    repository: petasus-ai/catalog/valkey/valkey
+    tag: 9.2.2-alpine
+  persistence:
+    size: 2Gi
+
+# The file storage of its own, the catalog's app seaweedfs. For another S3 storage set enabled false, make the
+# buckets, and give Secrets of yours in global.appConfig.object_store, gitlab.registry.storage and
+# gitlab.gitlab.toolbox.backups.objectStorage.
+seaweedfs:
+  enabled: true
+  # Its names are <release>-s3.
+  nameSuffix: -s3
+  image:
+    registry: quay.io
+    repository: petasus-ai/catalog/chrislusf/seaweedfs
+    tag: "4.59"
+  # Those of global.appConfig, and the one of global.pages. A part you turn on that has a bucket of its own, such
+  # as global.appConfig.externalDiffs, needs it here too.
+  buckets:
+  - git-lfs
+  - gitlab-artifacts
+  - gitlab-uploads
+  - gitlab-packages
+  - gitlab-terraform-state
+  - gitlab-ci-secure-files
+  - gitlab-dependency-proxy
+  - gitlab-backups
+  - gitlab-tmp
+  - gitlab-pages
+  - registry
+  persistence:
+    size: 20Gi

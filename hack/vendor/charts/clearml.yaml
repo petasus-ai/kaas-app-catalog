@@ -1,0 +1,3 @@
+# ClearML's own chart brings Bitnami's mongodb, Elastic's elasticsearch and Dragonfly, which the catalog
+# does not redistribute (README, "Licenses"): the chart is the catalog's, with a copy of its valkey.
+- local: valkey

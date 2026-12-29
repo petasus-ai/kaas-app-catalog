@@ -1,0 +1,4 @@
+# Temporal's own chart takes the database's address as a value it does not template, so that one chart
+# could not bring its database under any release name, and makes the tables in a hook before the
+# database would be there: the chart is the catalog's, with a copy of its postgresql.
+- local: postgresql

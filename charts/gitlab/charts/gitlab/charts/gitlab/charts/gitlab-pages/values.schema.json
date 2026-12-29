@@ -1,0 +1,38 @@
+{
+  "schema": "https://json-schema.org/draft-07/schema#",
+  "properties": {
+    "service": {
+      "properties": {
+        "metrics": {
+          "properties": {
+            "type": {
+              "title": "Type of the metrics service",
+              "type": "string",
+              "enum": [
+                "ClusterIP",
+                "LoadBalancer"
+              ]
+            },
+            "externalTrafficPolicy": {
+              "title": "External traffic policy of the metrics service",
+              "type": "string",
+              "enum": [
+                "Cluster",
+                "Local"
+              ]
+            },
+            "trafficDistribution": {
+              "title": "Traffic distribution policy for the metrics service",
+              "type": "string",
+              "enum": [
+                "PreferClose",
+                "PreferSameZone",
+                "PreferSameNode"
+              ]
+            }
+          }
+        }
+      }
+    }
+  }
+}

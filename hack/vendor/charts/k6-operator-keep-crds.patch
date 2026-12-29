@@ -1,0 +1,27 @@
+The CustomResourceDefinitions stay when the release goes: deleting them would delete the test runs of every
+project.
+
+diff --git a/templates/crds/plz.yaml b/templates/crds/plz.yaml
+index c83c34a..86615c3 100644
+--- a/templates/crds/plz.yaml
++++ b/templates/crds/plz.yaml
+@@ -8,6 +8,7 @@ metadata:
+     {{- include "k6-operator.customLabels" . | nindent 4 }}
+   annotations:
+     {{- include "k6-operator.customAnnotations" . | nindent 4 }}
++    helm.sh/resource-policy: keep
+     controller-gen.kubebuilder.io/version: v0.19.0
+   name: privateloadzones.k6.io
+ spec:
+diff --git a/templates/crds/testrun.yaml b/templates/crds/testrun.yaml
+index bcb0392..7610e53 100644
+--- a/templates/crds/testrun.yaml
++++ b/templates/crds/testrun.yaml
+@@ -9,6 +9,7 @@ metadata:
+     {{- include "k6-operator.customLabels" . | nindent 4 }}
+   annotations:
+     {{- include "k6-operator.customAnnotations" . | nindent 4 }}
++    helm.sh/resource-policy: keep
+     controller-gen.kubebuilder.io/version: v0.19.0
+   name: testruns.k6.io
+ spec:

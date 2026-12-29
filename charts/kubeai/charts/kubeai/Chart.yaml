@@ -1,0 +1,21 @@
+apiVersion: v2
+appVersion: v0.25.1
+description: Private Open AI Platform for Kubernetes.
+home: https://www.substratus.ai
+keywords:
+- LLM
+- AI
+maintainers:
+- name: nstogner
+  url: https://www.linkedin.com/in/nstogner/
+- email: sammiestoel@gmail.com
+  name: samos123
+  url: https://www.linkedin.com/in/samstoelinga/
+- name: ffais
+  url: https://github.com/ffais
+- email: marco@cristofanilli.it
+  name: m4oc
+  url: https://www.linkedin.com/in/marcocristofanilli/
+name: kubeai
+type: application
+version: 0.25.1

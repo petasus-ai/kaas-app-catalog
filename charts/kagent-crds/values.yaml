@@ -1,0 +1,7 @@
+# The kinds of kagent, of the Petasus KaaS App Catalog. There is nothing to set for most.
+
+# kagent's own chart.
+kagent-crds:
+  # The kind MCPServer, whose controller is in the app kagent.
+  kmcp:
+    enabled: true

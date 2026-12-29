@@ -1,0 +1,111 @@
+# NATS of the Petasus KaaS App Catalog: NATS's own chart (charts/nats), set with JetStream, a password and
+# the restricted Pod Security profile.
+
+# NATS's own chart. What it makes is named <release>, or <release>-nats when the release's name does not
+# have nats in it.
+nats:
+  # The official images. A site that mirrors the catalog's images has its mirror put before each registry
+  # when the catalog puts the chart in the App Store.
+  container:
+    image:
+      registry: quay.io
+      repository: petasus-ai/catalog/library/nats
+      tag: 2.15.4-alpine
+    env:
+      # NATS holds back its memory at nine tenths of the limit below. Change both together.
+      GOMEMLIMIT: 460MiB
+      # The password, from the Secret this chart makes, for config.merge below.
+      NATS_PASSWORD:
+        valueFrom:
+          secretKeyRef:
+            name:
+              $tplYaml: '{{ include "nats.fullname" . }}-auth'
+            key: password
+    merge:
+      resources:
+        requests:
+          cpu: 20m
+          memory: 64Mi
+        limits:
+          memory: 512Mi
+      # The restricted Pod Security profile.
+      securityContext: &containerSecurity
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop: [ALL]
+
+  # Tells NATS when its configuration has changed, so that an upgrade needs no restart for it.
+  reloader:
+    image:
+      registry: quay.io
+      repository: petasus-ai/catalog/natsio/nats-server-config-reloader
+      tag: 0.25.0
+    merge:
+      resources:
+        requests:
+          cpu: 10m
+          memory: 16Mi
+        limits:
+          memory: 64Mi
+      securityContext: *containerSecurity
+
+  config:
+    # Three servers, of which one may fail: enabled: true. A stream is on one server alone unless it asks
+    # for three replicas. Set it at the install.
+    cluster:
+      enabled: false
+      replicas: 3
+
+    # JetStream keeps the messages of streams, and key-value and object stores.
+    jetstream:
+      enabled: true
+      fileStore:
+        # The volume, which stays when the release goes. Set the size at the install: a StatefulSet's
+        # volumes cannot change after, and an upgrade with another size is refused. A larger volume is the
+        # claim's to grow, where its storage class allows it (kubectl edit pvc <name>-js-<name>-0).
+        pvc:
+          size: 10Gi
+
+    # More of NATS's configuration, https://docs.nats.io/running-a-nats-service/configuration. << >> takes
+    # the quotes off, so that NATS reads the variable.
+    merge:
+      authorization:
+        user: app
+        password: << $NATS_PASSWORD >>
+
+    # MQTT clients, at port 1883, with the same user. It needs JetStream.
+    mqtt:
+      enabled: false
+
+  podTemplate:
+    merge:
+      spec:
+        automountServiceAccountToken: false
+        securityContext:
+          runAsNonRoot: true
+          runAsUser: 1000
+          runAsGroup: 1000
+          fsGroup: 1000
+          fsGroupChangePolicy: OnRootMismatch
+          seccompProfile:
+            type: RuntimeDefault
+
+  # A budget of one server that may be away stops nothing with one, and helps with three.
+  podDisruptionBudget:
+    enabled: true
+
+  # A pod with NATS's command-line tool. Off: its Secret would hold the password a second time.
+  natsBox:
+    enabled: false
+    container:
+      image:
+        registry: quay.io
+        repository: petasus-ai/catalog/natsio/nats-box
+        tag: 0.20.2
+  promExporter:
+    enabled: false
+    image:
+      registry: quay.io
+      repository: petasus-ai/catalog/natsio/prometheus-nats-exporter
+      tag: 0.20.1

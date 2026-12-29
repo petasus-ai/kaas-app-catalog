@@ -1,0 +1,60 @@
+# Chroma of the Petasus KaaS App Catalog.
+
+# The official image, of the server written in Rust. A site that mirrors the catalog's images has its
+# mirror put before the registry when the catalog puts the chart in the App Store.
+image:
+  registry: ghcr.io
+  repository: chroma-core/chroma
+  tag: 1.5.9
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# Chroma has had no key or password of its own since version 1.0. So nginx stands before it, in the same
+# pod, and lets in only who sends the key of the Secret <release>, key api-key, made at random at the
+# first install, as "Authorization: Bearer <key>" or as "X-Chroma-Token: <key>". In Python:
+#   chromadb.HttpClient(host="<release>.<project>.svc", port=8000,
+#     headers={"Authorization": f"Bearer {key}"})
+# One key for all: who has it may read and delete everything, in every tenant and database of Chroma's.
+proxy:
+  image:
+    registry: quay.io
+    repository: petasus-ai/catalog/library/nginx
+    tag: 1.30.9-alpine
+    pullPolicy: IfNotPresent
+  resources:
+    requests:
+      cpu: 10m
+      memory: 16Mi
+    limits:
+      memory: 256Mi
+
+# The largest request, in MB: what a program adds at once. A client splits larger additions if told to.
+maxRequestMB: 40
+
+# Chroma's own settings (https://docs.trychroma.com, "Running a Chroma server"), laid over those the
+# chart gives, such as {open_telemetry: {endpoint: "http://otel.observability.svc:4317",
+# service_name: chroma}}. The address, the port and the path of the data are the chart's.
+config: {}
+
+# Chroma makes no vectors: the program that uses it does, or gives an embedding function of Chroma's
+# client, which runs there too, and downloads a small model by default.
+
+# The volume, kept when the app is deleted. Set the size at the install: an upgrade keeps the size that
+# is there. A larger volume is the claim's to grow, where its storage class allows it
+# (kubectl edit pvc data-<release>-0).
+persistence:
+  size: 10Gi
+  # Empty: the cluster's default storage class.
+  storageClass: ""
+
+# Chroma holds the vectors of the collections in use in memory: a million vectors of 1,024 numbers take
+# about 5 GiB. Raise the limit with the data.
+resources:
+  requests:
+    cpu: 50m
+    memory: 128Mi
+  limits:
+    memory: 2Gi
+
+nodeSelector: {}
+tolerations: []

@@ -1,0 +1,228 @@
+{{- /*
+LibreChat, one pod. The files are on the claim <release>-files, which stays when the release goes, and
+so do the Secrets: <release>, with the keys it signs sessions and encrypts people's own API keys with,
+and <release>-admin, with the first administrator (keep, read back by every upgrade).
+
+A claim cannot shrink, and not every storage class lets one grow, so an upgrade keeps the size it has,
+whatever persistence.size says.
+*/ -}}
+{{- $name := .Release.Name }}
+{{- $admin := printf "%s-admin" $name }}
+{{- $page := list . "page" }}
+{{- $size := .Values.persistence.size }}
+{{- with lookup "v1" "PersistentVolumeClaim" .Release.Namespace (printf "%s-files" $name) }}
+{{- $size = .spec.resources.requests.storage }}
+{{- end }}
+{{- $url := .Values.url | default "http://localhost:3080" | trimSuffix "/" }}
+{{- $parsed := urlParse $url }}
+{{- if not (and (has $parsed.scheme (list "http" "https")) $parsed.host (not $parsed.path)) }}
+{{- fail (printf "url is %q: it has to be an address such as https://chat.example.com" .Values.url) }}
+{{- end }}
+{{- $config := include "librechat.config" . }}
+{{- $script := .Files.Get "files/admin.js" }}
+{{- $host := printf "%s.%s.svc" $name .Release.Namespace }}
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "librechat.labels" $page | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  # 32 and 16 bytes, in hexadecimal.
+  creds-key: {{ include "librechat.keep" (list . $name "creds-key" (randAlphaNum 64 | sha256sum)) | quote }}
+  creds-iv: {{ include "librechat.keep" (list . $name "creds-iv" (randAlphaNum 64 | sha256sum | trunc 32)) | quote }}
+  jwt-secret: {{ include "librechat.keep" (list . $name "jwt-secret" (randAlphaNum 64)) | quote }}
+  jwt-refresh-secret: {{ include "librechat.keep" (list . $name "jwt-refresh-secret" (randAlphaNum 64)) | quote }}
+---
+# The first administrator, as it was made: a password changed in LibreChat is not written back.
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $admin }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "librechat.labels" $page | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  # What people sign in with is the email.
+  username: {{ include "librechat.keep" (list . $admin "username" .Values.admin.email) | quote }}
+  password: {{ include "librechat.keep" (list . $admin "password" (randAlphaNum 24)) | quote }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "librechat.labels" $page | nindent 4 }}
+data:
+  librechat.yaml: |
+    {{- $config | nindent 4 }}
+  admin.js: |
+    {{- $script | nindent 4 }}
+---
+# What a stack reads as outputs: an output cannot read a Secret, so the administrator's is named.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-connection
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "librechat.labels" $page | nindent 4 }}
+data:
+  host: {{ $host | quote }}
+  port: "80"
+  url: {{ printf "http://%s" $host | quote }}
+  adminSecret: {{ $admin | quote }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ $name }}-files
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "librechat.labels" $page | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  accessModes: [ReadWriteOnce]
+  {{- with .Values.persistence.storageClass }}
+  storageClassName: {{ . }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ $size }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "librechat.labels" $page | nindent 4 }}
+spec:
+  selector:
+    {{- include "librechat.selectorLabels" $page | nindent 4 }}
+  ports:
+  - name: http
+    port: 80
+    targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "librechat.labels" $page | nindent 4 }}
+spec:
+  replicas: 1
+  # The volume is one pod's, and more pods would need a Valkey for what they share.
+  strategy:
+    type: Recreate
+  progressDeadlineSeconds: 1800
+  selector:
+    matchLabels:
+      {{- include "librechat.selectorLabels" $page | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "librechat.selectorLabels" $page | nindent 8 }}
+      annotations:
+        checksum/config: {{ print $config $script | sha256sum }}
+    spec:
+      {{- include "librechat.pod" . | nindent 6 }}
+      # The image's user node. It writes to the volume and /tmp alone.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+      - name: admin
+        image: {{ .Values.image.registry }}/{{ .Values.image.repository }}:{{ .Values.image.tag }}
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        workingDir: /app
+        command: [node, /etc/librechat/admin.js]
+        env:
+        {{- include "librechat.databaseEnv" . | nindent 8 }}
+        - name: ADMIN_EMAIL
+          valueFrom:
+            secretKeyRef:
+              name: {{ $admin }}
+              key: username
+        - name: ADMIN_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ $admin }}
+              key: password
+        - name: ADMIN_NAME
+          value: {{ .Values.admin.name | quote }}
+        - name: ADMIN_USERNAME
+          value: {{ .Values.admin.username | quote }}
+        {{- include "librechat.env" . | nindent 8 }}
+        resources:
+          requests:
+            cpu: 20m
+            memory: 256Mi
+          limits:
+            memory: 1Gi
+        securityContext:
+          {{- include "librechat.containerSecurityContext" . | nindent 10 }}
+        volumeMounts:
+        {{- include "librechat.mounts" . | nindent 8 }}
+      containers:
+      - name: librechat
+        image: {{ .Values.image.registry }}/{{ .Values.image.repository }}:{{ .Values.image.tag }}
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        env:
+        {{- include "librechat.databaseEnv" . | nindent 8 }}
+        {{- include "librechat.env" . | nindent 8 }}
+        ports:
+        - name: http
+          containerPort: 3080
+        # Ready once it has made the indexes of its database and read its configuration.
+        startupProbe:
+          httpGet:
+            path: /readyz
+            port: http
+          periodSeconds: 5
+          timeoutSeconds: 5
+          failureThreshold: 120
+        readinessProbe:
+          httpGet:
+            path: /readyz
+            port: http
+          periodSeconds: 10
+          timeoutSeconds: 5
+        livenessProbe:
+          httpGet:
+            path: /livez
+            port: http
+          periodSeconds: 20
+          timeoutSeconds: 10
+          failureThreshold: 6
+        resources:
+          {{- toYaml .Values.resources | nindent 10 }}
+        securityContext:
+          {{- include "librechat.containerSecurityContext" . | nindent 10 }}
+        volumeMounts:
+        {{- include "librechat.mounts" . | nindent 8 }}
+      volumes:
+      - name: config
+        configMap:
+          name: {{ $name }}
+      - name: files
+        persistentVolumeClaim:
+          claimName: {{ $name }}-files
+      - name: tmp
+        emptyDir: {}

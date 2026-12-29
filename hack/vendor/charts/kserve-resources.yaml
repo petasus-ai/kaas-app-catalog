@@ -1,0 +1,7 @@
+# KServe's official chart of its controller (Apache-2.0), without the issuer for cert-manager.
+- name: kserve-resources
+  version: v0.21.0
+  url: oci://ghcr.io/kserve/charts/kserve-resources
+  sha256: cf3a7dc3b44ebc6cd508d20cd99808041a9a66ef366383789f19fe6d9be32241
+  remove: [README.md, README.md.gotmpl, templates/common/certmanager.yaml]
+  patches: [kserve-resources-certificate.patch, kserve-resources-art.patch]

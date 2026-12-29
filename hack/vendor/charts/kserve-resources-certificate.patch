@@ -1,0 +1,55 @@
+The certificate of the webhooks is made by the chart, and not by cert-manager, which a cluster may lack.
+The webhook that checks the cluster's serving runtimes lets one pass while it is not there, as this chart
+installs some together with the controller.
+
+diff --git a/templates/_resources.tpl b/templates/_resources.tpl
+index 8fbbb1e..e56f3af 100644
+--- a/templates/_resources.tpl
++++ b/templates/_resources.tpl
+@@ -79,9 +79,46 @@ Example usage:
+ {{- end -}}
+ 
+ {{- /* 7. Output all merged resources */ -}}
++{{- $cert := include "kserve-common.webhookCertificate" .context | fromYaml }}
+ {{- range $key := keys $baseMap | sortAlpha }}
+ {{- $resource := index $baseMap $key }}
++{{- if hasSuffix "WebhookConfiguration" $resource.kind }}
++{{- $_ := unset $resource.metadata.annotations "cert-manager.io/inject-ca-from" }}
++{{- range $resource.webhooks }}
++{{- $_ := set .clientConfig "caBundle" (index $cert "tls.crt") }}
++{{- /* Serving runtimes of the same release come before the controller that checks them. */}}
++{{- if eq .name "clusterservingruntime.kserve-webhook-server.validator" }}
++{{- $_ := set . "failurePolicy" "Ignore" }}
++{{- end }}
++{{- end }}
++{{- end }}
++{{- if ne $resource.kind "Certificate" }}
+ ---
+ {{ toYaml $resource }}
+ {{ end -}}
++{{ end }}
++---
++apiVersion: v1
++kind: Secret
++type: kubernetes.io/tls
++metadata:
++  name: kserve-webhook-server-cert
++  namespace: {{ .context.Release.Namespace }}
++data:
++  {{- toYaml $cert | nindent 2 }}
++{{ end -}}
++
++{{/*
++The certificate of the webhooks, for ten years, made here and not by cert-manager. The API server trusts
++it by itself, so there is no authority. An upgrade keeps it.
++*/}}
++{{- define "kserve-common.webhookCertificate" -}}
++{{- $existing := lookup "v1" "Secret" .Release.Namespace "kserve-webhook-server-cert" -}}
++{{- if and $existing $existing.data -}}
++{{- pick $existing.data "tls.crt" "tls.key" | toYaml -}}
++{{- else -}}
++{{- $name := printf "kserve-webhook-server-service.%s.svc" .Release.Namespace -}}
++{{- $cert := genSelfSignedCert $name nil (list $name) 3650 -}}
++{{- dict "tls.crt" ($cert.Cert | b64enc) "tls.key" ($cert.Key | b64enc) | toYaml -}}
++{{- end -}}
+ {{- end -}}

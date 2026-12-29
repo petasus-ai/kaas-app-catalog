@@ -1,0 +1,125 @@
+# Apache Superset of the Petasus KaaS App Catalog.
+
+# The official image, the one of the tag -dev: the other has no driver for any database, not even for the
+# PostgreSQL that Superset keeps its own data in, and would install it from pypi.org at each start. A site
+# that mirrors the catalog's images has its mirror put before the registry when the catalog puts the chart
+# in the App Store.
+image:
+  registry: quay.io
+  repository: petasus-ai/catalog/apache/superset
+  tag: 6.1.0-dev
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# The address people open, such as https://superset.example.com, without a slash at the end, for the links
+# in its mails. The page itself works at any address.
+url: ""
+
+# The first administrator, made at the first start. The password is made at random, in the Secret
+# <release>-admin. Later, Superset's own pages are where to change them; a password changed there is not
+# written back.
+admin:
+  username: admin
+  email: admin@example.com
+  firstName: Superset
+  lastName: Admin
+
+# Python packages with the drivers of more databases, such as clickhouse-connect or snowflake-sqlalchemy, with
+# a version: clickhouse-connect==1.0.0. See https://superset.apache.org/user-docs/databases. They are
+# installed at each start, from the Internet, or from the mirror of pypi.org in the variable UV_INDEX_URL of
+# extraEnv. For a cluster without either, build an image on the one above.
+drivers: []
+
+# Superset's settings, in Python, after those of the chart: what is here wins. See
+# https://github.com/apache/superset/blob/6.1.0/superset/config.py. No passwords here: give them as
+# variables from a Secret in extraEnv, and read them with os.environ.
+#   config: |
+#     FEATURE_FLAGS = {"ALERT_REPORTS": True}
+#     SMTP_HOST = "smtp.example.com"
+#     SMTP_PASSWORD = os.environ["SMTP_PASSWORD"]
+# The image has no browser, so reports by mail hold no pictures of charts.
+config: ""
+
+# More variables, as a container has them, for all its containers.
+extraEnv: []
+
+# The database that comes with it, for Superset's own data: the catalog's chart postgresql, with one
+# replica. Turn it off to use one of yours, and give that under database.
+postgresql:
+  enabled: true
+  # Its objects are <release>-db.
+  nameSuffix: -db
+  image:
+    registry: quay.io
+    repository: edgestack/postgres
+    tag: 18-alpine
+  auth:
+    database: superset
+    username: superset
+  persistence:
+    size: 8Gi
+    # Empty: the cluster's default storage class.
+    storageClass: ""
+
+# A PostgreSQL of yours, with postgresql.enabled: false. The apps postgresql and postgresql-cluster give
+# these in their ConfigMap <release>-connection.
+database:
+  host: ""
+  port: 5432
+  name: superset
+  username: superset
+  # The Secret, in the release's project, that holds the password.
+  passwordSecret:
+    name: ""
+    key: password
+
+# The cache that comes with it, for the results of queries and for the work the web server gives to the
+# worker: the catalog's chart valkey, in memory alone. Turn it off to use one of yours, and give that under
+# cache.
+valkey:
+  enabled: true
+  # Its objects are <release>-cache.
+  nameSuffix: -cache
+  image:
+    registry: quay.io
+    repository: petasus-ai/catalog/valkey/valkey
+    tag: 9.2.2-alpine
+  # Full, it drops what will expire soonest. Work that waits does not expire.
+  maxmemory: 256mb
+  maxmemoryPolicy: volatile-ttl
+  persistence:
+    enabled: false
+
+# A Valkey or Redis of yours, with valkey.enabled: false. Superset uses its databases 0 and 1.
+cache:
+  host: ""
+  port: 6379
+  passwordSecret:
+    name: ""
+    key: password
+
+# The web server.
+web:
+  # Processes, some 300 MiB each, and the threads of each. With more, raise the memory below.
+  workers: 1
+  threads: 20
+  resources:
+    requests:
+      cpu: 100m
+      memory: 512Mi
+    limits:
+      memory: 2Gi
+
+# The worker, for the queries SQL Lab runs in the background, and for alerts and reports.
+worker:
+  # Queries at the same time.
+  concurrency: 2
+  resources:
+    requests:
+      cpu: 50m
+      memory: 384Mi
+    limits:
+      memory: 2Gi
+
+nodeSelector: {}
+tolerations: []

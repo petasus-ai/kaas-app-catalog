@@ -1,0 +1,515 @@
+{{- /*
+Onyx: the page (<release>, with nginx before it, which also hands /api on), the API (<release>-api), the
+work in the background (<release>-background) and the models for vectors (<release>-models). None keeps
+anything in its pod. The Secrets <release>, with the keys it signs sessions with, and <release>-admin
+stay when the release goes, as the databases do (keep, read back by every upgrade).
+*/ -}}
+{{- $name := .Release.Name }}
+{{- $admin := printf "%s-admin" $name }}
+{{- $labels := list . "page" }}
+{{- $setup := .Files.Get "files/setup.py" }}
+{{- $supervisord := .Files.Get "files/supervisord.conf" }}
+{{- $nginx := .Files.Get "files/nginx.conf.template" }}
+{{- $api := printf "%s-api.%s.svc" $name .Release.Namespace }}
+{{- $host := printf "%s.%s.svc" $name .Release.Namespace }}
+{{- $image := printf "%s/%s:%s" .Values.image.registry .Values.image.repository .Values.image.tag }}
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "onyx.labels" $labels | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  user-auth-secret: {{ include "onyx.keep" (list . $name "user-auth-secret" (randAlphaNum 64)) | quote }}
+  # Of a user that Onyx makes in the database, which may only read.
+  db-readonly-password: {{ include "onyx.keep" (list . $name "db-readonly-password" (randAlphaNum 32)) | quote }}
+---
+# The first administrator, as it was made: a password changed in Onyx is not written back.
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $admin }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "onyx.labels" $labels | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  # What people sign in with is the email.
+  username: {{ include "onyx.keep" (list . $admin "username" .Values.admin.email) | quote }}
+  # Onyx may be told to want a digit, a capital and another character.
+  password: {{ include "onyx.keep" (list . $admin "password" (printf "%s-aA1" (randAlphaNum 24))) | quote }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "onyx.labels" $labels | nindent 4 }}
+data:
+  setup.py: |
+    {{- $setup | nindent 4 }}
+  supervisord.conf: |
+    {{- $supervisord | nindent 4 }}
+  default.conf.template: |
+    {{- $nginx | nindent 4 }}
+---
+# What a stack reads as outputs: an output cannot read a Secret, so the administrator's is named.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-connection
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "onyx.labels" $labels | nindent 4 }}
+data:
+  host: {{ $host | quote }}
+  port: "80"
+  url: {{ printf "http://%s" $host | quote }}
+  adminSecret: {{ $admin | quote }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "onyx.labels" $labels | nindent 4 }}
+spec:
+  selector:
+    {{- include "onyx.selectorLabels" $labels | nindent 4 }}
+  ports:
+  - name: http
+    port: 80
+    targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "onyx.labels" $labels | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "onyx.selectorLabels" $labels | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "onyx.selectorLabels" $labels | nindent 8 }}
+      annotations:
+        checksum/config: {{ $nginx | sha256sum }}
+    spec:
+      {{- include "onyx.pod" . | nindent 6 }}
+      # The images' own users, node and nginx.
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: web
+        {{- with .Values.web.image }}
+        image: {{ .registry }}/{{ .repository }}:{{ .tag }}
+        imagePullPolicy: {{ .pullPolicy }}
+        {{- end }}
+        env:
+        - name: INTERNAL_URL
+          value: http://{{ $api }}:8080
+        - name: WEB_DOMAIN
+          value: {{ .Values.url | default "http://localhost:3000" | trimSuffix "/" | quote }}
+        - name: HOSTNAME
+          value: 0.0.0.0
+        - name: PORT
+          value: "3000"
+        startupProbe:
+          tcpSocket:
+            port: 3000
+          periodSeconds: 3
+          failureThreshold: 100
+        readinessProbe:
+          tcpSocket:
+            port: 3000
+          periodSeconds: 10
+        livenessProbe:
+          tcpSocket:
+            port: 3000
+          periodSeconds: 20
+          timeoutSeconds: 5
+          failureThreshold: 6
+        resources:
+          {{- toYaml .Values.web.resources | nindent 10 }}
+        securityContext:
+          runAsUser: 1000
+          runAsGroup: 1000
+          {{- include "onyx.containerSecurityContext" . | nindent 10 }}
+        volumeMounts:
+        - name: next-cache
+          mountPath: /app/.next/cache
+        - name: tmp
+          mountPath: /tmp
+          subPath: web
+      - name: nginx
+        {{- with .Values.nginx.image }}
+        image: {{ .registry }}/{{ .repository }}:{{ .tag }}
+        imagePullPolicy: {{ .pullPolicy }}
+        {{- end }}
+        # The image's own start script writes to /etc/nginx/conf.d, which is an empty volume here.
+        env:
+        - name: API_HOST
+          value: {{ $api }}
+        # Only this name is filled in; nginx has dollar signs of its own.
+        - name: NGINX_ENVSUBST_FILTER
+          value: ^API_HOST$
+        ports:
+        - name: http
+          containerPort: 8080
+        readinessProbe:
+          httpGet:
+            path: /nginx-health
+            port: http
+          periodSeconds: 5
+        livenessProbe:
+          httpGet:
+            path: /nginx-health
+            port: http
+          periodSeconds: 20
+          timeoutSeconds: 5
+          failureThreshold: 6
+        resources:
+          {{- toYaml .Values.nginx.resources | nindent 10 }}
+        securityContext:
+          runAsUser: 101
+          runAsGroup: 101
+          {{- include "onyx.containerSecurityContext" . | nindent 10 }}
+        volumeMounts:
+        - name: config
+          mountPath: /etc/nginx/templates
+          readOnly: true
+        - name: nginx-conf
+          mountPath: /etc/nginx/conf.d
+        - name: nginx-cache
+          mountPath: /var/cache/nginx
+        - name: nginx-run
+          mountPath: /run
+        - name: tmp
+          mountPath: /tmp
+          subPath: nginx
+      volumes:
+      - name: config
+        configMap:
+          name: {{ $name }}
+          items:
+          - key: default.conf.template
+            path: default.conf.template
+      - name: nginx-conf
+        emptyDir: {}
+      - name: nginx-cache
+        emptyDir: {}
+      - name: nginx-run
+        emptyDir: {}
+      - name: next-cache
+        emptyDir: {}
+      - name: tmp
+        emptyDir: {}
+{{- $labels = list . "api" }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}-api
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "onyx.labels" $labels | nindent 4 }}
+spec:
+  selector:
+    {{- include "onyx.selectorLabels" $labels | nindent 4 }}
+  ports:
+  - name: http
+    port: 8080
+    targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}-api
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "onyx.labels" $labels | nindent 4 }}
+spec:
+  replicas: 1
+  # Two must not change the tables at the same time.
+  strategy:
+    type: Recreate
+  # The first start makes the tables and the administrator.
+  progressDeadlineSeconds: 1800
+  selector:
+    matchLabels:
+      {{- include "onyx.selectorLabels" $labels | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "onyx.selectorLabels" $labels | nindent 8 }}
+      annotations:
+        checksum/config: {{ $setup | sha256sum }}
+    spec:
+      {{- include "onyx.pod" . | nindent 6 }}
+      # The image has the user onyx, and starts as root only for its log files.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1001
+        runAsGroup: 1001
+        fsGroup: 1001
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+      - name: setup
+        image: {{ $image }}
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        command: [python, /etc/onyx/setup.py]
+        env:
+        {{- include "onyx.env" . | trim | nindent 8 }}
+        {{- include "onyx.secretEnv" (list "ADMIN_EMAIL" $admin "username") | nindent 8 }}
+        {{- include "onyx.secretEnv" (list "ADMIN_PASSWORD" $admin "password") | nindent 8 }}
+        - name: REGISTRATION
+          value: {{ .Values.registration | quote }}
+        {{- with .Values.openai }}
+        - name: MODELS_URL
+          value: {{ .baseURL | quote }}
+        - name: MODELS_NAMES
+          value: {{ .models | toJson | quote }}
+        {{- if .apiKeySecret.name }}
+        {{- include "onyx.secretEnv" (list "MODELS_KEY" .apiKeySecret.name .apiKeySecret.key) | nindent 8 }}
+        {{- end }}
+        {{- end }}
+        resources: &api
+          {{- toYaml .Values.api.resources | nindent 10 }}
+        securityContext:
+          {{- include "onyx.containerSecurityContext" . | nindent 10 }}
+        volumeMounts:
+        {{- include "onyx.mounts" . | nindent 8 }}
+      containers:
+      - name: api
+        image: {{ $image }}
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        command: [uvicorn, "onyx.main:app", --host, 0.0.0.0, --port, "8080"]
+        env:
+        {{- include "onyx.env" . | trim | nindent 8 }}
+        # PostgreSQL takes 100 connections, which the background shares.
+        - name: POSTGRES_API_SERVER_POOL_SIZE
+          value: "15"
+        - name: POSTGRES_API_SERVER_POOL_OVERFLOW
+          value: "10"
+        - name: POSTGRES_API_SERVER_READ_ONLY_POOL_SIZE
+          value: "5"
+        - name: POSTGRES_API_SERVER_READ_ONLY_POOL_OVERFLOW
+          value: "5"
+        ports:
+        - name: http
+          containerPort: 8080
+        startupProbe:
+          httpGet:
+            path: /health
+            port: http
+          periodSeconds: 5
+          timeoutSeconds: 5
+          failureThreshold: 120
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: http
+          periodSeconds: 10
+          timeoutSeconds: 5
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: http
+          periodSeconds: 30
+          timeoutSeconds: 10
+          failureThreshold: 6
+        resources: *api
+        securityContext:
+          {{- include "onyx.containerSecurityContext" . | nindent 10 }}
+        volumeMounts:
+        {{- include "onyx.mounts" . | nindent 8 }}
+      volumes:
+      {{- include "onyx.volumes" . | nindent 6 }}
+{{- $labels = list . "background" }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}-background
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "onyx.labels" $labels | nindent 4 }}
+spec:
+  replicas: 1
+  # There may be one clock only, or work is done twice.
+  strategy:
+    type: Recreate
+  progressDeadlineSeconds: 1800
+  selector:
+    matchLabels:
+      {{- include "onyx.selectorLabels" $labels | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "onyx.selectorLabels" $labels | nindent 8 }}
+      annotations:
+        checksum/config: {{ $supervisord | sha256sum }}
+    spec:
+      {{- include "onyx.pod" . | nindent 6 }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1001
+        runAsGroup: 1001
+        fsGroup: 1001
+        seccompProfile:
+          type: RuntimeDefault
+      terminationGracePeriodSeconds: 60
+      initContainers:
+      # The tables are there when the API answers.
+      - name: wait
+        image: {{ $image }}
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        command:
+        - bash
+        - -c
+        # The image has no curl.
+        - >-
+          trap 'exit 1' TERM; until python -c 'import urllib.request; urllib.request.urlopen("http://{{ $api }}:8080/health", timeout=5)'
+          2>/dev/null; do echo "waiting for the API"; sleep 10; done
+        resources:
+          requests:
+            cpu: 10m
+            memory: 32Mi
+          limits:
+            memory: 128Mi
+        securityContext:
+          {{- include "onyx.containerSecurityContext" . | nindent 10 }}
+      containers:
+      - name: background
+        image: {{ $image }}
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        command: [supervisord, -n, -c, /etc/onyx/supervisord.conf]
+        env:
+        {{- include "onyx.env" . | trim | nindent 8 }}
+        {{- with .Values.background }}
+        - name: CELERY_WORKER_DOCPROCESSING_CONCURRENCY
+          value: {{ .indexingWorkers | quote }}
+        - name: CELERY_WORKER_LIGHT_CONCURRENCY
+          value: "8"
+        - name: SLACK_BOT
+          value: {{ .slackBot | quote }}
+        - name: DISCORD_BOT
+          value: {{ .discordBot | quote }}
+        {{- end }}
+        readinessProbe:
+          exec:
+            command: [test, -S, /tmp/supervisor.sock]
+          periodSeconds: 10
+        resources:
+          {{- toYaml .Values.background.resources | nindent 10 }}
+        securityContext:
+          {{- include "onyx.containerSecurityContext" . | nindent 10 }}
+        volumeMounts:
+        {{- include "onyx.mounts" . | nindent 8 }}
+      volumes:
+      {{- include "onyx.volumes" . | nindent 6 }}
+{{- $labels = list . "models" }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}-models
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "onyx.labels" $labels | nindent 4 }}
+spec:
+  selector:
+    {{- include "onyx.selectorLabels" $labels | nindent 4 }}
+  ports:
+  - name: http
+    port: 9000
+    targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}-models
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "onyx.labels" $labels | nindent 4 }}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "onyx.selectorLabels" $labels | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "onyx.selectorLabels" $labels | nindent 8 }}
+    spec:
+      {{- include "onyx.pod" . | nindent 6 }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1001
+        runAsGroup: 1001
+        fsGroup: 1001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: models
+        {{- with .Values.models.image }}
+        image: {{ .registry }}/{{ .repository }}:{{ .tag }}
+        imagePullPolicy: {{ .pullPolicy }}
+        {{- end }}
+        env:
+        - name: DISABLE_TELEMETRY
+          value: "true"
+        ports:
+        - name: http
+          containerPort: 9000
+        startupProbe:
+          httpGet:
+            path: /api/health
+            port: http
+          periodSeconds: 5
+          timeoutSeconds: 5
+          failureThreshold: 120
+        readinessProbe:
+          httpGet:
+            path: /api/health
+            port: http
+          periodSeconds: 10
+          timeoutSeconds: 5
+        livenessProbe:
+          httpGet:
+            path: /api/health
+            port: http
+          periodSeconds: 30
+          timeoutSeconds: 10
+          failureThreshold: 6
+        resources:
+          {{- toYaml .Values.models.resources | nindent 10 }}
+        # Its start moves the model within the image, and other models are fetched beside it.
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop: [ALL]
+        volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+      volumes:
+      - name: tmp
+        emptyDir: {}

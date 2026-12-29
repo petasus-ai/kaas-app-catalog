@@ -1,0 +1,8 @@
+# Meilisearch's own chart. The digest is the one the chart index gives:
+# https://meilisearch.github.io/meilisearch-kubernetes/index.yaml.
+# renovate: registryUrl=https://meilisearch.github.io/meilisearch-kubernetes
+- name: meilisearch
+  version: 0.42.0
+  url: https://github.com/meilisearch/meilisearch-kubernetes/releases/download/meilisearch-0.42.0/meilisearch-0.42.0.tgz
+  sha256: 313bd511b68c4cc0b5cd5459a41218a9587a7c090fb2933c2b37b1507566562a
+  remove: [README.md, README.md.gotmpl, templates/tests]

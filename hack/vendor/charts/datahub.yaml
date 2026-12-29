@@ -1,0 +1,4 @@
+# DataHub's own chart makes its tables in a hook before the install, when a database that comes with it is not
+# there yet, and its chart of prerequisites is made of others' charts, Bitnami's among them: the chart is the
+# catalog's, with a copy of its postgresql.
+- local: postgresql

@@ -1,0 +1,53 @@
+apiVersion: v2
+name: juicefs-csi-driver
+description: >-
+  JuiceFS CSI Driver, which gives pods volumes that many of them share, on every node at once, with the
+  files in an S3 bucket and their names in a PostgreSQL or Valkey. It brings neither of the two: make a
+  Secret with their addresses, and a storage class that names it, as the values say. One per cluster, in a
+  project of its own, whose Pod Security level has to be privileged, as it mounts on the nodes. The Secret
+  juicefs-csi-dashboard-admin has the password of its web page, the Service juicefs-csi-dashboard, port
+  8088. The volumes and their files stay when the app is deleted, but no pod can mount them until it is
+  installed again.
+type: application
+# The catalog's own version of the chart; the driver's is appVersion. A change, of the chart or an image,
+# is a new version: a released stack template names this one for good.
+version: 1.0.0
+appVersion: "0.34.0"
+kubeVersion: ">=1.30.0-0"
+home: https://juicefs.com/docs/csi/introduction
+sources:
+- https://github.com/petasus-ai/kaas-app-catalog
+- https://github.com/juicedata/juicefs-csi-driver
+- https://github.com/juicedata/juicefs
+keywords:
+- juicefs
+- storage
+- csi
+- shared volume
+annotations:
+  # The licenses of what it installs, for docs/apps.md. The driver's image has the client of JuiceFS's
+  # commercial edition beside the open one.
+  catalog.petasus.io/license: "Apache-2.0, but for the client of JuiceFS Enterprise Edition in the driver's image, under Juicedata's own terms, which runs only with a token of that edition"
+  # A cluster takes one release of it.
+  catalog.petasus.io/single-instance: "true"
+  # The images the values give in another form than registry, repository and tag.
+  catalog.petasus.io/image-paths: |
+    juicefs-csi-driver/image/repository
+    juicefs-csi-driver/dashboardImage/repository
+    juicefs-csi-driver/defaultMountImage/ce
+    juicefs-csi-driver/sidecars/livenessProbeImage/repository
+    juicefs-csi-driver/sidecars/nodeDriverRegistrarImage/repository
+    juicefs-csi-driver/sidecars/csiProvisionerImage/repository
+    juicefs-csi-driver/sidecars/csiResizerImage/repository
+    juicefs-csi-driver/sidecars/csiSnapshotterImage/repository
+maintainers:
+- name: Petasus
+  url: https://github.com/petasus-ai/kaas-app-catalog
+# JuiceFS's logo, from catalog/icons (make icons).
+icon: data:image/webp;base64,UklGRsgKAABXRUJQVlA4WAoAAAAQAAAArwAArwAAQUxQSA8GAAABoIf/1+lGOvdGg3LLYTpGxrbN3dHatm3btjFGu7a9m2dsTzpMowbtve9ZdJJzzps/FxExAfC////3/z+P5nQdNv2Ei1gvPPeUSSO8DgE5XUfPu+AizgsuOO/KO26ZN6VnqaFTv+W7QgkbmW2rPnnwp4lcuVevD6WQs75OKYWIaEWqX+yki6tfpY1yEy+1MRgcHX5DXlVvY9q1V+Ro0XFZCGUfuD2fzHXbIWRVlo2ZWr+M1qDsNxRvL2tCNSuBvJZCQn+JNOO4bUoe2j9PNihc98eR11JIqdaNFlYRQD2jwwjMk1LIayH1hhJR3b9DXqXIcMfF7kwa3xREVmUrMlzWQlCuH3mVQkZrbiZnKeS1kfNjtxjnpfU8MRtZD85zp9P4rBiyqoRiSR5rCDGOSyLr2r4f8aB1sXE48yaFvAtOCLJgcJCQ5tuRdd9R4NvMg4EZjoZcJwWRVa1sa5wXY8Fv8mVch6wbOpkAzat4MHF9Q/enkPe1IgDn+DALniai5QGWyHD4u3cLD4ZGOQFcs+LIu7oc/n5skmV1jgD3u8j5+0CjAfBW8WD0FqfrkQSyqtfKoUHHnGoO9ZTJNybJERkIh2++mQcjo2clkHdlERzWmJNkwJrufE8g44YRRhrg+0ixYDiOrGp+W0jTcWyYAW9mK9nIsK8TpJ/n5+H+xgPpj48xfNWY61xFt/YoMwPo/6U2qtIHGTrP208Xn8jk9iP5rg6QefGXulTmQsbGuDAZLjJ5Biqy3bOBsr9f6aC+8QHlxRGy2pY89yH1zh5Am/eRDvM9QDv+EBVexLOUyroMqH2bxamVbYHYvEdRPcezlmq+hwyaV0l7rQjIC76l+oqlIEh0wAuM3i2yVpcD44g40XaDY0yK6Dpg9VYJUq+VA+vTROHWHGci8UgeaL5Zzsoi4J1FlBrL8SBRdRET+D5SMtT8tsDcOkWD53AsJlrs4II8v4xvPMDdxE90O8eXRNcDf/8vBahKH7AbLxM9w/EL0WwBUPwlX2UuCLyBaIm8mRJgRJhrXy+QeD7Rsqxk3qS4rIsNCZfI+5noNAGuk4LIHpjhEHA/0RsclURPCrg/hQIT1/O5PiR6lONloh8bc7lmxVFkaJSTqzBAdCXHtUT1nZhcjyRQaPQWJ9MgpLVnc8y1aXAe06wEio2MZjqPKN6Xo1OU6GOTw3V/HAWHrndw5K8lOtCEw9xDZJ/EYJ6UQtGJGQzGbYpoJbB+TYS7+pE1vimIwgMXu8kmhJB4Cc8LVLjITXWWQvHWXKqcL5H6Xp5zyOwnS0lyzo6hhgfnuUkqligqNZanIEyF+EUegecJ1NO6xUnQzI/k69w85ut09ucjHZl0f6tOE6x9uEMm7hkrkf4mYO5TS4YY/3S0kU6PN0Ko8YH72qRjHvV9Eul3tuRyvc+AaH14WrvSwvzCklZHvZVAzWPPTGlRXJB/RFmHC7+2kfMVYD9XcSBiau/mtRsDtciuXqviQsTo7vVrN++vQ9762XwVASaxK4uab+aTubaQD061soCa3xbA95HKAolhIPHDLPCNBwAgz58FngaRYy3dVKUPGuz/pXaRvjJcb+tWmQuHLf5StxtNGdDyW63UNz5Is79f6aQW5YFUX41O8z2Qdt5HOlW3ArHm7Ult1Mq2kKFvsz7Rs0Cw8wxLl9eKIOPmVbokJxmSoNEKS4/V5UDo3aJH3ZNOkJ13Y50G6rVyIPVW6RA5ozFId7ymwQ+FQNxsvQb3gYY5pweExa8rA/KKR1PCNh7p0QFgxgFRiSuB9cF6UVuHgq69X7TEqPcnGDzOed/ISTxUAfq6T9kuJHRdHrCXPlInZNUUB2jtfXG34ju4vL8BAs3Rn9Tw2RsfLQPt8x+rVjzh+V4Q2/n9BI/afr0HsqHR9rHfo2SpNW/2M0Gwa+zSjXVkNT/d2QKypZHb/sIvSFZd3zPfAcJdhf3u20xhv3+yt6kB2bX8uBd/27MvGIrEoqGa/YHV889pB7o6e1y8YlP1gZpQNBYJBfft/uHJo4ogOxs55e279Orbp0vH5vkmaG4WtOzk69O3Z5d2ZU3gf///7/9/OgUAVlA4IJIEAAAQIACdASqwALAAPpFEm0mlv6KhKlVZk/ASCU3caUBwAX6BcM8ylBDIHREtp57bV+ZHzkvS5/lt8U3jb+9f9vCcv7N+KtLU3CuxeW8DBMw7vX0AP0AMpsSohSsS2JUQpWJbEqIUrEthEWwG/O0MTHQW6sKxUaAJOsIHzqyMg3QlglqXm8nZgJZ35ssAiqMm7CvcrWjpvQqnNBdi60Nr+GhVdg89mKRRsdr/5po6pfn5cUF9C8F4iUZSRg5Uz3sYD4CFdqZt5uwmqmF2Uj3bqXqqNT+znTgH9tAMpJs0mAko6+ZCVzJtSq6sryL0Vhxcf9OyhmJkpDIPXbJj23atFSIa+SOipENfJGwAAP77nMAAAAAA2X4joJTARE2MEtb+LQicexC7mqhIQi3tq/PbMEv7qezqBZ8CwWgWU+Jd1arv4GzHssdQqJpWVLPN/ZNnQ5J2I2IUvtDbTmx9dfRTgZinv5IX02nQaIxi80lmVjwg2jO8EfSPH26g/FHZ3VcGgA/E8Z+ci2Ik2Ixqk3tK60oz7G75qkcepUzMBJLm7xw8svGfWNKWMYvBzwZOZoyN+ftJJlr80AUqtsdkpzG+BdtyhrDc4oEoINkGKW8jCGMKR7pb4hF2mcomhKOBO5hd+eEnmMz0EXHS6U/8Tst/aEQ3YGhaRPPNWFKb48v//TIUAGvbzrcKjiqMYwtEF1U2wMUEjlrbhzYrSLccpz7+ZA+aE87cXaW7Lg8jIMrkNYQIuW92m0pCWvmrXxoDP6CWpxw+t411wvAKDibG3WQsgp4W0mNlCxvmdRmBFfC5eeCuzagH4LVvf36FwVYKiDj7yj1hc/H3gRBNvuljo05XWU/qu0sDg5GeJflhcL6r9HzfXfXSNxgKda4CLJ8xUyxiGgoZ5/y1c/BFFWnlhyP0tg0Qif//V8tx0D2GHd+V+rXiK2DVkN6h3GAFqzRU9Gff4HYphzmjfc976nYBmvzPomy8Feyxlys5MX89I5HfOjyTQCZL/e6st6a68s+ams7pd9QlUf0rIAHwt09OkgNLQ6j3gXi6V+jsP1NMXJYoeP4EsjIxj2RcSvAyTZOaTWZSoLoUPwG1P+ZyZ26xrB2bnwxLc//RM/Q3NVz5GdbialPHidfShLRl52GUZ2XhfKFw85inlUXeODjhT81fKYqJAgzYPZenlCjYkbJdXT7dSzhH0wNf5bvHQ/ejbaMvKDOOtfJZJnqwEbeShuXoIyPnmY9qF+VGtncRIji1Q9xQ5b7hlO32JgvOAQQTDBQ3gDaV1s12mhLFvXKXX/khIvoBjez2TGoq+Eb76f//NGEx+RMYOPSCw8r03+af5G/3D2RUap9QvUeEEPysC/Z2RHH117x6/SxbXm85cPnR3pv71yPdrDFzzv7RbC6a6i/Kno5eAkHWVIL+R0hRJsjhUjn4/uDC1wtuqio+1u0ccQPEhhu9TG5R2PD7kT3kAFzRXyv89m9Ar0Z6wTThBqwQk9y0OjxKs2gtYDYYUBwcvHNSsyYYe0JZR/yICR/9rt//0Nv/6E/6CXOjPWFV43gAAAAAAAAAAAA=
+# The driver's official chart (Apache-2.0), vendored unpacked in charts/juicefs-csi-driver
+# (hack/vendor/charts/juicefs-csi-driver.yaml); the dependency names no repository, so Helm takes it from
+# charts/.
+dependencies:
+- name: juicefs-csi-driver
+  version: 0.34.0

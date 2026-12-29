@@ -1,0 +1,87 @@
+# QuestDB of the Petasus KaaS App Catalog: QuestDB's own chart (charts/questdb), set with a password,
+# probes and the restricted Pod Security profile.
+
+# QuestDB's own chart. What it makes is named <release>, or <release>-questdb when the release's name
+# does not have questdb in it.
+questdb:
+  # The official image. A site that mirrors the catalog's images has its mirror put before the registry
+  # when the catalog puts the chart in the App Store.
+  image:
+    repository: quay.io/petasus-ai/catalog/questdb/questdb
+    tag: 10.4.0
+
+  questdb:
+    # The password, from the Secret this chart makes. The names here are templates.
+    secretFiles:
+    - secretName: '{{ include "questdb.fullname" . }}-auth'
+      secretKey: password
+      property: pg.password
+    # QuestDB's settings (https://questdb.com/docs/configuration/overview/), each as QDB_ and its name in
+    # capitals, with _ for a dot.
+    env:
+      # The user of PostgreSQL's protocol, and that of the web console and the HTTP API, which are open to
+      # all without one. Both have the password of the Secret <name>-auth, made at the first install.
+      # QuestDB's open source has these users alone, and each may do anything.
+      QDB_PG_USER: admin
+      QDB_HTTP_USER: admin
+      QDB_HTTP_PASSWORD_FILE: /run/secrets/password
+      # The probes cannot sign in. This opens /status and /metrics of the port 9003 to others, no data.
+      QDB_HTTP_HEALTH_CHECK_AUTHENTICATION_REQUIRED: "false"
+      # The line protocol over plain TCP (port 9009) has no password. Over HTTP it has: use that.
+      QDB_LINE_TCP_ENABLED: "false"
+      QDB_METRICS_ENABLED: "true"
+      # QuestDB reports its use to its makers otherwise.
+      QDB_TELEMETRY_ENABLED: "false"
+
+  service:
+    port: 9000
+    expose:
+      # PostgreSQL's protocol, for queries.
+      postgresql:
+        enabled: true
+        port: 8812
+
+  # The volume of the tables, which stays when the release goes. Set the size at the install: a
+  # StatefulSet's volumes cannot change after, and an upgrade with another size is refused. A larger
+  # volume is the claim's to grow, where its storage class allows it (kubectl edit pvc <name>-<name>-0).
+  persistence:
+    size: 20Gi
+
+  # Beside Java's own memory, QuestDB maps its tables from the volume, for which it takes what is free.
+  resources:
+    requests:
+      cpu: 100m
+      memory: 512Mi
+    limits:
+      memory: 4Gi
+
+  # The restricted Pod Security profile. 10001 is the image's user questdb.
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 10001
+    runAsGroup: 10001
+    fsGroup: 10001
+    fsGroupChangePolicy: OnRootMismatch
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop: [ALL]
+
+  # The small server for these has no password and answers nothing else than the state and metrics.
+  readinessProbe:
+    httpGet:
+      path: /status
+      port: 9003
+    periodSeconds: 10
+    timeoutSeconds: 5
+    failureThreshold: 3
+  # The first start gets 10 minutes.
+  livenessProbe:
+    httpGet:
+      path: /status
+      port: 9003
+    periodSeconds: 20
+    timeoutSeconds: 5
+    failureThreshold: 30

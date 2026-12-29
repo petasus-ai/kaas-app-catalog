@@ -1,0 +1,137 @@
+# DataHub of the Petasus KaaS App Catalog.
+
+# DataHub's official images: its server (GMS), its page, what brings the tables and the indexes to the version,
+# and what runs the ingestions that people start in the page. All have the same version. A site that mirrors the
+# catalog's images has its mirror put before each registry when the catalog puts the chart in the App Store.
+images:
+  gms:
+    registry: quay.io
+    repository: petasus-ai/catalog/acryldata/datahub-gms
+    tag: v1.10.0
+  frontend:
+    registry: quay.io
+    repository: petasus-ai/catalog/acryldata/datahub-frontend-react
+    tag: v1.10.0
+  upgrade:
+    registry: quay.io
+    repository: petasus-ai/catalog/acryldata/datahub-upgrade
+    tag: v1.10.0
+  # The small one, without Oracle's and Microsoft's drivers: it fetches the package of a source from pypi.org
+  # when an ingestion first needs it.
+  actions:
+    registry: quay.io
+    repository: petasus-ai/catalog/acryldata/datahub-actions
+    tag: v1.10.0-slim
+imagePullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# The administrator is the user datahub, whose password is made at random at the first install, in the Secret
+# <release>-admin. To change it, change the Secret, the line in its key user.props too, and restart the
+# Deployment <release>. Other people sign up with a link that the page makes (Settings, Users & Groups).
+
+# Its database: the catalog's chart postgresql, with one replica. All that people and programs tell DataHub is
+# there; the search indexes are made from it. Turn it off to use one of yours, and give that under database.
+postgresql:
+  enabled: true
+  # Its objects are <release>-db.
+  nameSuffix: -db
+  image:
+    registry: quay.io
+    repository: edgestack/postgres
+    tag: 18-alpine
+  auth:
+    database: datahub
+    username: datahub
+  persistence:
+    size: 10Gi
+    # Empty: the cluster's default storage class.
+    storageClass: ""
+
+# A PostgreSQL of yours, with postgresql.enabled: false. The apps postgresql and postgresql-cluster give these in
+# their ConfigMap <release>-connection.
+database:
+  host: ""
+  port: 5432
+  name: datahub
+  username: datahub
+  # The Secret, in the release's project, that holds the password.
+  passwordSecret:
+    name: ""
+    key: password
+
+# Its search: one OpenSearch, which asks nobody for a password, so a NetworkPolicy lets in DataHub alone.
+opensearch:
+  image:
+    registry: quay.io
+    repository: petasus-ai/catalog/opensearchproject/opensearch
+    tag: 3.10.1
+  # Java's heap; the limit has to hold as much again.
+  heap: 768m
+  persistence:
+    size: 20Gi
+    storageClass: ""
+  resources:
+    requests:
+      cpu: 200m
+      memory: 1280Mi
+    limits:
+      memory: 2Gi
+
+# Its queue of changes: one Kafka, for DataHub alone in the same way.
+kafka:
+  image:
+    registry: quay.io
+    repository: petasus-ai/catalog/apache/kafka
+    tag: 4.2.2
+  heap: 384m
+  persistence:
+    size: 10Gi
+    storageClass: ""
+  resources:
+    requests:
+      cpu: 100m
+      memory: 640Mi
+    limits:
+      memory: 1Gi
+
+# The server. Its pod brings the tables and the indexes to the version first, which takes some minutes.
+gms:
+  # Java's heap; the limit has to hold half as much again.
+  heap: 1g
+  # More of its settings, as a container has its variables
+  # (https://docs.datahub.com/docs/deploy/environment-vars). DataHub sends no reports of its use to its makers here.
+  extraEnv: []
+  resources:
+    requests:
+      cpu: 200m
+      memory: 1536Mi
+    limits:
+      memory: 2560Mi
+
+# The page.
+frontend:
+  heap: 512m
+  # Such as the settings of a sign-in with OIDC, AUTH_OIDC_*
+  # (https://docs.datahub.com/docs/authentication/guides/sso/configure-oidc-react).
+  extraEnv: []
+  resources:
+    requests:
+      cpu: 100m
+      memory: 640Mi
+    limits:
+      memory: 1Gi
+
+# What runs the ingestions that people start in the page. Without the Internet it runs those whose packages are in
+# its image; or turn it off, and send metadata with the program datahub, or from Airflow, to <release>-gms.
+actions:
+  enabled: true
+  extraEnv: []
+  resources:
+    requests:
+      cpu: 50m
+      memory: 512Mi
+    limits:
+      memory: 2Gi
+
+nodeSelector: {}
+tolerations: []

@@ -1,0 +1,99 @@
+# Kestra, the open source edition, of the Petasus KaaS App Catalog.
+
+# The official image without plugins, 0.3 GB. The one with all of them, of the tag v2.1.2, has 4.5 GB: see
+# plugins below. A site that mirrors the catalog's images has its mirror put before the registry when the
+# catalog puts the chart in the App Store.
+image:
+  registry: quay.io
+  repository: petasus-ai/catalog/kestra/kestra
+  tag: v2.1.2-no-plugins
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# The address people open, such as https://kestra.example.com, without a slash at the end, for the links in
+# messages. The page itself works at any address.
+url: ""
+
+# The one user of this edition, whose name has to be an email address. The password is made at random at the
+# first install, in the Secret <release>-admin. To change it, change the Secret (8 characters or more, with a
+# capital, a small letter and a digit) and restart the StatefulSet: Kestra takes it at each start.
+admin:
+  # Counts at the first install only.
+  email: admin@example.com
+
+# Without a plugin Kestra knows the tasks io.kestra.plugin.core...: HTTP requests, loops, files, variables.
+plugins:
+  # When someone saves a workflow with a task it does not know, it installs that task's plugin on the volume,
+  # from the repository below; which plugin that is, it asks api.kestra.io. The licenses of the plugins, and of
+  # the drivers in them, are their own.
+  #
+  # Off, it has the plugins of its image. On a cluster without the Internet, turn it off, mirror the image
+  # docker.io/kestra/kestra:v2.1.2, which has all of them, and name that under image.
+  autoInstall: true
+  # Maven Central, or a mirror of it.
+  repository: https://repo.maven.apache.org/maven2/
+
+# Kestra's configuration (https://kestra.io/docs/configuration), over what the chart sets. No passwords here:
+# write ${NAME}, and give the variable NAME from a Secret in extraEnv.
+#   config:
+#     kestra:
+#       variables:
+#         globals: {environment: production}
+# The pages of blueprints and of the plugins' documents come from api.kestra.io, through the server.
+config: {}
+
+# More variables, as a container has them. A workflow reads one named ENV_X as {{ envs.x }}, and one named
+# SECRET_X, whose value is in base64, as {{ secret('X') }}.
+extraEnv: []
+
+# The database that comes with it: the catalog's chart postgresql, with one replica. Turn it off to use one of
+# yours, and give that under database.
+postgresql:
+  enabled: true
+  # Its objects are <release>-db.
+  nameSuffix: -db
+  image:
+    registry: quay.io
+    repository: edgestack/postgres
+    tag: 18-alpine
+  auth:
+    database: kestra
+    username: kestra
+  persistence:
+    size: 8Gi
+    # Empty: the cluster's default storage class.
+    storageClass: ""
+
+# A PostgreSQL of yours, with postgresql.enabled: false. The apps postgresql and postgresql-cluster give
+# these in their ConfigMap <release>-connection.
+database:
+  host: ""
+  port: 5432
+  name: kestra
+  username: kestra
+  # The Secret, in the release's project, that holds the password.
+  passwordSecret:
+    name: ""
+    key: password
+
+# The volume of the workflows' files and the plugins, kept when the app is deleted. The size counts at the
+# install only: to make it larger later, edit the claim data-<release>-0, where its storage class allows it.
+persistence:
+  size: 10Gi
+  # Empty: the cluster's default storage class.
+  storageClass: ""
+
+# Tasks that run at the same time. Scripts run as processes in Kestra's own pod: who may write a workflow can
+# read what the pod has, the password of the database among it.
+workerThreads: 16
+
+# Java takes half of the memory limit. Scripts need theirs beside it.
+resources:
+  requests:
+    cpu: 200m
+    memory: 1Gi
+  limits:
+    memory: 3Gi
+
+nodeSelector: {}
+tolerations: []

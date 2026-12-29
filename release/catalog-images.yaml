@@ -11,10 +11,34 @@ images:
   - quay.io/petasus-ai/catalog/library/nats:2.14.4
   - quay.io/petasus-ai/catalog/natsio/nats-server-config-reloader:0.23.0
   - quay.io/petasus-ai/catalog/natsio/prometheus-nats-exporter:0.20.1
+  argo-rollouts-1.0.0:
+  - quay.io/argoproj/argo-rollouts:v1.11.0
   argo-workflows-1.0.0:
   - quay.io/argoproj/argocli:v4.1.8
   - quay.io/argoproj/argoexec:v4.1.8-nonroot
   - quay.io/argoproj/workflow-controller:v4.1.8
+  backstage-1.0.0:
+  - ghcr.io/backstage/backstage:1.55.2
+  - quay.io/edgestack/postgres:18-alpine
+  change-data-capture-1.0.0:
+  - ghcr.io/cloudnative-pg/postgresql:18.7-202612280809-standard-trixie
+  - quay.io/petasus-ai/catalog/clickhouse/clickhouse-server:26.8.79.8-alpine
+  - quay.io/strimzi/kafka:1.4.0-kafka-4.4.0
+  chaos-mesh-1.0.0:
+  - ghcr.io/chaos-mesh/chaos-coredns:v0.2.8
+  - ghcr.io/chaos-mesh/chaos-daemon:v2.8.10
+  - ghcr.io/chaos-mesh/chaos-dashboard:v2.8.10
+  - ghcr.io/chaos-mesh/chaos-mesh:v2.8.10
+  - registry.k8s.io/pause:3.10.1
+  chromadb-1.0.0:
+  - ghcr.io/chroma-core/chroma:1.5.9
+  - quay.io/petasus-ai/catalog/library/nginx:1.30.9-alpine
+  clearml-1.0.0:
+  - quay.io/petasus-ai/catalog/clearml/server:2.6.0
+  - quay.io/petasus-ai/catalog/library/nginx:1.30.9-alpine
+  - quay.io/petasus-ai/catalog/opensearchproject/opensearch:3.10.1
+  - quay.io/petasus-ai/catalog/percona/percona-server-mongodb:8.3.17-5
+  - quay.io/petasus-ai/catalog/valkey/valkey:9.2.2-alpine
   clickhouse-1.0.1:
   - quay.io/petasus-ai/catalog/clickhouse/clickhouse-server:26.8.79.8-alpine
   clickhouse-operator-1.0.1:
@@ -33,6 +57,30 @@ images:
   - quay.io/edgestack/postgres:18-alpine
   collabora-online-1.0.1:
   - quay.io/petasus-ai/catalog/collabora/code:26.04.7.1.1
+  comfyui-1.0.0:
+  - quay.io/petasus-ai/catalog/pytorch/pytorch:2.15.0-cuda13.4-cudnn9-runtime
+  dagster-1.0.0:
+  - quay.io/edgestack/postgres:18-alpine
+  - quay.io/petasus-ai/catalog/dagster/dagster-k8s:1.13.35
+  - quay.io/petasus-ai/catalog/library/busybox:1.38.0
+  data-pipelines-1.0.0:
+  - quay.io/petasus-ai/catalog/apache/spark:4.1.3-python3
+  datahub-1.0.0:
+  - quay.io/edgestack/postgres:18-alpine
+  - quay.io/petasus-ai/catalog/acryldata/datahub-actions:v1.10.0-slim
+  - quay.io/petasus-ai/catalog/acryldata/datahub-frontend-react:v1.10.0
+  - quay.io/petasus-ai/catalog/acryldata/datahub-gms:v1.10.0
+  - quay.io/petasus-ai/catalog/acryldata/datahub-upgrade:v1.10.0
+  - quay.io/petasus-ai/catalog/apache/kafka:4.2.2
+  - quay.io/petasus-ai/catalog/opensearchproject/opensearch:3.10.1
+  debezium-operator-1.0.0:
+  - quay.io/debezium/operator:3.8.0.Final
+  - quay.io/debezium/server:3.8.0.Final
+  dependency-track-1.0.0:
+  - ghcr.io/dependencytrack/apiserver:5.2.3
+  - ghcr.io/dependencytrack/frontend:5.2.3
+  - quay.io/curl/curl:8.24.0
+  - quay.io/edgestack/postgres:18-alpine
   dify-1.0.1:
   - quay.io/edgestack/postgres:18-alpine
   - quay.io/petasus-ai/catalog/langgenius/dify-api:1.21.1
@@ -51,32 +99,104 @@ images:
   dynamo-model-1.0.0:
   - nvcr.io/nvidia/ai-dynamo/vllm-runtime:1.8.0
   - registry.k8s.io/kubectl:v1.37.4
+  erpnext-1.0.0:
+  - quay.io/petasus-ai/catalog/frappe/erpnext:v16.64.1
+  - quay.io/petasus-ai/catalog/library/mariadb:11.8.10
+  - quay.io/petasus-ai/catalog/valkey/valkey:9.2.2-alpine
   external-secrets-1.0.0:
   - ghcr.io/external-secrets/external-secrets:v3.0.0
+  falco-1.0.0:
+  - public.ecr.aws/falcosecurity/falco:0.45.2
+  feast-feature-server-1.0.0:
+  - quay.io/edgestack/postgres:18-alpine
+  - quay.io/feastdev/feature-server:0.69.0
   flink-operator-1.0.0:
   - ghcr.io/apache/flink-kubernetes-operator:1.16.1
+  flyte-binary-1.0.0:
+  - cr.flyte.org/flyteorg/flyte-binary-v2:v2.0.60
+  - quay.io/edgestack/postgres:18-alpine
+  - quay.io/petasus-ai/catalog/chrislusf/seaweedfs:4.59
+  gha-runner-scale-set-1.0.0:
+  - ghcr.io/actions/actions-runner:2.339.1
+  gha-runner-scale-set-controller-1.0.0:
+  - ghcr.io/actions/gha-runner-scale-set-controller:0.15.1
   gitea-1.0.0:
   - docker.gitea.com/gitea:1.27.0-rootless
   gitea-actions-1.0.0:
   - docker.gitea.com/runner-images:ubuntu-24.04-v26.12.28
   - docker.gitea.com/runner:6.2.1
   - quay.io/petasus-ai/catalog/sonarsource/sonar-scanner-cli:12.5.0.4351_8.5.0
+  gitlab-1.0.0:
+  - quay.io/edgestack/postgres:18-alpine
+  - quay.io/petasus-ai/catalog/chrislusf/seaweedfs:4.59
+  - quay.io/petasus-ai/catalog/valkey/valkey:9.2.2-alpine
+  - registry.gitlab.com/gitlab-org/build/cng/certificates:v19.7.0
+  - registry.gitlab.com/gitlab-org/build/cng/gitaly:v19.7.0
+  - registry.gitlab.com/gitlab-org/build/cng/gitlab-base:v19.7.0
+  - registry.gitlab.com/gitlab-org/build/cng/gitlab-container-registry:v4.43.0-gitlab
+  - registry.gitlab.com/gitlab-org/build/cng/gitlab-pages:v19.7.0
+  - registry.gitlab.com/gitlab-org/build/cng/gitlab-shell:v14.63.0
+  - registry.gitlab.com/gitlab-org/build/cng/gitlab-sidekiq-ce:v19.7.0
+  - registry.gitlab.com/gitlab-org/build/cng/gitlab-toolbox-ce:v19.7.0
+  - registry.gitlab.com/gitlab-org/build/cng/gitlab-webservice-ce:v19.7.0
+  - registry.gitlab.com/gitlab-org/build/cng/gitlab-workhorse-ce:v19.7.0
+  - registry.gitlab.com/gitlab-org/build/cng/kubectl:v19.7.0
+  gitlab-runner-1.0.0:
+  - quay.io/petasus-ai/catalog/library/alpine:3.25.1
+  - registry.gitlab.com/gitlab-org/gitlab-runner/gitlab-runner-helper:v19.7.0
+  - registry.gitlab.com/gitlab-org/gitlab-runner:alpine-v19.7.0
   grafana-1.0.1:
   - quay.io/petasus-ai/catalog/grafana/grafana:13.4.1-distroless
   grove-1.0.0:
   - ghcr.io/ai-dynamo/grove/grove-initc:v0.2.1-beta1
   - ghcr.io/ai-dynamo/grove/grove-install-crds:v0.2.1-beta1
   - ghcr.io/ai-dynamo/grove/grove-operator:v0.2.1-beta1
+  influxdb3-core-1.0.0:
+  - quay.io/petasus-ai/catalog/library/influxdb:3.12.4-core
   jenkins-1.0.1:
   - quay.io/petasus-ai/catalog/jenkins/inbound-agent:3398.v6017b_7079644-2-jdk25
   - quay.io/petasus-ai/catalog/jenkins/jenkins:2.580.3-jdk25
+  jitsi-meet-1.0.0:
+  - ghcr.io/jitsi/jicofo:stable-11653
+  - ghcr.io/jitsi/jvb:stable-11653
+  - ghcr.io/jitsi/prosody:stable-11653
+  - ghcr.io/jitsi/web:stable-11653
+  juicefs-csi-driver-1.0.0:
+  - docker.io/juicedata/juicefs-csi-driver:v0.34.0
+  - quay.io/petasus-ai/catalog/juicedata/csi-dashboard:v0.34.0
+  - quay.io/petasus-ai/catalog/juicedata/mount:ce-v1.4.2
+  - registry.k8s.io/sig-storage/csi-node-driver-registrar:v2.9.0
+  - registry.k8s.io/sig-storage/csi-resizer:v1.9.0
+  - registry.k8s.io/sig-storage/livenessprobe:v2.12.0
   jupyterhub-1.0.1:
   - ghcr.io/mlflow/mlflow:v3.19.0-full
   - quay.io/jupyter/scipy-notebook:2026-09-01
   - quay.io/jupyterhub/configurable-http-proxy:5.4.0
   - quay.io/jupyterhub/k8s-hub:4.5.0
+  k6-operator-1.0.0:
+  - ghcr.io/grafana/k6-operator:controller-v1.8.0
+  - ghcr.io/grafana/k6-operator:runner-v1.8.0
+  - ghcr.io/grafana/k6-operator:starter-v1.8.0
+  k8ssandra-operator-1.0.0:
+  - ghcr.io/datastax/cass-config-builder:1.0-ubi
+  - ghcr.io/k8ssandra/cass-management-api:5.0.9-ubi
+  - ghcr.io/k8ssandra/cass-operator:v1.33.2
+  - ghcr.io/k8ssandra/k8ssandra-client:v0.9.5
+  - ghcr.io/k8ssandra/system-logger:v1.33.2
+  - quay.io/petasus-ai/catalog/k8ssandra/k8ssandra-operator:v1.35.0
+  - quay.io/petasus-ai/catalog/k8ssandra/medusa:0.32.0
+  - quay.io/petasus-ai/catalog/thelastpickle/cassandra-reaper:5.1.0
   kafka-ui-1.0.0:
   - ghcr.io/kafbat/kafka-ui:v1.5.1
+  kagent-1.0.0:
+  - ghcr.io/kagent-dev/kagent/app:0.10.7
+  - ghcr.io/kagent-dev/kagent/controller:0.10.7
+  - ghcr.io/kagent-dev/kagent/golang-adk:0.10.7
+  - ghcr.io/kagent-dev/kagent/skills-init:0.10.7
+  - ghcr.io/kagent-dev/kagent/tools:0.3.2
+  - ghcr.io/kagent-dev/kagent/ui:0.10.7
+  - ghcr.io/kagent-dev/kmcp/controller:0.3.0
+  - quay.io/edgestack/postgres:18-alpine
   kai-scheduler-1.0.0:
   - ghcr.io/kai-scheduler/kai-scheduler/admission:v0.19.1
   - ghcr.io/kai-scheduler/kai-scheduler/binder:v0.19.1
@@ -91,6 +211,46 @@ images:
   - ghcr.io/kedacore/keda-admission-webhooks:2.21.2
   - ghcr.io/kedacore/keda-metrics-apiserver:2.21.2
   - ghcr.io/kedacore/keda:2.21.2
+  kestra-1.0.0:
+  - quay.io/edgestack/postgres:18-alpine
+  - quay.io/petasus-ai/catalog/kestra/kestra:v2.1.2-no-plugins
+  knative-operator-1.0.0:
+  - gcr.io/knative-releases/knative.dev/operator/cmd/operator:v1.24.2
+  - gcr.io/knative-releases/knative.dev/operator/cmd/webhook:v1.24.2
+  knative-serving-1.0.0:
+  - gcr.io/knative-releases/knative.dev/net-kourier/cmd/kourier:v1.24.1
+  - gcr.io/knative-releases/knative.dev/pkg/apiextensions/storageversion/cmd/migrate:v1.24.0
+  - gcr.io/knative-releases/knative.dev/serving/cmd/activator:v1.24.0
+  - gcr.io/knative-releases/knative.dev/serving/cmd/autoscaler-hpa:v1.24.0
+  - gcr.io/knative-releases/knative.dev/serving/cmd/autoscaler:v1.24.0
+  - gcr.io/knative-releases/knative.dev/serving/cmd/controller:v1.24.0
+  - gcr.io/knative-releases/knative.dev/serving/cmd/queue:v1.24.0
+  - gcr.io/knative-releases/knative.dev/serving/cmd/webhook:v1.24.0
+  - gcr.io/knative-releases/knative.dev/serving/pkg/cleanup/cmd/cleanup:v1.24.0
+  - quay.io/petasus-ai/catalog/envoyproxy/envoy:v1.37.11
+  kong-1.0.0:
+  - quay.io/petasus-ai/catalog/kong/kubernetes-ingress-controller:3.5.16
+  - quay.io/petasus-ai/catalog/library/kong:3.9.5
+  kserve-resources-1.0.0:
+  - quay.io/brancz/kube-rbac-proxy:v0.18.0
+  - quay.io/petasus-ai/catalog/kserve/agent:v0.21.0
+  - quay.io/petasus-ai/catalog/kserve/kserve-controller:v0.21.0
+  - quay.io/petasus-ai/catalog/kserve/lgbserver:v0.21.0
+  - quay.io/petasus-ai/catalog/kserve/router:v0.21.0
+  - quay.io/petasus-ai/catalog/kserve/sklearnserver:v0.21.0
+  - quay.io/petasus-ai/catalog/kserve/storage-initializer:v0.21.0
+  - quay.io/petasus-ai/catalog/kserve/xgbserver:v0.21.0
+  kube-starrocks-1.0.0:
+  - quay.io/petasus-ai/catalog/starrocks/be-ubuntu:4.2.1
+  - quay.io/petasus-ai/catalog/starrocks/fe-ubuntu:4.2.1
+  - quay.io/petasus-ai/catalog/starrocks/operator:v1.11.8
+  kubeai-1.0.0:
+  - ghcr.io/ggml-org/llama.cpp:server-b10680
+  - ghcr.io/ggml-org/llama.cpp:server-cuda-b10680
+  - ghcr.io/kubeai-project/kubeai-model-loader:v0.25.1
+  - ghcr.io/kubeai-project/kubeai:v0.25.1
+  - quay.io/petasus-ai/catalog/ollama/ollama:0.40.26
+  - quay.io/petasus-ai/catalog/vllm/vllm-openai:v0.36.0
   kubeflow-trainer-1.0.1:
   - ghcr.io/kubeflow/trainer/trainer-controller-manager:v2.4.0
   - quay.io/petasus-ai/catalog/pytorch/pytorch:2.15.0-cuda13.4-cudnn9-runtime
@@ -112,6 +272,9 @@ images:
   label-studio-1.0.1:
   - quay.io/edgestack/postgres:18-alpine
   - quay.io/petasus-ai/catalog/heartexlabs/label-studio:1.23.2
+  langflow-ide-1.0.0:
+  - quay.io/edgestack/postgres:18-alpine
+  - quay.io/petasus-ai/catalog/langflowai/langflow-all:1.14.1
   langfuse-1.0.1:
   - docker.io/langfuse/langfuse-worker:4.106.0
   - docker.io/langfuse/langfuse:4.106.0
@@ -119,8 +282,15 @@ images:
   - quay.io/petasus-ai/catalog/chrislusf/seaweedfs:4.59
   - quay.io/petasus-ai/catalog/clickhouse/clickhouse-server:26.8.79.8-alpine
   - quay.io/petasus-ai/catalog/valkey/valkey:9.2.2-alpine
+  librechat-1.0.0:
+  - ghcr.io/librechat-ai/librechat-api:v0.8.9
+  - quay.io/petasus-ai/catalog/percona/percona-server-mongodb:8.3.17-5
   litellm-1.0.0:
   - ghcr.io/berriai/litellm:v1.115.1
+  llm-d-1.0.0:
+  - ghcr.io/llm-d/llm-d-router-endpoint-picker:v1.1.0
+  - quay.io/petasus-ai/catalog/envoyproxy/envoy:distroless-v1.40.2
+  - quay.io/petasus-ai/catalog/vllm/vllm-openai:v0.36.0
   mariadb-1.1.1:
   - quay.io/petasus-ai/catalog/library/mariadb:11.8.10
   mariadb-cluster-1.0.1:
@@ -133,6 +303,8 @@ images:
   mattermost-1.0.0:
   - docker.io/mattermost/mattermost-team-edition:12.2.1
   - quay.io/edgestack/postgres:18-alpine
+  meilisearch-1.0.0:
+  - quay.io/petasus-ai/catalog/getmeili/meilisearch:v1.60.2
   metabase-1.0.1:
   - quay.io/edgestack/postgres:18-alpine
   - quay.io/petasus-ai/catalog/metabase/metabase:v0.66.3
@@ -142,7 +314,7 @@ images:
   - quay.io/petasus-ai/catalog/milvusdb/milvus:v2.6.27
   mlflow-1.0.0:
   - ghcr.io/mlflow/mlflow:v3.19.0-full
-  mongodb-cluster-1.0.1:
+  mongodb-cluster-1.0.2:
   - quay.io/petasus-ai/catalog/percona/percona-backup-mongodb:2.17.1
   - quay.io/petasus-ai/catalog/percona/percona-server-mongodb-operator:1.24.0
   - quay.io/petasus-ai/catalog/percona/percona-server-mongodb:8.3.17-5
@@ -156,6 +328,15 @@ images:
   - container-registry.oracle.com/mysql/community-operator:26.10.0-2.3.2
   - container-registry.oracle.com/mysql/community-router:26.10.0
   - container-registry.oracle.com/mysql/community-server:26.10.0
+  nats-1.0.0:
+  - quay.io/petasus-ai/catalog/library/nats:2.15.4-alpine
+  - quay.io/petasus-ai/catalog/natsio/nats-server-config-reloader:0.25.0
+  neo4j-1.0.0:
+  - docker.io/library/neo4j:2026.11.0-community
+  netbox-1.0.0:
+  - ghcr.io/netbox-community/netbox:v4.7.8-5.1.2
+  - quay.io/edgestack/postgres:18-alpine
+  - quay.io/petasus-ai/catalog/valkey/valkey:9.2.2-alpine
   nextcloud-1.0.1:
   - quay.io/edgestack/postgres:18-alpine
   - quay.io/petasus-ai/catalog/library/nextcloud:35.0.4-fpm
@@ -163,10 +344,22 @@ images:
   - quay.io/petasus-ai/catalog/valkey/valkey:9.2.2-alpine
   ollama-1.0.1:
   - quay.io/petasus-ai/catalog/ollama/ollama:0.40.26
+  onyx-1.0.0:
+  - docker.io/onyxdotapp/onyx-backend:v6.0.3
+  - docker.io/onyxdotapp/onyx-web-server:v6.0.3
+  - quay.io/edgestack/postgres:18-alpine
+  - quay.io/petasus-ai/catalog/chrislusf/seaweedfs:4.59
+  - quay.io/petasus-ai/catalog/library/nginx:1.30.9-alpine
+  - quay.io/petasus-ai/catalog/onyxdotapp/onyx-model-server:v6.0.3
+  - quay.io/petasus-ai/catalog/opensearchproject/opensearch:3.10.1
+  - quay.io/petasus-ai/catalog/valkey/valkey:9.2.2-alpine
   open-webui-1.0.0:
   - ghcr.io/open-webui/open-webui:v0.14.3
   openbao-1.0.1:
   - quay.io/openbao/openbao:2.7.4
+  opencost-1.0.0:
+  - ghcr.io/opencost/opencost-ui:1.122.0
+  - ghcr.io/opencost/opencost:1.122.0
   openproject-1.0.1:
   - quay.io/edgestack/postgres:18-alpine
   - quay.io/petasus-ai/catalog/library/memcached:1.6.47-alpine
@@ -189,16 +382,48 @@ images:
   - quay.io/edgestack/postgres:18-alpine
   postgresql-cluster-1.0.0:
   - ghcr.io/cloudnative-pg/postgresql:18.7-202612280809-standard-trixie
+  prefect-server-1.0.0:
+  - quay.io/edgestack/postgres:18-alpine
+  - quay.io/petasus-ai/catalog/prefecthq/prefect:3.9.9-python3.11
+  prefect-worker-1.0.0:
+  - quay.io/petasus-ai/catalog/prefecthq/prefect:3.9.9-python3.11
+  - quay.io/petasus-ai/catalog/prefecthq/prefect:3.9.9-python3.11-kubernetes
+  pulsar-1.0.0:
+  - quay.io/petasus-ai/catalog/alpine/kubectl:1.37.4
+  - quay.io/petasus-ai/catalog/apachepulsar/pulsar:5.0.2
   qdrant-1.0.1:
   - quay.io/petasus-ai/catalog/qdrant/qdrant:v1.21.0-unprivileged
+  questdb-1.0.0:
+  - quay.io/petasus-ai/catalog/questdb/questdb:10.4.0
   rabbitmq-operator-1.0.1:
   - ghcr.io/rabbitmq/cluster-operator:2.23.3
   - ghcr.io/rabbitmq/default-user-credential-updater:1.0.14
   - quay.io/petasus-ai/catalog/library/rabbitmq:4.4.2-management
+  ragflow-1.0.0:
+  - quay.io/petasus-ai/catalog/chrislusf/seaweedfs:4.59
+  - quay.io/petasus-ai/catalog/infiniflow/ragflow:v1.1.0
+  - quay.io/petasus-ai/catalog/library/mariadb:11.8.10
+  - quay.io/petasus-ai/catalog/library/nats:2.14.4
+  - quay.io/petasus-ai/catalog/opensearchproject/opensearch:3.10.1
+  - quay.io/petasus-ai/catalog/valkey/valkey:9.2.2-alpine
   ray-cluster-1.0.1:
   - quay.io/petasus-ai/catalog/rayproject/ray:2.61.0-py312
+  redash-1.0.0:
+  - docker.io/redash/redash:26.9.0
+  - quay.io/edgestack/postgres:18-alpine
+  - quay.io/petasus-ai/catalog/valkey/valkey:9.2.2-alpine
   seaweedfs-1.0.1:
   - quay.io/petasus-ai/catalog/chrislusf/seaweedfs:4.59
+  selenium-grid-1.0.0:
+  - quay.io/petasus-ai/catalog/selenium/hub:4.55.0-20261212
+  - quay.io/petasus-ai/catalog/selenium/node-chromium:4.55.0-20261212
+  - quay.io/petasus-ai/catalog/selenium/node-firefox:4.55.0-20261212
+  signoz-1.0.0:
+  - quay.io/petasus-ai/catalog/clickhouse/clickhouse-server:26.8.79.8-alpine
+  - quay.io/petasus-ai/catalog/signoz/signoz-community:v0.157.2
+  - quay.io/petasus-ai/catalog/signoz/signoz-otel-collector:v0.166.1
+  skypilot-1.0.0:
+  - docker.io/berkeleyskypilot/skypilot:0.15.0
   slurm-1.0.0:
   - ghcr.io/slinkyproject/login:26.05.6-ubuntu26.04
   - ghcr.io/slinkyproject/slurmctld:26.05.6-ubuntu26.04
@@ -228,8 +453,22 @@ images:
   - quay.io/strimzi/kafka:1.4.0-kafka-4.4.0
   - quay.io/strimzi/maven-builder:1.4.0
   - quay.io/strimzi/operator:1.4.0
+  superset-1.0.0:
+  - quay.io/edgestack/postgres:18-alpine
+  - quay.io/petasus-ai/catalog/apache/superset:6.1.0-dev
+  - quay.io/petasus-ai/catalog/valkey/valkey:9.2.2-alpine
+  supply-chain-security-1.0.0:
+  - quay.io/petasus-ai/catalog/library/python:3.12.16-slim
+  tei-1.0.0:
+  - ghcr.io/huggingface/text-embeddings-inference:cpu-1.10.1
+  - ghcr.io/huggingface/text-embeddings-inference:cuda-1.10.1
   tempo-1.0.1:
   - quay.io/petasus-ai/catalog/grafana/tempo:3.1.2
+  temporal-1.0.0:
+  - quay.io/edgestack/postgres:18-alpine
+  - quay.io/petasus-ai/catalog/temporalio/admin-tools:1.33.0
+  - quay.io/petasus-ai/catalog/temporalio/server:1.33.0
+  - quay.io/petasus-ai/catalog/temporalio/ui:2.61.0
   training-platform-1.0.1:
   - quay.io/petasus-ai/catalog/pytorch/pytorch:2.15.0-cuda13.4-cudnn9-runtime
   trino-1.0.1:
@@ -242,61 +481,126 @@ images:
   - quay.io/petasus-ai/catalog/louislam/uptime-kuma:2.5.13-slim-rootless
   valkey-1.0.1:
   - quay.io/petasus-ai/catalog/valkey/valkey:9.2.2-alpine
+  velero-1.0.0:
+  - quay.io/petasus-ai/catalog/velero/velero-plugin-for-aws:v1.14.5
+  - quay.io/petasus-ai/catalog/velero/velero:v1.18.2
   vllm-1.0.1:
   - quay.io/petasus-ai/catalog/vllm/vllm-openai:v0.36.0
+  volcano-1.0.0:
+  - quay.io/petasus-ai/catalog/volcanosh/vc-controller-manager:v1.16.1
+  - quay.io/petasus-ai/catalog/volcanosh/vc-scheduler:v1.16.1
+  - quay.io/petasus-ai/catalog/volcanosh/vc-webhook-manager:v1.16.1
+  weaviate-1.0.0:
+  - docker.io/semitechnologies/weaviate:1.41.3
   web-app-1.0.1:
   - quay.io/petasus-ai/catalog/oven/bun:1.5.0-alpine
+  whisper-1.0.0:
+  - ghcr.io/speaches-ai/speaches:0.8.3-cpu
+  - ghcr.io/speaches-ai/speaches:0.8.3-cuda-12.6.3
   wikijs-1.0.0:
   - ghcr.io/requarks/wiki:3.13.0
   - quay.io/edgestack/postgres:18-alpine
   wordpress-1.0.1:
   - quay.io/petasus-ai/catalog/library/nginx:1.30.9-alpine
   - quay.io/petasus-ai/catalog/library/wordpress:7.2.0-php8.5-fpm
+  yugabyte-1.0.0:
+  - quay.io/petasus-ai/catalog/yugabytedb/yugabyte:2026.1.3.3-b3
+  zabbix-1.0.0:
+  - quay.io/edgestack/postgres:18-alpine
+  - quay.io/petasus-ai/catalog/zabbix/zabbix-agent2:alpine-8.0.1
+  - quay.io/petasus-ai/catalog/zabbix/zabbix-server-pgsql:alpine-8.0.1
+  - quay.io/petasus-ai/catalog/zabbix/zabbix-web-nginx-pgsql:alpine-8.0.1
+  zammad-1.0.0:
+  - ghcr.io/zammad/zammad:7.3.1-0066
+  - quay.io/edgestack/postgres:18-alpine
+  - quay.io/petasus-ai/catalog/valkey/valkey:9.2.2-alpine
 levels:
   airflow-1.0.1: standard
   argo-events-1.0.1: standard
+  argo-rollouts-1.0.0: full
   argo-workflows-1.0.0: standard
+  backstage-1.0.0: full
+  change-data-capture-1.0.0: full
+  chaos-mesh-1.0.0: full
+  chromadb-1.0.0: full
+  clearml-1.0.0: full
   clickhouse-1.0.1: standard
   clickhouse-operator-1.0.1: standard
   cloudnative-pg-1.0.0: standard
   coder-1.0.0: standard
   collabora-online-1.0.1: standard
+  comfyui-1.0.0: full
+  dagster-1.0.0: full
+  data-pipelines-1.0.0: full
+  datahub-1.0.0: full
+  debezium-operator-1.0.0: full
+  dependency-track-1.0.0: full
   dify-1.0.1: standard
   dynamo-1.0.1: standard
   dynamo-model-1.0.0: standard
+  erpnext-1.0.0: full
   external-secrets-1.0.0: standard
+  falco-1.0.0: full
+  feast-feature-server-1.0.0: full
   flink-operator-1.0.0: standard
+  flyte-binary-1.0.0: full
+  gha-runner-scale-set-1.0.0: full
+  gha-runner-scale-set-controller-1.0.0: full
   gitea-1.0.0: minimal
   gitea-actions-1.0.0: standard
+  gitlab-1.0.0: full
+  gitlab-runner-1.0.0: full
   grafana-1.0.1: standard
   grove-1.0.0: standard
+  influxdb3-core-1.0.0: full
   jenkins-1.0.1: standard
+  jitsi-meet-1.0.0: full
+  juicefs-csi-driver-1.0.0: full
   jupyterhub-1.0.1: standard
+  k6-operator-1.0.0: full
+  k8ssandra-operator-1.0.0: full
   kafka-ui-1.0.0: standard
+  kagent-1.0.0: full
   kai-scheduler-1.0.0: standard
   keda-1.0.0: standard
+  kestra-1.0.0: full
+  knative-operator-1.0.0: full
+  knative-serving-1.0.0: full
+  kong-1.0.0: full
+  kserve-resources-1.0.0: full
+  kube-starrocks-1.0.0: full
+  kubeai-1.0.0: full
   kubeflow-trainer-1.0.1: standard
   kuberay-operator-1.0.0: standard
   kueue-1.0.0: standard
   kyverno-1.0.0: standard
   label-studio-1.0.1: standard
+  langflow-ide-1.0.0: full
   langfuse-1.0.1: standard
+  librechat-1.0.0: full
   litellm-1.0.0: minimal
+  llm-d-1.0.0: full
   mariadb-1.1.1: minimal
   mariadb-cluster-1.0.1: standard
   mariadb-operator-1.0.1: standard
   mattermost-1.0.0: standard
+  meilisearch-1.0.0: full
   metabase-1.0.1: standard
   milvus-operator-1.0.1: standard
   mlflow-1.0.0: standard
-  mongodb-cluster-1.0.1: standard
+  mongodb-cluster-1.0.2: standard
   mongodb-operator-1.0.1: standard
   mysql-cluster-1.0.0: standard
   mysql-operator-1.0.0: standard
+  nats-1.0.0: full
+  neo4j-1.0.0: full
+  netbox-1.0.0: full
   nextcloud-1.0.1: standard
   ollama-1.0.1: standard
+  onyx-1.0.0: full
   open-webui-1.0.0: minimal
   openbao-1.0.1: standard
+  opencost-1.0.0: full
   openproject-1.0.1: standard
   opensearch-cluster-1.0.1: standard
   opensearch-operator-1.0.1: standard
@@ -305,23 +609,43 @@ levels:
   polaris-1.0.1: standard
   postgresql-1.0.0: minimal
   postgresql-cluster-1.0.0: standard
+  prefect-server-1.0.0: full
+  prefect-worker-1.0.0: full
+  pulsar-1.0.0: full
   qdrant-1.0.1: standard
+  questdb-1.0.0: full
   rabbitmq-operator-1.0.1: standard
+  ragflow-1.0.0: full
   ray-cluster-1.0.1: standard
+  redash-1.0.0: full
   seaweedfs-1.0.1: standard
+  selenium-grid-1.0.0: full
+  signoz-1.0.0: full
+  skypilot-1.0.0: full
   slurm-1.0.0: standard
   slurm-operator-1.0.0: standard
   sonarqube-1.0.0: standard
   spark-operator-1.0.0: standard
   streaming-analytics-1.0.1: standard
   strimzi-kafka-operator-1.0.0: standard
+  superset-1.0.0: full
+  supply-chain-security-1.0.0: full
+  tei-1.0.0: full
   tempo-1.0.1: standard
+  temporal-1.0.0: full
   training-platform-1.0.1: standard
   trino-1.0.1: standard
   trivy-operator-1.0.0: standard
   uptime-kuma-1.0.1: standard
   valkey-1.0.1: minimal
+  velero-1.0.0: full
   vllm-1.0.1: minimal
+  volcano-1.0.0: full
+  weaviate-1.0.0: full
   web-app-1.0.1: minimal
+  whisper-1.0.0: full
   wikijs-1.0.0: standard
   wordpress-1.0.1: minimal
+  yugabyte-1.0.0: full
+  zabbix-1.0.0: full
+  zammad-1.0.0: full

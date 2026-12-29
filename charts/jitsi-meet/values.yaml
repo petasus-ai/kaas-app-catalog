@@ -1,0 +1,115 @@
+# Jitsi Meet of the Petasus KaaS App Catalog: the web page, the video bridge, and the two parts that bring
+# people together, Prosody and Jicofo.
+#
+# One more host:
+#   kubectl exec -n <project> -it <release>-prosody-0 -- prosodyctl --config /run/prosody/config/prosody.cfg.lua adduser <name>@meet.jitsi
+# Take one away: deluser in place of adduser.
+
+# The address people open, such as https://meet.example.com, without a slash at the end. Give its host name a
+# route of the project's gateway to the Service <release>, port 80. A browser gives its camera and
+# microphone only to a page by HTTPS. It can change at any time. Empty: http://localhost:8080, by
+# kubectl port-forward service/<release> 8080:80, to look at it first.
+url: ""
+
+auth:
+  # Only a host opens a meeting; who comes by the link before waits for one. false: everybody who reaches
+  # the page opens meetings.
+  enabled: true
+  # The first host, made at the first start. The password is made at random, in the Secret <release>-admin; one
+  # changed later in Prosody is not written back.
+  username: host
+
+# The bridge, which sends each one's video to the others.
+videobridge:
+  image:
+    registry: ghcr.io
+    repository: jitsi/jvb
+    tag: stable-11653
+    pullPolicy: IfNotPresent
+  # The Service <release>-videobridge, UDP. ClusterIP: only the cluster's own pods reach it, and meetings of
+  # three or more have no picture and no sound. LoadBalancer gives it an address, port 10000. NodePort: a
+  # port of each node, nodePort.
+  service:
+    type: ClusterIP
+    # From 30000 to 32767, with the type NodePort.
+    nodePort: 30100
+    annotations: {}
+  # Where people reach that Service, which the bridge tells their browsers: the address of the
+  # LoadBalancer, or with the type NodePort those of nodes. It takes the port by itself.
+  addresses: []
+  # What the bridge's Java may take; the memory limit below has to be higher.
+  maxMemory: 1024m
+  resources:
+    requests:
+      cpu: 100m
+      memory: 512Mi
+    limits:
+      memory: 1536Mi
+
+# Servers by which two browsers find each other through their routers (STUN), by the Internet: those of
+# Jitsi's makers. They learn the browsers' IP addresses, and nothing of the meeting. Empty: none, for people who
+# are all in one network.
+stunServers:
+- meet-jit-si-turnrelay.jitsi.net:443
+
+web:
+  image:
+    registry: ghcr.io
+    repository: jitsi/web
+    tag: stable-11653
+    pullPolicy: IfNotPresent
+  # The page's settings, as the variables of its image, such as DEFAULT_LANGUAGE: ko
+  # (https://jitsi.github.io/handbook/docs/devops-guide/devops-guide-docker).
+  env:
+    # No pictures of people from gravatar.com, and nothing else from other sites.
+    ENABLE_THIRD_PARTY_REQUESTS: "false"
+  resources:
+    requests:
+      cpu: 20m
+      memory: 64Mi
+    limits:
+      memory: 256Mi
+
+prosody:
+  image:
+    registry: ghcr.io
+    repository: jitsi/prosody
+    tag: stable-11653
+    pullPolicy: IfNotPresent
+  # Other variables of its image, such as those for a sign-in by JWT or LDAP (AUTH_TYPE); also given to
+  # Jicofo and the web page.
+  env: {}
+  # A Secret of the project with more of them: such as JWT_APP_SECRET.
+  envSecret: ""
+  resources:
+    requests:
+      cpu: 20m
+      memory: 64Mi
+    limits:
+      memory: 512Mi
+  # The hosts' accounts.
+  persistence:
+    size: 1Gi
+    # The StorageClass; empty takes the cluster's default.
+    storageClass: ""
+
+jicofo:
+  image:
+    registry: ghcr.io
+    repository: jitsi/jicofo
+    tag: stable-11653
+    pullPolicy: IfNotPresent
+  maxMemory: 512m
+  resources:
+    requests:
+      cpu: 20m
+      memory: 256Mi
+    limits:
+      memory: 1Gi
+
+# The domain of the cluster's own names.
+clusterDomain: cluster.local
+
+imagePullSecrets: []
+nodeSelector: {}
+tolerations: []

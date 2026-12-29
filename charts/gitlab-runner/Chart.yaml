@@ -1,0 +1,38 @@
+apiVersion: v2
+name: gitlab-runner
+description: >-
+  GitLab Runner, which runs the jobs of GitLab's pipelines, each in a pod of its own in the app's project, by
+  GitLab's official chart. It works for a GitLab in this cluster, such as the catalog's app gitlab, or for any
+  other it reaches. First make a runner in GitLab, and put its token (glrt-...) into the Secret
+  gitlab-runner. Jobs run code of whoever may push to a repository: give runners a project of their own.
+type: application
+# The catalog's own version of the chart; the runner's is appVersion, and the official chart's the
+# dependency's. A change of either is a new version: a released stack template names this one for good.
+version: 1.0.0
+appVersion: "19.7.0"
+kubeVersion: ">=1.30.0-0"
+home: https://docs.gitlab.com/runner/
+sources:
+- https://github.com/petasus-ai/kaas-app-catalog
+- https://gitlab.com/gitlab-org/charts/gitlab-runner
+- https://gitlab.com/gitlab-org/gitlab-runner
+keywords:
+- gitlab
+- runner
+- ci
+annotations:
+  # The licenses of what it installs, for docs/apps.md.
+  catalog.petasus.io/license: "MIT"
+  catalog.petasus.io/badge: RUN
+maintainers:
+- name: Petasus
+  url: https://github.com/petasus-ai/kaas-app-catalog
+# GitLab's logo, from catalog/icons (make icons).
+icon: data:image/webp;base64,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
+
+# The official chart (MIT), vendored unpacked in charts/gitlab-runner
+# (hack/vendor/charts/gitlab-runner.yaml); the dependency names no repository, so Helm takes it from
+# charts/.
+dependencies:
+- name: gitlab-runner
+  version: 0.96.0

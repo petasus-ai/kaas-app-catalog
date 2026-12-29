@@ -1,0 +1,110 @@
+# Feast of the Petasus KaaS App Catalog: the feature server, the registry server and the web page, over one
+# PostgreSQL.
+#
+# To define features, run feast apply with Feast of this version (pip install "feast[postgres]==0.69.0") in a
+# pod of the project, beside your Python files, with
+#   - the file feature_store.yaml of the ConfigMap <release>;
+#   - the variable DB_PASSWORD from the Secret <release>-db, key password (or that of externalDatabase).
+# feast materialize, with the same two, then takes the newest values from your files or data warehouse into
+# the PostgreSQL. A server sees new features within registryCacheSeconds.
+
+# The official image, with the drivers of S3, Google's and Amazon's data warehouses, Snowflake, Redis, MySQL
+# and Milvus. A site that mirrors the catalog's images has its mirror put before the registry when the
+# catalog puts the chart in the App Store.
+image:
+  registry: quay.io
+  repository: feastdev/feature-server
+  tag: 0.69.0
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# The project of Feast that the servers serve: small letters, digits and _. Features belong to one, so set it
+# at the install.
+project: feast
+
+# More settings of feature_store.yaml, laid over this chart's: another online or offline store, or a
+# sign-in (https://docs.feast.dev/reference/feature-store-yaml). Feast puts in the variables of extraEnv
+# where it says ${NAME}: take a password from there, never write it here. For example:
+#   auth:
+#     type: oidc
+#     auth_discovery_url: https://id.example.com/realms/main/.well-known/openid-configuration
+#     client_id: feast
+config: {}
+extraEnv: []
+
+# How long a server may use what it knows of the registry, in seconds.
+registryCacheSeconds: 60
+
+# Gives the values: Service <release>, port 80 (POST /get-online-features, /push, /materialize).
+server:
+  replicas: 1
+  # Processes that answer, each of which takes about as much memory as one server.
+  workers: 1
+  resources:
+    requests:
+      cpu: 50m
+      memory: 400Mi
+    limits:
+      memory: 2Gi
+
+# Gives the definitions by gRPC, for a client that may not have the database's password: Service
+# <release>-registry, port 6570 (registry_type: remote).
+registry:
+  enabled: true
+  resources:
+    requests:
+      cpu: 20m
+      memory: 300Mi
+    limits:
+      memory: 1Gi
+
+# The web page: Service <release>-ui, port 80. Look at it by
+# kubectl port-forward service/<release>-ui 8080:80.
+ui:
+  enabled: true
+  resources:
+    requests:
+      cpu: 20m
+      memory: 300Mi
+    limits:
+      memory: 1Gi
+
+# Lets in the pods of the release's project alone. Turn it off, or add a policy of your own, when a pod of
+# another project has to ask for features, and set a sign-in in config first.
+networkPolicy:
+  enabled: true
+
+nodeSelector: {}
+tolerations: []
+
+# PostgreSQL, a copy of the app postgresql, named <release>-db: its data and its password (the Secret
+# <release>-db) stay when the app is deleted.
+postgresql:
+  enabled: true
+  nameSuffix: -db
+  image:
+    registry: quay.io
+    repository: edgestack/postgres
+    tag: 18-alpine
+  auth:
+    database: feast
+    username: feast
+  persistence:
+    size: 10Gi
+    # Empty: the cluster's default storage class.
+    storageClass: ""
+
+# Another PostgreSQL, with postgresql.enabled false, and a user who may make tables in the database. The app
+# postgresql says these in its ConfigMap <release>-connection.
+externalDatabase:
+  host: ""
+  port: 5432
+  name: feast
+  username: feast
+  # The Secret, in the release's project, that holds the password. The password goes into an address, so it
+  # may have letters, digits, - and _ alone, as those that the catalog's databases make.
+  passwordSecret:
+    name: ""
+    key: password
+  # disable, allow, prefer, require, verify-ca or verify-full.
+  sslMode: prefer

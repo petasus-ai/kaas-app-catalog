@@ -1,0 +1,3 @@
+# Prefect's own chart is written with the templates of Bitnami's chart common, which the catalog does not
+# redistribute (README, "Licenses"): the chart is the catalog's, with a copy of its postgresql.
+- local: postgresql

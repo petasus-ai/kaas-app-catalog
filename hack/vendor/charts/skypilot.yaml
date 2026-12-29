@@ -1,0 +1,28 @@
+# SkyPilot's official chart (Apache-2.0), without the ingress controller, Prometheus and Grafana it would
+# bring along, and the dashboards for them.
+#
+# The patch lets the name of the first user's Secret have the release's name in it.
+# renovate: registryUrl=https://helm.skypilot.co
+- name: skypilot
+  version: 0.15.0
+  url: https://helm.skypilot.co/skypilot-0.15.0.tgz
+  sha256: 178e3970e6651413e3740479062f7845b88d8150d72726b96261701470a721b0
+  drop: [ingress-nginx, prometheus, grafana]
+  remove:
+  - DCGM_MONITORING.md
+  - README.md
+  - developer.md
+  - manifests
+  - skypilot.svg
+  - tests
+  - templates/api-dashboard-grafana-configmap.yaml
+  - templates/api-server-db-dashboard-grafana-configmap.yaml
+  - templates/autoscaling-dashboard-grafana-configmap.yaml
+  - templates/compute-overview-dashboard-grafana-configmap.yaml
+  - templates/datasource.yaml
+  - templates/dcgm-cluster-dashboard-grafana-configmap.yaml
+  - templates/dcgm-cluster-filtering-dashboard-grafana-configmap.yaml
+  - templates/dcgm-prometheus-scrape-service.yaml
+  - templates/grafana-ingress.yaml
+  - templates/vllm-serving-dashboard-grafana-configmap.yaml
+  patches: [skypilot.patch]

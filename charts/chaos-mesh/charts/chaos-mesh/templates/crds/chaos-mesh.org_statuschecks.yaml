@@ -1,0 +1,151 @@
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    helm.sh/resource-policy: keep
+    controller-gen.kubebuilder.io/version: v0.18.0
+  name: statuschecks.chaos-mesh.org
+spec:
+  group: chaos-mesh.org
+  names:
+    kind: StatusCheck
+    listKind: StatusCheckList
+    plural: statuschecks
+    singular: statuscheck
+  scope: Namespaced
+  versions:
+  - name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        properties:
+          apiVersion:
+            type: string
+          kind:
+            type: string
+          metadata:
+            type: object
+          spec:
+            properties:
+              duration:
+                type: string
+              failureThreshold:
+                default: 3
+                minimum: 1
+                type: integer
+              http:
+                properties:
+                  body:
+                    type: string
+                  criteria:
+                    properties:
+                      expression:
+                        type: string
+                      statusCode:
+                        type: string
+                    required:
+                    - statusCode
+                    type: object
+                  headers:
+                    additionalProperties:
+                      items:
+                        type: string
+                      type: array
+                    type: object
+                  method:
+                    default: GET
+                    enum:
+                    - GET
+                    - POST
+                    type: string
+                  url:
+                    type: string
+                required:
+                - criteria
+                - url
+                type: object
+              intervalSeconds:
+                default: 10
+                minimum: 1
+                type: integer
+              mode:
+                enum:
+                - Synchronous
+                - Continuous
+                type: string
+              recordsHistoryLimit:
+                default: 100
+                maximum: 1000
+                minimum: 1
+                type: integer
+              successThreshold:
+                default: 1
+                minimum: 1
+                type: integer
+              timeoutSeconds:
+                default: 1
+                minimum: 1
+                type: integer
+              type:
+                default: HTTP
+                enum:
+                - HTTP
+                type: string
+            required:
+            - type
+            type: object
+          status:
+            properties:
+              completionTime:
+                format: date-time
+                type: string
+              conditions:
+                items:
+                  properties:
+                    lastProbeTime:
+                      format: date-time
+                      type: string
+                    lastTransitionTime:
+                      format: date-time
+                      type: string
+                    reason:
+                      type: string
+                    status:
+                      type: string
+                    type:
+                      type: string
+                  required:
+                  - lastProbeTime
+                  - lastTransitionTime
+                  - reason
+                  - status
+                  - type
+                  type: object
+                type: array
+              count:
+                format: int64
+                type: integer
+              records:
+                items:
+                  properties:
+                    outcome:
+                      type: string
+                    startTime:
+                      format: date-time
+                      type: string
+                  required:
+                  - outcome
+                  - startTime
+                  type: object
+                type: array
+              startTime:
+                format: date-time
+                type: string
+            type: object
+        required:
+        - spec
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}

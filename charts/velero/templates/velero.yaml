@@ -1,0 +1,37 @@
+{{- /*
+Where the backups go. The keys are in variables of Velero's pods (hack/vendor/charts/velero.patch), from
+the Secret velero.s3.secret. checksumAlgorithm is empty, as storage other than Amazon's may refuse the
+checksums that the plugin adds otherwise.
+*/ -}}
+{{- $s3 := .Values.velero.s3 }}
+{{- if and (not $s3.bucket) (or $s3.endpoint $s3.secret) }}
+{{- fail "velero.s3.bucket is needed with velero.s3.endpoint or velero.s3.secret: the bucket for the backups" }}
+{{- end }}
+{{- if $s3.bucket }}
+apiVersion: velero.io/v1
+kind: BackupStorageLocation
+metadata:
+  name: default
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "catalog-velero.labels" . | nindent 4 }}
+spec:
+  provider: aws
+  default: true
+  accessMode: ReadWrite
+  objectStorage:
+    bucket: {{ $s3.bucket | quote }}
+    {{- with $s3.prefix }}
+    prefix: {{ . | quote }}
+    {{- end }}
+    {{- with $s3.caCert }}
+    caCert: {{ . | quote }}
+    {{- end }}
+  config:
+    region: {{ $s3.region | quote }}
+    {{- with $s3.endpoint }}
+    s3Url: {{ . | quote }}
+    s3ForcePathStyle: "true"
+    checksumAlgorithm: ""
+    {{- end }}
+{{- end }}

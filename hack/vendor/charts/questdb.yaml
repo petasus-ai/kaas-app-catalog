@@ -1,0 +1,8 @@
+# QuestDB's own chart. The digest is the one the chart index gives: https://helm.questdb.io/index.yaml.
+# renovate: registryUrl=https://helm.questdb.io
+- name: questdb
+  version: 1.0.29
+  url: https://helm.questdb.io/questdb-1.0.29.tgz
+  sha256: 61b7c95e7c44d1f71265e26bfce70573bbfbe7d4060c4234920503a30c091d98
+  remove: [README.md, templates/tests, templates/init_db_migrations_configmap.yaml]
+  patches: [questdb.patch]

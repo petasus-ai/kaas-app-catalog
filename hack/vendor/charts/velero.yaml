@@ -1,0 +1,9 @@
+# Velero's own chart. The digest is the one the chart index gives:
+# https://vmware-tanzu.github.io/helm-charts/index.yaml.
+# renovate: registryUrl=https://vmware-tanzu.github.io/helm-charts
+- name: velero
+  version: 12.2.6
+  url: https://github.com/vmware-tanzu/helm-charts/releases/download/velero-12.2.6/velero-12.2.6.tgz
+  sha256: c76ed250a97f50df5ea6247d75e46f3da8c1de5c5b6897b6c4a478ab13462e1b
+  remove: [README.md, OWNERS, ci]
+  patches: [velero.patch]
