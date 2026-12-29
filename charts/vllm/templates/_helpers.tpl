@@ -81,6 +81,26 @@ that asks for something else makes a new one, and the pod is made again on it.
 {{- printf "%s-gpu-%s" .Release.Name (include "vllm.claimSpec" . | sha256sum | trunc 8) -}}
 {{- end }}
 
+{{- /* The settings of vLLM, for vllm serve and for the check before it. */ -}}
+{{- define "vllm.engineEnv" -}}
+# The model is in the pod: nothing is looked up on Hugging Face, and no usage statistics go
+# to vLLM's makers.
+- name: HF_HUB_OFFLINE
+  value: "1"
+- name: TRANSFORMERS_OFFLINE
+  value: "1"
+- name: VLLM_NO_USAGE_STATS
+  value: "1"
+- name: HOME
+  value: /home/vllm
+# The CPU image has no name for the user 2000, which Python looks for.
+- name: USER
+  value: vllm
+{{- with .Values.extraEnv }}
+{{- toYaml . | nindent 0 }}
+{{- end }}
+{{- end }}
+
 {{- /* The restricted Pod Security profile, with the pod's runAsNonRoot and seccomp. */ -}}
 {{- define "vllm.containerSecurityContext" -}}
 allowPrivilegeEscalation: false
