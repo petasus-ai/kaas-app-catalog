@@ -68,6 +68,32 @@ networkPolicy:
     # - to: [{ipBlock: {cidr: 203.0.113.0/24}}]
     #   ports: [{port: 443}]
 
+# The path LiteLLM is under, such as /litellm, beside another app on one hostname. In the cluster the
+# API answers without it too.
+rootPath: ""
+
+# An address outside the cluster, on the cluster's shared Gateway, for the API alone: the calls to
+# models, which ask for a key. LiteLLM's admin page, and the API that makes keys and adds models,
+# have no route: the administrator reaches them with kubectl port-forward.
+route:
+  # Such as my-project.example.com, a name the project may use. Empty: no route.
+  hostname: ""
+  gateway: {name: kubelb, namespace: kubelb}
+  # What is open, under rootPath. Exact is this path alone, PathPrefix also those below it.
+  paths:
+  - {type: Exact, value: /v1/chat/completions}
+  - {type: Exact, value: /v1/completions}
+  - {type: PathPrefix, value: /v1/responses}
+  - {type: PathPrefix, value: /v1/messages}
+  - {type: Exact, value: /v1/embeddings}
+  - {type: Exact, value: /v1/rerank}
+  - {type: Exact, value: /v1/moderations}
+  - {type: Exact, value: /v1/audio/speech}
+  - {type: Exact, value: /v1/audio/transcriptions}
+  - {type: Exact, value: /v1/images/generations}
+  - {type: Exact, value: /v1/images/edits}
+  - {type: PathPrefix, value: /v1/models}
+
 # More of LiteLLM's configuration file (https://docs.litellm.ai/docs/proxy/config_settings), put
 # over the chart's own, such as {litellm_settings: {num_retries: 2}}.
 config: {}

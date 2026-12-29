@@ -81,6 +81,33 @@ data:
     {{- include "litellm.config" . | nindent 4 }}
   keys.py: |
     {{- .Files.Get "files/keys.py" | nindent 4 }}
+{{- with .Values.route }}
+{{- if .hostname }}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: {{ $name }}
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    {{- include "litellm.labels" $ | nindent 4 }}
+spec:
+  parentRefs:
+  - name: {{ .gateway.name }}
+    namespace: {{ .gateway.namespace }}
+  hostnames: [{{ .hostname | quote }}]
+  rules:
+  - matches:
+    {{- range .paths }}
+    - path: {type: {{ .type }}, value: {{ printf "%s%s" (default "" $.Values.rootPath) .value | quote }}}
+    {{- end }}
+    backendRefs:
+    - name: {{ $name }}
+      port: 4000
+    # An answer may take minutes, longer than a gateway waits by itself.
+    timeouts: {request: 0s}
+{{- end }}
+{{- end }}
 {{- with .Values.networkPolicy.egress }}
 {{- if .enabled }}
 ---
@@ -212,6 +239,10 @@ spec:
               key: {{ .key | default "api-key" | quote }}
         {{- end }}
         {{- end }}
+        {{- end }}
+        {{- with .Values.rootPath }}
+        - name: SERVER_ROOT_PATH
+          value: {{ . | quote }}
         {{- end }}
         {{- with .Values.extraEnv }}
         {{- toYaml . | nindent 8 }}

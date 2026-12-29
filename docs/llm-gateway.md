@@ -5,8 +5,8 @@ keeps a record of what goes through it:
 
 - **LiteLLM** is the gateway: one OpenAI-compatible API for models of many providers and for model
   servers in the cluster, with a key, a budget and limits for each program.
-- **Langfuse** records each request that LiteLLM gets: the question, the answer, the time, the tokens
-  and the cost. It also has prompts, evaluations and a playground.
+- **Langfuse** records each request that LiteLLM gets: the time, the model, the tokens and the cost, and
+  the question and the answer if you want them. It also has prompts, evaluations and a playground.
 - Two **PostgreSQL** databases, a **ClickHouse** for the traces, a **Valkey** and an S3 storage
   (**SeaweedFS**) serve the two.
 
@@ -22,11 +22,12 @@ This page is for the user who installs the stack.
 | CPU and memory | 1.1 CPUs and 5.1 GiB requested; the memory limits add up to 18.5 GiB. |
 | Storage | 80 GiB by default, from the default storage class: 20 for the traces, 10 for the S3 storage, 8 for each of the three servers of the two databases, and 2 for Valkey. |
 | Internet | None for the stack itself. LiteLLM must reach the providers whose models you add. |
+| The shared gateway | Only for the addresses outside the cluster. Without it, both apps are for the cluster alone. |
 
 ## Install
 
-You need the `cluster-admin` role in the cluster. If the cluster has no domain, the cluster
-administrator first assigns a hostname to the project `llm-gateway`, as
+You need the `cluster-admin` role in the cluster. If the cluster has no domain, and something of the stack
+shall be public, the cluster administrator first assigns a hostname to the project `llm-gateway`, as
 [the Git server's guide](git-server.md#prepare-a-cluster-without-a-domain) says for `git-server`.
 
 The template is in the App Store once the cluster has the app `cloudnative-pg`, the operator that runs the
@@ -39,29 +40,53 @@ stack's PostgreSQL: see [The database of a stack](postgresql.md#before-the-first
 
    | Parameter | Label | Value |
    |---|---|---|
-   | `host` | Hostname | `llm-gateway.<domain>`, locked, on a cluster with a domain. Otherwise the assigned hostname. See [Which hostname it gets](git-server.md#which-hostname-it-gets). |
+   | `host` | Hostname | `llm-gateway.<domain>`, locked, on a cluster with a domain. Otherwise the assigned hostname, or nothing, and then nothing is public. See [Which hostname it gets](git-server.md#which-hostname-it-gets). |
    | `scheme` | Protocol | Keep the default, unless you entered a hostname yourself: then use `http`, unless the administrator set up HTTPS for it. |
+   | `publishApi` | Public model API | On by default. See [What is public](#what-is-public). |
+   | `publishLangfuse` | Public Langfuse | On by default. See [What is public](#what-is-public). |
+   | `hideMessages` | Leave out questions and answers | On by default. See [Record questions and answers](#record-questions-and-answers). |
+   | `limitEgress` | Models of the cluster only | Off by default. See [Allow the cluster's models only](#allow-the-clusters-models-only). |
    | `signUp` | Sign-up in Langfuse | Off by default. See [Add people](#add-people). |
    | `traceStorage` | Trace volume capacity | `20Gi` by default. It counts at the first install only: a later change does not resize the volume. |
    | `dbReplicas` | Database replicas | `3` by default, or `1`, for each of the two databases. You can change it later. See [One server or three](postgresql.md#one-server-or-three). |
 
 4. Click **Next**, check the summary, and click **Install**.
 
-The stack is ready when its eight tasks are **Healthy**: `gatewaydb`, `tracedb`, `valkey`, `storage`
-and `clickhouse` start together, then come `langfuse`, `litellm` and `route`. The first install takes
-some minutes: `langfuse` and `litellm` prepare their databases.
+The stack is ready when its seven tasks are **Healthy**: `gatewaydb`, `tracedb`, `valkey`, `storage`
+and `clickhouse` start together, then come `langfuse` and `litellm`. The first install takes some
+minutes: `langfuse` and `litellm` prepare their databases.
+
+A cluster that gets the shared gateway only after the template is in its App Store does not lock the
+hostname, and does not fill it in: enter `llm-gateway.<domain>` yourself.
+
+## What is public
+
+| What | From outside the cluster |
+|---|---|
+| The API's calls to models | Under `/litellm/v1` of the hostname, with a key, if `publishApi` is on: chat, completions, responses, messages, embeddings, rerank, moderations, audio, images and the list of models. |
+| Langfuse, its page and its API | On the hostname, with an account or a key, if `publishLangfuse` is on. |
+| LiteLLM's page, and its API for keys, models and users | Never. One master key opens all of it, so you reach it with `kubectl port-forward`. |
+
+Programs in the cluster reach the APIs of both either way. You can change both parameters later.
+LiteLLM has more calls than these, such as for files, batches and realtime audio. For those, use the
+address inside the cluster, or copy the template and set `route.paths` of the task `litellm`.
 
 ## Sign in
 
-Both pages are on one hostname:
-
 | Output | What it is |
 |---|---|
-| `url` | Langfuse, `https://llm-gateway.<domain>/` |
+| `url` | Langfuse, `https://llm-gateway.<domain>/`. If it is not public, `http://localhost:3000/`, while the first command below runs. |
 | `adminEmail` | The email to sign in to Langfuse with, `admin@example.com` |
 | `adminSecret` | `llm-gateway/langfuse`, the Secret with its password, under `admin-password` |
-| `gatewayURL` | LiteLLM's page, `https://llm-gateway.<domain>/litellm/ui/`. The user is `admin`. |
+| `gatewayURL` | LiteLLM's page, `http://localhost:4000/litellm/ui/`, while the second command below runs. The user is `admin`. |
 | `gatewaySecret` | `llm-gateway/litellm`, the Secret with its password, under `master-key` |
+
+```sh
+kubectl port-forward -n llm-gateway svc/langfuse 3000
+kubectl port-forward -n llm-gateway svc/litellm 4000
+```
+
+Each runs until you stop it, on the computer with your browser. The passwords:
 
 ```sh
 kubectl get secret langfuse -n llm-gateway -o jsonpath='{.data.admin-password}' | base64 -d; echo
@@ -98,7 +123,8 @@ This needs no provider: the model `echo` always gives the answer you set.
    ```
 
 3. In Langfuse, open the project **Default**, then **Tracing**. After some seconds the request is there as
-   `litellm_request`, with its question and answer.
+   `litellm_request`, with its model and tokens. `redacted-by-litellm` stands in place of the question and the
+   answer.
 
 Delete the model `echo` in LiteLLM under **Model Management** when you no longer need it.
 
@@ -112,20 +138,45 @@ cluster as the API base, for example `http://vllm.llm-chat.svc:8000/v1`. A Netwo
 project may have to let the project `llm-gateway` in. The vLLM of the template `llm-chat` does
 not. One you install as the app `vllm` lets it in with `gateway.register: true` in its values.
 
+The Secret `litellm-registration-key` holds a key, under `api-key`, that can add, change and delete models and
+do nothing else. It is for a program that adds the cluster's models by itself. Do not give it to people
+or to programs that only use the models: whoever may add a model can make LiteLLM send its own
+secrets to an address of theirs.
+
 LiteLLM knows the prices of many models, and the cost in the traces comes from them. For a model it
 does not know, set the prices with the model, or the cost is 0.
+
+## Allow the cluster's models only
+
+With `limitEgress` on, LiteLLM can connect to the project `llm-gateway` and to the model servers of the app
+`vllm` in any project, and nowhere else. Models of outside providers, and other model servers in the
+cluster, then answer with an error. It works only on a cluster whose network enforces NetworkPolicies.
+
+To allow one more address, copy the template and add it to `networkPolicy.egress.rules` of the task
+`litellm`.
 
 ## Use the API
 
 | Output | What it is |
 |---|---|
 | `apiURL` | `http://litellm.llm-gateway.svc:4000/v1`, the address inside the cluster |
-| `publicApiURL` | `https://llm-gateway.<domain>/litellm/v1`, the address from outside |
+| `publicApiURL` | `https://llm-gateway.<domain>/litellm/v1`, the address from outside, or `none` |
 | `apiKeySecret` | `llm-gateway/litellm-api-key`, the Secret with a key, under `api-key`. The key can use the models and nothing else. |
 
 Any program that lets you set OpenAI's address and key works with them. Give each program a key of
 its own under **Virtual Keys**, with its models, its budget and its limits: the traces and the
 spending can then be told apart.
+
+## Record questions and answers
+
+LiteLLM leaves the questions and the answers out of the traces. To have them, such as to evaluate answers,
+turn `hideMessages` off. Everybody in the Langfuse project can then read what people write. A change
+counts for new requests: what the traces hold already stays.
+
+Some text stays in the traces even so: the text of an error, in which some model servers quote the
+request, and the tools' descriptions and the metadata that a program sends.
+
+It is about LiteLLM alone. A program that sends traces of its own decides what is in them.
 
 ## Trace more than the requests
 
@@ -161,6 +212,25 @@ Nobody can sign up in Langfuse at first. To add people:
 
 In LiteLLM, the administrator adds users on its page.
 
+## Upgrade from 1.0.2 or older
+
+The traces, the models and the keys stay, and so does the address of the API. These change:
+
+- **LiteLLM's page is no longer on the hostname.** Neither is its API for keys, models and users, nor any path
+  outside [the list](#what-is-public). A program outside the cluster that uses one of them stops working:
+  look for them before the upgrade.
+- **New traces have no questions and answers.** Turn `hideMessages` off in the upgrade to go on with them. The
+  old traces keep theirs.
+- **The old route goes away.** The versions before had an HTTPRoute `llm-gateway`, which opened all of LiteLLM.
+  The stack deletes it once all tasks are **Healthy**, unless its prune policy is `Retain`. See that it is gone:
+
+  ```sh
+  kubectl get httproute -n llm-gateway
+  ```
+
+  Only `litellm` and `langfuse` may be there. If `llm-gateway` still is, delete it:
+  `kubectl delete httproute llm-gateway -n llm-gateway`.
+
 ## Delete it
 
 Deleting the stack leaves the traces, the settings and the keys in the project `llm-gateway`, and
@@ -173,9 +243,6 @@ encrypted with.
 
 ## Limits
 
-- **The traces hold what people write.** Questions and answers are kept in full, and everybody in the
-  Langfuse project can read them. To record requests without their content, copy the template and set
-  `turn_off_message_logging: true` in `litellm_settings` of the task `litellm`.
 - **Traces stay until you delete them.** Nothing deletes old ones. Watch the volumes of ClickHouse
   and SeaweedFS.
 - **One replica of each part but PostgreSQL.** While LiteLLM restarts, requests fail. While Langfuse does, LiteLLM goes
@@ -194,7 +261,9 @@ encrypted with.
 | A request works, but there is no trace | Langfuse does not answer, or the time range does not hold it | See the pods of `langfuse` and `langfuse-worker`, and LiteLLM's log for export errors. |
 | LiteLLM answers `Invalid model name` | The model is not added, or the key may not use it | See **Model Management**, and the key's models. |
 | Signing in to Langfuse leads to another address | Langfuse takes its address from `scheme` and `host`, and the browser uses another | Open the address in `url` exactly. |
-| LiteLLM's page does not open after a click on its address | The browser lost its way in the page's redirects | Load the address again. |
+| LiteLLM's page does not open | `kubectl port-forward` does not run on this computer, or the address has no `/litellm/ui/` | Run it, and open `http://localhost:4000/litellm/ui/`. |
+| A call from outside gets Langfuse's page, or `404` | The path is not public | See [What is public](#what-is-public). |
+| A model answers with a connection error | `limitEgress` is on, or a NetworkPolicy of the model's project keeps LiteLLM out | See [Allow the cluster's models only](#allow-the-clusters-models-only) and [Add your models](#add-your-models). |
 | The playground says that the address is blocked | The connection has another address than `apiURL` | Enter `apiURL` exactly. Langfuse refuses other private addresses. |
 
 For the hostname, DNS, HTTPS and a change of the cluster's domain, see
