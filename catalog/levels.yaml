@@ -73,6 +73,7 @@ charts:
   spark-operator: standard
   strimzi-kafka-operator: standard
   tempo: standard
+  temporal: standard
   trino: standard
   trivy-operator: standard
   uptime-kuma: standard
@@ -131,7 +132,6 @@ charts:
   skypilot: full
   superset: full
   tei: full
-  temporal: full
   velero: full
   volcano: full
   weaviate: full
@@ -149,6 +149,7 @@ templates:
   cicd-suite: standard
   distributed-inference: standard
   distributed-tracing: standard
+  event-driven-app: standard
   file-sharing: standard
   lakehouse: standard
   llm-gateway: standard
