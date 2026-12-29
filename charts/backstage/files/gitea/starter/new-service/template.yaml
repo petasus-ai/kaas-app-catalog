@@ -1,0 +1,59 @@
+# A template of Backstage: it asks for the parameters, fills them into the files of skeleton, and makes a
+# repository of them in Gitea. The portal finds the new repository by its catalog-info.yaml.
+# https://backstage.io/docs/features/software-templates/writing-templates
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: new-service
+  title: New service
+  description: A new repository in Gitea with a README and an entry in the catalog
+  tags: [gitea]
+spec:
+  owner: group:default/developers
+  type: service
+  parameters:
+  - title: The service
+    required: [name, description, owner]
+    properties:
+      name:
+        title: Name
+        description: Lower-case letters, digits and hyphens. It names the repository too.
+        type: string
+        pattern: '^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$'
+        ui:autofocus: true
+      description:
+        title: Description
+        description: What it does, in one sentence
+        type: string
+      owner:
+        title: Owner
+        description: The team that owns it
+        type: string
+        ui:field: OwnerPicker
+        ui:options:
+          catalogFilter: {kind: Group}
+  steps:
+  - id: files
+    name: Write the files
+    action: fetch:template
+    input:
+      url: ./skeleton
+      values:
+        name: ${{ parameters.name }}
+        description: ${{ parameters.description }}
+        owner: ${{ parameters.owner }}
+  - id: publish
+    name: Make the repository
+    action: publish:gitea
+    input:
+      repoUrl: ${{ environment.parameters.giteaHost }}?owner=${{ environment.parameters.giteaOrganization }}&repo=${{ parameters.name }}
+      description: ${{ parameters.description }}
+      defaultBranch: ${{ environment.parameters.giteaBranch }}
+      gitCommitMessage: The first files, from a template of the portal
+  output:
+    links:
+    - title: The repository
+      url: ${{ steps.publish.output.repoContentsUrl }}
+    text:
+    - title: The catalog
+      content: The service appears in the catalog within two minutes.

@@ -223,6 +223,12 @@ The catalog redistributes these charts, each under its own license:
   (https://github.com/volcano-sh/volcano), by the Volcano authors, Apache License 2.0, without its
   monitoring, agents and hooks, and changed as hack/vendor/charts/volcano.patch says.
 
+It also has the built files of two npm packages of Backstage (https://github.com/backstage/backstage),
+Copyright The Backstage Authors, Apache License 2.0, without their maps and types:
+
+- charts/backstage/files/gitea/catalog: @backstage/plugin-catalog-backend-module-gitea 0.1.16.
+- charts/backstage/files/gitea/scaffolder: @backstage/plugin-scaffolder-backend-module-gitea 0.2.25.
+
 The Apache License 2.0 is in LICENSE. The full text of a license whose chart holds none is in the
 repository named beside it.
 

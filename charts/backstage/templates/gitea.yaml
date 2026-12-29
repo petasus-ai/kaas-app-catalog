@@ -1,0 +1,151 @@
+{{- /*
+What Backstage needs to work with a Gitea (gitea.enabled), and to let people sign in with it (signIn.enabled).
+
+  <release>-gitea  the Secret: the password of Backstage's account in Gitea, and the key that signs and encrypts the
+                   sessions of the browsers. It stays when the release goes (keep), as Gitea keeps the account.
+  <release>-gitea  the ConfigMap: files/gitea, and Envoy's configuration without its secrets.
+
+In files/gitea, catalog and scaffolder are two of Backstage's npm packages as they are published (Apache-2.0),
+without their maps and types: @backstage/plugin-catalog-backend-module-gitea 0.1.16 and
+@backstage/plugin-scaffolder-backend-module-gitea 0.2.25. These are the versions of Backstage 1.55: a new image wants
+those of its own, by the versions of @backstage/backend-plugin-api and @backstage/plugin-scaffolder-node it has.
+*/ -}}
+{{- define "catalog-backstage.giteaEnv" -}}
+- name: GITEA_URL
+  value: {{ .Values.gitea.url | trimSuffix "/" | quote }}
+- name: GITEA_CLUSTER_URL
+  value: {{ .Values.gitea.clusterUrl | default .Values.gitea.url | trimSuffix "/" | quote }}
+- name: GITEA_PASSWORD
+  valueFrom:
+    secretKeyRef: {name: {{ .Release.Name }}-gitea, key: password}
+{{- end }}
+
+{{- define "catalog-backstage.giteaFiles" -}}
+{{- range $path, $_ := .Files.Glob "files/gitea/**" }}
+{{ include "catalog-backstage.fileKey" $path }}: |
+  {{- $.Files.Get $path | nindent 2 }}
+{{- end }}
+{{- if .Values.signIn.enabled }}
+envoy.yaml: |
+  {{- include "catalog-backstage.envoy" . | nindent 2 }}
+{{- end }}
+{{- end }}
+
+{{- /*
+Envoy: every request without a session goes to Gitea's sign-in, or gets 401 where a page asks for data. A session lasts
+as long as Gitea's access tokens (ACCESS_TOKEN_EXPIRATION_TIME, an hour if it is not set). connect.js fills in the
+words CLIENT_ID, CLIENT_SECRET and COOKIE_KEY.
+*/ -}}
+{{- define "catalog-backstage.envoy" -}}
+{{- $url := .Values.url | trimSuffix "/" }}
+{{- $public := .Values.gitea.url | trimSuffix "/" }}
+{{- $inside := .Values.gitea.clusterUrl | default .Values.gitea.url | trimSuffix "/" }}
+{{- $at := urlParse $inside }}
+{{- $tls := eq $at.scheme "https" }}
+{{- $parts := splitList ":" $at.host }}
+{{- $port := len $parts | eq 2 | ternary (last $parts) ($tls | ternary "443" "80") }}
+static_resources:
+  secrets:
+  - name: client
+    generic_secret: {secret: {inline_string: "CLIENT_SECRET"}}
+  - name: cookies
+    generic_secret: {secret: {inline_string: "COOKIE_KEY"}}
+  listeners:
+  - name: web
+    address: {socket_address: {address: 0.0.0.0, port_value: 8080}}
+    filter_chains:
+    - filters:
+      - name: envoy.filters.network.http_connection_manager
+        typed_config:
+          "@type": type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager
+          stat_prefix: web
+          # The notifications of the pages.
+          upgrade_configs: [{upgrade_type: websocket}]
+          route_config:
+            virtual_hosts:
+            - name: backstage
+              domains: ["*"]
+              routes:
+              - match: {prefix: /}
+                route: {cluster: backstage, timeout: 0s}
+          http_filters:
+          - name: envoy.filters.http.oauth2
+            typed_config:
+              "@type": type.googleapis.com/envoy.extensions.filters.http.oauth2.v3.OAuth2
+              config:
+                authorization_endpoint: {{ printf "%s/login/oauth/authorize" $public }}
+                token_endpoint:
+                  cluster: gitea
+                  uri: {{ printf "%s/login/oauth/access_token" $inside }}
+                  timeout: 10s
+                redirect_uri: {{ printf "%s/oauth2/callback" $url }}
+                original_request_uri: {{ $url }}
+                allowed_redirect_domains: [{{ (urlParse $url).hostname }}]
+                redirect_path_matcher: {path: {exact: /oauth2/callback}}
+                signout_path: {path: {exact: /oauth2/sign-out}}
+                # The pages send Backstage's own token in this header.
+                preserve_authorization_header: true
+                deny_redirect_matcher:
+                - {name: ":path", string_match: {prefix: /api/}}
+                auth_scopes: [openid, "read:user"]
+                disable_id_token_set_cookie: true
+                # Gitea renews a token for an account that was disabled, too. Without that, the browser goes back to
+                # Gitea when the token ends, which knows the person still, and turns a disabled account away.
+                use_refresh_token: false
+                credentials:
+                  client_id: "CLIENT_ID"
+                  token_secret: {name: client}
+                  hmac_secret: {name: cookies}
+          - name: envoy.filters.http.router
+            typed_config: {"@type": type.googleapis.com/envoy.extensions.filters.http.router.v3.Router}
+  clusters:
+  - name: backstage
+    connect_timeout: 5s
+    load_assignment:
+      cluster_name: backstage
+      endpoints: [{lb_endpoints: [{endpoint: {address: {socket_address: {address: 127.0.0.1, port_value: 7007}}}}]}]
+  - name: gitea
+    type: STRICT_DNS
+    connect_timeout: 5s
+    load_assignment:
+      cluster_name: gitea
+      endpoints: [{lb_endpoints: [{endpoint: {address: {socket_address: {address: {{ $at.hostname }}, port_value: {{ $port }}}}}}]}]
+    {{- if $tls }}
+    transport_socket:
+      name: envoy.transport_sockets.tls
+      typed_config:
+        "@type": type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.UpstreamTlsContext
+        sni: {{ $at.hostname }}
+        common_tls_context:
+          validation_context:
+            trusted_ca: {filename: /etc/ssl/certs/ca-certificates.crt}
+            match_typed_subject_alt_names: [{san_type: DNS, matcher: {exact: {{ $at.hostname }}}}]
+    {{- end }}
+{{- end }}
+
+{{- if .Values.gitea.enabled }}
+{{- $name := printf "%s-gitea" .Release.Name }}
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "catalog-backstage.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  password: {{ include "catalog-backstage.keep" (list . $name "password" (randAlphaNum 32)) | quote }}
+  cookieKey: {{ include "catalog-backstage.keep" (list . $name "cookieKey" (randAlphaNum 48)) | quote }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "catalog-backstage.labels" . | nindent 4 }}
+data:
+  {{- include "catalog-backstage.giteaFiles" . | nindent 2 }}
+{{- end }}
