@@ -99,7 +99,7 @@ metadata:
 data:
   host: {{ printf "%s.%s.svc" $name .Release.Namespace | quote }}
   port: "80"
-  url: {{ printf "http://%s.%s.svc" $name .Release.Namespace | quote }}
+  url: {{ printf "http://%s.%s.svc%s" $name .Release.Namespace (include "superset.root" .) | quote }}
   adminSecret: {{ $admin | quote }}
 ---
 apiVersion: v1
@@ -208,20 +208,20 @@ spec:
           containerPort: 8088
         startupProbe:
           httpGet:
-            path: /health
+            path: {{ include "superset.root" . }}/health
             port: http
           periodSeconds: 5
           timeoutSeconds: 5
           failureThreshold: 120
         readinessProbe:
           httpGet:
-            path: /health
+            path: {{ include "superset.root" . }}/health
             port: http
           periodSeconds: 10
           timeoutSeconds: 5
         livenessProbe:
           httpGet:
-            path: /health
+            path: {{ include "superset.root" . }}/health
             port: http
           periodSeconds: 20
           timeoutSeconds: 10
