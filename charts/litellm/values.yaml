@@ -45,6 +45,29 @@ valkey:
     name: ""
     key: password
 
+# A key for a program that adds models by itself, such as the platform's for the models of the
+# cluster: the Secret <release>-registration-key, under api-key, which <release>-connection names as
+# registrationKeySecret. It may add, change, list, delete and call models, and make no keys, users or
+# settings. A CronJob makes it again every five minutes where LiteLLM's database has lost it. Delete
+# the Secret and upgrade the app for a new one, or turn this off: the old key stops working.
+#
+# Guard it as you do the master key. A model may name a variable of LiteLLM's own environment as its
+# server's key (os.environ/LITELLM_MASTER_KEY), and whoever adds models chooses the server.
+registration:
+  enabled: false
+
+# Any project of the cluster may call LiteLLM, which asks for a key. Where LiteLLM itself may
+# connect to is up to you:
+networkPolicy:
+  egress:
+    # On, it reaches its own project, the cluster's DNS and the app vllm in any project, and nothing
+    # else: no provider on the Internet, and no database in another project, until rules let it.
+    enabled: false
+    # More rules, as a NetworkPolicy has them.
+    rules: []
+    # - to: [{ipBlock: {cidr: 203.0.113.0/24}}]
+    #   ports: [{port: 443}]
+
 # More of LiteLLM's configuration file (https://docs.litellm.ai/docs/proxy/config_settings), put
 # over the chart's own, such as {litellm_settings: {num_retries: 2}}.
 config: {}

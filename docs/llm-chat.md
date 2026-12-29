@@ -3,7 +3,8 @@
 The stack template `llm-chat` runs a language model on the cluster's own GPUs, and gives people a
 chat page and programs an API for it. What they write stays in the cluster:
 
-- **vLLM** runs the model. Only pods of the project `llm-chat` reach it.
+- **vLLM** runs the model. Only pods of the project `llm-chat` reach it, and the cluster's Prometheus,
+  which reads its metrics.
 - **LiteLLM** is the gateway in front of it: an OpenAI-compatible API, with its own keys and limits.
 - **Open WebUI** is the chat page, on a route of the cluster's shared gateway.
 - Two **PostgreSQL** databases and a **Valkey** serve LiteLLM and Open WebUI.
