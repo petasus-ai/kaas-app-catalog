@@ -1,6 +1,6 @@
 {{- $celeryConfigSecretName := .Values.global.celeryConfigSecretName | default .Values.celeryConfigSecretName }}
 {{ range $deployment := .Values.deployments }}
-{{- $userDeploymentChecksum := list $deployment ($.Values.global | default dict).code | toJson | sha256sum }}
+{{- $userDeploymentChecksum := list $deployment ($.Values.global | default dict).code ($.Values.global | default dict).codeConfigMap ($.Values.global | default dict).codeEnv | toJson | sha256sum }}
 {{- if and $deployment.codeServerArgs (gt (int ($deployment.replicaCount | default 1)) 1) }}
 {{- fail (printf "deployment %q: codeServerArgs cannot be used with replicaCount > 1. A reloadable code server cannot be reloaded consistently across multiple replicas behind a round-robin service." $deployment.name) }}
 {{- end }}
@@ -91,6 +91,9 @@ spec:
             {{- if and ($deployment.env) (kindIs "slice" $deployment.env) }}
             {{- toYaml $deployment.env | nindent 12 }}
             {{- end}}
+            {{- with $global.codeEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
           envFrom:
             - configMapRef:
                 name: {{ include "dagster.fullname" $ }}-user-deployments-shared-env
