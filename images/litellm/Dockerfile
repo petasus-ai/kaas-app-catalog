@@ -14,25 +14,21 @@
 # the tag's end, as in v1.115.1-oss.2.
 ARG OFFICIAL=ghcr.io/berriai/litellm:v1.115.1@sha256:77a5829661ef3bcf03ba661ce9e59668ceaab6e1d1dc6dc52b14811209c43110
 
-FROM ${OFFICIAL} AS official
-
-# It runs on the builder's platform: it only moves the other one's files.
-FROM --platform=$BUILDPLATFORM ${OFFICIAL} AS open
+FROM ${OFFICIAL} AS open
 USER 0
-COPY --from=official / /open/
 # It fails where the code is not at its known places, or is still somewhere: read a new version's image
-# again then.
+# again then. Plain files alone: a read of a device in /dev may never end.
 RUN set -eu; \
-    cd /open/app/.venv/lib/python3.*/site-packages; \
+    cd /app/.venv/lib/python3.*/site-packages; \
     grep -q 'BerriAI Enterprise license' litellm/enterprise/LICENSE.md litellm_enterprise-*.dist-info/licenses/LICENSE.md; \
     rm -r litellm/enterprise litellm_enterprise litellm_enterprise-*.dist-info; \
     test -s litellm-*.dist-info/licenses/LICENSE; \
-    left=$(find /open \( -path '*/litellm/enterprise' -o -iname '*litellm[_-]enterprise*' \); \
-      find /open -type f -exec grep -l 'BerriAI Enterprise license' {} + || true); \
+    left=$(find / -xdev \( -path '*/litellm/enterprise' -o -iname '*litellm[_-]enterprise*' \); \
+      find / -xdev -type f -exec grep -l 'BerriAI Enterprise license' {} + || true); \
     if [ -n "$left" ]; then echo "still there: $left"; exit 1; fi
 
 FROM scratch
-COPY --from=open /open/ /
+COPY --from=open / /
 # The official image's settings.
 ENV PATH=/app/.venv/bin:/usr/local/sbin:/usr/local/bin:/usr/bin:/usr/sbin:/sbin:/bin \
     SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt \
