@@ -76,7 +76,7 @@ operator, a GPU or a model; "One per cluster, in the project ..."; and what a de
 
 | Entry | The cluster must have |
 |---|---|
-| `shared-gateway` | The Gateway `kubelb/kubelb`. For every template with a route. |
+| `shared-gateway` | The Gateway `kubelb/kubelb`. For every template with a route it cannot go without. |
 | `gpu` | The site's switch for GPUs. For a template that installs an app which requires it. |
 | `crd:<plural>.<group>` | An operator, by one of its CustomResourceDefinitions, such as `crd:clusters.postgresql.cnpg.io` |
 
@@ -310,8 +310,10 @@ manifest:
 
 - **Always the shared gateway**, and always a hostname. A route without one, or on another gateway, is refused.
 - **One hostname**, `<project>.<domain>`. For two web apps in a stack, split it by path, with the app that can live under a path on it
-  (`matches: [{path: {type: PathPrefix, value: /sonarqube}}]`), as `cicd-suite` and `llm-gateway` do. Names below it,
+  (`matches: [{path: {type: PathPrefix, value: /sonarqube}}]`), as `cicd-suite` does. Names below it,
   `x.<project>.<domain>`, are allowed, but HTTPS does not cover them.
+- **A route that can be off** is the app's chart's, by a value that is empty without one, such as `route.hostname` of `litellm`
+  and `langfuse`: a template cannot leave out an object. `llm-gateway` does this, and so does not require `shared-gateway`.
 - **`port` is the Service's**, not the container's.
 - **Long answers** need `timeouts: {request: 0s}` in the rule: streams of a language model, large uploads, clones of a repository.
 - **Tell the app its address**, by its value `url` or what it calls that. TLS ends at the gateway, and the app gets plain HTTP with

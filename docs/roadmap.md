@@ -114,7 +114,7 @@ Notes:
 | App | Level | Charts | Version | Notes |
 |---|---|---|---|---|
 | vLLM | `minimal` | `vllm` | 1.2.0 | In the catalog. GPU |
-| LiteLLM gateway | `minimal` | `litellm` | 1.1.0 | In the catalog |
+| LiteLLM gateway | `minimal` | `litellm` | 1.2.0 | In the catalog |
 | Open WebUI | `minimal` | `open-webui` | 1.0.0 | In the catalog. Its name and logo may not be changed |
 | Ollama | `standard` | `ollama` | 1.0.1 | In the catalog. GPU, but runs without one |
 | Ray | `standard` | `kuberay-operator`, `ray-cluster` | 1.0.0, 1.0.1 | In the catalog. Operator. GPU, but runs without one |
@@ -135,7 +135,7 @@ Notes:
 | Dify | `standard` | `dify` | 1.0.1 | In the catalog. License |
 | Qdrant | `standard` | `qdrant` | 1.0.1 | In the catalog |
 | Milvus | `standard` | `milvus-operator` | 1.0.1 | In the catalog. Operator |
-| Langfuse | `standard` | `langfuse` | 1.0.2 | In the catalog. License: the images hold enterprise code, off without a key |
+| Langfuse | `standard` | `langfuse` | 1.1.1 | In the catalog. License: the images hold enterprise code, off without a key |
 | Weaviate | `full` | `weaviate` | 1.0.0 | In the catalog. Chart of our own: the published one has fixed names and a privileged init container |
 | Chroma | `full` | `chromadb` | 1.0.0 | In the catalog. Chart of our own, with nginx that asks for the key, as Chroma has no sign-in |
 | RAGFlow | `standard` | `ragflow` | 1.0.1 | In the catalog. Chart of our own. Needs the Pod Security level `baseline` |
