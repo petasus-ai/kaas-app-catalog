@@ -30,6 +30,11 @@ metadata:
     helm.sh/resource-policy: keep
 stringData:
   password: {{ $password | quote }}
+  {{- $old := (lookup "v1" "Secret" .Release.Namespace $secret).data | default dict }}
+  {{- range .Values.nats.extraUsers }}
+  {{- $key := printf "%s-password" .name }}
+  {{ $key }}: {{ index $old $key | default "" | b64dec | default (printf "%s%s" (randAlpha 1) (randAlphaNum 31)) | quote }}
+  {{- end }}
 ---
 # How to connect, without the password: what a stack's next task reads as outputs (an output cannot read
 # a Secret), the password's Secret by its name.
@@ -44,6 +49,13 @@ data:
   host: {{ $host | quote }}
   port: {{ $port | quote }}
   url: {{ printf "nats://%s:%v" $host $port | quote }}
+  {{- if .Values.nats.config.mqtt.enabled }}
+  mqttPort: {{ .Values.nats.config.mqtt.port | default 1883 | quote }}
+  {{- end }}
+  {{- if .Values.nats.config.websocket.enabled }}
+  # MQTT over WebSocket is at the path /mqtt of this port.
+  websocketPort: {{ .Values.nats.config.websocket.port | default 8080 | quote }}
+  {{- end }}
   {{- with .Values.nats.config.merge.authorization }}
   username: {{ .user | quote }}
   # The key password of this Secret.

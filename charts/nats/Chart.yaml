@@ -5,12 +5,12 @@ description: >-
   and one server, or three as a cluster. The password is in the Secret <name>-auth, where <name>
   is the release's, with -nats after it unless it has nats in it. The messages and the password
   stay when the app is deleted, so installing it again with the same name in the same project
-  picks them up. The ConfigMap <release>-connection holds how to connect, for the next task of a
+  picks them up. More users, with fewer rights, and MQTT for sensors, over TCP and WebSocket, are values. The ConfigMap <release>-connection holds how to connect, for the next task of a
   stack.
 type: application
 # The catalog's own version of the chart; NATS's is appVersion. A change, of the chart or an
 # image, is a new version: a released stack template names this one for good.
-version: 1.0.0
+version: 1.0.1
 appVersion: "2.15.4"
 kubeVersion: ">=1.30.0-0"
 home: https://nats.io

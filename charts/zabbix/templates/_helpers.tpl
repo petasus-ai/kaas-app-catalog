@@ -109,3 +109,43 @@ allowPrivilegeEscalation: false
 capabilities:
   drop: [ALL]
 {{- end }}
+
+{{- /* What the import from NetBox reads, by its Job and its CronJob. */ -}}
+{{- define "zabbix.netboxImportEnv" -}}
+{{- with .Values.netboxImport -}}
+- name: NETBOX_URL
+  value: {{ .url | quote }}
+- name: NETBOX_PUBLIC_URL
+  value: {{ .publicUrl | quote }}
+- name: NETBOX_TOKEN
+  valueFrom:
+    secretKeyRef:
+      name: {{ .tokenSecret.name | quote }}
+      key: {{ .tokenSecret.key | quote }}
+- name: ZABBIX_API
+  value: {{ printf "http://%s-web.%s.svc/api_jsonrpc.php" $.Release.Name $.Release.Namespace | quote }}
+- name: HOST_GROUP
+  value: {{ .hostGroup | quote }}
+- name: TEMPLATES
+  value: {{ toJson .templates | quote }}
+- name: IMPORT_PASSWORD
+  valueFrom:
+    secretKeyRef:
+      name: {{ $.Release.Name }}-netbox-import
+      key: password
+{{- end }}
+{{- end }}
+
+{{- define "zabbix.netboxImportContainer" -}}
+{{- with .Values.netboxImport -}}
+{{ include "zabbix.image" .image }}
+resources:
+  {{- toYaml .resources | nindent 2 }}
+securityContext:
+  {{- include "zabbix.containerSecurityContext" $ | nindent 2 }}
+  readOnlyRootFilesystem: true
+volumeMounts:
+- name: program
+  mountPath: /app
+{{- end }}
+{{- end }}

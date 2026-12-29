@@ -49,6 +49,19 @@ installs; the console's project roles that may install an app may read the proje
 {{- dict "db" $db "cache" $cache | toYaml }}
 {{- end }}
 
+{{- /* The path of url, such as /netbox, or nothing. */ -}}
+{{- define "netbox.path" -}}
+{{- (urlParse (.Values.url | default "")).path | trimSuffix "/" -}}
+{{- end }}
+
+{{- /* Settings in Python: the path, and extraConfig. */ -}}
+{{- define "netbox.config" -}}
+{{- with include "netbox.path" . -}}
+BASE_PATH = {{ printf "%s/" (trimPrefix "/" .) | quote }}
+{{ end -}}
+{{- .Values.extraConfig -}}
+{{- end }}
+
 {{- /* What each container of NetBox has, but for its resources and probes. Its environment comes last, for
 more of it. */ -}}
 {{- define "netbox.container" -}}
@@ -73,7 +86,11 @@ volumeMounts:
   subPath: scripts
 - name: tmp
   mountPath: /tmp
-{{- if .Values.extraConfig }}
+{{- if .Values.apiReader.enabled }}
+- name: api-reader
+  mountPath: /api-reader
+{{- end }}
+{{- if include "netbox.config" . }}
 - name: config
   mountPath: /etc/netbox/config/zz_values.py
   subPath: zz_values.py
@@ -118,7 +135,7 @@ env:
       name: {{ .Release.Name }}
       key: apiTokenPepper
 - name: CSRF_TRUSTED_ORIGINS
-  value: {{ .Values.url | default "http://localhost:8080" | trimSuffix "/" | quote }}
+  value: {{ .Values.url | default "http://localhost:8080" | trimSuffix "/" | trimSuffix (include "netbox.path" .) | quote }}
 {{- range $name, $value := .Values.env }}
 - name: {{ $name }}
   value: {{ $value | quote }}

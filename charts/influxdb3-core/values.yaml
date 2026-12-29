@@ -83,3 +83,50 @@ influxdb3-core:
   # It does not talk to the Kubernetes API.
   serviceAccount:
     automountServiceAccountToken: false
+
+# Off by default: a pod beside InfluxDB that takes messages from NATS, such as what sensors send, and writes
+# each as a row into a table. It makes the database, and in NATS a stream that keeps the messages, so
+# those that come while InfluxDB is away are written later.
+#
+# A message is JSON. {"temperature": 21.5, "door": {"open": true}} fills the columns temperature and door_open, and
+# a number alone the column value. Numbers are always written as floats. The row has the time at which NATS
+# got the message, or the message's own, as time in it: ISO 8601, or a number since 1970 in s, ms, us or ns.
+natsImport:
+  enabled: false
+  # The app nats, with JetStream: the keys of its ConfigMap <release>-connection. The user has to be one
+  # that may make streams, as the user app is.
+  nats:
+    host: ""
+    port: 4222
+    username: app
+    passwordSecret:
+      name: ""
+      key: password
+  # The messages to take. A part in braces stands for anything, and goes into a column of that name, a tag,
+  # by which rows are looked up. Over MQTT this subject is the topic sensors/<site>/<device>.
+  subject: sensors.{site}.{device}
+  # Where they go. A table keeps its tags, so set both, and the subject, at the first install.
+  database: sensors
+  table: readings
+  # How long the database keeps rows, such as 30d or 1y. Empty: for ever.
+  retention: ""
+  # The stream in NATS. It keeps messages for some hours, written or not, and gives up the oldest ones
+  # earlier when it is full: leave some room on NATS's volume. replicas: 3 for a cluster of NATS.
+  stream:
+    name: sensors
+    maxAgeHours: 48
+    maxBytes: 4294967296
+    replicas: 1
+  # The official image, for a program of Python's standard library alone.
+  image:
+    registry: quay.io
+    repository: petasus-ai/catalog/library/python
+    tag: 3.12.16-slim
+    pullPolicy: IfNotPresent
+  imagePullSecrets: []
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      memory: 256Mi

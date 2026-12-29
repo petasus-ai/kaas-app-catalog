@@ -14,6 +14,9 @@ it (kubectl edit pvc <release>-files).
 {{- $name := .Release.Name }}
 {{- $admin := printf "%s-admin" $name }}
 {{- $host := printf "%s.%s.svc" $name .Release.Namespace }}
+{{- $path := include "netbox.path" . }}
+{{- $config := include "netbox.config" . }}
+{{- $reader := printf "%s-api-reader" $name }}
 {{- $size := .Values.persistence.size }}
 {{- with lookup "v1" "PersistentVolumeClaim" .Release.Namespace (printf "%s-files" $name) }}
 {{- $size = .spec.resources.requests.storage }}
@@ -47,6 +50,31 @@ metadata:
 stringData:
   secretKey: {{ include "netbox.keep" (list . $name "secretKey" (randAlphaNum 64)) | quote }}
   apiTokenPepper: {{ include "netbox.keep" (list . $name "apiTokenPepper" (randAlphaNum 64)) | quote }}
+{{- if .Values.apiReader.enabled }}
+---
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $reader }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "netbox.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  token: {{ include "netbox.keep" (list . $reader "token" (printf "nbt_%s.%s" (randAlphaNum 12) (randAlphaNum 40))) | quote }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $reader }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "netbox.labels" . | nindent 4 }}
+data:
+  {{- (.Files.Glob "files/api-reader.py").AsConfig | nindent 2 }}
+{{- end }}
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim
@@ -77,10 +105,14 @@ metadata:
 data:
   host: {{ $host | quote }}
   port: "80"
-  url: {{ printf "http://%s" $host | quote }}
+  url: {{ printf "http://%s%s" $host $path | quote }}
+  {{- if .Values.apiReader.enabled }}
+  # The key token of this Secret, for a program that only reads.
+  apiTokenSecret: {{ $reader | quote }}
+  {{- end }}
   adminSecret: {{ $admin | quote }}
 ---
-{{- if .Values.extraConfig }}
+{{- if $config }}
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -90,7 +122,7 @@ metadata:
     {{- include "netbox.labels" . | nindent 4 }}
 data:
   zz_values.py: |
-    {{- .Values.extraConfig | nindent 4 }}
+    {{- $config | nindent 4 }}
 ---
 {{- end }}
 apiVersion: v1
@@ -129,7 +161,7 @@ spec:
     metadata:
       labels:
         {{- include "netbox.selectorLabels" . | nindent 8 }}
-      {{- with .Values.extraConfig }}
+      {{- with $config }}
       annotations:
         checksum/config: {{ sha256sum . }}
       {{- end }}
@@ -199,9 +231,32 @@ spec:
           value: "600"
         resources:
           {{- toYaml .Values.resources | nindent 10 }}
+      {{- if .Values.apiReader.enabled }}
+      - name: api-reader
+        command: [sh, -c, "python manage.py shell --no-startup --no-imports --interface python < /api-reader/api-reader.py"]
+        {{- include "netbox.container" . | nindent 8 }}
+        - name: READER_NAME
+          value: {{ .Values.apiReader.username | quote }}
+        - name: READER_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: {{ $reader }}
+              key: token
+        resources:
+          {{- toYaml .Values.resources | nindent 10 }}
+      {{- end }}
       containers:
       - name: web
+        {{- if $path }}
+        # The image's script serves the pictures and styles at /static alone.
+        command: [tini, --, bash, -c]
+        args:
+        - |
+          GRANIAN_EXTRA_ARGS=(--static-path-route {{ $path }}/static --static-path-mount /opt/netbox/netbox/static/)
+          . /opt/netbox/launch-netbox.sh
+        {{- else }}
         command: [tini, --, /opt/netbox/launch-netbox.sh]
+        {{- end }}
         {{- include "netbox.container" . | nindent 8 }}
         - name: GRANIAN_WORKERS
           value: {{ .Values.webWorkers | quote }}
@@ -215,7 +270,7 @@ spec:
           failureThreshold: 60
         readinessProbe:
           httpGet:
-            path: /login/
+            path: {{ $path }}/login/
             port: http
           periodSeconds: 15
           timeoutSeconds: 10
@@ -239,7 +294,12 @@ spec:
           claimName: {{ $name }}-files
       - name: tmp
         emptyDir: {}
-      {{- if .Values.extraConfig }}
+      {{- if .Values.apiReader.enabled }}
+      - name: api-reader
+        configMap:
+          name: {{ $reader }}
+      {{- end }}
+      {{- if $config }}
       - name: config
         configMap:
           name: {{ $name }}-config

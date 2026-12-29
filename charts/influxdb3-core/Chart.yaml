@@ -6,12 +6,12 @@ description: >-
   administrator's token is in the Secret <name>-token, where <name> is the release's, with
   -influxdb3-core after it unless it has influxdb3-core in it. The data on the volume and the
   token stay when the app is deleted, so installing it again with the same name in the same
-  project picks them up. The ConfigMap <release>-connection holds how to connect, for the next
-  task of a stack.
+  project picks them up. It can take messages from a stream of the app nats and write them into a
+  table. The ConfigMap <release>-connection holds how to connect, for the next task of a stack.
 type: application
 # The catalog's own version of the chart; InfluxDB's is appVersion. A change, of the chart or an
 # image, is a new version: a released stack template names this one for good.
-version: 1.0.0
+version: 1.0.1
 appVersion: "3.12.4"
 kubeVersion: ">=1.30.0-0"
 home: https://www.influxdata.com/products/influxdb-3-core/

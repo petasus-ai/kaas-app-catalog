@@ -10,7 +10,7 @@ description: >-
 type: application
 # The catalog's own version of the chart; NetBox's is appVersion. A change, of the chart or an image, is
 # a new version: a released stack template names this one for good.
-version: 1.0.0
+version: 1.0.1
 appVersion: "4.7.8"
 kubeVersion: ">=1.30.0-0"
 home: https://netboxlabs.com/oss/netbox/
