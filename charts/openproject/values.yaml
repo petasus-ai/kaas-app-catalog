@@ -8,6 +8,8 @@
 #     nothing answers.
 #   http here, but the gateway serves https: links and mails begin with http, and the cookie of the
 #     session goes over http too.
+# To share a host name with other apps, end it with a path, such as https://example.com/projects, and
+# give the route that path, as it is: OpenProject wants to see it.
 # TLS ends at the gateway, which has to tell OpenProject by the header X-Forwarded-Proto: https, as
 # the project's gateway does; without it, the browser is sent to the same address without an end.
 # Empty: only http://localhost:8080, by kubectl port-forward service/<release> 8080:80, to look at it
@@ -46,6 +48,17 @@ memcached:
 admin:
   name: OpenProject Admin
   email: admin@example.com
+
+# A user for programs, such as one that makes work packages from another app: with a key of the API,
+# without a password, and without a right until an administrator makes it a member of a project. The key
+# is made at random, in the Secret <release>-api, key apiKey; programs sign in to <url>/api/v3 as the
+# user apikey with it. The user and the key are made at a start where they are not there.
+apiUser:
+  enabled: false
+  login: api
+  # Two words: OpenProject has a first and a last name.
+  name: API User
+  email: api@example.com
 
 # The language of the types, statuses and roles made at the first install, such as de, ko or zh-CN.
 # It cannot change later. The language of the pages is each user's to choose.

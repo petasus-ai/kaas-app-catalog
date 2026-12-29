@@ -3,8 +3,8 @@ Jitsi Meet, four parts: the web page; Prosody, an XMPP server, which holds the h
 all of them talk; Jicofo, which leads the meetings; and the video bridge.
 
 The accounts are on the claim data-<release>-prosody-0, which stays when the release goes, and so do the
-Secrets <release>-admin, with the first host, and <release>, with the passwords of the parts among
-themselves (keep, read back by every upgrade).
+Secrets <release>-admin, with the first host, or <release>-jwt, with the key of the tokens, and <release>,
+with the passwords of the parts among themselves (keep, read back by every upgrade).
 
 A StatefulSet's claim template cannot change, so an upgrade keeps the size the StatefulSet has, whatever
 prosody.persistence.size says.
@@ -12,6 +12,9 @@ prosody.persistence.size says.
 {{- $name := .Release.Name }}
 {{- $ns := .Release.Namespace }}
 {{- $admin := printf "%s-admin" $name }}
+{{- $jwt := printf "%s-jwt" $name }}
+{{- $internal := and .Values.auth.enabled (eq (include "jitsi-meet.authType" .) "internal") }}
+{{- $tokens := and .Values.auth.enabled (not $internal) }}
 {{- $prosody := printf "%s-prosody" $name }}
 {{- $bridge := printf "%s-videobridge" $name }}
 {{- $host := printf "%s.%s.svc" $name $ns }}
@@ -35,7 +38,24 @@ stringData:
   jicofo: {{ include "jitsi-meet.keep" (list . $name "jicofo" (randAlphaNum 32)) | quote }}
   videobridge: {{ include "jitsi-meet.keep" (list . $name "videobridge" (randAlphaNum 32)) | quote }}
 ---
-{{- if .Values.auth.enabled }}
+{{- if $tokens }}
+# What the program that makes the hosts' links signs them with.
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $jwt }}
+  namespace: {{ $ns }}
+  labels:
+    {{- include "jitsi-meet.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  appId: {{ include "jitsi-meet.keep" (list . $jwt "appId" $name) | quote }}
+  secret: {{ include "jitsi-meet.keep" (list . $jwt "secret" (randAlphaNum 48)) | quote }}
+---
+{{- end }}
+{{- if $internal }}
 # The first host, as it was made: a password changed in Prosody is not written back.
 apiVersion: v1
 kind: Secret
@@ -67,8 +87,11 @@ data:
   {{- with .Values.url }}
   publicUrl: {{ . | quote }}
   {{- end }}
-  {{- if .Values.auth.enabled }}
+  {{- if $internal }}
   adminSecret: {{ $admin }}
+  {{- end }}
+  {{- if $tokens }}
+  jwtSecret: {{ $jwt }}
   {{- end }}
 ---
 apiVersion: v1
@@ -155,7 +178,7 @@ spec:
       containers:
       - name: prosody
         {{- include "jitsi-meet.image" .Values.prosody.image | nindent 8 }}
-        {{- if .Values.auth.enabled }}
+        {{- if $internal }}
         # Makes the first host. One that is there keeps his password.
         lifecycle:
           postStart:
@@ -179,7 +202,19 @@ spec:
         {{- include "jitsi-meet.env" . | nindent 8 }}
         {{- include "jitsi-meet.password" (list . "JICOFO_AUTH_PASSWORD" "jicofo") | nindent 8 }}
         {{- include "jitsi-meet.password" (list . "JVB_AUTH_PASSWORD" "videobridge") | nindent 8 }}
-        {{- if .Values.auth.enabled }}
+        {{- if $tokens }}
+        - name: JWT_APP_ID
+          valueFrom:
+            secretKeyRef:
+              name: {{ $jwt }}
+              key: appId
+        - name: JWT_APP_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: {{ $jwt }}
+              key: secret
+        {{- end }}
+        {{- if $internal }}
         - name: HOST_USERNAME
           valueFrom:
             secretKeyRef:
@@ -340,10 +375,10 @@ spec:
         # It knows its address from the values, and asks nobody.
         - name: JVB_DISABLE_STUN
           value: "true"
-        {{- if .Values.videobridge.addresses }}
-        {{- $port := ternary (printf "#%d" (int .Values.videobridge.service.nodePort)) "" (eq .Values.videobridge.service.type "NodePort") }}
+        {{- with compact .Values.videobridge.addresses }}
+        {{- $port := ternary (printf "#%d" (int $.Values.videobridge.service.nodePort)) "" (eq $.Values.videobridge.service.type "NodePort") }}
         {{- $all := list }}
-        {{- range .Values.videobridge.addresses }}
+        {{- range . }}
         {{- $all = append $all (printf "%s%s" . $port) }}
         {{- end }}
         - name: JVB_ADVERTISE_IPS
