@@ -71,6 +71,7 @@ charts:
   postgresql-cluster: standard
   qdrant: standard
   rabbitmq-operator: standard
+  ragflow: standard
   ray-cluster: standard
   seaweedfs: standard
   slurm: standard
@@ -79,6 +80,7 @@ charts:
   spark-operator: standard
   strimzi-kafka-operator: standard
   superset: standard
+  tei: standard
   tempo: standard
   temporal: standard
   trino: standard
@@ -128,12 +130,10 @@ charts:
   prefect-worker: full
   pulsar: full
   questdb: full
-  ragflow: full
   redash: full
   selenium-grid: full
   signoz: full
   skypilot: full
-  tei: full
   velero: full
   volcano: full
   weaviate: full
@@ -151,6 +151,7 @@ templates:
   data-analytics: standard
   distributed-inference: standard
   distributed-tracing: standard
+  document-qa: standard
   erp-analytics: standard
   event-driven-app: standard
   file-sharing: standard
