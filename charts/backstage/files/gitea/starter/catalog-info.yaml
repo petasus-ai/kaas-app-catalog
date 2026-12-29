@@ -1,0 +1,10 @@
+# What the portal reads first. Add a file here, and its path below, for more teams, systems and templates.
+apiVersion: backstage.io/v1alpha1
+kind: Location
+metadata:
+  name: portal
+  description: The teams and the templates of the portal
+spec:
+  targets:
+  - ./teams.yaml
+  - ./new-service/template.yaml

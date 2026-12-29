@@ -18,6 +18,7 @@ charts:
   airflow: standard
   argo-events: standard
   argo-workflows: standard
+  backstage: standard
   clearml: standard
   clickhouse: standard
   clickhouse-operator: standard
@@ -91,7 +92,6 @@ charts:
   zammad: standard
 
   argo-rollouts: full
-  backstage: full
   chaos-mesh: full
   chromadb: full
   comfyui: full
@@ -149,6 +149,7 @@ templates:
   cicd-suite: standard
   customer-support: standard
   data-analytics: standard
+  developer-portal: standard
   distributed-inference: standard
   distributed-tracing: standard
   document-qa: standard
