@@ -1,0 +1,279 @@
+# Dagster of the Petasus KaaS App Catalog: Dagster's official chart (charts/dagster), set for a small
+# cluster, with a PostgreSQL of its own (charts/postgresql).
+
+# Dagster's page and API have no sign-in: whoever reaches them starts runs. So only the pods of the app's
+# own project are let in. People open the page with kubectl port-forward, or through something in the project
+# that signs them in, such as an OAuth2 Proxy, which gets the route.
+networkPolicy:
+  enabled: true
+
+global:
+  # The database, a PostgreSQL. With an empty host it is the one below, which comes with the app. For
+  # another, such as the app postgresql, give what its ConfigMap <release>-connection says, and set
+  # postgresql.enabled to false. (It is under global because Dagster's own chart reads it too.)
+  database:
+    host: ""
+    port: 5432
+    name: dagster
+    username: dagster
+    # The Secret, in the release's project, that holds the password.
+    passwordSecret:
+      name: ""
+      key: password
+
+  # Code small enough for no image of its own: files, by name, of which definitions.py is the one Dagster
+  # loads. It has the packages of Dagster's own image (dagster and its libraries), and nothing else can be
+  # installed. A change starts the server of the code again. (It is under global for the same reason.)
+  code:
+    definitions.py: |
+      import dagster as dg
+
+
+      @dg.asset
+      def hello(context: dg.AssetExecutionContext) -> dg.MaterializeResult:
+          context.log.info("Hello from a pod of its own")
+          return dg.MaterializeResult(metadata={"greeting": "Hello"})
+
+
+      daily = dg.ScheduleDefinition(name="daily", target=[hello], cron_schedule="0 6 * * *")
+
+      defs = dg.Definitions(assets=[hello], schedules=[daily])
+
+  # Where Dagster's own chart finds that database's password and port. Leave these three as they are.
+  postgresqlSecretName: '{{ .Values.global.database.passwordSecret.name | default (printf "%s-db" .Release.Name) }}'
+  postgresqlSecretKey: '{{ .Values.global.database.passwordSecret.key }}'
+  postgresqlPort: '{{ .Values.global.database.port }}'
+
+  # What Dagster's own chart asks for; leave these too.
+  dagsterHome: /opt/dagster/dagster_home
+  serviceAccountName: ""
+  celeryConfigSecretName: dagster-celery-config-secret
+  dagsterInstanceConfigMap: ""
+
+# The database that comes with the app: the catalog's postgresql, named <release>-db.
+postgresql:
+  enabled: true
+  nameSuffix: -db
+  image:
+    registry: quay.io
+    repository: edgestack/postgres
+    tag: 18-alpine
+  auth:
+    database: dagster
+    username: dagster
+  persistence:
+    size: 8Gi
+    # Empty: the cluster's default storage class.
+    storageClass: ""
+
+# Dagster's official chart.
+dagster:
+  # Your code: one entry for each image with a Dagster project in it. Each is a pod that tells Dagster what
+  # is in the code, and each run is a pod of the same image. The image has Python, the package dagster of the
+  # version below, dagster-postgres, dagster-k8s and the code
+  # (https://docs.dagster.io/deployment/oss/deployment-options/kubernetes/deploying-to-kubernetes). The
+  # one here has no code of its own: it reads what global.code holds, above. Put yours in its place.
+  dagster-user-deployments:
+    enabled: true
+    enableSubchart: true
+    deployments:
+    - name: code
+      image:
+        repository: quay.io/petasus-ai/catalog/dagster/dagster-k8s
+        tag: "1.13.35"
+        pullPolicy: IfNotPresent
+      # What to load: "-m" and a Python module, or "-f" and a file; and the folder its imports start from.
+      dagsterApiGrpcArgs: [-f, /code/definitions.py, -d, /code]
+      port: 3030
+      # Variables for the code and for its runs: a list of name and value, or of name and valueFrom.
+      env: []
+      # Secrets whose keys are such variables, a list of name: <Secret>.
+      envSecrets: []
+      includeConfigInLaunchedRuns:
+        enabled: true
+      # The restricted Pod Security profile. An image with a user of its own may want its number here.
+      podSecurityContext: &pod
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      securityContext: &container
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: [ALL]
+      volumes:
+      - name: home
+        emptyDir: {}
+      # The ConfigMap with global.code. For an image with the code in it, take this out, here and below.
+      - name: code
+        configMap:
+          name: '{{ .Release.Name }}-code'
+      volumeMounts:
+      - name: home
+        mountPath: /opt/dagster/dagster_home
+      - name: code
+        mountPath: /code
+        readOnly: true
+      resources:
+        requests:
+          cpu: 50m
+          memory: 256Mi
+        limits:
+          memory: 1Gi
+
+  # The page and the API.
+  dagsterWebserver:
+    # Dagster's official images. A site that mirrors the catalog's images has its mirror put before the
+    # registry when the catalog puts the chart in the App Store.
+    image:
+      repository: quay.io/petasus-ai/catalog/dagster/dagster-k8s
+      tag: "1.13.35"
+      pullPolicy: IfNotPresent
+    # The port of the Service and of the program, which needs one above 1024 as it is not root; the
+    # probes below name it too.
+    service:
+      type: ClusterIP
+      port: 3000
+    podSecurityContext: *pod
+    securityContext: *container
+    volumes: &homeVolumes
+    - name: home
+      emptyDir: {}
+    volumeMounts: &homeMounts
+    - name: home
+      mountPath: /opt/dagster/dagster_home
+    startupProbe:
+      enabled: true
+      httpGet:
+        path: /server_info
+        port: 3000
+      periodSeconds: 5
+      timeoutSeconds: 5
+      failureThreshold: 60
+    readinessProbe:
+      httpGet:
+        path: /server_info
+        port: 3000
+      periodSeconds: 20
+      timeoutSeconds: 10
+      successThreshold: 1
+      failureThreshold: 3
+    resources:
+      requests:
+        cpu: 100m
+        memory: 384Mi
+      limits:
+        memory: 1Gi
+
+  # The daemon: schedules, sensors, and the queue of the runs. There is always one.
+  dagsterDaemon:
+    image:
+      repository: quay.io/petasus-ai/catalog/dagster/dagster-k8s
+      tag: "1.13.35"
+      pullPolicy: IfNotPresent
+    # How many runs go at a time.
+    runCoordinator:
+      config:
+        queuedRunCoordinator:
+          maxConcurrentRuns: 10
+    podSecurityContext: *pod
+    securityContext: *container
+    volumes: *homeVolumes
+    volumeMounts: *homeMounts
+    resources:
+      requests:
+        cpu: 100m
+        memory: 384Mi
+      limits:
+        memory: 1Gi
+
+  # Each run is a Job, and so a pod, in the app's project. The Jobs stay for a day.
+  runLauncher:
+    type: K8sRunLauncher
+    config:
+      k8sRunLauncher:
+        imagePullPolicy: IfNotPresent
+        # For each run; a job of your code may ask for others, by its tag dagster-k8s/config.
+        resources:
+          requests:
+            cpu: 100m
+            memory: 256Mi
+          limits:
+            memory: 1Gi
+        securityContext: *container
+        runK8sConfig:
+          containerConfig:
+            # A run writes what it does into the database. Leave this entry as it is.
+            env:
+            - name: DAGSTER_PG_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: '{{ include "dagster.postgresql.secretName" . }}'
+                  key: '{{ tpl .Values.global.postgresqlSecretKey . }}'
+          jobSpecConfig:
+            ttlSecondsAfterFinished: 86400
+      # Runs through Celery, with type: CeleryK8sRunLauncher, need a RabbitMQ or a Redis of yours, and an
+      # image that has Celery.
+      celeryK8sRunLauncher:
+        imagePullPolicy: IfNotPresent
+        image:
+          repository: quay.io/petasus-ai/catalog/dagster/dagster-celery-k8s
+          tag: "1.13.35"
+          pullPolicy: IfNotPresent
+
+  # What the steps print is not kept once the run's pod is gone; Dagster's own events are, in the database. To
+  # keep it, name an S3 store, such as the app seaweedfs:
+  #   type: S3ComputeLogManager
+  #   config:
+  #     s3ComputeLogManager:
+  #       bucket: dagster
+  #       prefix: logs
+  #       endpointUrl: http://<host>:<port>
+  # and give the web server, the daemon and your code the keys, as AWS_ACCESS_KEY_ID and
+  # AWS_SECRET_ACCESS_KEY, with envSecrets.
+  computeLogManager:
+    type: NoOpComputeLogManager
+
+  # The password of the database is in the database's own Secret, so the chart makes none.
+  generatePostgresqlPasswordSecret: false
+  generateCeleryConfigSecret: false
+  postgresql:
+    # Not a database: where the one above is. Leave it as it is, and see global.database.
+    enabled: false
+    postgresqlHost: '{{ .Values.global.database.host | default (printf "%s-db.%s.svc" .Release.Name .Release.Namespace) }}'
+    postgresqlUsername: '{{ .Values.global.database.username }}'
+    postgresqlDatabase: '{{ .Values.global.database.name }}'
+    # The pods wait for the database with the program pg_isready of this image.
+    image:
+      registry: quay.io
+      repository: edgestack/postgres
+      tag: 18-alpine
+      pullPolicy: IfNotPresent
+
+  # The pods wait for the user code with this one.
+  busybox:
+    image:
+      repository: quay.io/petasus-ai/catalog/library/busybox
+      tag: "1.38.0"
+      pullPolicy: IfNotPresent
+
+  # The image of a run whose code names none.
+  pipelineRun:
+    image:
+      repository: quay.io/petasus-ai/catalog/dagster/dagster-k8s
+      tag: "1.13.35"
+      pullPolicy: IfNotPresent
+
+  # The page of Celery, off.
+  flower:
+    enabled: false
+    image:
+      repository: quay.io/petasus-ai/catalog/mher/flower
+      tag: "0.9.5"
+      pullPolicy: IfNotPresent
+
+  # Reports of its use to Dagster's makers.
+  telemetry:
+    enabled: false

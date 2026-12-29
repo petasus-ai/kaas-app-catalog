@@ -1,0 +1,127 @@
+{{- $metricsAddress := toString .Values.metrics.address -}}
+{{- $metricsHostname := regexFind "[^:]*" $metricsAddress -}}
+{{- $metricsPort := regexFind "(?:)(\\d*)$" $metricsAddress -}}
+{{- $metricsEnabled := not (eq "0" $metricsPort) -}}
+{{- $exposeMetrics := and $metricsEnabled $metricsPort (not (eq "127.0.0.1" $metricsHostname)) -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "k8ssandra-common.fullname" . }}
+  labels: {{ include "k8ssandra-common.labels" . | indent 4 }}
+    control-plane: k8ssandra-operator
+  {{- with include "k8ssandra-common.annotations" . }}
+  annotations:
+    {{- . | nindent 4 }}
+  {{- end }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "k8ssandra-common.selectorLabels" . | nindent 6 }}
+      control-plane: k8ssandra-operator
+  template:
+    metadata:
+      {{- with include "k8ssandra-common.annotations" (dict "context" . "annotations" .Values.podAnnotations) }}
+      annotations:
+        {{- . | nindent 8 }}
+      {{- end }}
+      labels:
+        {{- include "k8ssandra-common.labels" . | indent 8 }}
+        control-plane: k8ssandra-operator
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      serviceAccountName: {{ include "k8ssandra-common.serviceAccountName" . }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+      - command:
+        - /manager
+        args:
+        - --metrics-bind-address={{ $metricsAddress }}
+        env:
+        {{- if .Values.global.clusterScoped}}
+        - name: WATCH_NAMESPACE
+          value: {{ include "cass-operator.watchNamespaces" . }}
+        {{- else }}
+        - name: WATCH_NAMESPACE
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.namespace
+        {{- end }}
+        - name: K8SSANDRA_CONTROL_PLANE
+          value: {{ .Values.controlPlane | quote }}
+        - name: SERVICE_ACCOUNT_NAME
+          valueFrom:
+            fieldRef:
+              fieldPath: spec.serviceAccountName
+        - name: OPERATOR_NAMESPACE
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.namespace
+        {{- if .Values.image.registryOverride }}
+        - name: DEFAULT_REGISTRY
+          value: {{ .Values.image.registryOverride | quote }}
+        {{- end }}
+        {{- with .Values.imagePullSecrets }}
+        - name: IMAGE_PULL_SECRETS
+{{- $list := list -}}
+{{- range $k, $v := . -}}
+{{- range $kk, $vv := $v }}
+{{- $list = append $list $vv -}}
+{{- end -}}
+{{- end }}
+          value: {{ join "," $list }}
+        {{- end }}
+        image: {{ include "k8ssandra-common.flattenedImage" .Values.image }}
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        securityContext:
+          {{- toYaml .Values.securityContext | nindent 12 }}
+        livenessProbe:
+          httpGet:
+            path: /healthz
+            port: 8081
+          initialDelaySeconds: 15
+          periodSeconds: 20
+        name: k8ssandra-operator
+        ports:
+          {{- if $exposeMetrics }}
+          - containerPort: {{ $metricsPort }}
+            name: metrics
+            protocol: TCP
+          {{- end }}
+          - containerPort: 9443
+            name: webhook-server
+            protocol: TCP
+        readinessProbe:
+          httpGet:
+            path: /readyz
+            port: 8081
+          initialDelaySeconds: 5
+          periodSeconds: 10
+        resources:
+          {{- toYaml .Values.resources | nindent 12 }}
+        volumeMounts:
+        - mountPath: /controller_manager_config.yaml
+          name: manager-config
+          subPath: controller_manager_config.yaml
+        - mountPath: /tmp/k8s-webhook-server/serving-certs
+          name: cert
+          readOnly: true
+      {{- if .Values.nodeSelector }}
+      nodeSelector: {{ toYaml .Values.nodeSelector | nindent 8 }}
+      {{- end }}
+      {{- if .Values.tolerations }}
+      tolerations: {{ toYaml .Values.tolerations | nindent 8 }}
+      {{- end }}
+      terminationGracePeriodSeconds: 10
+      volumes:
+      - configMap:
+          name: {{ include "k8ssandra-common.fullname" . }}-manager-config
+        name: manager-config
+      - name: cert
+        secret:
+          defaultMode: 420
+          secretName: {{ include "k8ssandra-common.fullname" . }}-webhook-server-cert

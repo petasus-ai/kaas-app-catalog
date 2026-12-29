@@ -1,0 +1,109 @@
+# SkyPilot of the Petasus KaaS App Catalog: the server from its official chart (charts/skypilot), with a user
+# of its own.
+#
+# The web page is the Service <release>-api-service, port 80. For the command sky, of the same version:
+#
+#   pip install "skypilot[kubernetes]==0.15.0"
+#   kubectl port-forward -n <project> service/<release>-api-service 46580:80
+#   sky api login -e http://<user>:<password>@localhost:46580
+#
+# The server is root in its pod, and the jobs' pods may become it, so the project has to allow the Pod Security
+# level baseline. The default image of the jobs comes from us-docker.pkg.dev, on the Internet; a job may name
+# another (image_id).
+
+# The first user, an administrator, made at the server's first start; the Secret <release>-admin has the
+# password. Later, SkyPilot's own page (Users) is where to change it.
+admin:
+  username: admin
+
+# SkyPilot's official chart.
+skypilot:
+  apiService:
+    # The official image, some 2.5 GB on a node's disk. It is not copied to quay.io, as it has the command
+    # line tools of other clouds in it (release/docker-hub-images.yaml).
+    image: docker.io/berkeleyskypilot/skypilot:0.15.0
+    imagePullPolicy: IfNotPresent
+    preDeployHook: ""
+
+    # Sign-in, with the names and passwords that SkyPilot keeps itself.
+    enableUserManagement: true
+    # The Secret this chart makes: keep the name.
+    initialBasicAuthSecret: "{{ .Release.Name }}-login"
+
+    # SkyPilot's configuration (https://docs.skypilot.co/en/latest/reference/config.html) at the first start.
+    # Later it is changed on the page (Settings), and what is written here does nothing.
+    config: |
+      kubernetes:
+        # The jobs' pods get no rights on the cluster. So a machine cannot delete itself (sky launch --down):
+        # sky down does. To allow it, name a ServiceAccount of yours that may delete pods and services.
+        remote_identity: NONE
+      jobs:
+        controller:
+          # Managed jobs are watched by the server itself, not by one more pod.
+          consolidation_mode: true
+
+    extraEnvs:
+    # No reports of use to SkyPilot's makers.
+    - name: SKYPILOT_DISABLE_USAGE_COLLECTION
+      value: "1"
+
+    # A server that is starting jobs answers slowly on a busy node.
+    livenessProbe:
+      timeoutSeconds: 10
+      failureThreshold: 6
+    readinessProbe:
+      timeoutSeconds: 5
+
+    # The server starts as many processes as these requests have room for. SkyPilot's makers ask for 4 CPUs and
+    # 8Gi for a team.
+    skipResourceCheck: true
+    resources:
+      requests:
+        cpu: 500m
+        memory: 2Gi
+      limits:
+        memory: 8Gi
+
+  # The volume for the users, the list of jobs (SQLite) and the logs.
+  storage:
+    enabled: true
+    size: 20Gi
+    # Empty: the cluster's default storage class.
+    storageClassName: ""
+    annotations:
+      helm.sh/resource-policy: keep
+
+  # What the server may do: its jobs' pods and what belongs to them, in its own project.
+  rbac:
+    # Off: with it the server may write the roles of the whole cluster, and so give itself every right.
+    manageRbacPolicies: false
+    # Off: it is for buckets that a job mounts as a folder, with a program of SkyPilot's on every node, in a
+    # project skypilot-system.
+    manageSystemComponents: false
+    namespaceRules:
+    - apiGroups: [""]
+      resources: [pods, pods/status, pods/exec, pods/portforward, pods/log, services, secrets, persistentvolumeclaims]
+      verbs: ["*"]
+    - apiGroups: [""]
+      resources: [events]
+      verbs: [get, list, watch]
+    - apiGroups: [""]
+      resources: [configmaps]
+      verbs: [get, patch]
+    # The account of the jobs' pods, skypilot-service-account, which has no rights.
+    - apiGroups: [""]
+      resources: [serviceaccounts]
+      verbs: [get, list, create, patch]
+    - apiGroups: [apps]
+      resources: [deployments, deployments/status]
+      verbs: ["*"]
+
+  # The catalog's own way in is a route of the App Store or of a stack; these are of SkyPilot's chart.
+  ingress:
+    enabled: false
+  ingress-nginx:
+    enabled: false
+  prometheus:
+    enabled: false
+  grafana:
+    enabled: false

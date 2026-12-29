@@ -1,0 +1,8 @@
+# StarRocks' operator, with its CustomResourceDefinition. The project's chart kube-starrocks is this one and
+# one that makes a cluster; the catalog takes the operator alone. The digest is the one the chart index gives:
+# https://starrocks.github.io/starrocks-kubernetes-operator/index.yaml.
+# renovate: registryUrl=https://starrocks.github.io/starrocks-kubernetes-operator
+- name: operator
+  version: 1.11.8
+  url: https://github.com/StarRocks/starrocks-kubernetes-operator/releases/download/v1.11.8/operator-1.11.8.tgz
+  sha256: 9657577ef9c4c330ebecbf7c353f6fb02c75a2a9a7c71df4e20b633036bb911d

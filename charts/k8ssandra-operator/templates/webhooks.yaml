@@ -1,0 +1,111 @@
+{{- /*
+The webhooks of both operators, with certificates of their own for ten years, where the official
+charts ask cert-manager for them. An upgrade keeps the certificates. Delete the two Secrets and
+upgrade the release to have new ones, then restart both Deployments.
+*/ -}}
+{{- $k8ssandra := index .Subcharts "k8ssandra-operator" }}
+{{- $cass := index $k8ssandra.Subcharts "cass-operator" }}
+{{- $ca := dict }}
+{{- $service := dict }}
+{{- range $operator, $scope := dict "k8ssandra" $k8ssandra "cass" $cass }}
+{{- $fullname := include "k8ssandra-common.fullname" $scope | trim }}
+{{- $secret := printf "%s-webhook-server-cert" $fullname }}
+{{- $name := printf "%s-webhook-service.%s.svc" $fullname $.Release.Namespace }}
+{{- $_ := set $service $operator (printf "%s-webhook-service" $fullname) }}
+{{- $data := dict }}
+{{- with lookup "v1" "Secret" $.Release.Namespace $secret }}
+{{- $data = .data | default dict }}
+{{- end }}
+{{- if not (and (index $data "tls.crt") (index $data "tls.key")) }}
+{{- $cert := genSelfSignedCert $name nil (list $name) 3650 }}
+{{- $data = dict "tls.crt" (b64enc $cert.Cert) "tls.key" (b64enc $cert.Key) }}
+{{- end }}
+{{- $_ := set $ca $operator (index $data "tls.crt") }}
+---
+apiVersion: v1
+kind: Secret
+type: kubernetes.io/tls
+metadata:
+  name: {{ $secret }}
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    {{- include "catalog-k8ssandra-operator.labels" $ | nindent 4 }}
+data:
+  tls.crt: {{ index $data "tls.crt" }}
+  tls.key: {{ index $data "tls.key" }}
+{{- end }}
+---
+# It puts the secrets a pod of Cassandra asks for by annotation into it.
+apiVersion: admissionregistration.k8s.io/v1
+kind: MutatingWebhookConfiguration
+metadata:
+  name: {{ include "k8ssandra-common.fullname" $k8ssandra | trim }}-mutating-webhook-configuration
+  labels:
+    {{- include "catalog-k8ssandra-operator.labels" . | nindent 4 }}
+webhooks:
+- name: mpod.kb.io
+  admissionReviewVersions: [v1]
+  sideEffects: None
+  failurePolicy: Fail
+  clientConfig:
+    caBundle: {{ $ca.k8ssandra }}
+    service:
+      name: {{ $service.k8ssandra }}
+      namespace: {{ .Release.Namespace }}
+      path: /mutate-v1-pod-secrets-inject
+  objectSelector:
+    matchLabels:
+      app.kubernetes.io/created-by: cass-operator
+  rules:
+  - apiGroups: [""]
+    apiVersions: [v1]
+    operations: [CREATE, UPDATE]
+    resources: [pods]
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingWebhookConfiguration
+metadata:
+  name: {{ include "k8ssandra-common.fullname" $k8ssandra | trim }}-validating-webhook-configuration
+  labels:
+    {{- include "catalog-k8ssandra-operator.labels" . | nindent 4 }}
+webhooks:
+{{- range $resource, $group := dict "medusabackupschedule" "medusa.k8ssandra.io" "medusarestorejob" "medusa.k8ssandra.io" "k8ssandracluster" "k8ssandra.io" }}
+- name: v{{ $resource }}.kb.io
+  admissionReviewVersions: [v1]
+  sideEffects: None
+  failurePolicy: Fail
+  clientConfig:
+    caBundle: {{ $ca.k8ssandra }}
+    service:
+      name: {{ $service.k8ssandra }}
+      namespace: {{ $.Release.Namespace }}
+      path: /validate-{{ $group | replace "." "-" }}-v1alpha1-{{ $resource }}
+  rules:
+  - apiGroups: [{{ $group }}]
+    apiVersions: [v1alpha1]
+    operations: [CREATE, UPDATE]
+    resources: [{{ $resource }}s]
+{{- end }}
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingWebhookConfiguration
+metadata:
+  name: {{ include "k8ssandra-common.fullname" $cass | trim }}-validating-webhook-configuration
+  labels:
+    {{- include "catalog-k8ssandra-operator.labels" . | nindent 4 }}
+webhooks:
+- name: vcassandradatacenter.kb.io
+  admissionReviewVersions: [v1]
+  sideEffects: None
+  failurePolicy: Fail
+  clientConfig:
+    caBundle: {{ $ca.cass }}
+    service:
+      name: {{ $service.cass }}
+      namespace: {{ .Release.Namespace }}
+      path: /validate-cassandra-datastax-com-v1beta1-cassandradatacenter
+  rules:
+  - apiGroups: [cassandra.datastax.com]
+    apiVersions: [v1beta1]
+    operations: [CREATE, UPDATE]
+    resources: [cassandradatacenters]

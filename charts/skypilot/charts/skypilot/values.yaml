@@ -1,0 +1,970 @@
+# Global configuration for all components in the chart.
+global:
+  # Override the default imageRegistry for all images in the chart.
+  # @schema type: [string, null]
+  imageRegistry: null
+  # Specify imagePullSecrets for all components in the chart.
+  # @schema type: [array, null]; item: object
+  imagePullSecrets: null
+  # Specify extra environment variables to set on all components in the chart.
+  # @schema type: [array, null]; item: object
+  extraEnvs: null
+# Override the base name of the resources created by this chart.
+# @schema type: [string, null]
+fullnameOverride: null
+apiService:
+  # Docker image to use for the API server. The default value will be updated by the release pipeline to be consistent with the SkyPilot release or nightly build.
+  # Refer to https://docs.skypilot.co/en/latest/reference/api-server/helm-values-spec.html#helm-values-apiservice-image for more details.
+  image: berkeleyskypilot/skypilot:0.15.0
+  # Number of replicas to deploy - replicas > 1 is not well tested.
+  replicas: 1
+  # Interface the API server binds to: "0.0.0.0" for IPv4 (the default) or "::"
+  # for IPv6 dual-stack.
+  # @schema enum: ["0.0.0.0", "::"]
+  host: "0.0.0.0"
+  preDeployHook: |-
+    # Run commands before deploying the API server, e.g. installing an admin policy.
+    # Refer to https://docs.skypilot.co/en/latest/cloud-setup/policy.html for more details about admin policy.
+    # Remember to set the admin policy in the config section below.
+    echo "Pre-deploy hook"
+
+    # Uncomment the following lines to install the admin policy
+
+    # echo "Installing admin policy"
+    # pip install git+https://github.com/michaelvll/admin-policy-examples
+  # Upgrade strategy for the API server, available options are:
+  # - Recreate: delete the old pod first and create a new one (has downtime).
+  # - RollingUpdate: [EXPERIMENTAL] create a new pod first, wait for it to be ready, then delete the old one (zero downtime).
+  # Default to Recreate. When set to RollingUpdate, an external database must be configured via .apiService.dbConnectionSecretName or .apiService.dbConnectionString.
+  # For persistent storage with RollingUpdate, use storage.accessMode=ReadWriteMany with an RWX-capable storage class.
+  # If storage.enabled=false with RollingUpdate, file mounts and logs will be lost on pod restart; consider configuring
+  # 'jobs.bucket' in the SkyPilot config to persist file mounts to cloud storage.
+  upgradeStrategy: Recreate
+  # Rolling update tuning, only applied when upgradeStrategy is RollingUpdate.
+  # Defaults reproduce the previous hard-coded behavior: surge a new pod before
+  # removing an old one (zero-downtime). For deployments whose api-server pod
+  # requests most or all of a node's allocatable resources, a surge replica
+  # cannot be scheduled and the rollout stalls; set maxSurge: 0 and
+  # maxUnavailable: 1 to roll in place without surging. Values may be integers
+  # or percentage strings (e.g. "25%").
+  # @schema type: [object, null]
+  rollingUpdate:
+    # @schema type: [integer, string]
+    maxSurge: 1
+    # @schema type: [integer, string]
+    maxUnavailable: 0
+  # Deprecated: use other auth methods instead.
+  # Refer to https://docs.skypilot.co/en/latest/reference/auth.html for more details.
+  # Enable basic auth and user management in the API server
+  # If enabled, the user can be created, updated, and deleted in the Dashboard,
+  # and the basic auth will be done in the API server instead of the ingress.
+  # If enabled, the basic auth configuration `ingress.authCredentials`
+  # and `ingress.authSecret` in the ingress will be ignored.
+  enableUserManagement: false
+  # Deprecated: use `auth.serviceAccount.enabled` instead.
+  # @schema type: [boolean]
+  enableServiceAccounts: true
+  # Initial basic auth credentials for the API server
+  # The user in the credentials will be used to create a new admin user in the API server,
+  # and the password can be updated by the user in the Dashboard.
+  # If both `initialBasicAuthCredentials` and `initialBasicAuthSecret` are set,
+  # `initialBasicAuthSecret` will be used.
+  # They are only used when `enableUserManagement` is true.
+  initialBasicAuthCredentials: "skypilot:$apr1$c1h4rNxt$2NnL7dIDUV0tWsnuNMGSr/"
+  # @schema type: [string, null]
+  initialBasicAuthSecret: null
+  # Custom header name for user authentication (overrides default 'X-Auth-Request-Email')
+  # If not set, the default header 'X-Auth-Request-Email' will be used
+  # @schema type: [string, null]
+  authUserHeaderName: null
+  # The number of seconds to wait for the API server to finish processing the request before shutting down.
+  # If the API server is not able to finish processing the request within the grace period, the request will be aborted.
+  # The default value is 60 seconds.
+  terminationGracePeriodSeconds: 60
+  # Dev mode: do not start and probe the server automatically
+  devMode:
+    enabled: false
+  # Liveness and readiness probe configuration for the API server container.
+  # @schema type: [object, null]
+  livenessProbe:
+    httpGet:
+      path: /api/health
+      port: 46580
+    periodSeconds: 30
+    timeoutSeconds: 1
+  # @schema type: [object, null]
+  readinessProbe:
+    httpGet:
+      path: /api/health
+      port: 46580
+    failureThreshold: 3
+    periodSeconds: 5
+    initialDelaySeconds: 5
+    timeoutSeconds: 1
+  # Set ~/.sky/config.yaml content on the API server
+  # This value is IGNORED during an helm upgrade if there is an existing config
+  # due to the potential accidental loss of existing config. Use the SkyPilot dashboard to update the config.
+  # If remote database is configured (either via dbConnectionSecretName or dbConnectionString), config must be null.
+  # In such case, you can add the config via the dashboard once the API server is deployed.
+  # Refer to https://docs.skypilot.co/en/latest/reference/config.html for more details.
+  # @schema type: [string, null]
+  config: null
+  # config: |
+  #   admin_policy: admin_policy_examples.AddLabelsPolicy
+  #
+  #   kubernetes:
+  #     allowed_contexts:
+  #       - gke_sky-dev-465_us-central1-c_skypilot-test-cluster
+  #       - gke_sky-dev-465_us-central1-c_skypilot-test-cluster-2
+  #
+  #   jobs:
+  #     controller:
+  #       resources:
+  #         cpus: 2+
+  #
+  #   allowed_clouds:
+  #     - aws
+  #     - kubernetes
+
+  # Use a secret to set the DB connection string for the API server.
+  # If configured, SkyPilot uses the external database to store states instead of the SQLite database.
+  # Refer to https://docs.skypilot.co/en/latest/reference/api-server/api-server-admin-deploy.html#optional-back-the-api-server-with-a-persistent-database and https://docs.skypilot.co/en/latest/reference/architecture/state.html for more details.
+  # If either this field or dbConnectionString is set, config must be null.
+  # To specify a config, use the dashboard once the API server is deployed.
+  # @schema type: [string, null]
+  dbConnectionSecretName: null
+  # Set the DB connection string directly. This is a shortcut for setting the DB connection string in a secret.
+  # @schema type: [string, null]
+  dbConnectionString: null
+  # Set ~/.sky/ssh_node_pools.yaml content on the API server
+  # Updating this value will not restart the API server but it will take tens of seconds to take effect on the API server.
+  # You can verify config updates on the server by exec-ing into the pod and running `cat ~/.sky/ssh_node_pools.yaml`
+  # Refer to https://docs.skypilot.co/en/latest/reservations/existing-machines.html#defining-ssh-node-pools for more details.
+  # @schema type: [string, null]
+  sshNodePools: null
+  # sshNodePools: |
+  #  my-cluster:
+  #    hosts:
+  #      - 1.2.3.4
+  #      - 1.2.3.5
+  #  my-box:
+  #    hosts:
+  #      - hostname_in_ssh_config
+  # Optional secret that contains SSH keys for the API server to use, all the entries in the secret will be mounted to ~/.ssh/ directory in the API server.
+  # @schema type: [string, null]
+  sshKeySecret: null
+  # Whether to persist the API server's ~/.ssh directory on the storage volume.
+  # Only takes effect when storage.enabled is true. When set to false, ~/.ssh is
+  # kept on ephemeral pod storage even if storage is enabled, so SSH keys are
+  # not preserved across pod restarts.
+  # @schema type: [boolean]
+  persistSSHConfig: true
+  # Metrics configuration for the API server.
+  # Refer to https://docs.skypilot.co/en/latest/reference/api-server/examples/api-server-metrics-setup.html for more details.
+  metrics:
+    # Whether to enable metrics collection, default to false. If this is enabled and the API server image does not support metrics, the deployment will fail.
+    enabled: false
+    # The port to expose the metrics on, default to 9090.
+    port: 9090
+    # NOTE: model-serving (/endpoints-metrics) federation + dashboards are
+    # gated separately by prometheus.scrapeEndpointMetrics.
+  # Custom annotations for the API server deployment
+  # @schema type: [object, null]
+  annotations: null
+  # Skip resource check for the API server, not recommended for production deployment
+  skipResourceCheck: false
+  # Set resource requests and limits for the API server
+  # @schema skipProperties:true
+  resources:
+    # Request a moderate amount of resources for an remote API server by default, which meets the
+    # basic requirements for team usage at medium scale.
+    requests:
+      cpu: "4"
+      memory: "8Gi"
+    limits:
+      cpu: "4"
+      memory: "8Gi"
+  # Extra environment variables to set before starting the API server. Example:
+  # extraEnvs:
+  #   - name: MY_ADDITIONAL_ENV_VAR
+  #     value: "my_value"
+  # @schema type: [array, null]; item: object
+  extraEnvs: null
+  # Extra volumes to mount to the API server. Example:
+  # extraVolumes:
+  #   - name: my-volume
+  #     secret:
+  #       secretName: my-secret
+  # @schema type: [array, null]; item: object
+  extraVolumes: null
+  # Extra volume mounts to mount to the API server. Example:
+  # extraVolumeMounts:
+  #   - name: my-volume
+  #     mountPath: /my-path
+  #     subPath: my-file
+  # @schema type: [array, null]; item: object
+  extraVolumeMounts: null
+  # Additional containers to run alongside the API server. Example:
+  # sidecarContainers:
+  #   - name: my-sidecar
+  #     image: busybox
+  #     args: ["sleep", "3600"]
+  # @schema type: [array, null]; item: object
+  sidecarContainers: null
+  # [Internal] Enable developer mode for SkyPilot
+  skypilotDev: false
+  # Whether to save server logs to a file (/root/.sky/api_server/server.log)
+  # in addition to stdout. When false, logs are only written to stdout (container logs).
+  serveServerLog: true
+  # Configure how to manage API server logs
+  logs:
+    retention:
+      # Whether to enable log retention
+      enabled: true
+      # The size of the log file to retain
+      size: 10M
+  # Image pull policy for the API server pod
+  # @schema type: [string, null]
+  imagePullPolicy: Always
+  # Add scheduling constraints to the API server pod. The same values are applied to
+  # oauth2-proxy and the bundled oauth2-proxy-redis Deployment when OAuth is enabled,
+  # so auth stays on the same node pool as the API. See
+  # https://docs.skypilot.co/en/latest/reference/api-server/helm-values-spec.html
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  # Spread API server pods across topology domains (e.g., zones).
+  # When set, a topologySpreadConstraints entry is rendered with
+  # maxSkew=1, whenUnsatisfiable=DoNotSchedule, a labelSelector
+  # that matches the API server pods automatically, and
+  # matchLabelKeys=[pod-template-hash] so each rollout spreads its new
+  # pods independently of the pods it replaces (Kubernetes 1.27+).
+  # A pod that cannot be spread stays Pending.
+  # Example: "topology.kubernetes.io/zone"
+  # @schema type: [string, null]
+  topologySpreadTopologyKey: null
+  # Like topologySpreadTopologyKey, but a preference: the pod is scheduled
+  # even when the spread cannot be satisfied (whenUnsatisfiable=ScheduleAnyway).
+  # Both keys may be set to different labels, e.g. hard on zone and soft on hostname.
+  # Example: "kubernetes.io/hostname"
+  # @schema type: [string, null]
+  topologySpreadPreferredTopologyKey: null
+# Authentication configuration for the API server
+# Refer to https://docs.skypilot.co/en/latest/reference/auth.html for more details.
+# @schema type: [object, null]
+auth:
+  # Allow deploying the API server with no authentication configured.
+  # By default the chart refuses to render unless one of these is set:
+  # ingress.authCredentials / ingress.authSecret (basic auth on the ingress),
+  # ingress.oauth2-proxy.enabled, auth.oauth.enabled,
+  # auth.externalProxy.enabled, or auth.providedExternally. Without authentication, anyone who can reach
+  # the API server (any pod in the cluster, or the internet when the ingress
+  # LoadBalancer is public) has full admin access. Set to true only for
+  # deployments that are unreachable by untrusted parties.
+  # @schema type: [boolean]
+  allowUnauthenticated: false
+  # Declare that authentication is enforced by something outside this chart,
+  # e.g. an API server plugin, so the chart's "no authentication configured"
+  # check passes. Setting this does not enable any authentication by itself:
+  # the external mechanism must reject unauthenticated requests.
+  # @schema type: [boolean]
+  providedExternally: false
+  # OAuth Proxy based authentication for the API server
+  # @schema type: [object, null]
+  oauth:
+    # Enable/disable OAuth2 Proxy based authentication on API server
+    # Mutually exclusive with authentication on ingress, including basic auth and OAuth2 Proxy on ingress.
+    # @schema type: [boolean]
+    enabled: false
+    # OIDC issuer URL (e.g. Okta domain URL), required when enabled=true
+    # @schema type: [string, null]
+    oidc-issuer-url: null
+    # Client ID from OIDC provider (Okta) (required when enabled=true)
+    client-id: ""
+    # Client Secret from OIDC provider (Okta) (required when enabled=true)
+    client-secret: ""
+    # Alternative: Get both client ID and client secret from a Kubernetes secret
+    # If set to a secret name, both client-id and client-secret values above are ignored
+    # The secret must contain keys named either "client-id" and "client-secret" OR "client_id" and "client_secret"
+    # Both dash and underscore formats are supported for compatibility with different secret managers
+    # (e.g., HashiCorp Vault requires underscore format due to key naming constraints)
+    # If empty/null, the above client-id and client-secret values are used instead
+    # See https://docs.skypilot.co/en/latest/reference/auth.html#oauth-client-secret
+    client-details-from-secret: ""
+    # Email domains to allow (use "*" for all domains)
+    email-domain: "*"
+    # Session storage settings ("cookie" or "redis")
+    session-store-type: "redis"
+    # Redis connection URL (redis://host[:port][/db-number])
+    # If left as null and session-store-type is redis, a Redis instance will be deployed automatically
+    # If set, this external Redis instance will be used
+    # @schema type: [string, null]
+    redis-url: null
+    # Secret containing Redis connection URL (redis_url: 'redis://host[:port][/db-number]').
+    # This is used to set redis url from an existing secret and is mutually exclusive with the redis-url field.
+    # Refer to redis-url for more details.
+    # @schema type: [string, null]
+    redis-secret: null
+    # Redis container image for session storage
+    # @schema type: [string, null]
+    redis-image: "redis:7-alpine"
+    # Cookie timing settings (in seconds)
+    # @schema type: [string, number, null]
+    cookie-refresh: null # refresh tokens after this duration (Access token lifespan minus 1 min)
+    # @schema type: [string, number, null]
+    cookie-expire: null # cookie expiration time (should match refresh token lifespan)
+    use-https: false
+    # Extra OAuth2 Proxy command-line arguments, appended after the ones the chart sets.
+    # Example: also proxy Grafana, so it can sign users in from the identity headers
+    # OAuth2 Proxy forwards (X-Forwarded-Email) with Grafana's auth.proxy:
+    # extra-args:
+    #   - --upstream=http://<release>-grafana:80/grafana/
+    # @schema type: [array, null]; item: string
+    extra-args: null
+  # Service account token based authentication for the API server
+  # @schema type: [object, null]
+  serviceAccount:
+    # Enable service account tokens for automated API access
+    # If enabled, users can create bearer tokens (JWT based) for authentication.
+    # JWT secrets are automatically stored in the database for persistence across restarts.
+    # Default to `.apiService.enableServiceAccounts` (true) for backward compatibility, setting this will override the default value.
+    # This is mutually exclusive with basic auth on ingress.
+    # For backward compatibility, this can be used with OAuth2 Proxy on ingress at the same time.
+    # @schema type: [boolean, null]
+    enabled: null
+  # Proxy authentication configuration.
+  # Use this when deploying behind an external authentication proxy
+  # (e.g., AWS ALB with Cognito, Azure Front Door, custom ingress auth).
+  # When enabled, the API server trusts the identity header from the proxy.
+  # This is mutually exclusive with auth.oauth and ingress.oauth2-proxy.
+  # @schema type: [object, null]
+  externalProxy:
+    # Enable proxy authentication.
+    # @schema type: [boolean]
+    enabled: false
+    # Header name containing the user identity.
+    # @schema type: [string]
+    headerName: 'X-Auth-Request-Email'
+    # Header format: 'plaintext' or 'jwt'.
+    # Use 'jwt' for headers that contain JWT tokens.
+    # Use 'plaintext' for headers that contain plain identity strings.
+    # @schema type: [string]
+    headerFormat: 'plaintext'
+    # JWT claim to extract identity from (only used when headerFormat is 'jwt').
+    # @schema type: [string]
+    jwtIdentityClaim: 'sub'
+    # Shared secret that your external proxy sends to the API server in the
+    # X-SkyPilot-Proxy-Auth header on every request. When set, the API server
+    # rejects requests that do not carry it (for example a pod in the cluster
+    # connecting to the API server's ClusterIP Service directly, which could
+    # otherwise send any identity header).
+    # Opt-in: leave both unset to keep the current behavior.
+    # Configure the same value in your proxy. Treat it like an admin password.
+    # Name of a Secret you manage in this namespace; the value is read from
+    # its "secret" key. Prefer this over upstreamSecret so the value stays out
+    # of your values files. Restart the API server after rotating it.
+    # @schema type: [string, null]
+    upstreamSecretName: null
+    # Or the literal value (letters and digits only, at least 32 characters).
+    # @schema type: [string, null]
+    upstreamSecret: null
+    # Without a shared secret (upstreamSecretName / upstreamSecret above) or
+    # networkPolicy.enabled, nothing stops other pods in the cluster from
+    # connecting to the API server directly and bypassing your proxy: they can
+    # send any identity header.
+    # Unset (null): a new install refuses to deploy in that situation, and an
+    # upgrade of an existing release only prints a warning. true: refuse on
+    # upgrades too (recommended once protected). false: only warn, and accept
+    # the risk. Argo CD and `helm template` render every sync as a new install,
+    # so existing deployments managed that way must set this explicitly.
+    # @schema type: [boolean, null]
+    requireDirectAccessProtection: null
+storage:
+  # Enable/disable persistent storage
+  # With this enabled, SkyPilot will use a PV to persist the internal data like states, logs, lock files, catalog, etc.
+  # Persisted data includes:
+  # - Managed job logs (accessible via `sky jobs logs <job_id>` and `sky jobs logs --controller <job_id>`)
+  # - File mounts uploaded during managed job submission
+  # - API server state and configuration
+  # Note: Transient cluster logs (sky-*) and api_server logs are NOT persisted to minimize storage usage.
+  # Refer to https://docs.skypilot.co/en/latest/reference/architecture/state.html for more details.
+  #
+  # IMPORTANT: When using RollingUpdate upgrade strategy:
+  # - ReadWriteOnce (RWO): NOT supported - the PVC cannot be mounted by both old and new pods during rolling update.
+  # - ReadWriteMany (RWX): Supported - requires an RWX-capable storage class (e.g., NFS-backed storage like Google Filestore,
+  #   AWS EFS, Azure Files, or an NFS provisioner). Both pods can mount the same PVC during the rolling update.
+  # - storage.enabled=false: Supported - but file mounts and logs will be lost on pod restart. Consider configuring
+  #   'jobs.bucket' in the SkyPilot config to use cloud storage for file mounts.
+  enabled: true
+  # Use a pre-existing PersistentVolumeClaim as the state volume instead of
+  # letting the chart provision one. Setting this activates persistent storage
+  # exactly like storage.enabled=true (same mounts, same RollingUpdate handling)
+  # but backs the state volume with this claim and does NOT create the
+  # chart-managed PVC. The provisioning fields below (storageClassName / size /
+  # accessMode / selector / volumeName) are ignored — the claim is provisioned
+  # out-of-band, so its access mode is the PV's responsibility (the chart does
+  # not validate it). Useful for attaching storage created separately, e.g. a
+  # pre-provisioned RWX PVC. Takes precedence over the chart-provisioned PVC;
+  # leave empty to provision one from the fields below (subject to
+  # storage.enabled).
+  existingClaim: ""
+  # Volume subdirectory persisted at ~/.sky/api_server/clients (in-flight
+  # upload artifacts). Override when attaching a pre-existing volume whose
+  # layout keeps that data under a different directory, so the deployment
+  # keeps reading/writing the existing data instead of starting an empty one.
+  # Note: only takes effect when apiService.upgradeStrategy is "RollingUpdate";
+  # under "Recreate" the whole volume is mounted at ~/.sky and the clients
+  # directory is always at <volume>/.sky/api_server/clients.
+  clientsSubPath: "api_server/clients"
+  # Storage class name - leave empty to use cluster default
+  # For RWX storage with RollingUpdate, use a storage class that supports ReadWriteMany access mode:
+  # - GKE: Create a Filestore-backed storage class (https://cloud.google.com/filestore/docs/accessing-fileshares)
+  # - EKS: Use EFS CSI driver (https://docs.aws.amazon.com/eks/latest/userguide/efs-csi.html)
+  # - AKS: Use Azure Files (https://docs.microsoft.com/azure/aks/azure-files-dynamic-pv)
+  storageClassName: ""
+  # Access modes - ReadWriteOnce or ReadWriteMany depending on what is supported by the storage class
+  # When using RollingUpdate upgrade strategy, ReadWriteMany is required for persistent storage.
+  accessMode: ReadWriteOnce
+  # Storage size
+  size: 10Gi
+  # Optional selector for matching specific PVs
+  selector: {}
+  # matchLabels:
+  #   environment: prod
+  # Optional volume name for binding to specific PV
+  volumeName: ""
+  # Optional annotations
+  annotations: {}
+ingress:
+  # Whether to use a unified ingress resource for the API server and other services like Grafana.
+  # @schema type: [boolean]
+  unified: false
+  enabled: true
+  # Name of the secret containing basic auth credentials for ingress. If not specified, a new secret will be created using authCredentials
+  # Example:
+  # WEB_USERNAME=skypilot
+  # WEB_PASSWORD=skypilot
+  # AUTH_STRING=$(htpasswd -nb $WEB_USERNAME $WEB_PASSWORD)
+  # kubectl create secret generic basic-auth \
+  #   --from-literal=auth=$AUTH_STRING \
+  #   -n $NAMESPACE
+  # @schema type: [string, null]
+  authSecret: null
+  # TODO(aylei): deprecate skypilot managed proxy auth to reduce our maintenance burden, replace with examples instead.
+  # Basic auth credentials in format "username:encrypted_password" (only used if ingress.authSecret is not set).
+  # This will only be honored when ingress-nginx is used.
+  # @schema type: [string, null]
+  authCredentials: null
+  # Whether the ingress proves itself to the API server with a shared secret
+  # (added as a proxy header by this chart). When auth is enforced at the
+  # ingress (basic auth or oauth2-proxy), this makes the API server reject
+  # requests that bypass the ingress, e.g., a pod in the cluster reaching the
+  # ClusterIP Service directly, which would otherwise be treated as an admin
+  # with basic auth, or could send any identity header with oauth2-proxy.
+  # Requires an ingress controller that allows the configuration-snippet
+  # annotation (the ingress-nginx installed by this chart does).
+  # @schema type: [boolean]
+  upstreamAuthEnabled: true
+  # The shared secret value: at least 32 letters and digits ([A-Za-z0-9]).
+  # When null and the oauth2-proxy client secret is in these values, it is
+  # derived from that secret, which keeps it stable across renders, including
+  # GitOps (ArgoCD/Flux) syncs. Otherwise (basic auth, or oauth2-proxy
+  # client-details-from-secret) a random value is generated on first install
+  # and reused on `helm upgrade`; GitOps deployments in that setup must set
+  # this explicitly, since they render without cluster access. It is never
+  # derived from ingress.authCredentials: the htpasswd hash would then grant
+  # admin access without cracking the password.
+  # Changing it requires `helm upgrade` so the ingress and the API server
+  # update together.
+  # @schema type: [string, null]
+  upstreamSecret: null
+  # Host to exclusively accept traffic from (optional) - will respond to all host requests if not set
+  # @schema type: [string, null]
+  host: null
+  # The base path of API server, you may use different path to expose multiple API server through a unified ingress-controller
+  path: '/'
+  # Ingress class name (for newer Kubernetes versions)
+  ingressClassName: nginx
+  # Custom annotations for the ingress
+  # @schema type: [object, null]
+  annotations: null
+  # Enable cookie-based session affinity (sticky sessions) on the ingress. Only takes effect
+  # when apiService.upgradeStrategy is RollingUpdate, where it ensures consistent routing to
+  # the same pod during rolling upgrades. Set to false to disable it, e.g., when using an
+  # ingress controller that does not support sticky sessions, or when stickiness is managed
+  # externally (e.g., at an upstream load balancer).
+  sessionAffinity: true
+  # TODO(aylei): deprecate skypilot managed proxy auth to reduce our maintenance burden, replace with examples instead.
+  # OAuth2 Proxy configuration for authentication
+  oauth2-proxy:
+    # Enable/disable OAuth2 Proxy deployment
+    enabled: false
+    # Docker image for OAuth2 Proxy
+    image: "quay.io/oauth2-proxy/oauth2-proxy:v7.9.0"
+    # Okta domain URL for OIDC issuer (required when enabled=true)
+    # @schema type: [string, null]
+    oidc-issuer-url: null
+    # Client ID from OIDC provider (Okta) (required when enabled=true)
+    client-id: ""
+    # Client Secret from OIDC provider (Okta) (required when enabled=true)
+    client-secret: ""
+    # Alternative: Get both client ID and client secret from a Kubernetes secret
+    # If set to a secret name, both client-id and client-secret values above are ignored
+    # The secret must contain keys named either "client-id" and "client-secret" OR "client_id" and "client_secret"
+    # Both dash and underscore formats are supported for compatibility with different secret managers
+    # (e.g., HashiCorp Vault requires underscore format due to key naming constraints)
+    # If empty/null, the above client-id and client-secret values are used instead
+    # See https://docs.skypilot.co/en/latest/reference/auth.html#oauth-client-secret
+    client-details-from-secret: ""
+    # Use HTTPS (set to true for production environments)
+    use-https: false
+    # Email domains to allow (use "*" for all domains)
+    email-domain: "*"
+    # Session storage settings ("cookie" or "redis")
+    session-store-type: "redis"
+    # Redis connection URL (redis://host[:port][/db-number])
+    # If left as null and session-store-type is redis, a Redis instance will be deployed automatically
+    # If set, this external Redis instance will be used
+    # @schema type: [string, null]
+    redis-url: null
+    # Redis container image for session storage
+    # @schema type: [string, null]
+    redis-image: "redis:7-alpine"
+    # Cookie timing settings (in seconds)
+    # @schema type: [string, number, null]
+    cookie-refresh: null # refresh tokens after this duration (Access token lifespan minus 1 min)
+    # @schema type: [string, number, null]
+    cookie-expire: null # cookie expiration time (should match refresh token lifespan)
+  # TLS settings to enable https ingress
+  tls:
+    enabled: false
+# Optional NetworkPolicy that restricts which pods can reach the API server.
+# Authentication at the ingress does not stop a pod inside the cluster from
+# connecting to the API server's ClusterIP Service directly. The shared
+# secret (ingress.upstreamAuthEnabled) rejects such requests, but the secret
+# is also stored in the Ingress object, so anyone with read access to
+# Ingresses (the built-in "view" role has it) can read it. With this enabled,
+# only the ingress controller and the sources listed below can open
+# connections to the API server port, so a leaked secret is useless from
+# other pods. Requires a CNI that enforces NetworkPolicy (e.g. Calico,
+# Cilium, Azure NPM); on others the policy is silently not enforced.
+networkPolicy:
+  # @schema type: [boolean]
+  enabled: false
+  # Which pods count as the ingress controller. By default this is the
+  # controller deployed by this chart (ingress-nginx.enabled=true). With
+  # ingress-nginx.enabled=false (an existing controller), set the controller's
+  # namespace and, optionally, pod labels here.
+  ingressController:
+    # Standard Kubernetes label selector, e.g. {matchLabels: {kubernetes.io/metadata.name: ingress-nginx}}
+    # @schema type: [object, null]
+    namespaceSelector: null
+    # @schema type: [object, null]
+    podSelector: null
+  # Extra allowed sources, as standard NetworkPolicy `from` entries. Use it
+  # for anything else that must reach the API server directly (an ipBlock for
+  # an external load balancer, a monitoring namespace, in-cluster clients).
+  # An ipBlock admits pods in that range too: on EKS an AWS ALB (target type
+  # ip) shares the VPC subnets with pods, so use Security Groups for Pods
+  # there instead (see the networkPolicy docs).
+  # @schema type: [array]
+  extraFrom: []
+ingress-nginx:
+  enabled: true
+  controller:
+    allowSnippetAnnotations: true
+    service:
+      type: LoadBalancer
+      # Default annotations for the ingress controller service. We want an L4 loadbalancer by default for maximum compatibility,
+      # especially for websocket SSH tunneling. Different cloud providers may require different annotations.
+      # Annotations with no side effects are aggregated below to simplify the usage.
+      # @schema skipProperties:true
+      annotations:
+        # For AWS service reconciled by cloud-controller-manager, use NLB by default.
+        # If you are using AWS Load Balancer Controller, refer to the following doc to configure annotations:
+        # https://kubernetes-sigs.github.io/aws-load-balancer-controller/latest/guide/service/annotations/
+        service.beta.kubernetes.io/aws-load-balancer-type: "nlb"
+        # For GKE, use backend service-based external passthrough Network Load Balancer as per best practices.
+        # Ref: https://cloud.google.com/kubernetes-engine/docs/concepts/service-load-balancer#load_balancer_types
+        cloud.google.com/l4-rbs: "enabled"
+        # For Azure, override the healthz check protocol to TCP probe to avoid HTTP auth issues.
+        service.beta.kubernetes.io/port_443_health-probe_protocol: "TCP"
+        service.beta.kubernetes.io/port_80_health-probe_protocol: "TCP"
+    config:
+      use-gzip: "true"
+      gzip-level: 5
+      gzip-min-length: 1000
+      # CVE-2026-123007 and CVE-2026-123633 (nginx2root) are reachable only over HTTP/2,
+      # and ingress-nginx is retired, so its bundled nginx will not get the fix.
+      # @schema type: [string, boolean, null]
+      use-http2: "false"
+      http-snippet: |
+        map $http_upgrade $connection_upgrade {
+            default upgrade;
+            ''      close;
+        }
+# RBAC controls the in-cluster permissions for the SkyPilot API server.
+rbac:
+  # If false, the serviceaccount and rbac policies will not be created. An external service account is expected in this case.
+  create: true
+  # If not specified, the service account name will be generated by the chart.
+  serviceAccountName: ""
+  # Namespace-scoped rules that are granted to the release namespace and rbac.grantedNamespaces.
+  namespaceRules:
+    # Required for managing pods and their lifecycle
+    - apiGroups: [""]
+      resources: ["pods", "pods/status", "pods/exec", "pods/portforward"]
+      verbs: ["*"]
+    # Required for managing services for SkyPilot Pods
+    - apiGroups: [""]
+      resources: ["services"]
+      verbs: ["*"]
+    # Required for managing SSH keys
+    - apiGroups: [""]
+      resources: ["secrets"]
+      verbs: ["*"]
+    # Required for retrieving reason when Pod scheduling fails.
+    - apiGroups: [""]
+      resources: ["events"]
+      verbs: ["get", "list", "watch"]
+    # Required for syncing workspace config changes to ConfigMap
+    - apiGroups: [""]
+      resources: ["configmaps"]
+      verbs: ["get", "patch"]
+    # Required for high-availability controller
+    - apiGroups: ["apps"]
+      resources: ["deployments", "deployments/status"]
+      verbs: ["*"]
+    - apiGroups: [""]
+      resources: ["persistentvolumeclaims"]
+      verbs: ["*"]
+  # Cluster-scoped rules for API server.
+  clusterRules:
+    # Required for getting node resources.
+    - apiGroups: [""]
+      resources: ["nodes"]
+      verbs: ["get", "list", "watch"]
+    # Required for querying GPUs.
+    - apiGroups: [""]
+      resources: ["pods"]
+      verbs: ["get", "list", "watch"]
+    # Required for autodetecting runtime classes
+    - apiGroups: ["node.k8s.io"]
+      resources: ["runtimeclasses"]
+      verbs: ["get", "list", "watch"]
+    # Required for exposing services.
+    - apiGroups: ["networking.k8s.io"]
+      resources: ["ingressclasses"]
+      verbs: ["get", "list", "watch"]
+    # Required for accessing ingress service.
+    # TODO(aylei): unify the ingress of API server and task pods, then remove this.
+    - apiGroups: [""]
+      resources: ["services"]
+      verbs: ["list", "get"]
+    # Required for detecting whether a kubeconfig context points back at the
+    # cluster the API server runs in when federating GPU metrics (reads the
+    # UID of the kube-system namespace as the cluster identity, see
+    # is_local_context in sky/metrics/utils.py).
+    - apiGroups: [""]
+      resources: ["namespaces"]
+      resourceNames: ["kube-system"]
+      verbs: ["get"]
+  # This allows the API server to grant permissions to SkyPilot Pods and system components.
+  # `kubernetes.remote_identity` must be specified in the sky config if this is disabled.
+  manageRbacPolicies: true
+  # This allows the API server to manage system components in the skypilot-system namespace.
+  # Required for object store mounting.
+  # You can disable this if you do not need additional capabilities of system components like
+  # object store mounting or you manage system components manually, i.e. outside of SkyPilot.
+  manageSystemComponents: true
+  # Custom annotations for the API server service account.
+  # @schema type: [object, null]
+  serviceAccountAnnotations: null
+# Refer to https://docs.skypilot.co/en/latest/reference/api-server/api-server-admin-deploy.html#optional-configure-cloud-accounts for more details to configure different cloud accounts.
+# kubernetesCredentials add additional kubernetes cluster permissions to the API server.
+kubernetesCredentials:
+  # Enable/disable using the API server's cluster for workloads
+  useApiServerCluster: true
+  # Use the `kube-credentials` secret containing the kubeconfig to authenticate to Kubernetes
+  useKubeconfig: false
+  # Name of the secret containing the kubeconfig file. Only used if useKubeconfig is true.
+  kubeconfigSecretName: kube-credentials
+  # Namespace to use for in-cluster resources
+  # @schema type: [string, null]
+  inclusterNamespace: null
+awsCredentials:
+  enabled: false
+  # Name of the secret containing the aws config and credentials. Only used if enabled is true.
+  awsSecretName: aws-credentials
+  # Set to true to mount a complete AWS config directory, including the config and the credentials file with multiple profiles.
+  # Credentials should be defined in the `credentials` file. If a non-default profile is used, the profile must be additionally be declared in the `config` file.
+  # This is required for using different AWS profiles with different workspaces.
+  useCredentialsFile: false
+  # Key name used to set AWS_ACCESS_KEY_ID.
+  accessKeyIdKeyName: aws_access_key_id
+  # Key name used to set AWS_SECRET_ACCESS_KEY.
+  secretAccessKeyKeyName: aws_secret_access_key
+gcpCredentials:
+  enabled: false
+  # TODO(romilb): This can be made optional by using the project in the key json by default.
+  # @schema type: [string, null]
+  projectId: null
+  # Name of the secret containing the gcp credentials. Only used if enabled is true.
+  gcpSecretName: gcp-credentials
+  # Docker image to use for initializing the GCP credentials.
+  # @schema type: [string, null]
+  image: google/cloud-sdk:latest
+# Populate RunPod credentials from the secret with key `api_key`
+runpodCredentials:
+  enabled: false
+  # Name of the secret containing the RunPod credentials. Only used if enabled is true.
+  runpodSecretName: runpod-credentials
+# Populate Digital Ocean credentials from the secret with key `api_key`
+digitaloceanCredentials:
+  enabled: false
+  # Name of the secret containing the Digital Ocean credentials. Only used if enabled is true.
+  digitaloceanSecretName: digitalocean-credentials
+# Populate Lambda credentials from the secret with key `api_key`
+lambdaCredentials:
+  enabled: false
+  # Name of the secret containing the Lambda credentials. Only used if enabled is true.
+  lambdaSecretName: lambda-credentials
+# Populate Vast credentials from the secret with key `api_key`
+vastCredentials:
+  enabled: false
+  # Name of the secret containing the Vast credentials. Only used if enabled is true.
+  vastSecretName: vast-credentials
+# Populate Nebius credentials from the secret with nebius credentials.
+nebiusCredentials:
+  enabled: false
+  # @schema type: [string, null]
+  tenantId: null
+  # Name of the secret containing the Nebius credentials. Only used if enabled is true.
+  nebiusSecretName: nebius-credentials
+r2Credentials:
+  enabled: false
+  # Name of the secret containing the r2 credentials. Only used if enabled is true.
+  r2SecretName: r2-credentials
+coreweaveCredentials:
+  enabled: false
+  # Name of the secret containing the coreweave credentials. Only used if enabled is true.
+  coreweaveSecretName: coreweave-credentials
+# Slurm cluster SSH configuration
+# Refer to https://docs.skypilot.co/en/latest/reference/slurm/slurm-getting-started.html for more details.
+slurmCredentials:
+  # Content of ~/.slurm/config (SSH config format)
+  # Pass via --set-file slurmCredentials.config=/path/to/slurm/config
+  # @schema type: [string, null]
+  config: null
+  # Example:
+  # config: |
+  #   Host mycluster1
+  #       HostName login.mycluster1.myorg.com
+  #       User myusername
+  #       IdentityFile ~/.ssh/id_rsa
+# Extra init containers to run before the api container
+# @schema type: [array, null]; item: object
+extraInitContainers: null
+# Set securityContext for the api pod
+# @schema type: [object, null]
+podSecurityContext: {}
+# Set securityContext for the api container inside the api pod
+securityContext:
+  capabilities:
+    drop:
+      - ALL
+  allowPrivilegeEscalation: false
+# Set the runtime class
+# @schema type: [string, null]
+runtimeClassName:
+# Set configuration for Prometheus helm chart
+# Refer to https://github.com/prometheus-community/helm-charts/blob/main/charts/prometheus/values.yaml for available values.
+# @schema skipProperties:true
+prometheus:
+  # By default, the API server will be annotated with well-known annotations (prometheus.io/*) to be discovered by prometheus.
+  # Set this to true will remove the well-known annotations and use a dedicated scrape config instead, which can be helpful when
+  # you do not want the API server to be discovered by other prometheus instances.
+  # @schema type: [boolean, null]
+  useDedicatedScrapeConfig: false
+  # Add a scrape job for the API server's /endpoints-metrics federation
+  # (model-serving engine metrics, e.g. vLLM, from every connected Kubernetes
+  # context) and provision the serving Grafana dashboards. Opt-in: leave false
+  # unless you run model-serving workloads.
+  # @schema type: [boolean, null]
+  scrapeEndpointMetrics: false
+  enabled: false
+  # Keep the installation minimal by default. If you want to monitor more resources other than the API server,
+  # it is recommended to install and manage prometheus separately.
+  # SkyPilot API server will be automatically discovered by the prometheus if it runs with the default kubernetes discovery configuration.
+  server:
+    persistentVolume:
+      enabled: true
+      size: 50Gi
+    retention: "1000d"
+    # The Prometheus documentations recommends setting the retention size to be 80-85% of the persistent volume size.
+    # ref: https://prometheus.io/docs/prometheus/latest/storage/#right-sizing-retention-size
+    # 43GB is roughly 80% of the 50Gi persistent volume size. We use Gi for the PV size and GB for the retention size
+    # because these are the units set by the Prometheus chart schema for each respective field.
+    retentionSize: "43GB"
+  # Configure additional scrape configs using extraScrapeConfigs
+  extraScrapeConfigs: |
+    # Static scrape target for SkyPilot API server GPU metrics
+    - job_name: 'skypilot-api-server-gpu-metrics'
+      static_configs:
+        # Use the API service created by this Helm chart
+        - targets: ['{{ include "skypilot.fullname" . }}-api-service.{{ .Release.Namespace }}.svc.cluster.local:9090']
+      metrics_path: '/gpu-metrics'
+      scrape_interval: 60s
+      scrape_timeout: 45s
+      # Add labels to identify these metrics
+      metric_relabel_configs:
+      - action: replace
+        source_labels: [node, Hostname]
+        regex: ;(.+)
+        target_label: node
+        replacement: $1
+      - action: replace
+        source_labels: [node, kubernetes_node]
+        regex: ;(.+)
+        target_label: node
+        replacement: $1
+    {{- if .Values.scrapeEndpointMetrics }}
+    # Static scrape target for SkyPilot API server endpoint serving
+    # metrics. The /endpoints-metrics endpoint federates the serving
+    # engines' native series (vllm:* today) from every remote Kubernetes
+    # context the API server can see, with a cluster=<context> label
+    # injected on each series so the serving Grafana dashboards can
+    # filter by cluster.
+    - job_name: 'skypilot-api-server-endpoints-metrics'
+      honor_labels: true
+      static_configs:
+        - targets: ['{{ include "skypilot.fullname" . }}-api-service.{{ .Release.Namespace }}.svc.cluster.local:9090']
+      metrics_path: '/endpoints-metrics'
+      scrape_interval: 60s
+      scrape_timeout: 45s
+    {{- end }}
+    {{ if .Values.useDedicatedScrapeConfig }}
+    - job_name: 'skypilot-api-server-metrics'
+      honor_labels: true
+      scrape_interval: 30s
+      scrape_timeout: 20s
+      kubernetes_sd_configs:
+        - role: pod
+          namespaces:
+            names:
+            - '{{ .Release.Namespace }}'
+      relabel_configs:
+        - source_labels: [__meta_kubernetes_pod_annotation_skypilot_co_scrape]
+          action: keep
+          regex: true
+        - source_labels: [__meta_kubernetes_pod_annotation_skypilot_co_path]
+          action: replace
+          target_label: __metrics_path__
+          regex: (.+)
+        - source_labels: [__meta_kubernetes_pod_annotation_skypilot_co_port, __meta_kubernetes_pod_ip]
+          action: replace
+          regex: (\d+);((([0-9]+?)(\.|$)){4})
+          replacement: $2:$1
+          target_label: __address__
+        - action: labelmap
+          regex: __meta_kubernetes_pod_label_(.+)
+        - source_labels: [__meta_kubernetes_namespace]
+          action: replace
+          target_label: namespace
+        - source_labels: [__meta_kubernetes_pod_name]
+          action: replace
+          target_label: pod
+        - source_labels: [__meta_kubernetes_pod_phase]
+          regex: Pending|Succeeded|Failed|Completed
+          action: drop
+        - source_labels: [__meta_kubernetes_pod_node_name]
+          action: replace
+          target_label: node
+    {{ end}}
+  kube-state-metrics:
+    enabled: true
+    # TODO (kyuds): remove skypilot-cluster label in v0.12.0; deprecated in favor of skypilot-cluster-name.
+    metricLabelsAllowlist:
+      - pods=[skypilot-cluster,skypilot-cluster-name]
+  prometheus-node-exporter:
+    enabled: false
+  prometheus-pushgateway:
+    enabled: false
+  alertmanager:
+    enabled: false
+# Set configuration for Grafana helm chart
+# Refer to https://github.com/grafana/helm-charts/blob/main/charts/grafana/README.md for available values.
+# @schema skipProperties:true
+grafana:
+  enabled: false
+  # Use Recreate strategy to avoid PVC mount conflicts during upgrades
+  # Since Grafana uses ReadWriteOnce PVC, RollingUpdate would fail when
+  # trying to mount the same PVC on two pods simultaneously
+  deploymentStrategy:
+    type: Recreate
+  persistence:
+    enabled: true
+    size: 10Gi
+  # Uncomment the following to serve under a dedicated LoadBalancer
+  # service:
+  #   type: LoadBalancer
+  # Serve under a subpath of the same ingress controller of the API server
+  ingress:
+    # Helm cannot template the auth secret for grafana ingress in values.yaml,
+    # so we disable ingress of grafana by default to avoid conflicts with the
+    # ingress with auth managed by our chart.
+    enabled: false
+    # Hack: this is used by our chart to control whether to create an ingress with auth for grafana.
+    # The grafana subchart will NOT use this field, just keep this field here to make the configuration
+    # of grafana coherent instead of spreading across different structs.
+    enableAuthedIngress: true
+    path: "/grafana"
+    ingressClassName: nginx
+    # @schema type: [array]; item: string
+    # If you set hosts to null, the Grafana Helm chart will use its default value ([chart-example.local]).
+    # To match all hosts, set hosts to an empty array ([]).
+    hosts: []
+    # Custom annotations for the ingress
+    annotations: null
+  grafana.ini:
+    server:
+      domain: localhost
+      root_url: "%(protocol)s://%(domain)s/grafana"
+      enforce_domain: false
+      serve_from_sub_path: true
+    security:
+      allow_embedding: true
+    auth.proxy:
+      enabled: true
+      header_name: "X-WEBAUTH-USER"
+      header_property: "username"
+      auto_sign_up: true
+    auth:
+      disable_login_form: true
+      disable_signout_menu: true
+    auth.anonymous:
+      enabled: false
+    auth.basic:
+      enabled: false
+  sidecar:
+    # Enable datasources discovery in grafana sidecar.
+    datasources:
+      enabled: true
+      initDatasources: true
+    # Enable dashboards discovery in grafana sidecar.
+    dashboards:
+      enabled: true
+  # Add dashboard provider configuration to load dashboards from default directory
+  dashboardProviders:
+    dashboardproviders.yaml:
+      apiVersion: 1
+      providers:
+        - name: 'default'
+          orgId: 1
+          folder: ''
+          type: file
+          disableDeletion: false
+          allowUiUpdates: false
+          updateIntervalSeconds: 30
+          options:
+            path: /var/lib/grafana/dashboards/default

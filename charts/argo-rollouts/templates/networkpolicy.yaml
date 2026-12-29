@@ -1,0 +1,21 @@
+{{- /* The dashboard has no sign-in: only the pods of its own project reach it. The names are the
+subchart's, made as it makes them. */ -}}
+{{- $sub := index .Values "argo-rollouts" }}
+{{- if $sub.dashboard.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-dashboard
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "catalog-argo-rollouts.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/component: {{ $sub.dashboard.component }}
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  policyTypes: [Ingress]
+  ingress:
+  - from:
+    - podSelector: {}
+{{- end }}

@@ -1,0 +1,38 @@
+# Valkey of the Petasus KaaS App Catalog.
+
+# The official image. A site that mirrors the catalog's images has its mirror put before the
+# registry when the catalog puts the chart in the App Store. Its user, valkey, is uid 999.
+image:
+  registry: quay.io
+  repository: petasus-ai/catalog/valkey/valkey
+  tag: 9.2.2-alpine
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# Added to the release's name, in the names of what the chart makes. It is for a chart that holds this
+# one as a subchart, beside others that are named after the release too, such as -db.
+nameSuffix: ""
+
+# The memory the data may take, and what Valkey does once it is full: noeviction refuses writes,
+# allkeys-lru drops the keys used longest ago, which suits a cache alone. Keep it under the
+# container's memory limit, which the data's overhead and the saves need too.
+maxmemory: 256mb
+maxmemoryPolicy: noeviction
+
+# Keep the data on a volume (an append-only file). Off, it is in memory alone and goes with the
+# pod. Set it at the install: a StatefulSet's volumes cannot change after.
+persistence:
+  enabled: true
+  size: 2Gi
+  # Empty: the cluster's default storage class.
+  storageClass: ""
+
+resources:
+  requests:
+    cpu: 20m
+    memory: 64Mi
+  limits:
+    memory: 512Mi
+
+nodeSelector: {}
+tolerations: []

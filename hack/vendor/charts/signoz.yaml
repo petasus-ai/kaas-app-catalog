@@ -1,0 +1,3 @@
+# SigNoz's own chart runs ClickHouse and its Keeper by an operator with cluster-wide rights, and takes a
+# program from GitHub at each start of ClickHouse: the chart is the catalog's, with a copy of its clickhouse.
+- local: clickhouse

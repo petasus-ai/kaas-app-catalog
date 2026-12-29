@@ -17,14 +17,17 @@ initImage:
 imagePullSecrets: []
 
 # The members, each with a copy of the data. Three go on when one fails; five when two do. An odd
-# number: a majority of them elects the primary.
+# number: a majority of them elects the primary. 1 is for a trial: there is no other when it fails.
+# It can go from 1 to 3 later, and not back.
 replicas: 3
 
-# A database for an application, and its owner, who signs in to that database and no other. The
+# A database for an application, and its owner, who signs in to that database (authSource). The
 # password is made at random, in the Secret <release>.
 auth:
   database: app
   username: app
+  # More databases of the same owner, for an application that has several. It signs in to the first.
+  otherDatabases: []
 
 # The volume of each member. A larger size later makes the volumes grow, where their storage class
 # allows it; they do not shrink.

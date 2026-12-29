@@ -1,0 +1,95 @@
+# Apache Pulsar of the Petasus KaaS App Catalog: Pulsar's own chart (charts/pulsar), set to one pod with
+# tokens. Without the monitoring stack that the chart brings.
+
+# Pulsar's own chart. What it makes is named <release>-<part>, or <release>-pulsar-<part> when the release's
+# name does not have pulsar in it.
+pulsar:
+  # The official image. A site that mirrors the catalog's images has its mirror put before the registry when
+  # the catalog puts the chart in the App Store.
+  defaultPulsarImageRepository: quay.io/petasus-ai/catalog/apachepulsar/pulsar
+  defaultPulsarImageTag: 5.0.2
+  images:
+    # Puts the tokens into Secrets, before the first install.
+    kubectl:
+      repository: quay.io/petasus-ai/catalog/alpine/kubectl
+      tag: 1.37.4
+
+  # Everything in one pod. false: a cluster, with three pods each of ZooKeeper, BookKeeper and the broker,
+  # and one that recovers what a lost BookKeeper had. Pods of one kind do not share a node, so it needs
+  # three; affinity: {anti_affinity: false} lets them, for a trial. Set it at the install: the messages do
+  # not move from one to the other.
+  standalone:
+    enabled: true
+    volumes:
+      data:
+        # The volume, which stays when the release goes. Kubernetes lets it grow, where its storage class
+        # allows it, and never shrink. storageClassName beside it names a storage class.
+        size: 20Gi
+    # Java's memory. The limit below is above the sum of both, by what Java needs itself.
+    configData:
+      PULSAR_MEM: "-Xms256m -Xmx1g -XX:MaxDirectMemorySize=1g"
+    resources:
+      requests:
+        cpu: 100m
+        memory: 1Gi
+      limits:
+        memory: 3Gi
+    # The group of the image's files, for the volume.
+    securityContext: &volumeSecurity
+      fsGroup: 0
+      fsGroupChangePolicy: OnRootMismatch
+    podMonitor: &noMonitor
+      enabled: false
+
+  # Whoever connects needs a token. A Job makes the key and the tokens before the first install, as Secrets:
+  # <release>-token-admin is the administrator's (key TOKEN), and <release>-token-asymmetric-key the key that
+  # signs more of them (bin/pulsar tokens create). They stay when the release goes.
+  auth:
+    authentication:
+      enabled: true
+      jwt:
+        enabled: true
+        generateSecrets:
+          enabled: true
+    authorization:
+      enabled: true
+    superUsers:
+      broker: broker-admin
+      proxy: proxy-admin
+      client: admin
+
+  # The restricted Pod Security profile. 10000 is the image's user.
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 10000
+    runAsGroup: 0
+    seccompProfile:
+      type: RuntimeDefault
+  containerSecurityContext:
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop: [ALL]
+
+  components:
+    # The one address of a cluster for clients outside it. Inside, the broker's Service is enough.
+    proxy: false
+    # A pod with Pulsar's command-line tools. The broker's pods have them too.
+    toolset: false
+
+  # The parts of a cluster, with standalone off.
+  zookeeper:
+    podMonitor: *noMonitor
+  bookkeeper:
+    replicaCount: 3
+    podMonitor: *noMonitor
+  autorecovery:
+    podMonitor: *noMonitor
+  broker:
+    podMonitor: *noMonitor
+  proxy:
+    podMonitor: *noMonitor
+    service:
+      type: ClusterIP
+
+  victoria-metrics-k8s-stack:
+    enabled: false

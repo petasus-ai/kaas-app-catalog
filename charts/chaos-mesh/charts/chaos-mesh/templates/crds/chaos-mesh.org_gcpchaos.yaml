@@ -1,0 +1,140 @@
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    helm.sh/resource-policy: keep
+    controller-gen.kubebuilder.io/version: v0.18.0
+  name: gcpchaos.chaos-mesh.org
+spec:
+  group: chaos-mesh.org
+  names:
+    kind: GCPChaos
+    listKind: GCPChaosList
+    plural: gcpchaos
+    singular: gcpchaos
+  scope: Namespaced
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .spec.action
+      name: action
+      type: string
+    - jsonPath: .spec.duration
+      name: duration
+      type: string
+    name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        properties:
+          apiVersion:
+            type: string
+          kind:
+            type: string
+          metadata:
+            type: object
+          spec:
+            properties:
+              action:
+                enum:
+                - node-stop
+                - node-reset
+                - disk-loss
+                type: string
+              deviceNames:
+                items:
+                  type: string
+                type: array
+              duration:
+                type: string
+              instance:
+                type: string
+              project:
+                type: string
+              remoteCluster:
+                type: string
+              secretName:
+                type: string
+              zone:
+                type: string
+            required:
+            - action
+            - instance
+            - project
+            - zone
+            type: object
+          status:
+            properties:
+              attachedDiskStrings:
+                items:
+                  type: string
+                type: array
+              conditions:
+                items:
+                  properties:
+                    reason:
+                      type: string
+                    status:
+                      type: string
+                    type:
+                      type: string
+                  required:
+                  - status
+                  - type
+                  type: object
+                type: array
+              experiment:
+                properties:
+                  containerRecords:
+                    items:
+                      properties:
+                        events:
+                          items:
+                            properties:
+                              message:
+                                type: string
+                              operation:
+                                type: string
+                              timestamp:
+                                format: date-time
+                                type: string
+                              type:
+                                type: string
+                            required:
+                            - operation
+                            - timestamp
+                            - type
+                            type: object
+                          type: array
+                        id:
+                          type: string
+                        injectedCount:
+                          type: integer
+                        phase:
+                          type: string
+                        recoveredCount:
+                          type: integer
+                        selectorKey:
+                          type: string
+                      required:
+                      - id
+                      - injectedCount
+                      - phase
+                      - recoveredCount
+                      - selectorKey
+                      type: object
+                    type: array
+                  desiredPhase:
+                    enum:
+                    - Run
+                    - Stop
+                    type: string
+                type: object
+            required:
+            - experiment
+            type: object
+        required:
+        - spec
+        type: object
+    served: true
+    storage: true
+    subresources: {}

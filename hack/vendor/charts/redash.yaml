@@ -1,0 +1,7 @@
+# Redash's own chart takes the names of its Secrets, and a key that is the same everywhere, from values, which
+# cannot follow the release's name, and needs a hook for its tables: the chart is the catalog's, with copies of
+# its postgresql and valkey.
+- name: postgresql
+  local: postgresql
+- name: valkey
+  local: valkey

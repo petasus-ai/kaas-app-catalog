@@ -1,0 +1,45 @@
+The keys of the bucket come from the Secret s3.secret, which has them as accessKey and secretKey, as those of
+the catalog's SeaweedFS and other apps do. Velero's own way is a Secret with a file of the AWS command line.
+
+--- a/templates/deployment.yaml
++++ b/templates/deployment.yaml
+@@ -260,6 +260,18 @@
+             - name: ALIBABA_CLOUD_CREDENTIALS_FILE
+               value: /credentials/cloud
+           {{- end }}
++          {{- with (.Values.s3).secret }}
++            - name: AWS_ACCESS_KEY_ID
++              valueFrom:
++                secretKeyRef:
++                  name: {{ . }}
++                  key: accessKey
++            - name: AWS_SECRET_ACCESS_KEY
++              valueFrom:
++                secretKeyRef:
++                  name: {{ . }}
++                  key: secretKey
++          {{- end }}
+           {{- with .Values.configuration.extraEnvVars }}
+           {{- toYaml . | nindent 12 }}
+           {{- end }}
+--- a/templates/node-agent-daemonset.yaml
++++ b/templates/node-agent-daemonset.yaml
+@@ -177,6 +177,18 @@
+             - name: ALIBABA_CLOUD_CREDENTIALS_FILE
+               value: /credentials/cloud
+           {{- end }}
++          {{- with (.Values.s3).secret }}
++            - name: AWS_ACCESS_KEY_ID
++              valueFrom:
++                secretKeyRef:
++                  name: {{ . }}
++                  key: accessKey
++            - name: AWS_SECRET_ACCESS_KEY
++              valueFrom:
++                secretKeyRef:
++                  name: {{ . }}
++                  key: secretKey
++          {{- end }}
+           {{- with .Values.configuration.extraEnvVars }}
+           {{- toYaml . | nindent 12 }}
+           {{- end }}

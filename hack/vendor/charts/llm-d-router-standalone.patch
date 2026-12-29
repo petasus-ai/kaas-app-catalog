@@ -1,0 +1,76 @@
+The labels of the model servers may be templates, such as the release's name: a router of the catalog's app finds
+its own servers alone, and not those of another in the same project. And without the settings of agentgateway,
+whose image is named latest-dev: the proxy is Envoy.
+
+diff --git a/charts/router/templates/_deployment.yaml b/charts/router/templates/_deployment.yaml
+index 5545123..a6d3358 100644
+--- a/charts/router/templates/_deployment.yaml
++++ b/charts/router/templates/_deployment.yaml
+@@ -112,7 +112,7 @@
+               {{- if and .Values.router.modelServers .Values.router.modelServers.matchLabels }}
+                 {{- $labels := list }}
+                 {{- range $k, $v := .Values.router.modelServers.matchLabels }}
+-                  {{- $labels = append $labels (printf "%s=%s" $k $v) }}
++                  {{- $labels = append $labels (printf "%s=%s" $k (tpl $v $)) }}
+                 {{- end }}
+                 {{- $selector = join "," $labels }}
+               {{- end }}
+diff --git a/charts/router/templates/_proxy-fallback-service.yaml b/charts/router/templates/_proxy-fallback-service.yaml
+index 147e600..42fc3f4 100644
+--- a/charts/router/templates/_proxy-fallback-service.yaml
++++ b/charts/router/templates/_proxy-fallback-service.yaml
+@@ -15,7 +15,7 @@ metadata:
+ spec:
+   clusterIP: None
+   selector:
+-    {{- toYaml .Values.router.modelServers.matchLabels | nindent 4 }}
++    {{- tpl (toYaml .Values.router.modelServers.matchLabels) . | nindent 4 }}
+   ports:
+     - name: http
+       port: {{ include "llm-d-router.proxy.fallbackPort" . }}
+diff --git a/values.yaml b/values.yaml
+index 884f6c6..5887243 100644
+--- a/values.yaml
++++ b/values.yaml
+@@ -677,41 +677,6 @@ router:
+               items:
+                 - key: envoy.yaml
+                   path: envoy.yaml
+-      agentgateway:
+-        configMap:
+-          # Empty means <release>-agentgateway. Set a name to override it.
+-          name: ""
+-        name: agentgateway-proxy
+-        # Keep main on latest-dev; release tooling rewrites this to a stable tag.
+-        image: cr.agentgateway.dev/agentgateway:latest-dev
+-        args:
+-          - "-f"
+-          - "/config/config.yaml"
+-        ports:
+-          - containerPort: 8081
+-            name: http
+-          - containerPort: 15020
+-            name: metrics-15020
+-          - containerPort: 15021
+-            name: readiness-15021
+-        readinessProbe:
+-          failureThreshold: 1
+-          httpGet:
+-            path: /healthz/ready
+-            port: 15021
+-            scheme: HTTP
+-          periodSeconds: 5
+-          successThreshold: 1
+-          timeoutSeconds: 1
+-        startupProbe:
+-          failureThreshold: 60
+-          httpGet:
+-            path: /healthz/ready
+-            port: 15021
+-            scheme: HTTP
+-          periodSeconds: 1
+-          successThreshold: 1
+-          timeoutSeconds: 2
+   epp:
+     image:
+       registry: ghcr.io/llm-d

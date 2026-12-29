@@ -1,0 +1,45 @@
+apiVersion: v2
+name: kong
+description: >-
+  Kong Gateway, the open source edition, with the Kong Ingress Controller: an API gateway that takes its
+  routes, plugins and consumers from resources of the cluster (Ingress, HTTPRoute, KongPlugin,
+  KongConsumer), in every project, and needs no database. A cluster takes one. Give the host names of
+  the APIs a route of the project's gateway to the Service <release>-kong-proxy, port 80, and Kong does
+  the rest by the Ingress objects of the class kong. Its resource types stay when the app is deleted,
+  and so do the resources.
+type: application
+# The catalog's own version of the chart; Kong's is appVersion. A change, of the chart below or an
+# image, is a new version.
+version: 1.0.0
+appVersion: "3.9.5"
+kubeVersion: ">=1.30.0-0"
+home: https://github.com/Kong/kong
+sources:
+- https://github.com/petasus-ai/kaas-app-catalog
+- https://github.com/Kong/charts
+- https://github.com/Kong/kong
+- https://github.com/Kong/kubernetes-ingress-controller
+keywords:
+- kong
+- api gateway
+- ingress
+annotations:
+  # The licenses of what it installs, for docs/apps.md.
+  catalog.petasus.io/license: "Apache-2.0"
+  # A cluster takes one release of it.
+  catalog.petasus.io/single-instance: "true"
+  # Values that name an image as one string, for the import (README, "Where the images come from").
+  catalog.petasus.io/image-paths: |
+    kong/image/repository
+    kong/ingressController/image/repository
+maintainers:
+- name: Petasus
+  url: https://github.com/petasus-ai/kaas-app-catalog
+# Kong's logo, from catalog/icons (make icons).
+icon: data:image/webp;base64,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
+
+# Kong's official chart (Apache-2.0), vendored unpacked in charts/kong (hack/vendor/charts/kong.yaml),
+# with its CustomResourceDefinitions.
+dependencies:
+- name: kong
+  version: 3.4.2

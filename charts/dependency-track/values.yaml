@@ -1,0 +1,115 @@
+# Dependency-Track of the Petasus KaaS App Catalog.
+
+# The official images: the server, and the pages. A site that mirrors the catalog's images has its mirror
+# put before each registry when the catalog puts the chart in the App Store.
+image:
+  registry: ghcr.io
+  repository: dependencytrack/apiserver
+  tag: 5.2.3
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+frontend:
+  image:
+    registry: ghcr.io
+    repository: dependencytrack/frontend
+    tag: 5.2.3
+    pullPolicy: IfNotPresent
+  # Settings of the pages, over those of the image, such as OIDC_ISSUER, OIDC_CLIENT_ID and
+  # OIDC_LOGIN_BUTTON_TEXT for a sign-in with OpenID Connect, whose other half, DT_OIDC_ENABLED and so on, goes into
+  # extraEnv.
+  config: {}
+  resources:
+    requests:
+      cpu: 10m
+      memory: 16Mi
+    limits:
+      memory: 128Mi
+
+# At the first start, before anyone can reach the server, this gives the administrator the password of the
+# Secret <release>-admin, and makes the key for uploads.
+setup:
+  image:
+    registry: quay.io
+    repository: curl/curl
+    tag: 8.24.0
+    pullPolicy: IfNotPresent
+
+# The key for pipelines and other programs, in the Secret <release>-api-key, key api-key. They send an SBOM
+# with it as the header X-Api-Key to http://<release>.<project>.svc/api/v1/bom. It belongs to this team,
+# which the first start makes with these permissions: upload SBOMs, make a project for one that is
+# new, and see the projects. A key deleted in Dependency-Track is made again at the next start.
+apiKey:
+  team: SBOM Upload
+  permissions: [BOM_UPLOAD, PROJECT_CREATION_UPLOAD, VIEW_PORTFOLIO]
+
+# Where a new Dependency-Track learns of vulnerabilities: from OSV (osv.dev), which names packages as most SBOMs do,
+# and from the NVD (nvd.nist.gov), which is on by itself and names software by CPE, as few SBOMs do. It
+# downloads them at the first start, which takes some minutes, and again each night. This counts at the first
+# start; later it is under Administration > Vulnerability Sources, as is GitHub's list, which wants a token.
+osv:
+  enabled: true
+  url: https://storage.googleapis.com/osv-vulnerabilities
+  # OSV's names (https://osv-vulnerabilities.storage.googleapis.com/ecosystems.txt).
+  ecosystems: [Alpine, Debian, Go, Maven, npm, NuGet, PyPI]
+
+# It asks pypi.org, npmjs.org and others for the newest versions too, those under Administration >
+# Repositories. Without the Internet it starts and takes SBOMs, but finds no vulnerabilities: give those pages
+# and osv.url the addresses of your mirrors, or the server a proxy with DT_HTTP_PROXY_HOST and
+# DT_HTTP_PROXY_PORT below.
+#
+# More variables of the server, as a container has them, such as DT_LDAP_ENABLED and DT_OIDC_ENABLED
+# (https://docs.dependencytrack.org/reference/configuration/).
+extraEnv: []
+
+# The volume, kept when the app is deleted: SBOMs that wait for their turn.
+persistence:
+  size: 10Gi
+  # Empty: the cluster's default storage class.
+  storageClass: ""
+
+# The server. Java takes up to 80% of the limit; thousands of projects need more.
+resources:
+  requests:
+    cpu: 100m
+    memory: 1Gi
+  limits:
+    memory: 3Gi
+
+nodeSelector: {}
+tolerations: []
+
+# PostgreSQL, a copy of the app postgresql, named <release>-db: its data and its password (the Secret
+# <release>-db) stay when the app is deleted.
+postgresql:
+  enabled: true
+  nameSuffix: -db
+  image:
+    registry: quay.io
+    repository: edgestack/postgres
+    tag: 18-alpine
+  auth:
+    database: dtrack
+    username: dtrack
+  persistence:
+    size: 20Gi
+    # Empty: the cluster's default storage class.
+    storageClass: ""
+  resources:
+    limits:
+      memory: 1Gi
+
+# Another PostgreSQL, with postgresql.enabled false: version 14 or later, and a user who owns the
+# database and may make the extension pg_trgm. The app postgresql says these in its ConfigMap
+# <release>-connection. Set it at the install: the projects do not move from one to the other.
+externalDatabase:
+  host: ""
+  port: 5432
+  name: dtrack
+  username: dtrack
+  # The Secret, in the release's project, that holds the password.
+  passwordSecret:
+    name: ""
+    key: password
+  # disable, allow, prefer, require, verify-ca or verify-full.
+  sslMode: prefer

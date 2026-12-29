@@ -1,0 +1,5 @@
+apiVersion: v2
+description: Chart for basic single Flyte executable deployment
+name: flyte-binary
+type: application
+version: v2.0.60

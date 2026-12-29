@@ -1,0 +1,122 @@
+{{- /* The collector: it takes the telemetry in and writes it to ClickHouse. */ -}}
+{{- $name := printf "%s-otel-collector" .Release.Name }}
+{{- $config := mergeOverwrite (.Files.Get "files/collector.yaml" | fromYaml) (deepCopy .Values.collector.config) | toYaml }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "signoz.labels" . | nindent 4 }}
+data:
+  config.yaml: |
+    {{- $config | nindent 4 }}
+  opamp.yaml: |
+    server_endpoint: ws://{{ .Release.Name }}.{{ .Release.Namespace }}.svc:4320/v1/opamp
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "signoz.labels" . | nindent 4 }}
+spec:
+  selector:
+    {{- include "signoz.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: otel-collector
+  ports:
+  - name: otlp-grpc
+    port: 4317
+    targetPort: otlp-grpc
+    appProtocol: kubernetes.io/h2c
+  - name: otlp-http
+    port: 4318
+    targetPort: otlp-http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "signoz.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  progressDeadlineSeconds: 1800
+  selector:
+    matchLabels:
+      {{- include "signoz.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: otel-collector
+  template:
+    metadata:
+      labels:
+        {{- include "signoz.labels" . | nindent 8 }}
+        app.kubernetes.io/component: otel-collector
+      annotations:
+        checksum/config: {{ $config | sha256sum }}
+    spec:
+      {{- include "signoz.pod" (list . 10001) | nindent 6 }}
+      initContainers:
+      # Until the server's pod has made the tables.
+      - name: tables
+        {{- include "signoz.image" .Values.collector.image | nindent 8 }}
+        args: [migrate, sync, check]
+        env:
+          {{- include "signoz.clickhouse" . | nindent 8 }}
+        resources:
+          {{- toYaml .Values.collector.resources | nindent 10 }}
+        securityContext:
+          {{- include "signoz.securityContext" . | nindent 10 }}
+      containers:
+      - name: collector
+        {{- include "signoz.image" .Values.collector.image | nindent 8 }}
+        args:
+        - --config=/conf/config.yaml
+        - --manager-config=/conf/opamp.yaml
+        # What it runs with: the configuration and SigNoz's additions.
+        - --copy-path=/var/tmp/config.yaml
+        env:
+          {{- include "signoz.clickhouse" . | nindent 8 }}
+        ports:
+        - name: otlp-grpc
+          containerPort: 4317
+        - name: otlp-http
+          containerPort: 4318
+        - name: health
+          containerPort: 13133
+        - name: metrics
+          containerPort: 8888
+        startupProbe:
+          httpGet:
+            path: /
+            port: health
+          periodSeconds: 3
+          failureThreshold: 200
+        readinessProbe:
+          httpGet:
+            path: /
+            port: health
+          periodSeconds: 10
+        livenessProbe:
+          httpGet:
+            path: /
+            port: health
+          periodSeconds: 20
+          timeoutSeconds: 5
+          failureThreshold: 6
+        resources:
+          {{- toYaml .Values.collector.resources | nindent 10 }}
+        securityContext:
+          {{- include "signoz.securityContext" . | nindent 10 }}
+        volumeMounts:
+        - name: config
+          mountPath: /conf
+        - name: tmp
+          mountPath: /var/tmp
+      volumes:
+      - name: config
+        configMap:
+          name: {{ $name }}
+      - name: tmp
+        emptyDir: {}

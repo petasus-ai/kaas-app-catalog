@@ -1,0 +1,17 @@
+{{- if .Values.prices.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  # The name in opencost.opencost.exporter.extraEnv.
+  name: opencost-prices
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "catalog-opencost.labels" . | nindent 4 }}
+data:
+  provider: custom
+  description: Prices of the cluster
+  # OpenCost reckons by the hour: a month has 730. The traffic's prices are of a GB.
+  {{- range $k, $v := omit .Values.prices "enabled" }}
+  {{ $k }}: {{ ternary $v (printf "%.8f" (divf $v 730)) (hasSuffix "Egress" $k) | quote }}
+  {{- end }}
+{{- end }}

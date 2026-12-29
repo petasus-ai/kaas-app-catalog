@@ -1,0 +1,4 @@
+# Langflow's own chart makes a new password and a new encryption key at every upgrade, has the same
+# names in every release, and brings Bitnami's PostgreSQL: the chart is the catalog's, with a copy of
+# its postgresql.
+- local: postgresql

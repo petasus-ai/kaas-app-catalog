@@ -1,0 +1,35 @@
+apiVersion: v2
+name: comfyui
+description: >-
+  ComfyUI, a web app that makes images, video and sound with diffusion models, from workflows drawn as
+  graphs, on one GPU. It has no sign-in, and a workflow can run code: only the pods of the app's own project
+  reach it, and a route to it needs a sign-in of its own before it. There is no official image: the first
+  start installs ComfyUI from GitHub and PyPI on its volume, over PyTorch's image. The volume, with the
+  models, the workflows and the results, stays when the app is deleted. The ConfigMap <release>-connection
+  holds how to connect, for the next task of a stack.
+type: application
+# The catalog's own version of the chart; ComfyUI's is appVersion. A change, of the chart, of ComfyUI's
+# version or of the image, is a new version: a released stack template names this one for good.
+version: 1.0.0
+appVersion: "0.50.0"
+# The GPU is asked for with resource.k8s.io/v1, which Kubernetes serves from 1.34.
+kubeVersion: ">=1.34.0-0"
+home: https://www.comfy.org
+sources:
+- https://github.com/petasus-ai/kaas-app-catalog
+- https://github.com/Comfy-Org/ComfyUI
+keywords:
+- comfyui
+- diffusion
+- image-generation
+- gpu
+annotations:
+  # The licenses of what it installs, for docs/apps.md.
+  catalog.petasus.io/license: "GPL-3.0-only; PyTorch's image holds NVIDIA's CUDA libraries, under NVIDIA's terms"
+  # Its image is over 3 GB, and without a GPU a picture takes many minutes: only a site with GPUs has it.
+  catalog.petasus.io/requires: gpu
+maintainers:
+- name: Petasus
+  url: https://github.com/petasus-ai/kaas-app-catalog
+# ComfyUI's logo, from catalog/icons (make icons).
+icon: data:image/webp;base64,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

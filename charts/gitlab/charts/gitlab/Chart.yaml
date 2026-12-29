@@ -1,0 +1,23 @@
+annotations:
+  gitlab.com/minOperatorVersion: '>=3.5.0-0'
+apiVersion: v2
+appVersion: v19.7.0
+dependencies:
+    - name: gitlab
+      repository: ""
+      version: '*.*.*'
+    - name: registry
+      repository: ""
+      version: '*.*.*'
+description: GitLab is the most comprehensive AI-powered DevSecOps Platform.
+home: https://about.gitlab.com/
+icon: https://gitlab.com/gitlab-com/gitlab-artwork/raw/master/logo/logo-square.png
+keywords:
+- gitlab
+maintainers:
+- email: support@gitlab.com
+  name: GitLab Inc.
+name: gitlab
+sources:
+- https://gitlab.com/gitlab-org/charts/gitlab
+version: 10.7.0

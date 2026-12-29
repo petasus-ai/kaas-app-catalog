@@ -1,0 +1,18 @@
+{{- /* Whoever may edit a project may make a StarRocks in it; upstream leaves this out. */ -}}
+{{- range $role, $verbs := dict "edit" (list "create" "delete" "deletecollection" "get" "list" "patch" "update" "watch") "view" (list "get" "list" "watch") }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ $.Release.Name }}-starrocksclusters-{{ $role }}
+  labels:
+    {{- include "catalog-starrocks.labels" $ | nindent 4 }}
+    rbac.authorization.k8s.io/aggregate-to-{{ $role }}: "true"
+    {{- if eq $role "edit" }}
+    rbac.authorization.k8s.io/aggregate-to-admin: "true"
+    {{- end }}
+rules:
+- apiGroups: [starrocks.com]
+  resources: [starrocksclusters]
+  verbs: {{ toJson $verbs }}
+{{- end }}

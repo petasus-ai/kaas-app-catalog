@@ -1,0 +1,45 @@
+1. The names of Secrets in questdb.secretFiles are templates: the Secret of the password has the release's name.
+2. Without the init container that moves the data of the 0.x versions of the chart, which needs another image.
+
+--- a/templates/statefulset.yaml
++++ b/templates/statefulset.yaml
+@@ -112,24 +112,10 @@
+         {{- if .Values.sidecars  }}
+           {{- toYaml .Values.sidecars | nindent 8 }}
+         {{- end }}
++      {{- with .Values.initContainers }}
+       initContainers:
+-        - name: init-db-migration
+-          image: "{{ .Values.dataMigration.image.repository }}:{{ .Values.dataMigration.image.tag }}"
+-          command: ["sh", "/mnt/migration_scripts/migrate_to_helm_v1.sh"]
+-          securityContext:
+-            {{- include "generateSecurityContext" . | nindent 12 }}
+-          volumeMounts:
+-            - name: {{ include "questdb.fullname" . }}
+-              mountPath: /mnt/questdb
+-            - name: migration-scripts
+-              mountPath: /mnt/migration_scripts
+-      {{- if .Values.dataMigration.resources }}
+-          resources:
+-            {{- toYaml .Values.dataMigration.resources | nindent 12}}
++        {{- toYaml . | nindent 8 }}
+       {{- end }}
+-      {{- if .Values.initContainers  }}
+-        {{- toYaml .Values.initContainers | nindent 8 }}
+-      {{- end }}
+       {{- with .Values.nodeSelector }}
+       nodeSelector:
+         {{- toYaml . | nindent 8 }}
+@@ -176,11 +162,8 @@
+         {{- range .Values.questdb.secretFiles }}
+         - name: secret-{{ .secretKey }}
+           secret:
+-            secretName: {{ .secretName }}
++            secretName: {{ tpl .secretName $ }}
+         {{- end }}
+-        - name: migration-scripts
+-          configMap:
+-            name: {{ include "questdb.fullname" . }}-db-migrations
+         {{- if .Values.extraVolumes }}
+           {{ toYaml .Values.extraVolumes | nindent 8 }}
+         {{- end }}

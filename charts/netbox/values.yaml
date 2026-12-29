@@ -1,0 +1,126 @@
+# NetBox of the Petasus KaaS App Catalog.
+
+# The official image, which holds NetBox's version and its own. A site that mirrors the catalog's images
+# has its mirror put before the registry when the catalog puts the chart in the App Store.
+image:
+  registry: ghcr.io
+  repository: netbox-community/netbox
+  tag: v4.7.8-5.1.2
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# The address people open, such as https://netbox.example.com, without a slash at the end. Give its host
+# name a route of the project's gateway to the Service <release>, port 80. NetBox refuses the forms of a
+# page opened at another address: "CSRF verification failed". It can change at any time.
+# Empty: only http://localhost:8080, by kubectl port-forward service/<release> 8080:80, to look at it
+# first.
+url: ""
+
+# The first administrator, made at the first install. The password is made at random, in the Secret
+# <release>-admin. Later, NetBox's own pages are where to change it; a password changed there is not
+# written back.
+admin:
+  username: admin
+  email: admin@example.com
+
+# NetBox's settings, as the variables of its image
+# (https://github.com/netbox-community/netbox-docker/blob/release/configuration/configuration.py).
+env:
+  TIME_ZONE: UTC
+  # The pages and the API are for people who signed in alone.
+  LOGIN_REQUIRED: "true"
+  # Nothing to and from the Internet: no report of its use, no look for a new version, no news, no agent
+  # in the pages.
+  ISOLATED_DEPLOYMENT: "true"
+  CENSUS_REPORTING_ENABLED: "false"
+  COPILOT_ENABLED: "false"
+# A Secret of the project whose keys are more such variables, for passwords, such as EMAIL_PASSWORD.
+envSecret: ""
+
+# More settings in Python, for those that have no variable, such as
+# extraConfig: |
+#   REMOTE_AUTH_DEFAULT_PERMISSIONS = {}
+#   CUSTOM_VALIDATORS = {}
+# NetBox's plugins need an image of your own that holds them, and PLUGINS here.
+extraConfig: ""
+
+# The pictures and scripts that people upload, kept when the app is deleted.
+persistence:
+  size: 5Gi
+  # Empty: the cluster's default storage class.
+  storageClass: ""
+
+# The web server: processes that make pages, about 300 MiB each. With more, raise the memory.
+webWorkers: 2
+resources:
+  requests:
+    cpu: 100m
+    memory: 768Mi
+  limits:
+    memory: 2Gi
+
+# The background work: scripts, webhooks, synchronization and cleaning up.
+worker:
+  resources:
+    requests:
+      cpu: 20m
+      memory: 256Mi
+    limits:
+      memory: 1Gi
+
+nodeSelector: {}
+tolerations: []
+
+# PostgreSQL, a copy of the app postgresql, named <release>-db: its data and its password (the Secret
+# <release>-db) stay when the app is deleted.
+postgresql:
+  enabled: true
+  nameSuffix: -db
+  image:
+    registry: quay.io
+    repository: edgestack/postgres
+    tag: 18-alpine
+  auth:
+    database: netbox
+    username: netbox
+  persistence:
+    size: 8Gi
+    # Empty: the cluster's default storage class.
+    storageClass: ""
+
+# Another PostgreSQL, with postgresql.enabled false: version 14 or later, and a user who owns the
+# database. The app postgresql says these in its ConfigMap <release>-connection.
+externalDatabase:
+  host: ""
+  port: 5432
+  name: netbox
+  username: netbox
+  # The Secret, in the release's project, that holds the password.
+  passwordSecret:
+    name: ""
+    key: password
+  # disable, allow, prefer, require, verify-ca or verify-full.
+  sslMode: prefer
+
+# Valkey, a copy of the app valkey, named <release>-cache: the cache, and the queue of the background
+# work, which stay when the app is deleted.
+valkey:
+  enabled: true
+  nameSuffix: -cache
+  image:
+    registry: quay.io
+    repository: petasus-ai/catalog/valkey/valkey
+    tag: 9.2.2-alpine
+  persistence:
+    size: 1Gi
+    # Empty: the cluster's default storage class.
+    storageClass: ""
+
+# Another Valkey or Redis, with valkey.enabled false. NetBox uses its databases 0 and 1.
+externalCache:
+  host: ""
+  port: 6379
+  # The Secret, in the release's project, that holds the password. No name: it has none.
+  passwordSecret:
+    name: ""
+    key: password

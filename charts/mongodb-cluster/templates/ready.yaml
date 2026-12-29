@@ -1,0 +1,83 @@
+{{- /*
+Ends when the application can sign in and write. The operator writes no condition Ready, so without this the
+release would count as ready before there is a database, and a stack's next task would come too early. A
+Job cannot change, so each revision of the release has its own, and Helm deletes the one before.
+*/ -}}
+{{- $name := .Release.Name }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ $name }}-ready-{{ .Release.Revision }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "mongodb-cluster.labels" . | nindent 4 }}
+spec:
+  backoffLimit: 6
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: {{ .Chart.Name }}-ready
+        app.kubernetes.io/instance: {{ $name }}
+    spec:
+      restartPolicy: OnFailure
+      terminationGracePeriodSeconds: 5
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+      - name: ready
+        image: {{ include "mongodb-cluster.image" .Values.image }}
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        # The password is read by the shell of MongoDB itself, as a command line can be seen.
+        command:
+        - bash
+        - -euc
+        - |
+          until mongosh "$URL" --quiet --eval '
+            db.auth(process.env.USERNAME, process.env.PASSWORD);
+            if (!db.hello().isWritablePrimary) throw new Error("no primary yet");' >/tmp/out 2>&1; do
+            echo "Waiting for MongoDB"; sleep 5
+          done
+          echo "MongoDB is ready"
+        env:
+        - name: HOME
+          value: /tmp
+        - name: URL
+          value: {{ printf "mongodb://%s-rs0.%s.svc:27017/%s?replicaSet=rs0&serverSelectionTimeoutMS=5000" $name .Release.Namespace .Values.auth.database | quote }}
+        - name: USERNAME
+          value: {{ .Values.auth.username | quote }}
+        - name: PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ $name }}
+              key: password
+        resources:
+          requests:
+            cpu: 10m
+            memory: 128Mi
+          limits:
+            memory: 512Mi
+        securityContext:
+          {{- include "mongodb-cluster.containerSecurityContext" . | nindent 10 }}
+          readOnlyRootFilesystem: true
+        volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+      volumes:
+      - name: tmp
+        emptyDir: {}

@@ -1,0 +1,24 @@
+1. security.auth.adminToken.existingSecret is a template: the Secret of the token has the release's name.
+2. No limit for CPU among the defaults: a null over it, in the values of the chart around this one, does not take it away.
+
+--- a/templates/statefulset.yaml
++++ b/templates/statefulset.yaml
+@@ -213,7 +213,7 @@
+         {{- if .Values.security.auth.adminToken.existingSecret }}
+         - name: admin-token
+           secret:
+-            secretName: {{ .Values.security.auth.adminToken.existingSecret }}
++            secretName: {{ tpl .Values.security.auth.adminToken.existingSecret . }}
+             items:
+               - key: admin-token.json
+                 path: admin-token.json
+--- a/values.yaml
++++ b/values.yaml
+@@ -274,7 +274,6 @@
+     cpu: "1"
+     memory: 2Gi
+   limits:
+-    cpu: "4"
+     memory: 8Gi
+ 
+ # Security context

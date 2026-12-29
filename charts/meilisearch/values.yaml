@@ -1,0 +1,64 @@
+# Meilisearch of the Petasus KaaS App Catalog: Meilisearch's own chart (charts/meilisearch), set with a
+# volume and a master key.
+
+# Meilisearch's own chart. What it makes is named <release>, or <release>-meilisearch when the release's
+# name does not have meilisearch in it.
+meilisearch:
+  # The official image of the Community Edition (MIT). That of the Enterprise Edition is another one,
+  # getmeili/meilisearch-enterprise, whose license does not allow production without a contract. A site
+  # that mirrors the catalog's images has its mirror put before the registry when the catalog puts the
+  # chart in the App Store.
+  #
+  # A Meilisearch of another version does not open the data of this one by itself. Before an upgrade of
+  # the app that changes this tag, read
+  # https://www.meilisearch.com/docs/learn/update_and_migration/updating, and make a dump or a snapshot.
+  # MEILI_EXPERIMENTAL_DUMPLESS_UPGRADE below lets the new version change the data in place.
+  image:
+    repository: quay.io/petasus-ai/catalog/getmeili/meilisearch
+    tag: v1.60.2
+
+  # Meilisearch's settings (https://www.meilisearch.com/docs/learn/self_hosted/configure_meilisearch_at_launch).
+  environment:
+    # production needs the master key. development has a search page for tries at /, without a sign-in
+    # for the page itself.
+    MEILI_ENV: production
+    # Meilisearch reports its use to its makers otherwise.
+    MEILI_NO_ANALYTICS: "true"
+    MEILI_EXPERIMENTAL_DUMPLESS_UPGRADE: "true"
+
+  # The master key, from the Secret this chart makes at the first install. The name is a template. Give
+  # applications no master key, but one of the keys that GET /keys lists, or one of their own.
+  auth:
+    existingMasterKeySecret: '{{ include "meilisearch.fullname" . }}-master-key'
+
+  # The volume of the indexes. It stays when the release goes. Kubernetes lets it grow, where its storage
+  # class allows it, and never shrink.
+  persistence:
+    enabled: true
+    size: 10Gi
+    annotations:
+      helm.sh/resource-policy: keep
+
+  # Meilisearch takes up to two thirds of the node's memory for an indexing, whatever the limit here, so
+  # MEILI_MAX_INDEXING_MEMORY in environment can hold it back.
+  resources:
+    requests:
+      cpu: 50m
+      memory: 256Mi
+    limits:
+      memory: 2Gi
+
+  # The restricted Pod Security profile.
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    fsGroup: 1000
+    fsGroupChangePolicy: OnRootMismatch
+    seccompProfile:
+      type: RuntimeDefault
+
+  # A start that changes the data to a new version takes longer than the others: 10 minutes.
+  startupProbe:
+    periodSeconds: 3
+    failureThreshold: 200

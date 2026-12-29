@@ -1,0 +1,2 @@
+# The resource types of KServe, of the Petasus KaaS App Catalog. They have no settings: install this app, then
+# kserve-resources, and upgrade the two in that order too.

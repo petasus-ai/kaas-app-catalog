@@ -1,0 +1,130 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  annotations:
+    app.quarkus.io/quarkus-version: 3.40.1.2
+    # The image that the operator starts, whole, for the catalog's list of images. The operator reads the
+    # two variables below.
+    catalog.petasus.io/server-image: {{ .Values.app.serverImage.registry }}/{{ .Values.app.serverImage.repository }}:{{ .Values.app.serverImage.tag }}
+  labels:
+    app.kubernetes.io/name: debezium-operator
+    app.kubernetes.io/managed-by: quarkus
+  name: debezium-operator
+spec:
+  replicas: {{ .Values.app.replicas }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: debezium-operator
+  template:
+    metadata:
+      annotations:
+        app.quarkus.io/quarkus-version: 3.40.1.2
+      labels:
+        app.kubernetes.io/managed-by: quarkus
+        app.kubernetes.io/name: debezium-operator
+    spec:
+      containers:
+        - env:
+            - name: KUBERNETES_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            - name: QUARKUS_OPERATOR_SDK_CONTROLLERS_DEBEZIUMSERVER_NAMESPACES
+              value: {{ .Values.app.envs.QUARKUS_OPERATOR_SDK_CONTROLLERS_DEBEZIUMSERVER_NAMESPACES | quote }}
+            - name: QUARKUS_OTEL_EXPORTER_OTLP_ENDPOINT
+              value: {{ .Values.app.envs.QUARKUS_OTEL_EXPORTER_OTLP_ENDPOINT | quote }}
+            - name: QUARKUS_OTEL_K8S_RESOURCE_CONTAINER_NAME
+              value: {{ .Values.app.envs.QUARKUS_OTEL_K8S_RESOURCE_CONTAINER_NAME | quote }}
+            - name: QUARKUS_OTEL_K8S_RESOURCE_DEPLOYMENT_NAME
+              value: {{ .Values.app.envs.QUARKUS_OTEL_K8S_RESOURCE_DEPLOYMENT_NAME | quote }}
+            - name: QUARKUS_OTEL_K8S_RESOURCE_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            - name: QUARKUS_OTEL_K8S_RESOURCE_NODE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
+            - name: QUARKUS_OTEL_K8S_RESOURCE_POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: QUARKUS_OTEL_K8S_RESOURCE_POD_UID
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.uid
+            - name: QUARKUS_OTEL_METRIC_EXPORT_INTERVAL
+              value: {{ .Values.app.envs.QUARKUS_OTEL_METRIC_EXPORT_INTERVAL | quote }}
+            - name: QUARKUS_OTEL_RESOURCE_ATTRIBUTES
+              value: {{ .Values.app.envs.QUARKUS_OTEL_RESOURCE_ATTRIBUTES | quote }}
+            - name: DEBEZIUM_SERVER_IMAGE_NAME
+              value: {{ .Values.app.serverImage.registry }}/{{ .Values.app.serverImage.repository }}
+            - name: DEBEZIUM_SERVER_IMAGE_TAG
+              value: {{ .Values.app.serverImage.tag | quote }}
+            {{- with .Values.app.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          image: {{ .Values.app.image.registry }}/{{ .Values.app.image.repository }}:{{ .Values.app.image.tag }}
+          imagePullPolicy: {{ .Values.app.image.pullPolicy }}
+          resources:
+            {{- toYaml .Values.app.resources | nindent 12 }}
+          securityContext:
+            {{- toYaml .Values.app.securityContext | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+          livenessProbe:
+            failureThreshold: {{ .Values.app.livenessProbe.failureThreshold }}
+            httpGet:
+              path: {{ .Values.app.livenessProbe.httpGet.path }}
+              port: {{ .Values.app.ports.http }}
+              scheme: {{ .Values.app.livenessProbe.httpGet.scheme }}
+            initialDelaySeconds: {{ .Values.app.livenessProbe.initialDelaySeconds }}
+            periodSeconds: {{ .Values.app.livenessProbe.periodSeconds }}
+            successThreshold: {{ .Values.app.livenessProbe.successThreshold }}
+            timeoutSeconds: {{ .Values.app.livenessProbe.timeoutSeconds }}
+          name: debezium-operator
+          ports:
+            - containerPort: {{ .Values.app.ports.http }}
+              name: http
+              protocol: TCP
+          readinessProbe:
+            failureThreshold: {{ .Values.app.readinessProbe.failureThreshold }}
+            httpGet:
+              path: {{ .Values.app.readinessProbe.httpGet.path }}
+              port: {{ .Values.app.ports.http }}
+              scheme: {{ .Values.app.readinessProbe.httpGet.scheme }}
+            initialDelaySeconds: {{ .Values.app.readinessProbe.initialDelaySeconds }}
+            periodSeconds: {{ .Values.app.readinessProbe.periodSeconds }}
+            successThreshold: {{ .Values.app.readinessProbe.successThreshold }}
+            timeoutSeconds: {{ .Values.app.readinessProbe.timeoutSeconds }}
+          startupProbe:
+            failureThreshold: {{ .Values.app.startupProbe.failureThreshold }}
+            httpGet:
+              path: {{ .Values.app.startupProbe.httpGet.path }}
+              port: {{ .Values.app.ports.http }}
+              scheme: {{ .Values.app.startupProbe.httpGet.scheme }}
+            initialDelaySeconds: {{ .Values.app.startupProbe.initialDelaySeconds }}
+            periodSeconds: {{ .Values.app.startupProbe.periodSeconds }}
+            successThreshold: {{ .Values.app.startupProbe.successThreshold }}
+            timeoutSeconds: {{ .Values.app.startupProbe.timeoutSeconds }}
+      securityContext:
+        {{- toYaml .Values.app.podSecurityContext | nindent 8 }}
+      volumes:
+        - name: tmp
+          emptyDir: {}
+      {{- with .Values.app.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.app.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      serviceAccountName: debezium-operator
+      {{- with .Values.app.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      terminationGracePeriodSeconds: 10

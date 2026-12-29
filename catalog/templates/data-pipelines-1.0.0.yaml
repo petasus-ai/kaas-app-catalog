@@ -1,0 +1,569 @@
+# Data pipelines: a PostgreSQL for each and an S3 store side by side, then Polaris, the catalog of the Iceberg
+# tables in the store, what Spark's jobs need, and Airflow, which starts the jobs, then a route on the
+# cluster's shared Gateway. sync-templates (internal/templates) makes it once the cluster has the Gateway
+# and the operators, the placeholders filled from it (${ROUTE_DOMAIN}, ${ROUTE_SCHEME}), released and
+# labelled built-in. A released version never changes: a fix is a new file, the next version.
+#
+# The operators CloudNativePG (the app cloudnative-pg) and Spark (spark-operator) run its databases and jobs. A
+# cluster has one of each, so the template asks for them rather than installs them.
+#
+# Airflow starts a pod for each task (KubernetesExecutor) and keeps the logs in the store. So it needs no
+# queue in Redis, and an idle Airflow holds no workers.
+#
+# The display name, the description and the outputs' descriptions are a single text, in
+# English; the parameters' labels and descriptions are in the console's five languages, in the
+# terms of ks-console's glossaries (docs/localization/glossary-*.md).
+apiVersion: stacks.petasus.io/v1alpha1
+kind: StackTemplate
+metadata:
+  name: data-pipelines-1.0.0
+  annotations:
+    # The color of its frame in the App Store, and its drawing, from catalog/icons (make icons).
+    catalog.petasus.io/area: data
+    catalog.petasus.io/icon: data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMDAwIiBzdHJva2Utd2lkdGg9IjEuOSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJNMi41IDRoMTlsLTcgNy41djVsLTUgMy41di04LjV6TTE3LjUgMTdoNE0xNy41IDIwLjVoNCIvPjwvc3ZnPgo=
+    # A route anywhere but on the shared Gateway is refused.
+    catalog.petasus.io/requires: shared-gateway,crd:clusters.postgresql.cnpg.io,crd:sparkapplications.sparkoperator.k8s.io
+spec:
+  name: data-pipelines
+  version: 1.0.0
+  state: Released
+  displayName: Data Pipelines (Airflow, Spark, Iceberg)
+  description: >-
+    Runs data work on a schedule: Airflow starts the steps in their order and shows how each went, Spark
+    does the large ones, and the results are Iceberg tables in an S3 store in the cluster, with Polaris
+    as their catalog. Airflow is on the cluster's shared gateway, and takes your DAGs from a Git
+    repository. A Spark job downloads Iceberg's libraries from Maven Central or a mirror of it. One per
+    cluster, in the project data-pipelines. Deleting the stack leaves the tables, the logs, the databases and the
+    passwords in the project, and installing it again picks them up. The databases run on until you
+    delete them.
+  parameters:
+  - name: host
+    type: string
+    required: true
+    # On a cluster with a domain, the one name the project may use that HTTPS serves too: the
+    # enum locks it. Without a domain, the default and the enum go, and the user gives a name.
+    default: data-pipelines.${ROUTE_DOMAIN}
+    enum: ["data-pipelines.${ROUTE_DOMAIN}"]
+    pattern: '^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$'
+    label: {en: Hostname, ko: 호스트 이름, zh: 主机名, tc: 主機名稱, ja: ホスト名}
+    description:
+      en: >-
+        Hostname of Airflow's route. On a cluster with a domain it is set to
+        data-pipelines.<domain> and cannot be changed. If it is empty, the cluster has no domain:
+        enter the hostname the cluster administrator assigned to the project data-pipelines.
+      ko: >-
+        Airflow 라우트의 호스트 이름입니다. 클러스터에 도메인이 있으면 data-pipelines.<도메인>으로 자동
+        설정되며 변경할 수 없습니다. 비어 있으면 클러스터에 도메인이 없으므로, 클러스터 관리자가
+        data-pipelines 프로젝트에 지정한 호스트 이름을 입력하세요.
+      zh: >-
+        Airflow 路由的主机名。集群有域名时，自动设置为 data-pipelines.<域名>，且不可更改。如果为空，
+        则集群没有域名，请输入集群管理员分配给项目 data-pipelines 的主机名。
+      tc: >-
+        Airflow 路由的主機名稱。叢集有網域時，會自動設定為 data-pipelines.<網域>，且無法變更。如果為空，
+        表示叢集沒有網域，請輸入叢集管理員指派給專案 data-pipelines 的主機名稱。
+      ja: >-
+        Airflowのルートのホスト名です。クラスターにドメインがある場合は、data-pipelines.<ドメイン>に
+        自動設定され、変更できません。空の場合はクラスターにドメインがないため、クラスター管理者が
+        プロジェクトdata-pipelinesに割り当てたホスト名を入力してください。
+  - name: scheme
+    type: string
+    required: true
+    default: ${ROUTE_SCHEME}
+    enum: [http, https]
+    label: {en: Protocol, ko: 프로토콜, zh: 协议, tc: 通訊協定, ja: プロトコル}
+    description:
+      en: Protocol of Airflow's URL. The default is https when the shared gateway serves HTTPS.
+      ko: Airflow URL의 프로토콜입니다. 공유 게이트웨이가 HTTPS를 제공하면 기본값은 https입니다.
+      zh: Airflow URL 的协议。共享网关提供 HTTPS 时，默认值为 https。
+      tc: Airflow URL 的通訊協定。共用閘道提供 HTTPS 時，預設值為 https。
+      ja: AirflowのURLのプロトコルです。共有ゲートウェイがHTTPSを提供する場合、デフォルト値はhttpsです。
+  - name: dagRepository
+    type: string
+    default: ""
+    pattern: '^(https?://[^\s"%@]+)?$'
+    label: {en: DAG repository, ko: DAG 저장소, zh: DAG 仓库, tc: DAG 儲存庫, ja: DAGリポジトリ}
+    description:
+      en: >-
+        URL of a Git repository that Airflow reads your DAGs from, such as https://git.example.com/team/dags.git.
+        For a private one, also choose its Secret below. If it is empty, Airflow has the example only.
+      ko: >-
+        Airflow가 DAG를 읽어 올 Git 저장소의 URL입니다(예: https://git.example.com/team/dags.git). 비공개
+        저장소이면 아래에서 시크릿도 선택하세요. 비워 두면 예제 DAG만 제공됩니다.
+      zh: >-
+        Airflow 读取 DAG 的 Git 仓库 URL，例如 https://git.example.com/team/dags.git。如果是私有仓库，请同时在下方选择保密字典。
+        如果留空，则 Airflow 中只有示例。
+      tc: >-
+        Airflow 讀取 DAG 的 Git 儲存庫 URL，例如 https://git.example.com/team/dags.git。如果是私人儲存庫，請同時在下方選擇祕密。
+        如果留空，則 Airflow 中只有範例。
+      ja: >-
+        AirflowがDAGを読み込むGitリポジトリのURLです（例: https://git.example.com/team/dags.git）。非公開の
+        リポジトリの場合は、下でシークレットも選択してください。空の場合、Airflowにはサンプルのみがあります。
+  - name: dagBranch
+    type: string
+    default: main
+    pattern: '^[A-Za-z0-9][A-Za-z0-9._/-]*$'
+    label: {en: DAG branch, ko: DAG 브랜치, zh: DAG 分支, tc: DAG 分支, ja: DAGブランチ}
+    description:
+      en: Branch or tag of the DAG repository.
+      ko: DAG 저장소의 브랜치 또는 태그입니다.
+      zh: DAG 仓库的分支或标签。
+      tc: DAG 儲存庫的分支或標籤。
+      ja: DAGリポジトリのブランチまたはタグです。
+  - name: dagSecret
+    type: string
+    default: ""
+    picker: {kind: Secret, project: data-pipelines}
+    label: {en: DAG repository Secret, ko: DAG 저장소 시크릿, zh: DAG 仓库保密字典, tc: DAG 儲存庫祕密, ja: DAGリポジトリのシークレット}
+    description:
+      en: >-
+        Secret in the project data-pipelines that signs in to a private DAG repository, with the keys username
+        and password. The password is an access token of the Git server. Leave it empty for a public one.
+      ko: >-
+        비공개 DAG 저장소에 로그인하는 data-pipelines 프로젝트의 시크릿입니다. 키는 username과 password이며,
+        password에는 Git 서버의 액세스 토큰을 넣습니다. 공개 저장소이면 비워 두세요.
+      zh: >-
+        项目 data-pipelines 中用于登录私有 DAG 仓库的保密字典，键为 username 和 password，其中 password 为 Git 服务器的
+        访问令牌。公开仓库请留空。
+      tc: >-
+        專案 data-pipelines 中用於登入私人 DAG 儲存庫的祕密，鍵為 username 和 password，其中 password 為 Git 伺服器的
+        存取權杖。公開儲存庫請留空。
+      ja: >-
+        非公開のDAGリポジトリにサインインするための、プロジェクトdata-pipelinesのシークレットです。キーはusernameと
+        passwordで、passwordにはGitサーバーのアクセストークンを指定します。公開リポジトリの場合は空のままにしてください。
+  - name: mavenURL
+    type: string
+    default: https://repo1.maven.org/maven2
+    pattern: '^https?://[^\s",%@]+[^\s",%@/]$'
+    label: {en: Maven repository, ko: Maven 저장소, zh: Maven 仓库, tc: Maven 儲存庫, ja: Mavenリポジトリ}
+    description:
+      en: >-
+        URL of the Maven repository that Spark jobs download Iceberg's libraries from, without a slash at the
+        end. In a cluster without the Internet, enter your mirror of Maven Central.
+      ko: >-
+        Spark 작업이 Iceberg 라이브러리를 다운로드하는 Maven 저장소의 URL입니다. 끝에 슬래시를 붙이지 마세요.
+        인터넷에 연결되지 않은 클러스터에서는 Maven Central의 미러를 입력하세요.
+      zh: >-
+        Spark 作业下载 Iceberg 库所用的 Maven 仓库 URL，末尾不带斜杠。在没有互联网连接的集群中，请输入 Maven Central
+        的镜像地址。
+      tc: >-
+        Spark 作業下載 Iceberg 程式庫所用的 Maven 儲存庫 URL，結尾不加斜線。在沒有網際網路連線的叢集中，請輸入 Maven Central
+        的鏡像位址。
+      ja: >-
+        SparkジョブがIcebergのライブラリをダウンロードするMavenリポジトリのURLです。末尾にスラッシュは付けません。
+        インターネットに接続されていないクラスターでは、Maven Centralのミラーを入力してください。
+  - name: tableStorage
+    type: string
+    default: 50Gi
+    pattern: '^[1-9][0-9]*Gi$'
+    label: {en: Table volume capacity, ko: 테이블 볼륨 용량, zh: 表卷容量, tc: 資料表磁碟區容量, ja: テーブルのボリューム容量}
+    description:
+      en: Capacity of the volume that holds the tables' files, such as 50Gi. Old versions of the tables take part of it.
+      ko: '테이블 파일을 저장하는 볼륨의 용량입니다(예: 50Gi). 테이블의 이전 버전도 일부를 사용합니다.'
+      zh: 存放表文件的卷的容量，例如 50Gi。表的旧版本也会占用其中一部分。
+      tc: 存放資料表檔案的磁碟區容量，例如 50Gi。資料表的舊版本也會占用其中一部分。
+      ja: 'テーブルのファイルを保存するボリュームの容量です（例: 50Gi）。テーブルの古いバージョンもその一部を使用します。'
+  - name: dbReplicas
+    type: integer
+    default: 3
+    enum: [1, 3]
+    label: {en: Database replicas, ko: 데이터베이스 복제본, zh: 数据库副本, tc: 資料庫複本, ja: データベースのレプリカ}
+    description:
+      en: >-
+        Number of PostgreSQL servers for each of the two databases, 1 or 3. With 3, each has all the
+        data, and another takes over by itself when the main one fails. You can change it later.
+      ko: >-
+        데이터베이스 2개에 각각 사용할 PostgreSQL 서버의 수입니다(1 또는 3). 3이면 서버마다 모든 데이터가 저장되고, 주 서버에 장애가 발생하면 다른
+        서버가 자동으로 이어받습니다. 나중에 변경할 수 있습니다.
+      zh: >-
+        两个数据库各自的 PostgreSQL 服务器的数量，1 或 3。设为 3 时，每台服务器都保存全部数据，主服务器发生故障时，另一台会自动接管。
+        之后可以更改。
+      tc: >-
+        兩個資料庫各自的 PostgreSQL 伺服器的數量，1 或 3。設為 3 時，每台伺服器都儲存全部資料，主伺服器發生故障時，另一台會自動接管。
+        之後可以變更。
+      ja: >-
+        2つのデータベースそれぞれのPostgreSQLサーバーの数です（1または3）。3の場合、すべてのデータが各サーバーに保存され、メインのサーバーに障害が
+        発生すると、別のサーバーが自動的に引き継ぎます。後から変更できます。
+  tasks:
+  # Airflow and Polaris each have a database of their own.
+  - name: airflowdb
+    helm:
+      app: postgresql-cluster
+      version: 1.0.0
+      project: data-pipelines
+      releaseName: airflow-db
+      values: |
+        auth: {database: airflow, username: airflow}
+        instances: "{{ .Values.dbReplicas }}"
+    outputs:
+    - {name: host, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: data-pipelines, name: airflow-db-connection, jsonPath: .data.host}}
+    - {name: port, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: data-pipelines, name: airflow-db-connection, jsonPath: .data.port}}
+    - {name: database, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: data-pipelines, name: airflow-db-connection, jsonPath: .data.database}}
+    - {name: username, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: data-pipelines, name: airflow-db-connection, jsonPath: .data.username}}
+    - {name: passwordSecret, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: data-pipelines, name: airflow-db-connection, jsonPath: .data.passwordSecret}}
+  - name: catalogdb
+    helm:
+      app: postgresql-cluster
+      version: 1.0.0
+      project: data-pipelines
+      releaseName: polaris-db
+      values: |
+        auth: {database: polaris, username: polaris}
+        instances: "{{ .Values.dbReplicas }}"
+    outputs:
+    - {name: host, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: data-pipelines, name: polaris-db-connection, jsonPath: .data.host}}
+    - {name: port, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: data-pipelines, name: polaris-db-connection, jsonPath: .data.port}}
+    - {name: database, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: data-pipelines, name: polaris-db-connection, jsonPath: .data.database}}
+    - {name: username, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: data-pipelines, name: polaris-db-connection, jsonPath: .data.username}}
+    - {name: passwordSecret, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: data-pipelines, name: polaris-db-connection, jsonPath: .data.passwordSecret}}
+  - name: storage
+    helm:
+      app: seaweedfs
+      version: 1.0.1
+      project: data-pipelines
+      releaseName: seaweedfs
+      values: |
+        buckets: [lakehouse, landing, airflow-logs]
+        persistence: {size: "{{ .Values.tableStorage }}"}
+    outputs:
+    - {name: endpoint, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: data-pipelines, name: seaweedfs-connection, jsonPath: .data.endpoint}}
+    - {name: region, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: data-pipelines, name: seaweedfs-connection, jsonPath: .data.region}}
+    - {name: accessKeySecret, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: data-pipelines, name: seaweedfs-connection, jsonPath: .data.accessKeySecret}}
+  - name: polaris
+    dependsOn: [catalogdb, storage]
+    helm:
+      app: polaris
+      version: 1.0.1
+      project: data-pipelines
+      releaseName: polaris
+      # Its Job makes the catalog lakehouse on the bucket, and a user for Spark that may use it
+      # and nothing else. The store has no STS set up, from which Polaris would get keys to give out
+      # for some minutes (stsUnavailable), so Spark has the store's keys itself.
+      values: |
+        postgresql: {enabled: false}
+        global:
+          database:
+            host: "{{ .Outputs.catalogdb.host }}"
+            port: "{{ .Outputs.catalogdb.port }}"
+            name: "{{ .Outputs.catalogdb.database }}"
+            username: "{{ .Outputs.catalogdb.username }}"
+            passwordSecret: {name: "{{ .Outputs.catalogdb.passwordSecret }}"}
+        catalogs:
+        - name: lakehouse
+          location: s3://lakehouse/
+          storage:
+            storageType: S3
+            endpoint: "{{ .Outputs.storage.endpoint }}"
+            region: "{{ .Outputs.storage.region }}"
+            pathStyleAccess: true
+            stsUnavailable: true
+          # DROP TABLE ... PURGE deletes a table's files with the table, which needs this.
+          properties: {polaris.config.drop-with-purge.enabled: "true"}
+        polaris:
+          storage: {secret: {name: "{{ .Outputs.storage.accessKeySecret }}"}}
+    outputs:
+    - {name: url, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: data-pipelines, name: polaris-connection, jsonPath: .data.url}}
+    - {name: tokenURL, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: data-pipelines, name: polaris-connection, jsonPath: .data.tokenURL}}
+    - {name: catalog, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: data-pipelines, name: polaris-connection, jsonPath: .data.catalog}}
+    - {name: credentialSecret, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: data-pipelines, name: polaris-connection, jsonPath: .data.credentialSecret}}
+    - {name: rootSecret, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: data-pipelines, name: polaris-connection, jsonPath: .data.rootSecret}}
+  # What a Spark job needs beside the operator: its rights, its settings, and the example's script. The
+  # settings go to Airflow as environment variables, for the module lakehouse below.
+  - name: spark
+    dependsOn: [storage, polaris]
+    manifest:
+      project: data-pipelines
+      manifest: |
+        apiVersion: v1
+        kind: ServiceAccount
+        metadata: {name: spark}
+        ---
+        # A job's driver starts its executors.
+        apiVersion: rbac.authorization.k8s.io/v1
+        kind: Role
+        metadata: {name: spark}
+        rules:
+        - apiGroups: [""]
+          resources: [pods, services, configmaps, persistentvolumeclaims]
+          verbs: [get, list, watch, create, update, patch, delete, deletecollection]
+        ---
+        apiVersion: rbac.authorization.k8s.io/v1
+        kind: RoleBinding
+        metadata: {name: spark}
+        roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: spark}
+        subjects:
+        - {kind: ServiceAccount, name: spark, namespace: data-pipelines}
+        ---
+        # Airflow's tasks start the jobs.
+        apiVersion: rbac.authorization.k8s.io/v1
+        kind: Role
+        metadata: {name: airflow-spark}
+        rules:
+        - apiGroups: [sparkoperator.k8s.io]
+          resources: [sparkapplications, sparkapplications/status]
+          verbs: [get, list, watch, create, update, patch, delete]
+        ---
+        apiVersion: rbac.authorization.k8s.io/v1
+        kind: RoleBinding
+        metadata: {name: airflow-spark}
+        roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: airflow-spark}
+        subjects:
+        - {kind: ServiceAccount, name: airflow-worker, namespace: data-pipelines}
+        ---
+        apiVersion: v1
+        kind: ConfigMap
+        metadata: {name: spark-settings}
+        data:
+          SPARK_IMAGE: ${IMAGE_REGISTRY}quay.io/petasus-ai/catalog/apache/spark:4.1.3-python3
+          SPARK_VERSION: 4.1.3
+          SPARK_JARS: "{{ .Values.mavenURL }}/org/apache/iceberg/iceberg-spark-runtime-4.1_2.13/1.12.0/iceberg-spark-runtime-4.1_2.13-1.12.0.jar,{{ .Values.mavenURL }}/org/apache/iceberg/iceberg-aws-bundle/1.12.0/iceberg-aws-bundle-1.12.0.jar"
+          CATALOG_NAME: "{{ .Outputs.polaris.catalog }}"
+          CATALOG_URL: "{{ .Outputs.polaris.url }}"
+          CATALOG_TOKEN_URL: "{{ .Outputs.polaris.tokenURL }}"
+          CATALOG_SECRET: "{{ .Outputs.polaris.credentialSecret }}"
+          S3_ENDPOINT: "{{ .Outputs.storage.endpoint }}"
+          S3_REGION: "{{ .Outputs.storage.region }}"
+          S3_SECRET: "{{ .Outputs.storage.accessKeySecret }}"
+        ---
+        # The scripts that spark_job runs by their names here.
+        apiVersion: v1
+        kind: ConfigMap
+        metadata: {name: spark-jobs}
+        data:
+          orders.py: |
+            """Takes a day's orders into the table shop.orders, and shows what sold best."""
+            import csv
+            import io
+            import os
+            import sys
+            import urllib.request
+
+            from pyspark.sql import SparkSession
+
+            # The rest of the catalog's settings come with the job. Its password is in no setting.
+            spark = SparkSession.builder.config(
+                "spark.sql.catalog.lakehouse.credential", os.environ["CATALOG_CREDENTIAL"]
+            ).getOrCreate()
+
+            rows = list(csv.DictReader(io.StringIO(urllib.request.urlopen(sys.argv[1]).read().decode())))
+            spark.createDataFrame(rows).selectExpr(
+                "CAST(day AS DATE) AS day", "CAST(id AS BIGINT) AS id", "product", "CAST(amount AS DOUBLE) AS amount"
+            ).createOrReplaceTempView("landed")
+
+            spark.sql("CREATE NAMESPACE IF NOT EXISTS lakehouse.shop")
+            spark.sql(
+                "CREATE TABLE IF NOT EXISTS lakehouse.shop.orders "
+                "(day DATE, id BIGINT, product STRING, amount DOUBLE) USING iceberg PARTITIONED BY (day)"
+            )
+            # A day that comes again replaces what it brought before, and doubles nothing.
+            spark.sql(
+                "MERGE INTO lakehouse.shop.orders o USING landed l ON o.day = l.day AND o.id = l.id "
+                "WHEN MATCHED THEN UPDATE SET * WHEN NOT MATCHED THEN INSERT *"
+            )
+            spark.sql(
+                "SELECT day, product, COUNT(*) AS orders, ROUND(SUM(amount), 2) AS amount "
+                "FROM lakehouse.shop.orders GROUP BY day, product ORDER BY day DESC, amount DESC"
+            ).show()
+            spark.stop()
+  - name: airflow
+    dependsOn: [airflowdb, storage, spark]
+    helm:
+      app: airflow
+      version: 1.0.1
+      project: data-pipelines
+      releaseName: airflow
+      values: |
+        postgresql: {enabled: false}
+        global:
+          database:
+            host: "{{ .Outputs.airflowdb.host }}"
+            port: "{{ .Outputs.airflowdb.port }}"
+            name: "{{ .Outputs.airflowdb.database }}"
+            username: "{{ .Outputs.airflowdb.username }}"
+            passwordSecret: {name: "{{ .Outputs.airflowdb.passwordSecret }}"}
+        airflow:
+          executor: KubernetesExecutor
+          # Airflow's pods start again with a new version of this template, and take its settings.
+          airflowPodAnnotations: {stacks.petasus.io/template: data-pipelines-1.0.0}
+          extraEnvFrom: |
+            - configMapRef: {name: spark-settings}
+          # The app's own variables, and the connection dags, by which Airflow signs in to a private repository.
+          extraEnv: |
+            {{ "{{" }} include "airflow-app.databaseEnv" . }}
+            {{ if .Values.dagSecret }}- name: DAG_USERNAME
+              valueFrom: {secretKeyRef: {name: {{ quote .Values.dagSecret }}, key: username} }
+            - name: DAG_PASSWORD
+              valueFrom: {secretKeyRef: {name: {{ quote .Values.dagSecret }}, key: password} }
+            - name: AIRFLOW_CONN_DAGS
+              value: '{"conn_type": "git", "host": {{ toJson .Values.dagRepository }}, "login": "$(DAG_USERNAME)", "password": "$(DAG_PASSWORD)"}'{{ end }}
+          env:
+          # Where dagFiles are, so that DAGs of the repository find the module lakehouse too.
+          - {name: PYTHONPATH, value: /opt/airflow/dags}
+          # The connection s3, for the logs and for DAGs. It finds the store's keys in the environment.
+          - name: AIRFLOW_CONN_S3
+            value: '{"conn_type": "aws", "extra": {"endpoint_url": "{{ .Outputs.storage.endpoint }}", "region_name": "{{ .Outputs.storage.region }}"} }'
+          secret:
+          - {envName: AWS_ACCESS_KEY_ID, secretName: "{{ .Outputs.storage.accessKeySecret }}", secretKey: AWS_ACCESS_KEY_ID}
+          - {envName: AWS_SECRET_ACCESS_KEY, secretName: "{{ .Outputs.storage.accessKeySecret }}", secretKey: AWS_SECRET_ACCESS_KEY}
+          config:
+            api: {base_url: "{{ .Values.scheme }}://{{ .Values.host }}"}
+            logging:
+              remote_logging: "True"
+              remote_base_log_folder: s3://airflow-logs/logs
+              remote_log_conn_id: s3
+            dag_processor:
+              dag_bundle_config_list: >-
+                [{"name": "dags-folder", "classpath": "airflow.dag_processing.bundles.local.LocalDagBundle",
+                "kwargs": {"refresh_interval": 60} }{{ if .Values.dagRepository }},
+                {"name": "repository", "classpath": "airflow.providers.git.bundles.git.GitDagBundle",
+                "kwargs": { {{ if .Values.dagSecret }}"git_conn_id": "dags", {{ end }}"repo_url": {{ toJson .Values.dagRepository }}, "tracking_ref": {{ toJson .Values.dagBranch }},
+                "refresh_interval": 60} }{{ end }}]
+        dagFiles:
+          hello.py: null
+          # For DAGs of the repository too: from lakehouse import spark_job.
+          lakehouse.py: |
+            """spark_job: a task that runs a PySpark script with the Iceberg catalog "lakehouse"."""
+            import os
+
+            from airflow.providers.cncf.kubernetes.operators.spark_kubernetes import SparkKubernetesOperator
+
+            ENV = os.environ
+
+
+            def spark_job(task_id, script, arguments=(), scripts="spark-jobs", executors=1, memory="1g", conf=None):
+                """script: its key in the ConfigMap scripts, or the URL of a file."""
+                secret = lambda name, key: {"valueFrom": {"secretKeyRef": {"name": name, "key": key} } }
+                keys = [
+                    {"name": "AWS_REGION", "value": ENV["S3_REGION"]},
+                    {"name": "AWS_ACCESS_KEY_ID", **secret(ENV["S3_SECRET"], "AWS_ACCESS_KEY_ID")},
+                    {"name": "AWS_SECRET_ACCESS_KEY", **secret(ENV["S3_SECRET"], "AWS_SECRET_ACCESS_KEY")},
+                ]
+                pod = {
+                    "cores": 1,
+                    "coreRequest": "100m",
+                    "memory": memory,
+                    "podSecurityContext": {
+                        "runAsNonRoot": True, "runAsUser": 185, "seccompProfile": {"type": "RuntimeDefault"},
+                    },
+                    "securityContext": {"allowPrivilegeEscalation": False, "capabilities": {"drop": ["ALL"]} },
+                }
+                catalog = {
+                    "": "org.apache.iceberg.spark.SparkCatalog",
+                    ".type": "rest",
+                    ".uri": ENV["CATALOG_URL"],
+                    ".warehouse": ENV["CATALOG_NAME"],
+                    ".oauth2-server-uri": ENV["CATALOG_TOKEN_URL"],
+                    ".scope": "PRINCIPAL_ROLE:ALL",
+                    ".io-impl": "org.apache.iceberg.aws.s3.S3FileIO",
+                    ".s3.endpoint": ENV["S3_ENDPOINT"],
+                    ".s3.path-style-access": "true",
+                }
+                return SparkKubernetesOperator(
+                    task_id=task_id,
+                    namespace="data-pipelines",
+                    name=task_id.replace("_", "-"),
+                    get_logs=True,
+                    delete_on_termination=True,
+                    template_spec={"spark": {
+                        "apiVersion": "sparkoperator.k8s.io/v1beta2",
+                        "kind": "SparkApplication",
+                        "spec": {
+                            "type": "Python",
+                            "pythonVersion": "3",
+                            "mode": "cluster",
+                            "image": ENV["SPARK_IMAGE"],
+                            "imagePullPolicy": "IfNotPresent",
+                            "sparkVersion": ENV["SPARK_VERSION"],
+                            "mainApplicationFile": script if "://" in script else f"local:///opt/jobs/{script}",
+                            "arguments": list(arguments),
+                            "restartPolicy": {"type": "Never"},
+                            "deps": {"jars": ENV["SPARK_JARS"].split(",")},
+                            "sparkConf": {
+                                "spark.sql.extensions":
+                                    "org.apache.iceberg.spark.extensions.IcebergSparkSessionExtensions",
+                                "spark.redaction.regex": "(?i)secret|password|token|credential|access[.]?key",
+                                **{f"spark.sql.catalog.lakehouse{k}": v for k, v in catalog.items()},
+                                **(conf or {}),
+                            },
+                            "volumes": [{"name": "jobs", "configMap": {"name": scripts} }],
+                            "driver": {
+                                **pod,
+                                "serviceAccount": "spark",
+                                "volumeMounts": [{"name": "jobs", "mountPath": "/opt/jobs"}],
+                                "env": keys + [
+                                    {"name": "CATALOG_CREDENTIAL", **secret(ENV["CATALOG_SECRET"], "credential")},
+                                ],
+                            },
+                            "executor": {**pod, "instances": executors, "env": keys},
+                        },
+                    } },
+                )
+          orders.py: |
+            """The example: a day's orders land in the store as a file, and Spark takes them into a table."""
+            import random
+            from datetime import datetime, timezone
+
+            from airflow.providers.amazon.aws.hooks.s3 import S3Hook
+            from airflow.sdk import dag, task
+
+            from lakehouse import spark_job
+
+
+            @dag(schedule=None, tags=["example"])
+            def orders():
+                @task
+                def land():
+                    """Writes the file, and gives an address that opens it for an hour."""
+                    day = datetime.now(timezone.utc).date().isoformat()
+                    dice = random.Random(day)
+                    lines = ["day,id,product,amount"]
+                    for i in range(1000):
+                        product = dice.choice(["tea", "coffee", "cocoa"])
+                        lines.append(f"{day},{i},{product},{dice.uniform(3, 30):.2f}")
+                    s3, key = S3Hook("s3"), f"orders/{day}.csv"
+                    s3.load_string("\n".join(lines), key, "landing", replace=True)
+                    return s3.generate_presigned_url("get_object", {"Bucket": "landing", "Key": key}, 3600)
+
+                spark_job("load", "orders.py", [land()])
+
+
+            orders()
+    outputs:
+    - {name: url, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: data-pipelines, name: airflow-connection, jsonPath: .data.url}}
+    - {name: adminSecret, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: data-pipelines, name: airflow-connection, jsonPath: .data.passwordSecret}}
+  - name: route
+    dependsOn: [airflow]
+    manifest:
+      project: data-pipelines
+      # Only Airflow: Polaris and the store stay inside the cluster.
+      manifest: |
+        apiVersion: gateway.networking.k8s.io/v1
+        kind: HTTPRoute
+        metadata: {name: airflow}
+        spec:
+          parentRefs: [{name: kubelb, namespace: kubelb}]
+          hostnames: ["{{ .Values.host }}"]
+          rules:
+          - backendRefs: [{name: airflow-api-server, port: 8080}]
+            timeouts: {request: 0s}
+  outputs:
+  - name: url
+    description: Airflow's address.
+    value: "{{ .Values.scheme }}://{{ .Values.host }}/"
+  - name: adminSecret
+    description: The Secret that holds the username and password of Airflow's administrator.
+    value: "data-pipelines/{{ .Outputs.airflow.adminSecret }}"
+  - name: airflowClusterURL
+    description: Airflow's address inside the cluster, for its REST API.
+    value: "{{ .Outputs.airflow.url }}"
+  - name: catalogURL
+    description: The address inside the cluster of the Iceberg REST catalog, for other engines. Its catalog is lakehouse.
+    value: "{{ .Outputs.polaris.url }}"
+  - name: catalogSecret
+    description: The Secret that holds the credential for the catalog.
+    value: "data-pipelines/{{ .Outputs.polaris.credentialSecret }}"
+  - name: s3Endpoint
+    description: The S3 storage's address inside the cluster. The bucket landing is for files that come in.
+    value: "{{ .Outputs.storage.endpoint }}"
+  - name: s3Secret
+    description: The Secret that holds the S3 storage's keys.
+    value: "data-pipelines/{{ .Outputs.storage.accessKeySecret }}"

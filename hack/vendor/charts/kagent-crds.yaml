@@ -1,0 +1,14 @@
+# The kinds of kagent, from its own chart, of its branch 0.10: from 1.0 on, kagent runs its agents on Agent
+# Substrate alone, a platform of its own that a cluster has to be made for (hack/vendor/charts/kagent.yaml).
+# Left out are Substrate's kinds, which 0.10 does not use.
+#
+# The patch keeps the kinds when the release goes, with every agent.
+- name: kagent-crds
+  version: 0.10.7
+  url: oci://ghcr.io/kagent-dev/kagent/helm/kagent-crds
+  sha256: 7b9ba6ab3f7d31ea433181ea4caab4b7fd3d55e2ca5c958e8dc634599ffe8356
+  drop: [substrate-crds]
+  remove: [Chart-template.yaml, templates/NOTES.txt]
+  # Agent and SandboxAgent hold a pod's whole description.
+  trim: [templates/kagent.dev_agents.yaml, templates/kagent.dev_sandboxagents.yaml]
+  patches: [kagent-crds.patch]

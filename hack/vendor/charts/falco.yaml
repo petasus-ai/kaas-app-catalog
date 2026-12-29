@@ -1,0 +1,10 @@
+# Falco's official chart, without the charts beside it: Falcosidekick is in ours, by its newer image, and
+# the two others are not used. The digest is the one the chart index gives:
+# https://falcosecurity.github.io/charts/index.yaml.
+# renovate: registryUrl=https://falcosecurity.github.io/charts
+- name: falco
+  version: 9.2.2
+  url: https://github.com/falcosecurity/charts/releases/download/falco-9.2.2/falco-9.2.2.tgz
+  sha256: b8a1aa984c3d513ab1639be760e6a07a9eb203d4da77a45a1512d382b6d3687d
+  drop: [falcosidekick, falco-talon, k8s-metacollector]
+  remove: [BREAKING-CHANGES.md, CHANGELOG.md, README.gotmpl, README.md, dashboards, tests]

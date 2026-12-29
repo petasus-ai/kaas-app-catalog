@@ -1,0 +1,226 @@
+{{- /*
+Redash, one pod: an init container that makes the tables and the administrator, the web server, the clock and
+two groups of workers. Its data is in PostgreSQL, and nothing in the pod has to stay. Two Secrets stay when the
+release goes (keep, read back by every upgrade), as the database they belong to does: <release>-admin, the
+first administrator, and <release>-key, which Redash encrypts the passwords of its data sources with, as with
+another one it cannot read them, and signs its sessions with.
+*/ -}}
+{{- $name := .Release.Name }}
+{{- $admin := printf "%s-admin" $name }}
+{{- $key := printf "%s-key" $name }}
+{{- $db := .Values.database }}
+{{- if and .Values.postgresql.enabled $db.host }}
+{{- fail "database.host is set: turn the bundled database off with postgresql.enabled=false" }}
+{{- end }}
+{{- if not (or .Values.postgresql.enabled (and $db.host $db.passwordSecret.name)) }}
+{{- fail "without the bundled database, set database.host and database.passwordSecret.name" }}
+{{- end }}
+{{- if .Values.postgresql.enabled }}
+{{- $bundled := printf "%s%s" $name .Values.postgresql.nameSuffix }}
+{{- $auth := .Values.postgresql.auth }}
+{{- $db = dict "host" (printf "%s.%s.svc" $bundled .Release.Namespace) "port" 5432 "name" $auth.database "username" $auth.username "passwordSecret" (dict "name" $bundled "key" "password") }}
+{{- end }}
+{{- $cache := .Values.cache }}
+{{- if and .Values.valkey.enabled $cache.host }}
+{{- fail "cache.host is set: turn the bundled cache off with valkey.enabled=false" }}
+{{- end }}
+{{- if not (or .Values.valkey.enabled $cache.host) }}
+{{- fail "without the bundled cache, set cache.host" }}
+{{- end }}
+{{- if .Values.valkey.enabled }}
+{{- $bundled := printf "%s%s" $name .Values.valkey.nameSuffix }}
+{{- $cache = dict "host" (printf "%s.%s.svc" $bundled .Release.Namespace) "port" 6379 "passwordSecret" (dict "name" $bundled "key" "password") }}
+{{- end }}
+{{- $setup := .Files.Get "files/setup.sh" }}
+{{- $adminScript := .Files.Get "files/admin.py" }}
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $admin }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "redash.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  email: {{ include "redash.keep" (list . $admin "email" .Values.admin.email) | quote }}
+  password: {{ include "redash.keep" (list . $admin "password" (randAlphaNum 32)) | quote }}
+---
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $key }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "redash.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  cookie-secret: {{ include "redash.keep" (list . $key "cookie-secret" (randAlphaNum 48)) | quote }}
+  secret-key: {{ include "redash.keep" (list . $key "secret-key" (randAlphaNum 48)) | quote }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "redash.labels" . | nindent 4 }}
+data:
+  setup.sh: |
+    {{- $setup | nindent 4 }}
+  admin.py: |
+    {{- $adminScript | nindent 4 }}
+---
+# What a stack reads as outputs: an output cannot read a Secret, so the administrator's is named.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-connection
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "redash.labels" . | nindent 4 }}
+data:
+  host: {{ printf "%s.%s.svc" $name .Release.Namespace | quote }}
+  port: "80"
+  url: {{ printf "http://%s.%s.svc" $name .Release.Namespace | quote }}
+  adminSecret: {{ $admin | quote }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "redash.labels" . | nindent 4 }}
+spec:
+  selector:
+    {{- include "redash.selectorLabels" . | nindent 4 }}
+  ports:
+  - name: http
+    port: 80
+    targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "redash.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  # One version at a time on the database, and one clock.
+  strategy:
+    type: Recreate
+  progressDeadlineSeconds: 1200
+  selector:
+    matchLabels:
+      {{- include "redash.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "redash.selectorLabels" . | nindent 8 }}
+      annotations:
+        checksum/setup: {{ printf "%s%s" $setup $adminScript | sha256sum }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      # The image's user redash.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+      - {{- include "redash.container" (list . "setup" $db $cache) | nindent 8 }}
+        - name: ORGANIZATION
+          value: {{ .Values.organization | quote }}
+        - name: ADMIN_NAME
+          value: {{ .Values.admin.name | quote }}
+        - name: ADMIN_EMAIL
+          valueFrom:
+            secretKeyRef:
+              name: {{ $admin }}
+              key: email
+        - name: ADMIN_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ $admin }}
+              key: password
+        command: [bash, /etc/redash/setup.sh]
+        resources:
+          {{- toYaml .Values.web.resources | nindent 10 }}
+      containers:
+      - {{- include "redash.container" (list . "web" $db $cache) | nindent 8 }}
+        - name: REDASH_WEB_WORKERS
+          value: {{ .Values.web.workers | quote }}
+        args: [server]
+        ports:
+        - name: http
+          containerPort: 5000
+        startupProbe:
+          httpGet:
+            path: /ping
+            port: http
+          periodSeconds: 5
+          timeoutSeconds: 5
+          failureThreshold: 120
+        readinessProbe:
+          httpGet:
+            path: /ping
+            port: http
+          periodSeconds: 10
+          timeoutSeconds: 5
+        livenessProbe:
+          httpGet:
+            path: /ping
+            port: http
+          periodSeconds: 20
+          timeoutSeconds: 10
+          failureThreshold: 6
+        resources:
+          {{- toYaml .Values.web.resources | nindent 10 }}
+      - {{- include "redash.container" (list . "scheduler" $db $cache) | nindent 8 }}
+        args: [scheduler]
+        resources:
+          {{- toYaml .Values.scheduler.resources | nindent 10 }}
+      # Supervisor starts the processes of each group, and starts one again that no longer reports itself.
+      - {{- include "redash.container" (list . "worker-queries" $db $cache) | nindent 8 }}
+        - name: QUEUES
+          value: queries
+        - name: WORKERS_COUNT
+          value: {{ .Values.workers.queries | quote }}
+        args: [worker]
+        resources:
+          {{- toYaml .Values.workers.resources | nindent 10 }}
+      - {{- include "redash.container" (list . "worker-scheduled" $db $cache) | nindent 8 }}
+        - name: QUEUES
+          value: periodic,emails,default,scheduled_queries,schemas
+        - name: WORKERS_COUNT
+          value: {{ .Values.workers.scheduled | quote }}
+        args: [worker]
+        resources:
+          {{- toYaml .Values.workers.resources | nindent 10 }}
+      volumes:
+      - name: config
+        configMap:
+          name: {{ $name }}
+      - name: tmp
+        emptyDir: {}

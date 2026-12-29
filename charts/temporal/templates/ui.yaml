@@ -1,0 +1,129 @@
+{{- if .Values.ui.enabled }}
+{{- $name := printf "%s-ui" .Release.Name }}
+{{- $ui := .Values.ui }}
+{{- $signIn := $ui.signIn }}
+{{- if $signIn.providerUrl }}
+{{- if not (and $signIn.clientId $signIn.clientSecret.name $ui.url) }}
+{{- fail "ui.signIn needs ui.url, ui.signIn.clientId and ui.signIn.clientSecret.name beside its providerUrl" }}
+{{- end }}
+{{- end }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "temporal.labels" . | nindent 4 }}
+spec:
+  selector:
+    {{- include "temporal.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: ui
+  ports:
+  - name: http
+    port: 80
+    targetPort: http
+---
+{{- if and .Values.networkPolicy.enabled (not $signIn.providerUrl) }}
+# Without a sign-in the page is for the app's own project alone.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "temporal.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "temporal.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: ui
+  policyTypes: [Ingress]
+  ingress:
+  - from:
+    - podSelector: {}
+    ports:
+    - port: http
+---
+{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "temporal.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "temporal.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: ui
+  template:
+    metadata:
+      labels:
+        {{- include "temporal.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: ui
+    spec:
+      {{- include "temporal.pod" . | nindent 6 }}
+      containers:
+      - name: ui
+        {{- include "temporal.image" $ui.image | nindent 8 }}
+        env:
+        - name: TEMPORAL_ADDRESS
+          value: {{ printf "%s.%s.svc:7233" .Release.Name .Release.Namespace | quote }}
+        - name: TEMPORAL_CORS_ORIGINS
+          value: {{ $ui.url | default "http://localhost:8080" | quote }}
+        # The cookie against forged requests goes over HTTPS alone, unless the page has none.
+        - name: TEMPORAL_CSRF_COOKIE_INSECURE
+          value: {{ not (hasPrefix "https://" $ui.url) | quote }}
+        # Nothing from the Internet.
+        - name: TEMPORAL_DISABLE_NEWS_FETCH
+          value: "true"
+        - name: TEMPORAL_NOTIFY_ON_NEW_VERSION
+          value: "false"
+        {{- if $signIn.providerUrl }}
+        - name: TEMPORAL_AUTH_ENABLED
+          value: "true"
+        - name: TEMPORAL_AUTH_PROVIDER_URL
+          value: {{ $signIn.providerUrl | quote }}
+        - name: TEMPORAL_AUTH_CLIENT_ID
+          value: {{ $signIn.clientId | quote }}
+        - name: TEMPORAL_AUTH_CLIENT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: {{ $signIn.clientSecret.name }}
+              key: {{ $signIn.clientSecret.key }}
+        - name: TEMPORAL_AUTH_CALLBACK_URL
+          value: {{ printf "%s/auth/sso/callback" $ui.url | quote }}
+        - name: TEMPORAL_AUTH_SCOPES
+          value: openid,profile,email
+        {{- end }}
+        {{- with $ui.extraEnv }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+        ports:
+        - name: http
+          containerPort: 8080
+        startupProbe:
+          httpGet:
+            path: /healthz
+            port: http
+          periodSeconds: 2
+          failureThreshold: 60
+        readinessProbe:
+          httpGet:
+            path: /healthz
+            port: http
+          periodSeconds: 10
+        livenessProbe:
+          httpGet:
+            path: /healthz
+            port: http
+          periodSeconds: 20
+          timeoutSeconds: 5
+          failureThreshold: 6
+        resources:
+          {{- toYaml $ui.resources | nindent 10 }}
+        securityContext:
+          {{- include "temporal.containerSecurityContext" . | nindent 10 }}
+{{- end }}

@@ -1,0 +1,28 @@
+{{- /*
+The certificate of Volcano's webhooks, for ten years, which they give to the API server themselves when they
+start. An upgrade keeps it. Delete the Secret and upgrade the release to have a new one: the upgrade starts
+the webhooks again.
+*/ -}}
+{{- $secret := .Values.volcano.basic.admission_secret_name }}
+{{- $service := printf "%s-admission-service.%s.svc" .Release.Name .Release.Namespace }}
+{{- $existing := lookup "v1" "Secret" .Release.Namespace $secret }}
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $secret }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "catalog-volcano.labels" . | nindent 4 }}
+data:
+  {{- if and $existing $existing.data (index $existing.data "ca.crt") }}
+  ca.crt: {{ index $existing.data "ca.crt" }}
+  tls.crt: {{ index $existing.data "tls.crt" }}
+  tls.key: {{ index $existing.data "tls.key" }}
+  {{- else }}
+  {{- $ca := genCA "volcano-admission" 3650 }}
+  {{- $cert := genSignedCert $service nil (list $service) 3650 $ca }}
+  ca.crt: {{ $ca.Cert | b64enc }}
+  tls.crt: {{ $cert.Cert | b64enc }}
+  tls.key: {{ $cert.Key | b64enc }}
+  {{- end }}

@@ -1,0 +1,72 @@
+# The k6 operator of the Petasus KaaS App Catalog: the official chart (charts/k6-operator), for the tests
+# of every project.
+#
+# A test is a script in a ConfigMap, and a TestRun that names it. This one runs from two pods, in a project
+# of any Pod Security level:
+#
+#   kubectl create configmap my-test -n <project> --from-file=test.js
+#
+#   apiVersion: k6.io/v1alpha1
+#   kind: TestRun
+#   metadata: {name: my-test, namespace: <project>}
+#   spec:
+#     parallelism: 2
+#     script: {configMap: {name: my-test, file: test.js}}
+#     runner: &pod
+#       image: <testImages.runner>
+#       securityContext: {runAsNonRoot: true, runAsUser: 12345, seccompProfile: {type: RuntimeDefault}}
+#       containerSecurityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+#     initializer: *pod
+#     starter: {<<: *pod, image: <testImages.starter>}
+#
+# The pods' logs have the result (kubectl logs -n <project> -l k6_cr=my-test). A TestRun runs once: delete it
+# to run it again, or give it cleanup: post, and it goes when it has ended.
+
+# The images for the tests' pods, which the operator does not start by itself: a TestRun that names none
+# gets grafana/k6:latest of Docker Hub and ghcr.io/grafana/k6-operator:latest-starter. The ConfigMap
+# <release>-connection has the two names to write into a TestRun. A site that mirrors the catalog's images has
+# these too, with its mirror put before the registry when the catalog puts the chart in the App Store.
+testImages:
+  # k6 2.4.0, for spec.runner.image and spec.initializer.image.
+  runner:
+    registry: ghcr.io
+    repository: grafana/k6-operator
+    tag: runner-v1.8.0
+  # Starts the runners at the same moment: for spec.starter.image.
+  starter:
+    registry: ghcr.io
+    repository: grafana/k6-operator
+    tag: starter-v1.8.0
+
+k6-operator:
+  # The CustomResourceDefinitions stay when the app is deleted, for Kubernetes deletes the tests with them.
+  # Helm takes them back only for a release of the same name in the same project.
+  installCRDs: true
+  # The app's project is there already.
+  namespace:
+    create: false
+
+  manager:
+    # The official image.
+    image:
+      registry: ghcr.io
+      repository: grafana/k6-operator
+      tag: controller-v1.8.0
+    logging:
+      development: false
+    podSecurityContext:
+      runAsNonRoot: true
+      seccompProfile:
+        type: RuntimeDefault
+    containerSecurityContext:
+      allowPrivilegeEscalation: false
+      readOnlyRootFilesystem: true
+      capabilities:
+        drop: [ALL]
+    resources:
+      requests:
+        cpu: 20m
+        memory: 64Mi
+      limits:
+        cpu: "1"
+        memory: 256Mi

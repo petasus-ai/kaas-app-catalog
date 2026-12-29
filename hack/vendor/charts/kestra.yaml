@@ -1,0 +1,4 @@
+# Kestra's own chart takes no image registry of its own, starts a privileged Docker beside Kestra, and has the
+# database and the names of Secrets to be written into values, which cannot follow the release's name: the chart
+# is the catalog's, with a copy of its postgresql.
+- local: postgresql

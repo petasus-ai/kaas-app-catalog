@@ -1,0 +1,29 @@
+{{- /*
+How to connect, without the token: what a stack's next task reads as outputs (an output cannot read a
+Secret), the token's Secret by its name. A Job of Pulsar's own chart makes that Secret, and no release
+owns it, so it stays when this one goes.
+*/ -}}
+{{- $pulsar := .Values.pulsar }}
+{{- $part := "broker" }}
+{{- if $pulsar.standalone.enabled }}
+{{- $part = "standalone" }}
+{{- else if $pulsar.components.proxy }}
+{{- $part = "proxy" }}
+{{- end }}
+{{- $http := ternary 80 8080 (eq $part "proxy") }}
+{{- $host := printf "%s-%s.%s.svc" (include "pulsar.fullname" .Subcharts.pulsar) $part .Release.Namespace }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-connection
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "catalog-pulsar.labels" . | nindent 4 }}
+data:
+  host: {{ $host | quote }}
+  port: "6650"
+  httpPort: {{ $http | quote }}
+  url: {{ printf "pulsar://%s:6650" $host | quote }}
+  adminURL: {{ printf "http://%s:%d" $host (int $http) | quote }}
+  # The key TOKEN of this Secret.
+  tokenSecret: {{ printf "%s-token-%s" .Release.Name $pulsar.auth.superUsers.client | quote }}

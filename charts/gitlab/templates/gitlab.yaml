@@ -1,0 +1,65 @@
+{{- if .Values.seaweedfs.enabled }}
+{{- /*
+How GitLab, its registry and its backups reach the app's own storage, each in the form it reads: the
+Secret of the names gitlab.appConfig.object_store and others have in the values.
+
+The keys are SeaweedFS's, made by its chart. Both have to get the same ones when they are new, whichever is
+rendered first: the template seaweedfs.keys below stands in for the chart's own, and remembers them.
+*/ -}}
+{{- $keys := splitList " " (include "seaweedfs.keys" .Subcharts.seaweedfs) }}
+{{- $endpoint := printf "http://%s%s.%s.svc:8333" .Release.Name .Values.seaweedfs.nameSuffix .Release.Namespace }}
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ .Release.Name }}-object-storage
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "catalog-gitlab.labels" . | nindent 4 }}
+stringData:
+  connection: |
+    provider: AWS
+    region: us-east-1
+    aws_access_key_id: {{ first $keys | quote }}
+    aws_secret_access_key: {{ last $keys | quote }}
+    aws_signature_version: 4
+    enable_signature_v4_streaming: false
+    endpoint: {{ $endpoint | quote }}
+    path_style: true
+  registry: |
+    s3_v2:
+      bucket: registry
+      region: us-east-1
+      regionendpoint: {{ $endpoint | quote }}
+      accesskey: {{ first $keys | quote }}
+      secretkey: {{ last $keys | quote }}
+      pathstyle: true
+      checksum_disabled: true
+  s3cmd: |
+    [default]
+    access_key = {{ first $keys }}
+    secret_key = {{ last $keys }}
+    bucket_location = us-east-1
+    host_base = {{ trimPrefix "http://" $endpoint }}
+    host_bucket = {{ trimPrefix "http://" $endpoint }}
+    use_https = False
+    signature_v2 = False
+{{- end }}
+---
+# How to connect, without the password: what a stack's next task reads as outputs (an output cannot
+# read a Secret), the Secret by its name.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-connection
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "catalog-gitlab.labels" . | nindent 4 }}
+data:
+  host: {{ printf "%s-webservice-default.%s.svc" .Release.Name .Release.Namespace | quote }}
+  port: "8181"
+  url: {{ printf "http://%s-webservice-default.%s.svc:8181" .Release.Name .Release.Namespace | quote }}
+  adminSecret: {{ printf "%s-admin" .Release.Name | quote }}
+  sshHost: {{ printf "%s-gitlab-shell.%s.svc" .Release.Name .Release.Namespace | quote }}
+  registryHost: {{ printf "%s-registry.%s.svc" .Release.Name .Release.Namespace | quote }}
+  registryPort: "5000"

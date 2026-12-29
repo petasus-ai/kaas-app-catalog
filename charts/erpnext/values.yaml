@@ -1,0 +1,134 @@
+# ERPNext of the Petasus KaaS App Catalog, on one Frappe site.
+
+# The official image, which holds ERPNext and Frappe alone. Another app of Frappe, such as hrms, needs an
+# image of your own with it: https://github.com/frappe/frappe_docker. A site that mirrors the catalog's
+# images has its mirror put before the registry when the catalog puts the chart in the App Store.
+image:
+  registry: quay.io
+  repository: petasus-ai/catalog/frappe/erpnext
+  tag: v16.64.1
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# The address people open, such as https://erp.example.com, without a slash at the end. Give its host name a
+# route of the project's gateway to the Service <release>, port 80. ERPNext puts it in its mails and
+# prints. It can change at any time. Empty: http://localhost:8080, by
+# kubectl port-forward service/<release> 8080:80, to look at it first.
+url: ""
+
+# The apps of the image that the site has. One that is added here later is installed at the next start; one
+# that is left out stays.
+apps: [erpnext]
+
+# The largest file that people may put in.
+maxUpload: 50m
+
+# How many processes and threads answer the pages.
+web:
+  workers: 2
+  threads: 4
+  resources:
+    requests: {cpu: 100m, memory: 512Mi}
+    limits: {memory: 2Gi}
+# The work in the background, in two queues: all of it, and the short work alone, so that a long report
+# does not hold up the rest. And what has to be done at its time.
+workers:
+  resources:
+    requests: {cpu: 50m, memory: 256Mi}
+    limits: {memory: 2Gi}
+scheduler:
+  resources:
+    requests: {cpu: 10m, memory: 128Mi}
+    limits: {memory: 512Mi}
+# The live pages, and nginx before it all.
+realtime:
+  resources:
+    requests: {cpu: 10m, memory: 64Mi}
+    limits: {memory: 256Mi}
+nginx:
+  resources:
+    requests: {cpu: 10m, memory: 32Mi}
+    limits: {memory: 128Mi}
+# The step before each start: the site, the tables, and after a new version their change.
+setup:
+  resources:
+    requests: {cpu: 100m, memory: 512Mi}
+    limits: {memory: 2Gi}
+
+# The files that people put in, the site's key, and the backups that ERPNext makes.
+persistence:
+  size: 10Gi
+  # The StorageClass; empty takes the cluster's default.
+  storageClass: ""
+
+# MariaDB, a copy of the app mariadb, only for ERPNext: its values are those of the app. Its password is made
+# at random, in the Secret <release>-db, and its volume and Secret stay when the release goes.
+mariadb:
+  enabled: true
+  nameSuffix: -db
+  image:
+    registry: quay.io
+    repository: petasus-ai/catalog/library/mariadb
+    tag: 11.8.10
+  auth:
+    database: erpnext
+    username: erpnext
+  # What Frappe asks of MariaDB.
+  args:
+  - --character-set-server=utf8mb4
+  - --collation-server=utf8mb4_unicode_ci
+  - --skip-character-set-client-handshake
+  - --innodb-snapshot-isolation=OFF
+  persistence:
+    size: 20Gi
+    # Empty: the cluster's default storage class.
+    storageClass: ""
+  resources:
+    requests:
+      cpu: 100m
+      memory: 512Mi
+    limits:
+      memory: 2Gi
+
+# Another MariaDB, with mariadb.enabled false: version 10.6 to 11.8, with the args above. The app mariadb says
+# these in its ConfigMap <release>-connection. The database has to be there, empty, and its user may do all
+# in it.
+externalDatabase:
+  host: ""
+  port: 3306
+  name: erpnext
+  username: erpnext
+  # The Secret, in the release's project, that holds the password.
+  passwordSecret:
+    name: ""
+    key: password
+
+# Valkey, a copy of the app valkey, only for ERPNext: the work that waits, and what is remembered for a
+# while. When its memory is full it drops the latter, never work.
+valkey:
+  enabled: true
+  nameSuffix: -valkey
+  image:
+    registry: quay.io
+    repository: petasus-ai/catalog/valkey/valkey
+    tag: 9.2.2-alpine
+  maxmemory: 384mb
+  maxmemoryPolicy: volatile-lru
+  persistence:
+    enabled: true
+    size: 1Gi
+
+# Another Valkey or Redis, with valkey.enabled false. The app valkey says these in its ConfigMap
+# <release>-connection. ERPNext takes its databases 0 and 1; its maxmemory-policy may not be allkeys-lru,
+# which drops work.
+externalValkey:
+  host: ""
+  port: 6379
+  # The Secret, in the release's project, that holds the password: of letters and digits alone, as it is
+  # part of an address. Empty: it asks for none.
+  passwordSecret:
+    name: ""
+    key: password
+
+nodeSelector: {}
+tolerations: []

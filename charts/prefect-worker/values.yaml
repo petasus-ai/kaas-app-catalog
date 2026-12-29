@@ -1,0 +1,83 @@
+# Prefect's worker for Kubernetes, of the Petasus KaaS App Catalog.
+
+# The official image, the one with Prefect's Kubernetes parts. Give it the version of the server, or an
+# older one. A site that mirrors the catalog's images has its mirror put before the registry when the
+# catalog puts the chart in the App Store.
+image:
+  registry: quay.io
+  repository: petasus-ai/catalog/prefecthq/prefect
+  tag: 3.9.9-python3.11-kubernetes
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# The Prefect Server.
+server:
+  # Its API's address, which the app prefect-server has as apiURL in its ConfigMap <release>-connection, such
+  # as http://prefect.my-project.svc/api. Empty: the server with the release name prefect-server in this
+  # project.
+  apiURL: ""
+  # The Secret, in this project, that holds <username>:<password>, as the app prefect-server makes it. For
+  # a server of another project, copy the Secret here.
+  authSecret:
+    name: prefect-server-admin
+    key: auth-string
+
+# The work pool the worker takes runs from. It makes the pool when there is none, and writes the settings
+# of jobs below to it each time it starts: change them here, not in the page, or for one deployment by its
+# job variables. Give each worker with other settings a pool of its own.
+pool:
+  name: kubernetes
+
+# How many runs it starts at the same time. 0: no limit.
+limit: 0
+
+# The Job of each run.
+jobs:
+  # The image a run has when its deployment names none: Prefect alone, which fetches the workflow's code
+  # from where the deployment says, such as a Git repository. For Python packages of your own, build an image
+  # on this one and name it in the deployment.
+  image:
+    registry: quay.io
+    repository: petasus-ai/catalog/prefecthq/prefect
+    tag: 3.9.9-python3.11
+    pullPolicy: IfNotPresent
+  # More variables of each run, by name.
+  env: {}
+  # Seconds a finished Job stays, to look at. Its logs are in the server.
+  ttlSecondsAfterFinished: 3600
+  # Seconds a run's pod may take until it runs: pulling a large image counts.
+  podWatchTimeoutSeconds: 600
+  # What a run gets. A deployment may set its own, with the job variables cpu_request, cpu_limit,
+  # memory_request and memory_limit.
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 1Gi
+  # As the Pod Security level restricted asks. An image of your own runs as this user.
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 1001
+    runAsGroup: 1001
+    fsGroup: 1001
+    seccompProfile:
+      type: RuntimeDefault
+  containerSecurityContext:
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop: [ALL]
+
+# More of Prefect's settings for the worker, as a container has its variables: PREFECT_<setting>
+# (https://docs.prefect.io/v3/api-ref/settings-ref). A run gets the worker's settings too.
+extraEnv: []
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 192Mi
+  limits:
+    memory: 512Mi
+
+nodeSelector: {}
+tolerations: []

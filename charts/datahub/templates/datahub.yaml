@@ -1,0 +1,523 @@
+{{- /*
+DataHub: the server (GMS), whose pod first runs DataHub's own update of the tables, indexes and topics; the page;
+the actions, which run ingestions; and the OpenSearch and the Kafka it needs. The Secrets <release>-admin and
+<release>-keys stay when the release goes (keep, read back by every upgrade), as the database does: with
+another encryption key DataHub cannot read the passwords of its sources.
+*/ -}}
+{{- $name := .Release.Name }}
+{{- $ns := .Release.Namespace }}
+{{- $admin := printf "%s-admin" $name }}
+{{- $keys := printf "%s-keys" $name }}
+{{- $db := .Values.database }}
+{{- if and .Values.postgresql.enabled $db.host }}
+{{- fail "database.host is set: turn the bundled database off with postgresql.enabled=false" }}
+{{- end }}
+{{- if not (or .Values.postgresql.enabled (and $db.host $db.passwordSecret.name)) }}
+{{- fail "without the bundled database, set database.host and database.passwordSecret.name" }}
+{{- end }}
+{{- if .Values.postgresql.enabled }}
+{{- $bundled := printf "%s%s" $name .Values.postgresql.nameSuffix }}
+{{- $auth := .Values.postgresql.auth }}
+{{- $db = dict "host" (printf "%s.%s.svc" $bundled $ns) "port" 5432 "name" $auth.database "username" $auth.username "passwordSecret" (dict "name" $bundled "key" "password") }}
+{{- end }}
+{{- $password := include "datahub.keep" (list . $admin "password" (randAlphaNum 32)) }}
+{{- $host := printf "%s.%s.svc" $name $ns }}
+{{- $gms := printf "%s-gms.%s.svc" $name $ns }}
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $admin }}
+  namespace: {{ $ns }}
+  labels:
+    {{- include "datahub.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  username: datahub
+  password: {{ $password | quote }}
+  # The two as the page reads them. A line more is a user more.
+  user.props: {{ include "datahub.keep" (list . $admin "user.props" (printf "datahub:%s\n" $password)) | quote }}
+---
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $keys }}
+  namespace: {{ $ns }}
+  labels:
+    {{- include "datahub.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  # What the passwords of the sources are encrypted with.
+  encryption-key: {{ include "datahub.keep" (list . $keys "encryption-key" (randAlphaNum 32)) | quote }}
+  # What the parts of DataHub trust each other by.
+  system-client-secret: {{ include "datahub.keep" (list . $keys "system-client-secret" (randAlphaNum 40)) | quote }}
+  # What the access tokens are signed with.
+  token-signing-key: {{ include "datahub.keep" (list . $keys "token-signing-key" (randBytes 32)) | quote }}
+  token-salt: {{ include "datahub.keep" (list . $keys "token-salt" (randBytes 32)) | quote }}
+  # What the page signs its sessions with.
+  session-key: {{ include "datahub.keep" (list . $keys "session-key" (randAlphaNum 64)) | quote }}
+---
+# What a stack reads as outputs: an output cannot read a Secret, so the administrator's is named.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-connection
+  namespace: {{ $ns }}
+  labels:
+    {{- include "datahub.labels" . | nindent 4 }}
+data:
+  host: {{ $host | quote }}
+  port: "80"
+  url: {{ printf "http://%s" $host | quote }}
+  # Where programs send metadata, with an access token that the page makes (Settings, Access Tokens).
+  gmsURL: {{ printf "http://%s:8080" $gms | quote }}
+  adminSecret: {{ $admin | quote }}
+---
+# What the server and its update have in common.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-env
+  namespace: {{ $ns }}
+  labels:
+    {{- include "datahub.labels" . | nindent 4 }}
+data:
+  EBEAN_DATASOURCE_HOST: {{ printf "%s:%v" $db.host $db.port | quote }}
+  EBEAN_DATASOURCE_URL: {{ printf "jdbc:postgresql://%s:%v/%s" $db.host $db.port $db.name | quote }}
+  EBEAN_DATASOURCE_DRIVER: org.postgresql.Driver
+  EBEAN_DATASOURCE_USERNAME: {{ $db.username | quote }}
+  KAFKA_BOOTSTRAP_SERVER: {{ printf "%s-kafka:9092" $name | quote }}
+  # The server holds the schemas of the messages itself.
+  SCHEMA_REGISTRY_TYPE: INTERNAL
+  KAFKA_SCHEMAREGISTRY_URL: {{ printf "http://%s-gms:8080/schema-registry/api/" $name | quote }}
+  ELASTICSEARCH_HOST: {{ printf "%s-search" $name | quote }}
+  ELASTICSEARCH_PORT: "9200"
+  ELASTICSEARCH_PROTOCOL: http
+  ELASTICSEARCH_USE_SSL: "false"
+  ELASTICSEARCH_IMPLEMENTATION: opensearch
+  # OpenSearch 3 takes no document id of more than 512 bytes.
+  ELASTICSEARCH_INDEX_DOC_IDS_SCHEMA_FIELD_HASH_ID_ENABLED: "true"
+  ELASTICSEARCH_INDEX_BUILDER_MAPPINGS_REINDEX: "true"
+  ELASTICSEARCH_INDEX_BUILDER_SETTINGS_REINDEX: "true"
+  GRAPH_SERVICE_IMPL: elasticsearch
+  ENTITY_REGISTRY_CONFIG_PATH: /datahub/datahub-gms/resources/entity-registry.yml
+  METADATA_SERVICE_AUTH_ENABLED: "true"
+  DATAHUB_SYSTEM_CLIENT_ID: __datahub_system
+  DATAHUB_TELEMETRY_ENABLED: "false"
+  CLI_TELEMETRY_ENABLED: "false"
+  # DataHub's AI service is not here.
+  MCP_SERVER_ENABLED: "false"
+  ZDU_STAGE_10: "true"
+  ZDU_STAGE_20: "true"
+  DATAHUB_WAIT_TIMEOUT_SECONDS: "900"
+{{- define "datahub.pod" }}
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+{{- end }}
+{{- define "datahub.container" }}
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop: [ALL]
+{{- end }}
+{{- define "datahub.partLabels" -}}
+app.kubernetes.io/name: {{ index . 0 }}
+app.kubernetes.io/instance: {{ (index . 1).Release.Name }}
+{{- end }}
+{{- define "datahub.secretEnv" }}
+        - name: EBEAN_DATASOURCE_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ .db.passwordSecret.name | quote }}
+              key: {{ .db.passwordSecret.key | quote }}
+        - name: DATAHUB_SYSTEM_CLIENT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: {{ .keys }}
+              key: system-client-secret
+        - name: DATAHUB_TOKEN_SERVICE_SIGNING_KEY
+          valueFrom:
+            secretKeyRef:
+              name: {{ .keys }}
+              key: token-signing-key
+        - name: DATAHUB_TOKEN_SERVICE_SALT
+          valueFrom:
+            secretKeyRef:
+              name: {{ .keys }}
+              key: token-salt
+        - name: SECRET_SERVICE_ENCRYPTION_KEY
+          valueFrom:
+            secretKeyRef:
+              name: {{ .keys }}
+              key: encryption-key
+{{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  namespace: {{ $ns }}
+  labels:
+    {{- include "datahub.labels" . | nindent 4 }}
+spec:
+  selector:
+    {{- include "datahub.selectorLabels" . | nindent 4 }}
+  ports:
+  - name: http
+    port: 80
+    targetPort: http
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}-gms
+  namespace: {{ $ns }}
+  labels:
+    {{- include "datahub.labels" . | nindent 4 }}
+spec:
+  selector:
+    {{- include "datahub.partLabels" (list "datahub-gms" .) | nindent 4 }}
+  ports:
+  - name: http
+    port: 8080
+    targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}-gms
+  namespace: {{ $ns }}
+  labels:
+    {{- include "datahub.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  # One version at a time on the database and the indexes.
+  strategy:
+    type: Recreate
+  # The first start pulls the images and makes the tables and some 100 indexes.
+  progressDeadlineSeconds: 3600
+  selector:
+    matchLabels:
+      {{- include "datahub.partLabels" (list "datahub-gms" .) | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "datahub.partLabels" (list "datahub-gms" .) | nindent 8 }}
+      annotations:
+        checksum/database: {{ $db | toJson | sha256sum }}
+    spec:
+      {{- include "datahub.pod" . }}
+      initContainers:
+      # It waits for the database, the search and the queue, and does nothing when all is of its version.
+      - name: update
+        image: {{ include "datahub.image" .Values.images.upgrade }}
+        imagePullPolicy: {{ .Values.imagePullPolicy }}
+        args: [-u, SystemUpdate]
+        envFrom:
+        - configMapRef:
+            name: {{ $name }}-env
+        env:
+        {{- include "datahub.secretEnv" (dict "db" $db "keys" $keys) }}
+        - name: JAVA_OPTS
+          value: -Xmx{{ .Values.gms.heap }}
+        # The database is there, the tables are not.
+        - name: DATAHUB_SQL_SETUP_ENABLED
+          value: "true"
+        - name: CREATE_TABLES
+          value: "true"
+        - name: CREATE_DB
+          value: "false"
+        - name: CREATE_USER
+          value: "false"
+        - name: DATAHUB_PRECREATE_TOPICS
+          value: "true"
+        - name: USE_CONFLUENT_SCHEMA_REGISTRY
+          value: "false"
+        - name: SCHEMA_REGISTRY_SYSTEM_UPDATE
+          value: "true"
+        - name: SPRING_KAFKA_PROPERTIES_AUTO_REGISTER_SCHEMAS
+          value: "true"
+        - name: SPRING_KAFKA_PROPERTIES_USE_LATEST_VERSION
+          value: "true"
+        - name: BACKFILL_BROWSE_PATHS_V2
+          value: "true"
+        - name: DATAHUB_GMS_HOST
+          value: {{ $name }}-gms
+        - name: DATAHUB_GMS_PORT
+          value: "8080"
+        {{- with .Values.gms.extraEnv }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+        resources:
+          {{- toYaml .Values.gms.resources | nindent 10 }}
+        {{- include "datahub.container" . }}
+        volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+      containers:
+      - name: gms
+        image: {{ include "datahub.image" .Values.images.gms }}
+        imagePullPolicy: {{ .Values.imagePullPolicy }}
+        envFrom:
+        - configMapRef:
+            name: {{ $name }}-env
+        env:
+        {{- include "datahub.secretEnv" (dict "db" $db "keys" $keys) }}
+        - name: JAVA_OPTS
+          value: -Xms{{ .Values.gms.heap }} -Xmx{{ .Values.gms.heap }} -Dhazelcast.wait.seconds.before.join=0
+        # The consumers of the queue run in the server. They ask it for the schemas before the pod is ready, when
+        # its Service lets nobody through yet, and the one that fills the search would stop for good.
+        - name: KAFKA_SCHEMAREGISTRY_URL
+          value: http://localhost:8080/schema-registry/api/
+        - name: MAE_CONSUMER_ENABLED
+          value: "true"
+        - name: MCE_CONSUMER_ENABLED
+          value: "true"
+        - name: PE_CONSUMER_ENABLED
+          value: "true"
+        - name: GRAPH_SERVICE_DIFF_MODE_ENABLED
+          value: "true"
+        - name: REST_API_AUTHORIZATION_ENABLED
+          value: "true"
+        - name: UI_INGESTION_ENABLED
+          value: "true"
+        - name: ENTITY_SERVICE_ENABLE_RETENTION
+          value: "true"
+        - name: THEME_V2_DEFAULT
+          value: "true"
+        - name: SHOW_BROWSE_V2
+          value: "true"
+        {{- with .Values.gms.extraEnv }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+        ports:
+        - name: http
+          containerPort: 8080
+        startupProbe:
+          httpGet:
+            path: /health
+            port: http
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 90
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: http
+          periodSeconds: 10
+          timeoutSeconds: 5
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: http
+          periodSeconds: 30
+          timeoutSeconds: 10
+          failureThreshold: 8
+        resources:
+          {{- toYaml .Values.gms.resources | nindent 10 }}
+        {{- include "datahub.container" . }}
+        volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+      volumes:
+      - name: tmp
+        emptyDir: {}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  namespace: {{ $ns }}
+  labels:
+    {{- include "datahub.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  progressDeadlineSeconds: 3600
+  selector:
+    matchLabels:
+      {{- include "datahub.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "datahub.selectorLabels" . | nindent 8 }}
+    spec:
+      {{- include "datahub.pod" . }}
+      containers:
+      - name: frontend
+        image: {{ include "datahub.image" .Values.images.frontend }}
+        imagePullPolicy: {{ .Values.imagePullPolicy }}
+        env:
+        - name: DATAHUB_GMS_HOST
+          value: {{ $name }}-gms
+        - name: DATAHUB_GMS_PORT
+          value: "8080"
+        - name: DATAHUB_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: {{ $keys }}
+              key: session-key
+        - name: DATAHUB_SYSTEM_CLIENT_ID
+          value: __datahub_system
+        - name: DATAHUB_SYSTEM_CLIENT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: {{ $keys }}
+              key: system-client-secret
+        - name: METADATA_SERVICE_AUTH_ENABLED
+          value: "true"
+        - name: DATAHUB_APP_VERSION
+          value: {{ .Values.images.frontend.tag | quote }}
+        - name: DATAHUB_PLAY_MEM_BUFFER_SIZE
+          value: 10MB
+        # Which pages people use, kept in the search of this DataHub alone.
+        - name: DATAHUB_ANALYTICS_ENABLED
+          value: "true"
+        - name: DATAHUB_TRACKING_TOPIC
+          value: DataHubUsageEvent_v1
+        - name: KAFKA_BOOTSTRAP_SERVER
+          value: {{ $name }}-kafka:9092
+        - name: ELASTIC_CLIENT_HOST
+          value: {{ $name }}-search
+        - name: ELASTIC_CLIENT_PORT
+          value: "9200"
+        - name: ELASTIC_CLIENT_USE_SSL
+          value: "false"
+        - name: JAVA_MEMORY_OPTS
+          value: -Xms{{ .Values.frontend.heap }} -Xmx{{ .Values.frontend.heap }}
+        {{- with .Values.frontend.extraEnv }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+        ports:
+        - name: http
+          containerPort: 9002
+        startupProbe:
+          httpGet:
+            path: /admin
+            port: http
+          periodSeconds: 5
+          timeoutSeconds: 5
+          failureThreshold: 120
+        readinessProbe:
+          httpGet:
+            path: /admin
+            port: http
+          periodSeconds: 10
+          timeoutSeconds: 5
+        livenessProbe:
+          httpGet:
+            path: /admin
+            port: http
+          periodSeconds: 30
+          timeoutSeconds: 10
+          failureThreshold: 6
+        resources:
+          {{- toYaml .Values.frontend.resources | nindent 10 }}
+        {{- include "datahub.container" . }}
+        volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+        # In place of the image's, whose user datahub has the password datahub.
+        - name: users
+          mountPath: /datahub-frontend/conf/user.props
+          subPath: user.props
+          readOnly: true
+      volumes:
+      - name: tmp
+        emptyDir: {}
+      - name: users
+        secret:
+          secretName: {{ $admin }}
+          items:
+          - key: user.props
+            path: user.props
+{{- if .Values.actions.enabled }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}-actions
+  namespace: {{ $ns }}
+  labels:
+    {{- include "datahub.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  # An ingestion that runs when the pod goes is lost: one pod at a time, and no two of one run.
+  strategy:
+    type: Recreate
+  progressDeadlineSeconds: 3600
+  selector:
+    matchLabels:
+      {{- include "datahub.partLabels" (list "datahub-actions" .) | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "datahub.partLabels" (list "datahub-actions" .) | nindent 8 }}
+    spec:
+      {{- include "datahub.pod" . }}
+      containers:
+      - name: actions
+        image: {{ include "datahub.image" .Values.images.actions }}
+        imagePullPolicy: {{ .Values.imagePullPolicy }}
+        env:
+        - name: DATAHUB_GMS_PROTOCOL
+          value: http
+        - name: DATAHUB_GMS_HOST
+          value: {{ $name }}-gms
+        - name: DATAHUB_GMS_PORT
+          value: "8080"
+        # The server's first start takes some minutes.
+        - name: DATAHUB_GMS_STARTUP_TIMEOUT_SEC
+          value: "3000"
+        - name: KAFKA_BOOTSTRAP_SERVER
+          value: {{ $name }}-kafka:9092
+        - name: KAFKA_PROPERTIES_SECURITY_PROTOCOL
+          value: PLAINTEXT
+        - name: SCHEMA_REGISTRY_URL
+          value: http://{{ $name }}-gms:8080/schema-registry/api/
+        - name: KAFKA_AUTO_OFFSET_POLICY
+          value: latest
+        - name: METADATA_AUDIT_EVENT_NAME
+          value: MetadataAuditEvent_v4
+        - name: METADATA_CHANGE_LOG_VERSIONED_TOPIC_NAME
+          value: MetadataChangeLog_Versioned_v1
+        - name: DATAHUB_SYSTEM_CLIENT_ID
+          value: __datahub_system
+        - name: DATAHUB_SYSTEM_CLIENT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: {{ $keys }}
+              key: system-client-secret
+        - name: DATAHUB_TELEMETRY_ENABLED
+          value: "false"
+        - name: UV_LINK_MODE
+          value: hardlink
+        {{- with .Values.actions.extraEnv }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+        resources:
+          {{- toYaml .Values.actions.resources | nindent 10 }}
+        {{- include "datahub.container" . }}
+{{- end }}

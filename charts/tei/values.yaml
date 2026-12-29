@@ -1,0 +1,89 @@
+# Text Embeddings Inference (TEI) of the Petasus KaaS App Catalog.
+
+# The official image for processors, which gpu.request none uses. It is for linux/amd64: on arm64 nodes
+# the tag is cpu-arm64-1.10.1. A site that mirrors the catalog's images has its mirror put before the
+# registry when the catalog puts the chart in the App Store.
+image:
+  registry: ghcr.io
+  repository: huggingface/text-embeddings-inference
+  tag: cpu-1.10.1
+  pullPolicy: IfNotPresent
+# The official image for NVIDIA GPUs, which gpu.request dra and extended use: 3 GB, for linux/amd64 alone.
+# At its start it picks the build for the GPU it finds, from Turing to Blackwell.
+gpuImage:
+  registry: ghcr.io
+  repository: huggingface/text-embeddings-inference
+  tag: cuda-1.10.1
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+model:
+  # The model, as <owner>/<name> on Hugging Face: one that TEI supports
+  # (https://huggingface.co/docs/text-embeddings-inference/supported_models). This one makes embeddings
+  # of 384 numbers from text in some 100 languages, and is small enough for processors; it wants
+  # "query: " or "passage: " before each text. BAAI/bge-m3 is better and larger, and a GPU suits it.
+  # For reranking, such as BAAI/bge-reranker-v2-m3: the API is then /rerank, and not /v1/embeddings.
+  # Whoever stores embeddings has to make them all again after a change of the model.
+  #
+  # TEI downloads it to the volume at the first start, and later starts need no Internet. Without the
+  # Internet, copy it to the volume, and give its directory there, such as /data/my-model.
+  id: intfloat/multilingual-e5-small
+  # A branch, tag or commit.
+  revision: main
+  # Another name for the OpenAI-compatible API to give it. Empty: the id.
+  servedName: ""
+  # A mirror of Hugging Face, such as https://hf.example.com. Empty: https://huggingface.co.
+  endpoint: ""
+  # The Secret with the access token, for a model that asks for one. Empty: no token.
+  tokenSecret:
+    name: ""
+    key: token
+
+# The volume of the models. An upgrade makes it larger where its storage class allows that, and never
+# smaller. A model used before stays on it.
+persistence:
+  size: 10Gi
+  # Empty: the cluster's default storage class.
+  storageClass: ""
+  # A claim of your own to use instead, such as one that holds the model already.
+  existingClaim: ""
+
+gpu:
+  # How the pod asks for its GPU:
+  #   none      no GPU: the model runs on the processors.
+  #   dra       a ResourceClaimTemplate for deviceClass (Dynamic Resource Allocation), the way of a
+  #             Petasus Kubernetes cluster, from Kubernetes 1.34 on.
+  #   extended  resourceName, for a cluster with NVIDIA's device plugin.
+  request: none
+  # TEI uses one GPU.
+  count: 1
+  # gpu.nvidia.com is a whole GPU of any model. Name the model's own class, such as
+  # b200-180gb.gpu.nvidia.com, to choose it, and where a quota limits GPUs by model: such a quota
+  # refuses gpu.nvidia.com. mig.nvidia.com is a MIG device; choose its profile in selectors.
+  deviceClass: gpu.nvidia.com
+  # CEL expressions the devices have to match, such as
+  # device.attributes["gpu.nvidia.com"].profile == "3g.90gb".
+  selectors: []
+  resourceName: nvidia.com/gpu
+
+# More arguments of text-embeddings-router, such as [--max-client-batch-size=128, --pooling=cls]
+# (https://huggingface.co/docs/text-embeddings-inference/cli_arguments).
+extraArgs: []
+extraEnv: []
+
+# How long the first start may take, with the download of the model, before the pod is restarted. A download
+# cut short begins again with the file it was at.
+startupMinutes: 60
+
+# Without a GPU the model is in the memory counted here. The start also tries the largest batch, which takes
+# most of it, and keeps it: the default model comes to 5 GiB. A larger model needs more, or a smaller
+# --max-batch-tokens.
+resources:
+  requests:
+    cpu: 500m
+    memory: 4Gi
+  limits:
+    memory: 8Gi
+
+nodeSelector: {}
+tolerations: []

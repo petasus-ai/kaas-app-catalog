@@ -1,0 +1,185 @@
+{{- /*
+Neo4j Community, one server, its data on the StatefulSet's claim data-<release>-0. The claim stays
+when the release goes (a StatefulSet's claims are never deleted with it), and so does the password
+Secret (keep, read back by every upgrade).
+
+A StatefulSet's claim template cannot change, so an upgrade keeps the size the StatefulSet has,
+whatever persistence.size says: a larger volume is the claim's to grow, where its storage class
+allows it (kubectl edit pvc data-<release>-0).
+*/ -}}
+{{- $name := .Release.Name }}
+{{- $size := .Values.persistence.size }}
+{{- $existing := lookup "apps/v1" "StatefulSet" .Release.Namespace $name }}
+{{- if $existing }}
+{{- range $existing.spec.volumeClaimTemplates }}
+{{- if eq .metadata.name "data" }}
+{{- $size = .spec.resources.requests.storage }}
+{{- end }}
+{{- end }}
+{{- end }}
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "neo4j.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  password: {{ include "neo4j.password" . | quote }}
+---
+# How to connect, without the password: what a stack's next task reads as outputs (an output
+# cannot read a Secret), the password Secret by its name. neo4j is the only database of the
+# Community Edition.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-connection
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "neo4j.labels" . | nindent 4 }}
+data:
+  host: {{ printf "%s.%s.svc" $name .Release.Namespace | quote }}
+  port: "7687"
+  httpPort: "7474"
+  uri: {{ printf "neo4j://%s.%s.svc:7687" $name .Release.Namespace | quote }}
+  url: {{ printf "http://%s.%s.svc:7474" $name .Release.Namespace | quote }}
+  database: neo4j
+  username: neo4j
+  passwordSecret: {{ $name | quote }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "neo4j.labels" . | nindent 4 }}
+spec:
+  selector:
+    {{- include "neo4j.selectorLabels" . | nindent 4 }}
+  ports:
+  - name: http
+    port: 7474
+    targetPort: http
+  - name: bolt
+    port: 7687
+    targetPort: bolt
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "neo4j.labels" . | nindent 4 }}
+spec:
+  serviceName: {{ $name }}
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "neo4j.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "neo4j.selectorLabels" . | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      # Kubernetes' own variables, NEO4J_PORT and more, would be settings to the image.
+      enableServiceLinks: false
+      # The image's neo4j user.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 7474
+        runAsGroup: 7474
+        fsGroup: 7474
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      # Neo4j writes what it has in memory when it stops.
+      terminationGracePeriodSeconds: 120
+      containers:
+      - name: neo4j
+        image: {{ .Values.image.registry }}/{{ .Values.image.repository }}:{{ .Values.image.tag }}
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        env:
+        - name: PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ $name }}
+              key: password
+        - name: NEO4J_AUTH
+          value: neo4j/$(PASSWORD)
+        {{- with .Values.plugins }}
+        - name: NEO4J_PLUGINS
+          value: {{ toJson . | quote }}
+        {{- end }}
+        {{- include "neo4j.config" . | trim | nindent 8 }}
+        ports:
+        - name: http
+          containerPort: 7474
+        - name: bolt
+          containerPort: 7687
+        # What the server says of itself, without signing in. It answers once the database is up.
+        startupProbe:
+          httpGet:
+            path: /
+            port: http
+          periodSeconds: 5
+          failureThreshold: 120
+        readinessProbe:
+          httpGet:
+            path: /
+            port: http
+          periodSeconds: 10
+          timeoutSeconds: 5
+        livenessProbe:
+          tcpSocket:
+            port: bolt
+          periodSeconds: 20
+          timeoutSeconds: 10
+          failureThreshold: 6
+        resources:
+          {{- toYaml .Values.resources | nindent 10 }}
+        # Not a read-only root: the image writes its settings into neo4j.conf at each start.
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop: [ALL]
+        volumeMounts:
+        - name: data
+          mountPath: /data
+        - name: logs
+          mountPath: /logs
+      volumes:
+      # The logs of queries and of the server's inside; what a user has to see is in the pod's log.
+      - name: logs
+        emptyDir:
+          sizeLimit: 2Gi
+  volumeClaimTemplates:
+  - metadata:
+      name: data
+      labels:
+        {{- include "neo4j.selectorLabels" . | nindent 8 }}
+    spec:
+      accessModes: [ReadWriteOnce]
+      {{- with .Values.persistence.storageClass }}
+      storageClassName: {{ . }}
+      {{- end }}
+      resources:
+        requests:
+          storage: {{ $size }}

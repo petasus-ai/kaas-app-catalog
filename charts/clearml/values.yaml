@@ -1,0 +1,184 @@
+# ClearML of the Petasus KaaS App Catalog.
+
+# The address people open, such as https://clearml.example.com, without a slash at the end. Give its host
+# name a route of the project's gateway to the Service <release>, port 80. The page, the API (/api) and the
+# files (/files) are all under it, so one host name is enough. ClearML writes this address into the records of
+# the files that programs upload: set it before the first use, and keep it. Empty: only
+# http://localhost:8080, by kubectl port-forward service/<release> 8080:80, to look at it first. The servers are set to send
+# nothing to the Internet; the page asks api.github.com and updates.clear.ml, from the browser.
+url: ""
+
+# The official image, for the page, the API, the file server and the job that deletes in the background. A
+# site that mirrors the catalog's images has its mirror put before the registry when the catalog puts the
+# chart in the App Store.
+image:
+  registry: quay.io
+  repository: petasus-ai/catalog/clearml/server
+  tag: 2.6.0
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# The first user. Its password, made at random, is in the Secret <release>-admin.
+admin:
+  username: admin
+  name: Admin
+
+# More people, as ClearML's open source version has no page to add them. Each gets a password made at
+# random, in the Secret <release>-users, under the username:
+#   users:
+#   - {username: jane, name: Jane Doe}
+# All of them have the same rights: they see and may change everything. Who is taken off this list can no
+# longer sign in.
+users: []
+
+# More of ClearML's own configuration (apiserver.conf,
+# https://clear.ml/docs/latest/docs/deploying_clearml/clearml_server_config), laid over what the chart writes.
+config: {}
+
+# How many requests to the API are worked on at the same time. Each worker takes about 150 MB.
+apiWorkers: 4
+
+# ClearML's servers.
+resources:
+  api:
+    requests:
+      cpu: 100m
+      memory: 512Mi
+    limits:
+      memory: 3Gi
+  files:
+    requests:
+      cpu: 20m
+      memory: 128Mi
+    limits:
+      memory: 1Gi
+  # The job that deletes the records and files of deleted tasks.
+  delete:
+    requests:
+      cpu: 10m
+      memory: 128Mi
+    limits:
+      memory: 1Gi
+  web:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      memory: 256Mi
+
+# The volume of the files that programs upload: models, artifacts, pictures. It stays when the app is
+# deleted. An upgrade keeps the size that is there: a larger volume is the claim's to grow, where its storage
+# class allows it (kubectl edit pvc <release>-files). Programs may write to an S3 bucket instead, with
+# output_uri in their own configuration.
+persistence:
+  size: 50Gi
+  # Empty: the cluster's default storage class.
+  storageClass: ""
+
+# OpenSearch with the metrics, logs and plots, one server for this ClearML alone, named <release>-search. ClearML
+# is made for Elasticsearch, whose license forbids to offer it as a service. OpenSearch has all that
+# ClearML asks for: ClearML's own tests end the same with both. The nginx before it asks for the password,
+# and says what ClearML's client for Elasticsearch wants to hear.
+search:
+  image:
+    registry: quay.io
+    repository: petasus-ai/catalog/opensearchproject/opensearch
+    tag: 3.10.1
+    pullPolicy: IfNotPresent
+  # Java's heap; the limit has to hold as much again.
+  heap: 1g
+  persistence:
+    size: 30Gi
+    storageClass: ""
+  resources:
+    requests:
+      cpu: 200m
+      memory: 1536Mi
+    limits:
+      memory: 2560Mi
+  proxy:
+    image:
+      registry: quay.io
+      repository: petasus-ai/catalog/library/nginx
+      tag: 1.30.9-alpine
+      pullPolicy: IfNotPresent
+    resources:
+      requests:
+        cpu: 10m
+        memory: 16Mi
+      limits:
+        memory: 256Mi
+
+# MongoDB with the projects, tasks and models: this chart's own, one server named <release>-db, or, with
+# enabled false, the one under database.
+mongodb:
+  enabled: true
+  # Percona Server for MongoDB, as the app mongodb-cluster runs it. On amd64 it needs a processor with
+  # AVX, as each MongoDB since version 5 does.
+  image:
+    registry: quay.io
+    repository: petasus-ai/catalog/percona/percona-server-mongodb
+    tag: 8.3.17-5
+    pullPolicy: IfNotPresent
+  persistence:
+    size: 20Gi
+    storageClass: ""
+  # MongoDB takes half of the memory limit above 1 GiB, and at least 256 MiB, as its cache.
+  resources:
+    requests:
+      cpu: 50m
+      memory: 256Mi
+    limits:
+      memory: 1Gi
+
+# A MongoDB that is there, for mongodb.enabled false. The app mongodb-cluster says these in its ConfigMap
+# <release>-connection. ClearML has two databases, auth and backend, and the user owns both: with mongodb-cluster,
+# its auth is {database: auth, otherDatabases: [backend], username: clearml}, and options here is
+# replicaSet=rs0&authSource=auth.
+database:
+  host: ""
+  port: 27017
+  username: clearml
+  # The password goes into an address as it is: letters and digits alone.
+  passwordSecret:
+    name: ""
+    key: password
+  # What goes behind the ? of the address.
+  options: authSource=admin
+
+# Valkey, a copy of the app valkey, named <release>-cache, or, with enabled false, the one under externalCache.
+valkey:
+  enabled: true
+  nameSuffix: -cache
+  image:
+    registry: quay.io
+    repository: petasus-ai/catalog/valkey/valkey
+    tag: 9.2.2-alpine
+  persistence:
+    size: 1Gi
+    storageClass: ""
+
+# Another Valkey or Redis, with valkey.enabled false. ClearML uses its databases 0, 4 and 8.
+externalCache:
+  host: ""
+  port: 6379
+  # The Secret, in the release's project, that holds the password. No name: it has none.
+  passwordSecret:
+    name: ""
+    key: password
+
+# An S3 store to which programs write files by themselves (output_uri: s3://<host>:<port>/<bucket>), past ClearML's
+# file server. ClearML needs its keys only to delete those files with their experiment.
+s3:
+  # Each address that programs name the store by, such as http://seaweedfs.my-project.svc:8333. ClearML deletes a
+  # file at the address it was written to, so it has to reach them all.
+  endpoints: []
+  region: us-east-1
+  # The Secret, in the release's project, with the keys accessKey and secretKey.
+  secret: ""
+
+# More variables for ClearML's servers, as a container has them. CLEARML__a__b__c is the setting a.b.c.
+extraEnv: []
+
+nodeSelector: {}
+tolerations: []

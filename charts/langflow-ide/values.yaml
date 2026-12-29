@@ -1,0 +1,120 @@
+# Langflow of the Petasus KaaS App Catalog.
+
+# The official image with all of Langflow's components: the smaller one, langflowai/langflow, has no
+# Qdrant, Milvus, OpenSearch, pgvector or Redis. A site that mirrors the catalog's images has its mirror
+# put before the registry when the catalog puts the chart in the App Store.
+image:
+  registry: quay.io
+  repository: petasus-ai/catalog/langflowai/langflow-all
+  tag: 1.14.1
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# The address people open, such as https://langflow.example.com, without a slash at the end. Give its
+# host name a route of the project's gateway to the Service <release>, port 80. Langflow puts it into the
+# addresses of webhooks and MCP servers that it shows, and with https the browser sends the cookies of
+# the session over https alone. Empty: kubectl port-forward service/<release> 7860:80, to look at it first.
+url: ""
+
+# The first administrator, made at the first install, with a password at random in the Secret
+# <release>-admin. A password changed in Langflow later is not written back. Other accounts are the
+# administrator's to make, in the menu Admin Page.
+admin:
+  username: admin
+
+# An API of language models that speaks as OpenAI's does, such as the catalog's litellm or vllm: its
+# address, with /v1. Each user finds its models under the provider "OpenAI Compatible" in every
+# component that takes a model, and the address and the key as the global variables
+# OPENAI_COMPATIBLE_BASE_URL and OPENAI_COMPATIBLE_API_KEY.
+openai:
+  baseURL: ""
+  # The Secret, in the release's project, that holds the key. No name: the API asks for none.
+  apiKeySecret:
+    name: ""
+    key: api-key
+
+# A Qdrant for the component of that name, such as the catalog's qdrant: http://<host>:6333. In the component,
+# under its Controls: empty the field Host, type the address into URL, and choose the global variable
+# QDRANT_API_KEY, which each user has, with the globe in Qdrant API Key. A global variable that comes from here is a
+# credential, which Langflow lets into the fields for secrets alone, so the address is none. It is the
+# environment variable QDRANT_URL: a flow that is brought in and names QDRANT_URL as the variable
+# of the field URL gets it.
+qdrant:
+  url: ""
+  # The Secret, in the release's project, that holds the key. No name: Qdrant asks for none.
+  apiKeySecret:
+    name: ""
+    key: api-key
+
+# Langflow's components refuse addresses inside the cluster and other private ones, so that a flow cannot
+# reach what its author may not. The two above are let through. More, such as a database of the
+# cluster: host names, *.<project>.svc for all of a project, or ranges such as 10.96.0.0/16.
+allowedHosts: []
+
+# Langflow's settings, as environment variables
+# (https://docs.langflow.org/environment-variables). They go before what the chart sets itself.
+env:
+  # No reports of the use to Langflow's makers.
+  LANGFLOW_DO_NOT_TRACK: "true"
+  # Nobody makes an account without the administrator.
+  LANGFLOW_ENABLE_SIGNUP: "false"
+  # The OAuth of MCP servers. Langflow downloads a program for it from pypi.org: "true" needs the
+  # Internet. Without it, MCP servers ask for an API key of Langflow's.
+  LANGFLOW_MCP_COMPOSER_ENABLED: "false"
+  LANGFLOW_LOG_LEVEL: info
+# More variables, as a container has them, with secretKeyRef for keys of other providers.
+extraEnv: []
+# Names of variables of extraEnv that each user gets, at the sign-in, as a global variable: a credential, to
+# choose in a component's field for a secret. Those Langflow knows, such as OPENAI_API_KEY and
+# ANTHROPIC_API_KEY, need not be here.
+globalVariables: []
+
+# The volume, kept when the app is deleted: the files people upload, and the knowledge bases.
+persistence:
+  size: 10Gi
+  # Empty: the cluster's default storage class.
+  storageClass: ""
+
+# Flows run in the same process: more of them, or large files, need more.
+resources:
+  requests:
+    cpu: 100m
+    memory: 1Gi
+  limits:
+    memory: 4Gi
+
+nodeSelector: {}
+tolerations: []
+
+# PostgreSQL, a copy of the app postgresql, named <release>-db: its data and its password (the Secret
+# <release>-db) stay when the app is deleted. It has the flows, the accounts and the global variables.
+postgresql:
+  enabled: true
+  nameSuffix: -db
+  image:
+    registry: quay.io
+    repository: edgestack/postgres
+    tag: 18-alpine
+  auth:
+    database: langflow
+    username: langflow
+  persistence:
+    size: 8Gi
+    # Empty: the cluster's default storage class.
+    storageClass: ""
+
+# Another PostgreSQL, with postgresql.enabled false: version 15 or later, and a user who owns the
+# database. The app postgresql says these in its ConfigMap <release>-connection. Set it at the
+# install: Langflow does not move the flows from one to the other.
+externalDatabase:
+  host: ""
+  port: 5432
+  name: langflow
+  username: langflow
+  # The Secret, in the release's project, that holds the password. It goes into an address, so it may
+  # have letters, digits, - and _ alone, as those that the catalog's databases make.
+  passwordSecret:
+    name: ""
+    key: password
+  # disable, allow, prefer, require, verify-ca or verify-full.
+  sslMode: prefer

@@ -29,14 +29,21 @@ cluster when the site turns it on.
 | `slurm-cluster-1.0.1` | `mariadb` 1.1.1, `slurm-operator` 1.0.0, `slurm` 1.0.0 | Slurm for batch jobs: a login node reached by SSH key or the pod's terminal, compute nodes that are pods, with GPUs if asked for, and the records of past jobs in MariaDB. |
 | `streaming-analytics-1.0.1` | `clickhouse` 1.0.1, `kafka-ui` 1.0.0; the operators `strimzi-kafka-operator` and `flink-operator` have to be there first | Custom resources of operators in manifest tasks, and Jobs that wait for them. Events from Kafka, counted by Flink each minute, kept in ClickHouse. |
 | `training-platform-1.0.1` | `kueue` 1.0.0, `kubeflow-trainer` 1.0.1, `postgresql-cluster` 1.0.0, `seaweedfs` 1.0.1, `mlflow` 1.0.0 | Two operators and the objects that make them one platform, in a manifest task: a queue with a quota, and a training runtime that knows MLflow and the S3 storage. Needs a GPU. |
+| `agent-builder-1.0.0` | `postgresql-cluster` (twice) 1.0.0, `valkey` 1.0.1, `qdrant` 1.0.1, `litellm` 1.0.0, `langflow-ide` 1.0.0 | An app that finds the models and the vector store of its neighbors without any setup. People draw agents in Langflow; the keys of the models' providers stay in LiteLLM. |
+| `change-data-capture-1.0.0` | `clickhouse` 1.0.1; the operators `cloudnative-pg`, `strimzi-kafka-operator` and `debezium-operator` have to be there first | A sample source that the parameters replace with your own database. Each change of a PostgreSQL goes through Debezium and Kafka into ClickHouse. |
+| `data-catalog-1.0.0` | `postgresql-cluster` 1.0.0, `datahub` 1.0.0 | An app with stores of its own, whose one precious store is outside it, on three servers. DataHub shows which data there is, and where it comes from. |
+| `data-pipelines-1.0.0` | `postgresql-cluster` (twice) 1.0.0, `seaweedfs` 1.0.1, `polaris` 1.0.1, `airflow` 1.0.1; the operator `spark-operator` has to be there first | An operator that another app's work starts: Airflow runs each large step as a Spark job, which writes Iceberg tables. Its DAGs come from the example, or from your Git repository. |
+| `experiment-tracking-1.0.0` | `mongodb-cluster` 1.0.2, `seaweedfs` 1.0.1, `clearml` 1.0.0; the operator `mongodb-operator` has to be there first | The one with MongoDB, on three servers. ClearML keeps experiments, models and datasets, and its page and the S3 bucket beside it share one hostname. |
+| `ml-pipelines-1.0.0` | `postgresql-cluster` 1.0.0, `seaweedfs` 1.0.1, `mlflow` 1.0.0, `argo-workflows` 1.0.0 | An operator and a template for its jobs in one stack. Argo Workflows trains, compares and registers models, with the files in S3 and the numbers in MLflow. |
+| `supply-chain-security-1.0.0` | `postgresql-cluster` 1.0.0, `dependency-track` 1.0.0, `trivy-operator` 1.0.0 | Two apps that do not know each other, and a small job between them. It shows which known vulnerabilities the images in the cluster have. |
 
 How to use each template: [docs](docs/README.md). All the Helm apps: [docs/apps.md](docs/apps.md).
 
-The first four are the `minimal` ones, and the others `standard`. All but `wordpress` and
-`slurm-cluster` put a route on the cluster's shared gateway, and a cluster without one does not get
+The first four are the `minimal` ones, the last seven are `full`, and those between `standard`. All but `wordpress`,
+`slurm-cluster` and `change-data-capture` put a route on the cluster's shared gateway, and a cluster without one does not get
 them. `llm-chat`, `training-platform` and `distributed-inference` need a GPU. The templates with
 `postgresql-cluster` need the operator CloudNativePG, the app `cloudnative-pg`, in the cluster first
-([The database of a stack](docs/postgresql.md)).
+([The database of a stack](docs/postgresql.md)). `experiment-tracking` needs `mongodb-operator` in the same way.
 
 A cluster gets as much of the catalog as its level says, the add-on's value `level`:
 
@@ -47,7 +54,7 @@ A cluster gets as much of the catalog as its level says, the add-on's value `lev
 | `full` | Sites that want everything |
 
 Each level holds the ones before it, and `catalog/levels.yaml` has the level of each chart and
-template. None is `full` yet. A level puts apps and templates in the App Store, and
+template. A level puts apps and templates in the App Store, and
 installs none of them. The GPU examples also need `gpu.enabled`, at every level.
 
 The apps are in the App Store as built-in apps of the `system-workspace`
@@ -206,6 +213,9 @@ one's organization. Published charts that bundle some, as Gitea's does, are vend
 (`drop` in `hack/vendor/charts`), and the build and the tests refuse a chart that holds one.
 
 ## Changing the catalog
+
+How to make an app or a stack template, step by step and with an example to copy:
+[Making apps and stacks](docs/authoring.md). In short:
 
 - **A chart or an image** is a new chart version (the catalog's own SemVer; the upstream
   version is `appVersion`), and a new version of every template that installs it. A chart gives

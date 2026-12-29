@@ -1,0 +1,269 @@
+{{- /*
+Langflow, one replica: its pages, its API and the flows that run are one process. The files are on the
+StatefulSet's claim data-<release>-0, which stays when the release goes, and so do the Secrets
+<release>-admin, with the first administrator, and <release>, with the key that Langflow signs sessions
+and encrypts the global variables with (keep, read back by every upgrade).
+
+A StatefulSet's claim template cannot change, so an upgrade keeps the size the StatefulSet has,
+whatever persistence.size says: a larger volume is the claim's to grow, where its storage class allows
+it (kubectl edit pvc data-<release>-0).
+*/ -}}
+{{- $name := .Release.Name }}
+{{- $admin := printf "%s-admin" $name }}
+{{- $db := include "langflow-ide.database" . | fromYaml }}
+{{- $url := .Values.url | default "http://localhost:7860" | trimSuffix "/" }}
+{{- include "langflow-ide.url" (list "url" $url) }}
+{{- $size := .Values.persistence.size }}
+{{- with lookup "apps/v1" "StatefulSet" .Release.Namespace $name }}
+{{- range .spec.volumeClaimTemplates }}
+{{- if eq .metadata.name "data" }}
+{{- $size = .spec.resources.requests.storage }}
+{{- end }}
+{{- end }}
+{{- end }}
+
+{{- /* The hosts that components may reach although they are the cluster's, and those that may be given
+the key of openai: Langflow sends a key it has from its environment only where it is told to. */ -}}
+{{- $hosts := .Values.allowedHosts }}
+{{- $variables := .Values.globalVariables }}
+{{- $env := dict
+  "LANGFLOW_HOST" "0.0.0.0"
+  "LANGFLOW_PORT" "7860"
+  "LANGFLOW_CONFIG_DIR" "/app/data"
+  "LANGFLOW_KNOWLEDGE_BASES_DIR" "/app/data/knowledge_bases"
+  "LANGFLOW_ALEMBIC_LOG_TO_STDOUT" "true"
+  "LANGFLOW_LOG_FILE" "/tmp/langflow.log"
+  "LANGFLOW_DATABASE_CONNECTION_RETRY" "true"
+  "LANGFLOW_AUTO_LOGIN" "false"
+  "LANGFLOW_SUPERUSER" .Values.admin.username
+  "LANGFLOW_CORS_ORIGINS" $url
+  "LANGFLOW_ACCESS_SECURE" (hasPrefix "https://" $url | toString)
+  "LANGFLOW_REFRESH_SECURE" (hasPrefix "https://" $url | toString)
+}}
+{{- with .Values.url }}
+{{- $_ := set $env "LANGFLOW_MCP_BASE_URL" $url }}
+{{- $_ := set $env "LANGFLOW_TRIGGER_INGRESS_ORIGIN" $url }}
+{{- end }}
+{{- with .Values.openai.baseURL }}
+{{- include "langflow-ide.url" (list "openai.baseURL" .) }}
+{{- $parsed := urlParse . }}
+{{- $hosts = append $hosts (regexReplaceAll ":[0-9]+$" $parsed.host "") }}
+{{- $_ := set $env "LANGFLOW_PROVIDER_CREDENTIAL_ALLOWED_HOSTS" (ternary $parsed.host (printf "http://%s" $parsed.host) (eq $parsed.scheme "https")) }}
+{{- $_ := set $env "OPENAI_COMPATIBLE_BASE_URL" . }}
+{{- $variables = concat $variables (list "OPENAI_COMPATIBLE_BASE_URL" "OPENAI_COMPATIBLE_API_KEY") }}
+{{- end }}
+{{- with .Values.qdrant.url }}
+{{- include "langflow-ide.url" (list "qdrant.url" .) }}
+{{- $hosts = append $hosts (regexReplaceAll ":[0-9]+$" (urlParse .).host "") }}
+{{- $_ := set $env "QDRANT_URL" . }}
+{{- $variables = concat $variables (list "QDRANT_API_KEY") }}
+{{- end }}
+{{- with $hosts }}
+{{- $_ := set $env "LANGFLOW_SSRF_ALLOWED_HOSTS" (join "," (uniq .)) }}
+{{- end }}
+{{- with $variables }}
+{{- $_ := set $env "LANGFLOW_VARIABLES_TO_GET_FROM_ENVIRONMENT" (join "," (uniq .)) }}
+{{- end }}
+{{- $env = merge (dict) .Values.env $env }}
+# The first administrator, as it was made: a password changed in Langflow is not written back.
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $admin }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "langflow-ide.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  username: {{ .Values.admin.username | quote }}
+  password: {{ include "langflow-ide.keep" (list . $admin "password" (randAlphaNum 32)) | quote }}
+---
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "langflow-ide.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  # A Fernet key: 32 bytes, in the base64 for URLs.
+  secretKey: {{ include "langflow-ide.keep" (list . $name "secretKey" (randBytes 32 | replace "+" "-" | replace "/" "_")) | quote }}
+---
+# What a stack reads as outputs: an output cannot read a Secret, so the administrator's is named.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-connection
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "langflow-ide.labels" . | nindent 4 }}
+data:
+  host: {{ printf "%s.%s.svc" $name .Release.Namespace | quote }}
+  port: "80"
+  url: {{ printf "http://%s.%s.svc" $name .Release.Namespace | quote }}
+  adminSecret: {{ $admin | quote }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "langflow-ide.labels" . | nindent 4 }}
+spec:
+  selector:
+    {{- include "langflow-ide.selectorLabels" . | nindent 4 }}
+  ports:
+  - name: http
+    port: 80
+    targetPort: http
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "langflow-ide.labels" . | nindent 4 }}
+spec:
+  serviceName: {{ $name }}
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "langflow-ide.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "langflow-ide.selectorLabels" . | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      # The image's own user.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      terminationGracePeriodSeconds: 60
+      containers:
+      - name: langflow
+        image: {{ .Values.image.registry }}/{{ .Values.image.repository }}:{{ .Values.image.tag }}
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        env:
+        - name: DB_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ $db.secret }}
+              key: {{ $db.key }}
+        # Kubernetes puts the password in: the value here has none.
+        - name: LANGFLOW_DATABASE_URL
+          value: {{ printf "postgresql://%s:$(DB_PASSWORD)@%s:%s/%s?sslmode=%s" $db.username $db.host $db.port $db.name $db.sslMode | quote }}
+        - name: LANGFLOW_SECRET_KEY
+          valueFrom:
+            secretKeyRef:
+              name: {{ $name }}
+              key: secretKey
+        - name: LANGFLOW_SUPERUSER_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ $admin }}
+              key: password
+        {{- if and .Values.openai.baseURL .Values.openai.apiKeySecret.name }}
+        - name: OPENAI_COMPATIBLE_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: {{ .Values.openai.apiKeySecret.name }}
+              key: {{ .Values.openai.apiKeySecret.key }}
+        {{- end }}
+        {{- if and .Values.qdrant.url .Values.qdrant.apiKeySecret.name }}
+        - name: QDRANT_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: {{ .Values.qdrant.apiKeySecret.name }}
+              key: {{ .Values.qdrant.apiKeySecret.key }}
+        {{- end }}
+        {{- range $key, $value := $env }}
+        - name: {{ $key }}
+          value: {{ $value | quote }}
+        {{- end }}
+        {{- with .Values.extraEnv }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+        ports:
+        - name: http
+          containerPort: 7860
+        # The first start makes the tables and the examples.
+        startupProbe:
+          httpGet:
+            path: /healthz
+            port: http
+          periodSeconds: 5
+          timeoutSeconds: 10
+          failureThreshold: 120
+        readinessProbe:
+          httpGet:
+            path: /healthz
+            port: http
+          periodSeconds: 10
+          timeoutSeconds: 10
+          failureThreshold: 6
+        # The process alone: this one does not ask the database.
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: http
+          periodSeconds: 20
+          timeoutSeconds: 10
+          failureThreshold: 6
+        resources:
+          {{- toYaml .Values.resources | nindent 10 }}
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: [ALL]
+        volumeMounts:
+        - name: data
+          mountPath: /app/data
+        - name: tmp
+          mountPath: /tmp
+        # Where npx keeps the MCP servers that a flow starts.
+        - name: tmp
+          mountPath: /app/.npm
+          subPath: npm
+      volumes:
+      - name: tmp
+        emptyDir: {}
+  volumeClaimTemplates:
+  - metadata:
+      name: data
+      labels:
+        {{- include "langflow-ide.selectorLabels" . | nindent 8 }}
+    spec:
+      accessModes: [ReadWriteOnce]
+      {{- with .Values.persistence.storageClass }}
+      storageClassName: {{ . }}
+      {{- end }}
+      resources:
+        requests:
+          storage: {{ $size }}

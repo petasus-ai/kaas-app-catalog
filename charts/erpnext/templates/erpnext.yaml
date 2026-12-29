@@ -1,0 +1,260 @@
+{{- /*
+ERPNext, one pod: nginx, the web server (gunicorn), the live pages, two workers and the scheduler, which
+share the site's files, on a volume that one node may have. The init container makes the site at the first
+start, and changes the tables when the image is another.
+
+The files are on the claim <release>-files, which stays when the release goes, and so does the Secret
+<release>-admin, with the password of Administrator (keep, read back by every upgrade).
+
+A claim cannot shrink, and not every storage class lets one grow, so an upgrade keeps the size it has,
+whatever persistence.size says: a larger volume is the claim's to grow, where its storage class allows
+it (kubectl edit pvc <release>-files).
+*/ -}}
+{{- $name := .Release.Name }}
+{{- $admin := printf "%s-admin" $name }}
+{{- $host := printf "%s.%s.svc" $name .Release.Namespace }}
+{{- $size := .Values.persistence.size }}
+{{- with lookup "v1" "PersistentVolumeClaim" .Release.Namespace (printf "%s-files" $name) }}
+{{- $size = .spec.resources.requests.storage }}
+{{- end }}
+# The first user, as he was made: a password changed in ERPNext is not written back.
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $admin }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "erpnext.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  username: Administrator
+  password: {{ include "erpnext.keep" (list . $admin "password" (randAlphaNum 24)) | quote }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ $name }}-files
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "erpnext.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  accessModes: [ReadWriteOnce]
+  {{- with .Values.persistence.storageClass }}
+  storageClassName: {{ . }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ $size }}
+---
+# What a stack reads as outputs: an output cannot read a Secret, so the administrator's is named.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-connection
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "erpnext.labels" . | nindent 4 }}
+data:
+  host: {{ $host | quote }}
+  port: "80"
+  url: {{ printf "http://%s" $host | quote }}
+  {{- with .Values.url }}
+  publicUrl: {{ . | quote }}
+  {{- end }}
+  adminSecret: {{ $admin }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "erpnext.labels" . | nindent 4 }}
+data:
+  {{- (.Files.Glob "files/setup.sh").AsConfig | nindent 2 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "erpnext.labels" . | nindent 4 }}
+spec:
+  selector:
+    {{- include "erpnext.selectorLabels" . | nindent 4 }}
+  ports:
+  - name: http
+    port: 80
+    targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "erpnext.labels" . | nindent 4 }}
+spec:
+  # One volume, one scheduler: one pod.
+  replicas: 1
+  strategy:
+    type: Recreate
+  # The image and the first start take long.
+  progressDeadlineSeconds: 3600
+  selector:
+    matchLabels:
+      {{- include "erpnext.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "erpnext.labels" . | nindent 8 }}
+      annotations:
+        checksum/setup: {{ .Files.Get "files/setup.sh" | sha256sum }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      # The image's user frappe, whose group is 0.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 0
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      # A worker ends the work it has begun.
+      terminationGracePeriodSeconds: 120
+      initContainers:
+      - name: setup
+        args: [bash, /scripts/setup.sh]
+        resources:
+          {{- toYaml .Values.setup.resources | nindent 10 }}
+        {{- include "erpnext.container" . | nindent 8 }}
+        - name: APPS
+          value: {{ join " " .Values.apps | quote }}
+        - name: ERPNEXT_URL
+          value: {{ .Values.url | default "http://localhost:8080" | quote }}
+        - name: ADMIN_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ $admin }}
+              key: password
+      containers:
+      - name: web
+        args: [start.sh]
+        ports:
+        - name: web
+          containerPort: 8000
+        startupProbe:
+          tcpSocket:
+            port: web
+          periodSeconds: 5
+          failureThreshold: 120
+        livenessProbe:
+          tcpSocket:
+            port: web
+          periodSeconds: 30
+          timeoutSeconds: 5
+          failureThreshold: 6
+        resources:
+          {{- toYaml .Values.web.resources | nindent 10 }}
+        {{- include "erpnext.container" . | nindent 8 }}
+        - name: GUNICORN_WORKERS
+          value: {{ .Values.web.workers | quote }}
+        - name: GUNICORN_THREADS
+          value: {{ .Values.web.threads | quote }}
+      - name: nginx
+        args: [nginx-entrypoint.sh]
+        ports:
+        - name: http
+          containerPort: 8080
+        startupProbe:
+          tcpSocket:
+            port: http
+          periodSeconds: 5
+          failureThreshold: 60
+        # Through nginx to the web server, and the database.
+        readinessProbe:
+          httpGet:
+            path: /api/method/ping
+            port: http
+          periodSeconds: 15
+          timeoutSeconds: 10
+        livenessProbe:
+          tcpSocket:
+            port: http
+          periodSeconds: 30
+          failureThreshold: 6
+        resources:
+          {{- toYaml .Values.nginx.resources | nindent 10 }}
+        {{- include "erpnext.container" . | nindent 8 }}
+        - name: BACKEND
+          value: 127.0.0.1:8000
+        - name: SOCKETIO
+          value: 127.0.0.1:9000
+        - name: FRAPPE_SITE_NAME_HEADER
+          value: site
+        # The gateway in front ends the HTTPS and says so.
+        - name: TRUST_UPSTREAM_FORWARDED_PROTO
+          value: {{ ternary "on" "off" (hasPrefix "https://" .Values.url) | quote }}
+        - name: CLIENT_MAX_BODY_SIZE
+          value: {{ .Values.maxUpload | quote }}
+      - name: realtime
+        args: [node, /home/frappe/frappe-bench/apps/frappe/socketio.js]
+        ports:
+        - name: realtime
+          containerPort: 9000
+        startupProbe:
+          tcpSocket:
+            port: realtime
+          periodSeconds: 5
+          failureThreshold: 60
+        livenessProbe:
+          tcpSocket:
+            port: realtime
+          periodSeconds: 30
+          failureThreshold: 6
+        resources:
+          {{- toYaml .Values.realtime.resources | nindent 10 }}
+        {{- include "erpnext.container" . | nindent 8 }}
+      - name: worker
+        args: [bench, worker, --queue, "long,default,short"]
+        resources:
+          {{- toYaml .Values.workers.resources | nindent 10 }}
+        {{- include "erpnext.container" . | nindent 8 }}
+      - name: worker-short
+        args: [bench, worker, --queue, "short,default"]
+        resources:
+          {{- toYaml .Values.workers.resources | nindent 10 }}
+        {{- include "erpnext.container" . | nindent 8 }}
+      - name: scheduler
+        args: [bench, schedule]
+        resources:
+          {{- toYaml .Values.scheduler.resources | nindent 10 }}
+        {{- include "erpnext.container" . | nindent 8 }}
+      volumes:
+      - name: sites
+        persistentVolumeClaim:
+          claimName: {{ $name }}-files
+      - name: logs
+        emptyDir: {}
+      - name: scripts
+        configMap:
+          name: {{ $name }}

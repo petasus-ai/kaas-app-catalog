@@ -1,0 +1,108 @@
+The image as registry, repository and tag, and pulled once, and so the image of Debezium Server that the
+operator starts for a DebeziumServer that names none. Resources, security contexts, a node selector and more
+variables as values, so that it runs under the restricted Pod Security level. The CustomResourceDefinition is a
+template with helm.sh/resource-policy: keep: an upgrade brings its new version, and deleting the app deletes
+no DebeziumServer.
+
+diff --git a/crds/debeziumservers.debezium.io-v1.yml b/templates/crd.yaml
+similarity index 99%
+rename from crds/debeziumservers.debezium.io-v1.yml
+rename to templates/crd.yaml
+index 84de638..a6445a5 100644
+--- a/crds/debeziumservers.debezium.io-v1.yml
++++ b/templates/crd.yaml
+@@ -2,6 +2,8 @@
+ apiVersion: "apiextensions.k8s.io/v1"
+ kind: "CustomResourceDefinition"
+ metadata:
++  annotations:
++    helm.sh/resource-policy: keep
+   name: "debeziumservers.debezium.io"
+ spec:
+   group: "debezium.io"
+diff --git a/templates/deployment.yaml b/templates/deployment.yaml
+index 22a33cd..ae6a6f4 100644
+--- a/templates/deployment.yaml
++++ b/templates/deployment.yaml
+@@ -4,6 +4,9 @@ kind: Deployment
+ metadata:
+   annotations:
+     app.quarkus.io/quarkus-version: 3.40.1.2
++    # The image that the operator starts, whole, for the catalog's list of images. The operator reads the
++    # two variables below.
++    catalog.petasus.io/server-image: {{ .Values.app.serverImage.registry }}/{{ .Values.app.serverImage.repository }}:{{ .Values.app.serverImage.tag }}
+   labels:
+     app.kubernetes.io/name: debezium-operator
+     app.kubernetes.io/managed-by: quarkus
+@@ -55,8 +58,22 @@ spec:
+               value: {{ .Values.app.envs.QUARKUS_OTEL_METRIC_EXPORT_INTERVAL | quote }}
+             - name: QUARKUS_OTEL_RESOURCE_ATTRIBUTES
+               value: {{ .Values.app.envs.QUARKUS_OTEL_RESOURCE_ATTRIBUTES | quote }}
+-          image: {{ .Values.app.image }}
+-          imagePullPolicy: Always
++            - name: DEBEZIUM_SERVER_IMAGE_NAME
++              value: {{ .Values.app.serverImage.registry }}/{{ .Values.app.serverImage.repository }}
++            - name: DEBEZIUM_SERVER_IMAGE_TAG
++              value: {{ .Values.app.serverImage.tag | quote }}
++            {{- with .Values.app.extraEnv }}
++            {{- toYaml . | nindent 12 }}
++            {{- end }}
++          image: {{ .Values.app.image.registry }}/{{ .Values.app.image.repository }}:{{ .Values.app.image.tag }}
++          imagePullPolicy: {{ .Values.app.image.pullPolicy }}
++          resources:
++            {{- toYaml .Values.app.resources | nindent 12 }}
++          securityContext:
++            {{- toYaml .Values.app.securityContext | nindent 12 }}
++          volumeMounts:
++            - name: tmp
++              mountPath: /tmp
+           livenessProbe:
+             failureThreshold: {{ .Values.app.livenessProbe.failureThreshold }}
+             httpGet:
+@@ -92,6 +109,19 @@ spec:
+             periodSeconds: {{ .Values.app.startupProbe.periodSeconds }}
+             successThreshold: {{ .Values.app.startupProbe.successThreshold }}
+             timeoutSeconds: {{ .Values.app.startupProbe.timeoutSeconds }}
++      securityContext:
++        {{- toYaml .Values.app.podSecurityContext | nindent 8 }}
++      volumes:
++        - name: tmp
++          emptyDir: {}
++      {{- with .Values.app.nodeSelector }}
++      nodeSelector:
++        {{- toYaml . | nindent 8 }}
++      {{- end }}
++      {{- with .Values.app.tolerations }}
++      tolerations:
++        {{- toYaml . | nindent 8 }}
++      {{- end }}
+       serviceAccountName: debezium-operator
+       {{- with .Values.app.imagePullSecrets }}
+       imagePullSecrets:
+diff --git a/values.yaml b/values.yaml
+index 1e44f2b..2969293 100644
+--- a/values.yaml
++++ b/values.yaml
+@@ -7,7 +7,21 @@ app:
+     QUARKUS_OTEL_K8S_RESOURCE_DEPLOYMENT_NAME: debezium-operator
+     QUARKUS_OTEL_METRIC_EXPORT_INTERVAL: "60000"
+     QUARKUS_OTEL_RESOURCE_ATTRIBUTES: service.name=debezium-operator
+-  image: quay.io/debezium/operator:3.8.0
++  extraEnv: []
++  image:
++    registry: quay.io
++    repository: debezium/operator
++    tag: 3.8.0
++    pullPolicy: IfNotPresent
++  nodeSelector: {}
++  podSecurityContext: {}
++  resources: {}
++  serverImage:
++    registry: quay.io
++    repository: debezium/server
++    tag: 3.8.0
++  securityContext: {}
++  tolerations: []
+   imagePullSecrets: []
+   livenessProbe:
+     failureThreshold: 3

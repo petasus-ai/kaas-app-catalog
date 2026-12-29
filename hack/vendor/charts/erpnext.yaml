@@ -1,0 +1,4 @@
+# Frappe's own chart brings Bitnami's MariaDB, PostgreSQL and Redis, wants a volume that many nodes write
+# to, and makes no site by itself: the chart is the catalog's, with copies of its mariadb and valkey.
+- local: mariadb
+- local: valkey

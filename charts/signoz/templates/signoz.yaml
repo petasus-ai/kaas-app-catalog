@@ -1,0 +1,242 @@
+{{- /*
+SigNoz's server: the pages, the API and the alerts. The init containers make and update ClickHouse's
+tables, which the collector waits for.
+
+Users, dashboards and alerts are in SQLite on the claim <release>-data, which stays when the release goes,
+and so does the Secret <release>-admin (keep, read back by every upgrade).
+
+A claim cannot shrink, and not every storage class lets one grow, so an upgrade keeps the size it has,
+whatever persistence.size says: a larger volume is the claim's to grow, where its storage class allows
+it (kubectl edit pvc <release>-data).
+*/ -}}
+{{- $name := .Release.Name }}
+{{- $admin := printf "%s-admin" $name }}
+{{- $host := printf "%s.%s.svc" $name .Release.Namespace }}
+{{- $size := .Values.persistence.size }}
+{{- with lookup "v1" "PersistentVolumeClaim" .Release.Namespace (printf "%s-data" $name) }}
+{{- $size = .spec.resources.requests.storage }}
+{{- end }}
+# The first administrator. SigNoz sets its password to this one at each start. The end is for SigNoz's
+# rules: a sign, a capital and a small letter, and a digit.
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $admin }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "signoz.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  username: {{ .Values.admin.email | quote }}
+  password: {{ include "signoz.keep" (list . $admin "password" (printf "%s-Az1" (randAlphaNum 24))) | quote }}
+---
+# What a stack reads as outputs: an output cannot read a Secret, so the administrator's is named.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-connection
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "signoz.labels" . | nindent 4 }}
+data:
+  host: {{ $host | quote }}
+  port: "8080"
+  url: {{ printf "http://%s:8080" $host | quote }}
+  {{- with .Values.url }}
+  publicUrl: {{ . | quote }}
+  {{- end }}
+  adminSecret: {{ $admin }}
+  # Where apps send their telemetry: OTEL_EXPORTER_OTLP_ENDPOINT.
+  otlpGrpcEndpoint: {{ printf "http://%s-otel-collector.%s.svc:4317" $name .Release.Namespace | quote }}
+  otlpHttpEndpoint: {{ printf "http://%s-otel-collector.%s.svc:4318" $name .Release.Namespace | quote }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "signoz.labels" . | nindent 4 }}
+data:
+  {{- (.Files.Glob "files/functions.sql").AsConfig | nindent 2 }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ $name }}-data
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "signoz.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  accessModes: [ReadWriteOnce]
+  {{- with .Values.persistence.storageClass }}
+  storageClassName: {{ . }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ $size }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "signoz.labels" . | nindent 4 }}
+spec:
+  selector:
+    {{- include "signoz.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: server
+  ports:
+  - name: http
+    port: 8080
+    targetPort: http
+  # For the collector: SigNoz gives it the pipelines made in the pages.
+  - name: opamp
+    port: 4320
+    targetPort: opamp
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "signoz.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  # One pod at a time has the volume.
+  strategy:
+    type: Recreate
+  progressDeadlineSeconds: 1800
+  selector:
+    matchLabels:
+      {{- include "signoz.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: server
+  template:
+    metadata:
+      labels:
+        {{- include "signoz.labels" . | nindent 8 }}
+        app.kubernetes.io/component: server
+      annotations:
+        checksum/functions: {{ .Files.Get "files/functions.sql" | sha256sum }}
+    spec:
+      {{- include "signoz.pod" (list . 10001) | nindent 6 }}
+      initContainers:
+      {{- range $step := list "ready" "bootstrap" "functions" "sync" "async" }}
+      - name: {{ $step }}
+        {{- if eq $step "functions" }}
+        image: {{ $.Values.clickhouse.image.registry }}/{{ $.Values.clickhouse.image.repository }}:{{ $.Values.clickhouse.image.tag }}
+        imagePullPolicy: IfNotPresent
+        # The user and the password are of the environment.
+        command:
+        - sh
+        - -ec
+        - sed "s/__CLUSTER__/$CLICKHOUSE_CLUSTER/" /sql/functions.sql | clickhouse-client --host "$CLICKHOUSE_HOST" --port "$CLICKHOUSE_PORT"
+        {{- else }}
+        {{- include "signoz.image" $.Values.collector.image | nindent 8 }}
+        args: [migrate, {{ $step }}{{ if has $step (list "sync" "async") }}, up{{ end }}]
+        {{- end }}
+        env:
+          {{- include "signoz.clickhouse" $ | nindent 8 }}
+        resources:
+          {{- toYaml $.Values.collector.resources | nindent 10 }}
+        securityContext:
+          {{- include "signoz.securityContext" $ | nindent 10 }}
+        {{- if eq $step "functions" }}
+        volumeMounts:
+        - name: sql
+          mountPath: /sql
+        {{- end }}
+      {{- end }}
+      containers:
+      - name: signoz
+        {{- include "signoz.image" .Values.image | nindent 8 }}
+        env:
+          {{- include "signoz.clickhouse" . | nindent 8 }}
+        - name: SIGNOZ_TELEMETRYSTORE_PROVIDER
+          value: clickhouse
+        - name: SIGNOZ_TELEMETRYSTORE_CLICKHOUSE_DSN
+          value: $(CLICKHOUSE_DSN)
+        - name: SIGNOZ_TELEMETRYSTORE_CLICKHOUSE_CLUSTER
+          value: $(CLICKHOUSE_CLUSTER)
+        - name: SIGNOZ_GLOBAL_EXTERNAL__URL
+          value: {{ .Values.url | default "http://localhost:8080" | quote }}
+        - name: SIGNOZ_ALERTMANAGER_PROVIDER
+          value: signoz
+        - name: SIGNOZ_ALERTMANAGER_SIGNOZ_EXTERNAL__URL
+          value: {{ .Values.url | default "http://localhost:8080" | quote }}
+        # It writes a file next to the program, where nothing can be written.
+        - name: SIGNOZ_PROMETHEUS_ACTIVE__QUERY__TRACKER_ENABLED
+          value: "false"
+        # Nothing to SigNoz's makers, and no port for its developers.
+        - name: SIGNOZ_ANALYTICS_ENABLED
+          value: "false"
+        - name: SIGNOZ_STATSREPORTER_ENABLED
+          value: "false"
+        - name: SIGNOZ_PPROF_ENABLED
+          value: "false"
+        # Without it, whoever comes first is the administrator.
+        - name: SIGNOZ_USER_ROOT_ENABLED
+          value: "true"
+        - name: SIGNOZ_USER_ROOT_ORG_NAME
+          value: {{ .Values.admin.organization | quote }}
+        - name: SIGNOZ_USER_ROOT_EMAIL
+          valueFrom:
+            secretKeyRef:
+              name: {{ $admin }}
+              key: username
+        - name: SIGNOZ_USER_ROOT_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ $admin }}
+              key: password
+        {{- with .Values.env }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+        ports:
+        - name: http
+          containerPort: 8080
+        - name: opamp
+          containerPort: 4320
+        startupProbe:
+          httpGet:
+            path: /api/v1/health?live=1
+            port: http
+          periodSeconds: 3
+          failureThreshold: 200
+        readinessProbe:
+          httpGet:
+            path: /api/v1/health
+            port: http
+          periodSeconds: 10
+          timeoutSeconds: 5
+        livenessProbe:
+          httpGet:
+            path: /api/v1/health?live=1
+            port: http
+          periodSeconds: 20
+          timeoutSeconds: 5
+          failureThreshold: 6
+        resources:
+          {{- toYaml .Values.resources | nindent 10 }}
+        securityContext:
+          {{- include "signoz.securityContext" . | nindent 10 }}
+        volumeMounts:
+        - name: data
+          mountPath: /var/lib/signoz
+        - name: tmp
+          mountPath: /tmp
+      volumes:
+      - name: data
+        persistentVolumeClaim:
+          claimName: {{ $name }}-data
+      - name: tmp
+        emptyDir: {}
+      - name: sql
+        configMap:
+          name: {{ $name }}

@@ -1,0 +1,4 @@
+# The databases and the bucket RAGFlow has unless it is given others: the catalog's own charts.
+- local: mariadb
+- local: valkey
+- local: seaweedfs

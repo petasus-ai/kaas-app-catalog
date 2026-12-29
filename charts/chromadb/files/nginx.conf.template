@@ -1,0 +1,52 @@
+# Lets in who has the key. The image's start script puts the key in the place of its name.
+worker_processes 2;
+pid /tmp/nginx.pid;
+error_log /dev/stderr warn;
+events { worker_connections 1024; }
+http {
+  access_log off;
+  server_tokens off;
+  client_body_temp_path /tmp/client;
+  proxy_temp_path /tmp/proxy;
+  fastcgi_temp_path /tmp/fastcgi;
+  scgi_temp_path /tmp/scgi;
+  uwsgi_temp_path /tmp/uwsgi;
+  client_max_body_size MAX_REQUEST_MBm;
+
+  # Regular expressions, as a map's plain strings do not tell capital letters from small ones.
+  map $http_authorization $bearer {
+    default 0;
+    "~^Bearer ${API_KEY}$" 1;
+  }
+  map $http_x_chroma_token $token {
+    default 0;
+    "~^${API_KEY}$" 1;
+  }
+  map $bearer$token $denied {
+    default 0;
+    00 1;
+  }
+
+  server {
+    listen 8000;
+    default_type application/json;
+
+    # For the probes, and for a client that looks whether the server is there: they say nothing of the data.
+    location = /api/v2/heartbeat {
+      proxy_pass http://127.0.0.1:8001;
+    }
+    location / {
+      if ($denied) {
+        return 401 '{"error":"AuthError","message":"The API key is missing or wrong"}';
+      }
+      proxy_pass http://127.0.0.1:8001;
+      proxy_http_version 1.1;
+      proxy_set_header Connection "";
+      # What the browser or program asked for, not the address of this proxy's upstream.
+      proxy_set_header Host $http_host;
+      proxy_request_buffering off;
+      proxy_read_timeout 600s;
+      proxy_send_timeout 600s;
+    }
+  }
+}

@@ -1,0 +1,9 @@
+# Debezium's own chart of its operator (Apache-2.0). The digest is of the package the chart index names:
+# https://charts.debezium.io/index.yaml.
+# renovate: registryUrl=https://charts.debezium.io
+- name: debezium-operator
+  version: 3.8.0
+  url: https://github.com/debezium/debezium-operator/releases/download/v3.8.0.Final/debezium-operator-3.8.0.tgz
+  sha256: 0fa66ff0bb532ac8a3e2396bb58d84e7ad0e8387deaedb773a92d3d565b8ed18
+  remove: [README.md, values.schema.json]
+  patches: [debezium-operator.patch]

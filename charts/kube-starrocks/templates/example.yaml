@@ -1,0 +1,77 @@
+{{- $fe := .Values.example.fe.image }}
+{{- $be := .Values.example.be.image }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-example
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "catalog-starrocks.labels" . | nindent 4 }}
+data:
+  starrocks.yaml: |
+    # A small StarRocks: one frontend and one backend. Programs of the project reach it at
+    # starrocks-fe-service:9030, with any MySQL client, as the user root. It has no password at first: set one
+    # at once, with SET PASSWORD = PASSWORD('...'), put it in a Secret, and give it to both parts as the variable
+    # MYSQL_PWD (feEnvVars and beEnvVars, with valueFrom), or the operator and a new backend cannot sign in.
+    # Until then the NetworkPolicy lets in the project and the operator alone.
+    apiVersion: starrocks.com/v1
+    kind: StarRocksCluster
+    metadata:
+      name: starrocks
+    spec:
+      starRocksFeSpec:
+        image: {{ $fe.registry }}/{{ $fe.repository }}:{{ $fe.tag }}
+        replicas: 1
+        # The user 1000.
+        runAsNonRoot: true
+        capabilities: {drop: [ALL]}
+        requests: {cpu: 1, memory: 2Gi}
+        limits: {memory: 4Gi}
+        configMapInfo: {configMapName: starrocks-fe, resolveKey: fe.conf}
+        storageVolumes:
+        - {name: fe-meta, storageSize: 5Gi, mountPath: /opt/starrocks/fe/meta}
+        - {name: fe-log, storageSize: 2Gi, mountPath: /opt/starrocks/fe/log}
+      starRocksBeSpec:
+        image: {{ $be.registry }}/{{ $be.repository }}:{{ $be.tag }}
+        replicas: 1
+        runAsNonRoot: true
+        capabilities: {drop: [ALL]}
+        # A backend takes most of its limit.
+        requests: {cpu: 1, memory: 4Gi}
+        limits: {memory: 8Gi}
+        storageVolumes:
+        - {name: be-data, storageSize: 50Gi, mountPath: /opt/starrocks/be/storage}
+        - {name: be-log, storageSize: 3Gi, mountPath: /opt/starrocks/be/log}
+    ---
+    # The frontend's settings: StarRocks' own, with a Java heap that fits its limit. By itself it takes 8 GiB.
+    apiVersion: v1
+    kind: ConfigMap
+    metadata:
+      name: starrocks-fe
+    data:
+      fe.conf: |
+        LOG_DIR = ${STARROCKS_HOME}/log
+        DATE = "$(date +%Y%m%d-%H%M%S)"
+        JAVA_OPTS="-Dlog4j2.formatMsgNoLookups=true -Xmx2560m -XX:+UseG1GC -Xlog:gc*:${LOG_DIR}/fe.gc.log.$DATE:time"
+        http_port = 8030
+        rpc_port = 9020
+        query_port = 9030
+        edit_log_port = 9010
+        mysql_service_nio_enabled = true
+        sys_log_level = INFO
+        min_graceful_exit_time_second = 25
+    ---
+    apiVersion: networking.k8s.io/v1
+    kind: NetworkPolicy
+    metadata:
+      name: starrocks
+    spec:
+      podSelector:
+        matchExpressions:
+        - {key: app.starrocks.ownerreference/name, operator: In, values: [starrocks-fe, starrocks-be]}
+      policyTypes: [Ingress]
+      ingress:
+      - from:
+        - podSelector: {}
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: {{ .Release.Namespace }}}

@@ -1,0 +1,96 @@
+# Falco of the Petasus KaaS App Catalog: Falco's official chart (charts/falco), with a pod on every node.
+#
+# It needs a project with the Pod Security level privileged: its pods read the kernel's events, the
+# processes of the node and the socket of its container runtime. Nodes whose Linux is older than 5.8, or
+# built without BTF (/sys/kernel/btf/vmlinux), are not watched: there Falco's pod does not start.
+#
+# See the alerts:
+#   kubectl logs -n <project> -l app.kubernetes.io/name=falco -c falco | grep '"priority"'
+# Numbers of them, by rule, for Prometheus: Service <release>-falco-metrics (falco-metrics, when the release
+# is called falco), port 8765, path /metrics.
+falco:
+  # The project's own copy of the image at Amazon's public registry. A site that mirrors the catalog's
+  # images has its mirror put before each registry when the catalog puts the chart in the App Store.
+  image:
+    registry: public.ecr.aws
+    repository: falcosecurity/falco
+    tag: "0.45.2"
+
+  # Rules of your own, beside those of the image, as files. This one is quiet about shells in one project:
+  #   customRules:
+  #     mine.yaml: |-
+  #       - rule: Terminal shell in container
+  #         condition: and not k8s.ns.name = "lab"
+  #         override: {condition: append}
+  customRules: {}
+
+  falco:
+    # Each alert one line of JSON.
+    json_output: true
+    # Alerts below this are dropped: emergency, alert, critical, error, warning, notice, informational, debug.
+    priority: debug
+    # true sends the alerts to Falcosidekick too, which this chart then runs: see sidekick below. For a
+    # receiver of your own, set the url also.
+    http_output:
+      enabled: false
+      url: ${SIDEKICK_URL}
+
+  # Every node, also those that keep other pods away.
+  tolerations:
+  - operator: Exists
+
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: null
+      memory: 1Gi
+
+  # The kernel's events by eBPF, with the program in Falco itself: nothing is built or downloaded.
+  driver:
+    kind: modern_ebpf
+    loader:
+      enabled: false
+    modernEbpf:
+      # The four capabilities it needs (BPF, PERFMON, SYS_RESOURCE, SYS_PTRACE), instead of all rights.
+      leastPrivileged: true
+
+  # The rules and the plugin for containers are the image's. true for both gets newer rules from
+  # ghcr.io, at the start and each week, by an image of Docker Hub, falcosecurity/falcoctl: that needs the
+  # Internet.
+  falcoctl:
+    artifact:
+      install:
+        enabled: false
+      follow:
+        enabled: false
+
+  metrics:
+    enabled: true
+
+  extra:
+    env:
+    - name: SIDEKICK_URL
+      value: http://{{ .Release.Name }}-sidekick:2801
+
+# Falcosidekick, which sends the alerts on. It runs when falco.falco.http_output.enabled is true.
+sidekick:
+  image:
+    registry: public.ecr.aws
+    repository: falcosecurity/falcosidekick
+    tag: "2.35.1"
+    pullPolicy: IfNotPresent
+  # A Secret of the project, whose keys are the settings of Falcosidekick, as environment variables: such
+  # as SLACK_WEBHOOKURL and SLACK_MINIMUMPRIORITY, TEAMS_WEBHOOKURL, ALERTMANAGER_HOSTPORT, LOKI_HOSTPORT,
+  # WEBHOOK_ADDRESS (https://github.com/falcosecurity/falcosidekick, docs/outputs). After a change of it,
+  # restart the Deployment <release>-sidekick. Empty: it only counts the alerts, at /metrics.
+  configSecret: ""
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      memory: 128Mi
+
+imagePullSecrets: []

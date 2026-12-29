@@ -1,0 +1,273 @@
+{{- /*
+Kestra, one pod with all its parts ("standalone"). Its queue and its workflows are in PostgreSQL, the files of
+the runs and the plugins on the StatefulSet's claim data-<release>-0. The claim stays when the release goes,
+and so do two Secrets (keep, read back by every upgrade): <release>-admin, the user, and <release>-key, which
+Kestra encrypts secret inputs with, as with another one it cannot read them.
+
+A StatefulSet's claim template cannot change, so an upgrade keeps the size the StatefulSet has, whatever
+persistence.size says.
+*/ -}}
+{{- $name := .Release.Name }}
+{{- $admin := printf "%s-admin" $name }}
+{{- $db := .Values.database }}
+{{- if and .Values.postgresql.enabled $db.host }}
+{{- fail "database.host is set: turn the bundled database off with postgresql.enabled=false" }}
+{{- end }}
+{{- if not (or .Values.postgresql.enabled (and $db.host $db.passwordSecret.name)) }}
+{{- fail "without the bundled database, set database.host and database.passwordSecret.name" }}
+{{- end }}
+{{- if .Values.postgresql.enabled }}
+{{- $bundled := printf "%s%s" $name .Values.postgresql.nameSuffix }}
+{{- $auth := .Values.postgresql.auth }}
+{{- $db = dict "host" (printf "%s.%s.svc" $bundled .Release.Namespace) "port" 5432 "name" $auth.database "username" $auth.username "passwordSecret" (dict "name" $bundled "key" "password") }}
+{{- end }}
+{{- $size := .Values.persistence.size }}
+{{- with lookup "apps/v1" "StatefulSet" .Release.Namespace $name }}
+{{- range .spec.volumeClaimTemplates }}
+{{- if eq .metadata.name "data" }}
+{{- $size = .spec.resources.requests.storage }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- $kestra := dict
+  "queue" (dict "type" "postgres")
+  "repository" (dict "type" "postgres")
+  "storage" (dict "type" "local" "local" (dict "base-path" "/data/storage"))
+  "tasks" (dict "tmp-dir" (dict "path" "/tmp/kestra"))
+  "server" (dict "basic-auth" (dict "username" "${ADMIN_EMAIL}" "password" "${ADMIN_PASSWORD}"))
+  "encryption" (dict "secret-key" "${ENCRYPTION_KEY}")
+  "plugins" (dict "auto-install" (dict "enabled" .Values.plugins.autoInstall) "repositories" (dict "central" (dict "url" .Values.plugins.repository)))
+  "anonymous-usage-report" (dict "enabled" false)
+  "ui-anonymous-usage-report" (dict "enabled" false)
+  "tutorial-flows" (dict "enabled" false) }}
+{{- with .Values.url }}
+{{- $_ := set $kestra "url" (printf "%s/" .) }}
+{{- end }}
+{{- $postgres := dict
+  "url" (printf "jdbc:postgresql://%s:%v/%s" $db.host $db.port $db.name)
+  "driver-class-name" "org.postgresql.Driver"
+  "username" $db.username
+  "password" "${DB_PASSWORD}" }}
+{{- $config := mergeOverwrite (dict "datasources" (dict "postgres" $postgres) "kestra" $kestra) (deepCopy .Values.config) | toYaml }}
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $admin }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "kestra.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  email: {{ include "kestra.keep" (list . $admin "email" .Values.admin.email) | quote }}
+  # Kestra wants a capital, a small letter and a digit in it.
+  password: {{ include "kestra.keep" (list . $admin "password" (printf "%s%s%s%s" (randAlphaNum 29) (randAlpha 1 | upper) (randAlpha 1 | lower) (randNumeric 1))) | quote }}
+---
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $name }}-key
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "kestra.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  # 32 bytes in base64, as Kestra takes it.
+  encryption-key: {{ include "kestra.keep" (list . (printf "%s-key" $name) "encryption-key" (randAlphaNum 32 | b64enc)) | quote }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "kestra.labels" . | nindent 4 }}
+data:
+  application.yml: |
+    {{- $config | nindent 4 }}
+---
+# What a stack reads as outputs: an output cannot read a Secret, so the administrator's is named.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-connection
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "kestra.labels" . | nindent 4 }}
+data:
+  host: {{ printf "%s.%s.svc" $name .Release.Namespace | quote }}
+  port: "80"
+  url: {{ printf "http://%s.%s.svc" $name .Release.Namespace | quote }}
+  adminSecret: {{ $admin | quote }}
+---
+# Port 8081 of the pod, with Kestra's health and its inner state, asks for no password: it is not here.
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "kestra.labels" . | nindent 4 }}
+spec:
+  selector:
+    {{- include "kestra.selectorLabels" . | nindent 4 }}
+  ports:
+  - name: http
+    port: 80
+    targetPort: http
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "kestra.labels" . | nindent 4 }}
+spec:
+  serviceName: {{ $name }}
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "kestra.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "kestra.selectorLabels" . | nindent 8 }}
+      annotations:
+        checksum/config: {{ $config | sha256sum }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      # Runs that have begun get this long to end when the pod stops.
+      terminationGracePeriodSeconds: 120
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      # The image's user kestra.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: kestra
+        image: {{ .Values.image.registry }}/{{ .Values.image.repository }}:{{ .Values.image.tag }}
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        # It waits for the database, which starts beside it at the install.
+        command: [bash, -c]
+        args:
+        - |
+          until (exec 3<>"/dev/tcp/$DB_HOST/$DB_PORT") 2>/dev/null; do
+            echo "waiting for the database at $DB_HOST"
+            sleep 2
+          done
+          exec /app/kestra server standalone --worker-thread={{ int .Values.workerThreads }}
+        env:
+        - name: HOME
+          value: /tmp
+        - name: MICRONAUT_CONFIG_FILES
+          value: /etc/kestra/application.yml
+        - name: KESTRA_PLUGINS_PATH
+          value: {{ ternary "/data/plugins" "/app/plugins" .Values.plugins.autoInstall }}
+        - name: DB_HOST
+          value: {{ $db.host | quote }}
+        - name: DB_PORT
+          value: {{ $db.port | quote }}
+        - name: DB_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ $db.passwordSecret.name | quote }}
+              key: {{ $db.passwordSecret.key | quote }}
+        - name: ADMIN_EMAIL
+          valueFrom:
+            secretKeyRef:
+              name: {{ $admin }}
+              key: email
+        - name: ADMIN_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ $admin }}
+              key: password
+        - name: ENCRYPTION_KEY
+          valueFrom:
+            secretKeyRef:
+              name: {{ $name }}-key
+              key: encryption-key
+        {{- with .Values.extraEnv }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+        ports:
+        - name: http
+          containerPort: 8080
+        - name: management
+          containerPort: 8081
+        # The first start makes the tables.
+        startupProbe:
+          httpGet:
+            path: /health/liveness
+            port: management
+          periodSeconds: 5
+          timeoutSeconds: 5
+          failureThreshold: 180
+        readinessProbe:
+          httpGet:
+            path: /health/readiness
+            port: management
+          periodSeconds: 10
+          timeoutSeconds: 5
+        livenessProbe:
+          httpGet:
+            path: /health/liveness
+            port: management
+          periodSeconds: 20
+          timeoutSeconds: 10
+          failureThreshold: 6
+        resources:
+          {{- toYaml .Values.resources | nindent 10 }}
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: [ALL]
+        volumeMounts:
+        - name: config
+          mountPath: /etc/kestra
+          readOnly: true
+        - name: data
+          mountPath: /data
+        - name: tmp
+          mountPath: /tmp
+      volumes:
+      - name: config
+        configMap:
+          name: {{ $name }}
+      - name: tmp
+        emptyDir: {}
+  volumeClaimTemplates:
+  - metadata:
+      name: data
+      labels:
+        {{- include "kestra.selectorLabels" . | nindent 8 }}
+    spec:
+      accessModes: [ReadWriteOnce]
+      {{- with .Values.persistence.storageClass }}
+      storageClassName: {{ . }}
+      {{- end }}
+      resources:
+        requests:
+          storage: {{ $size }}

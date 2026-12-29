@@ -1,0 +1,9 @@
+# GitLab Runner's official chart (MIT). The digest is the one the chart index gives:
+# https://charts.gitlab.io/index.yaml. The patch asks the Secret for the runner's token alone.
+# renovate: registryUrl=https://charts.gitlab.io
+- name: gitlab-runner
+  version: 0.96.0
+  url: https://gitlab-charts.s3.amazonaws.com/gitlab-runner-0.96.0.tgz
+  sha256: e5f3aab398fcc1d8bd4b76b289e18c428b6a7f6a9fbe2d5bfa1c138b02633d0e
+  remove: [CHANGELOG.md, CONTRIBUTING.md, DEVELOPMENT.md, Makefile]
+  patches: [gitlab-runner.patch]

@@ -1,0 +1,43 @@
+apiVersion: v2
+name: questdb
+description: >-
+  QuestDB, a database for time series such as metrics and market data, with SQL, a web console
+  and one replica. Applications write to it by InfluxDB's line protocol over HTTP, and query it
+  by PostgreSQL's protocol. The password is in the Secret <name>-auth, where <name> is the
+  release's, with -questdb after it unless it has questdb in it. The data and the password stay
+  when the app is deleted, so installing it again with the same name in the same project picks
+  them up. For the web console, make a route to the Service <name>, port 9000. The ConfigMap
+  <release>-connection holds how to connect, for the next task of a stack.
+type: application
+# The catalog's own version of the chart; QuestDB's is appVersion. A change, of the chart or an
+# image, is a new version: a released stack template names this one for good.
+version: 1.0.0
+appVersion: "10.4.0"
+kubeVersion: ">=1.30.0-0"
+home: https://questdb.com
+sources:
+- https://github.com/petasus-ai/kaas-app-catalog
+- https://github.com/questdb/questdb-kubernetes
+- https://github.com/questdb/questdb
+keywords:
+- questdb
+- database
+- time-series
+- sql
+annotations:
+  # The licenses of what it installs, for docs/apps.md.
+  catalog.petasus.io/license: "Apache-2.0"
+  # Values that name an image as one string, for the import (README, "Where the images come from").
+  catalog.petasus.io/image-paths: |
+    questdb/image/repository
+maintainers:
+- name: Petasus
+  url: https://github.com/petasus-ai/kaas-app-catalog
+# QuestDB's logo, from catalog/icons (make icons).
+icon: data:image/webp;base64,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
+
+# QuestDB's own chart (Apache-2.0), vendored unpacked in charts/questdb
+# (hack/vendor/charts/questdb.yaml). Without a repository: it comes from charts/.
+dependencies:
+- name: questdb
+  version: 1.0.29

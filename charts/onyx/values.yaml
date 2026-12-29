@@ -1,0 +1,212 @@
+# Onyx of the Petasus KaaS App Catalog, the Community Edition.
+
+# Onyx's official images. The first two hold code of the Enterprise Edition too, whose license forbids
+# copies, so they come from Docker Hub itself. A site that mirrors the catalog's images has its mirror
+# put before the registry when the catalog puts the chart in the App Store.
+image:
+  registry: docker.io
+  repository: onyxdotapp/onyx-backend
+  tag: v6.0.3
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+web:
+  image:
+    registry: docker.io
+    repository: onyxdotapp/onyx-web-server
+    tag: v6.0.3
+    pullPolicy: IfNotPresent
+  resources:
+    requests:
+      cpu: 50m
+      memory: 256Mi
+    limits:
+      memory: 1Gi
+
+# nginx, before the page and the API.
+nginx:
+  image:
+    registry: quay.io
+    repository: petasus-ai/catalog/library/nginx
+    tag: 1.30.9-alpine
+    pullPolicy: IfNotPresent
+  resources:
+    requests:
+      cpu: 10m
+      memory: 16Mi
+    limits:
+      memory: 256Mi
+
+# The address people open, such as https://onyx.example.com. Links and the sign-in go by it. Empty: only
+# http://localhost:3000, by kubectl port-forward svc/<release> 3000:80.
+url: ""
+
+# The first administrator, made at the first start. People sign in with the email. The Secret
+# <release>-admin has both; a password changed in the page is not written back to it.
+admin:
+  email: admin@example.com
+
+# Whether anybody who reaches the page may make an account. Off, only those the administrator invites.
+# It counts at the first start; later it is in the page, under Security.
+registration: false
+
+# An OpenAI-compatible API with the language models, such as that of the app litellm or vllm. It is
+# entered at the first start; later, and for other providers, the page is where to change it.
+openai:
+  # Such as http://litellm.llm-chat.svc:4000/v1.
+  baseURL: ""
+  # The Secret, in the release's project, with the key of the API.
+  apiKeySecret:
+    name: ""
+    key: api-key
+  # The names of the models to offer; the first is the default. Empty: what the API lists as its models.
+  models: []
+
+# The API, which answers the page.
+api:
+  resources:
+    requests:
+      cpu: 100m
+      memory: 1Gi
+    limits:
+      memory: 3Gi
+
+# The work in the background: fetching documents, reading and indexing them.
+background:
+  # How many documents are indexed at the same time.
+  indexingWorkers: 2
+  # The Slack and Discord bots, whose tokens are entered in the page. Each takes about 400 MiB more.
+  slackBot: false
+  discordBot: false
+  resources:
+    requests:
+      cpu: 200m
+      memory: 4608Mi
+    limits:
+      memory: 8Gi
+
+# The models that turn texts into vectors, on the processor. The default one is in the image. The page can
+# also take vectors from an API.
+models:
+  image:
+    registry: quay.io
+    repository: petasus-ai/catalog/onyxdotapp/onyx-model-server
+    tag: v6.0.3
+    pullPolicy: IfNotPresent
+  resources:
+    requests:
+      cpu: 200m
+      memory: 1Gi
+    limits:
+      memory: 6Gi
+
+# More environment variables for the API and the work in the background, such as SMTP_SERVER.
+extraEnv: []
+
+# OpenSearch, one server, with the text and the vectors of the documents.
+opensearch:
+  enabled: true
+  image:
+    registry: quay.io
+    repository: petasus-ai/catalog/opensearchproject/opensearch
+    tag: 3.10.1
+    pullPolicy: IfNotPresent
+  # Java's own memory. It wants as much again for the files it reads: give the limit twice this.
+  heapSize: 1g
+  persistence:
+    size: 20Gi
+    # Empty: the cluster's default storage class.
+    storageClass: ""
+  resources:
+    requests:
+      cpu: 200m
+      memory: 1536Mi
+    limits:
+      memory: 2560Mi
+
+# The OpenSearch to use instead, with opensearch.enabled off, such as the app opensearch-cluster's.
+externalOpensearch:
+  # Such as https://search-master.my-project.svc:9200.
+  url: ""
+  username: admin
+  # The Secret, in the release's project, that holds the password.
+  passwordSecret:
+    name: ""
+    key: password
+  # Whether its certificate has to be one that the image knows. A cluster that signs its own has none such.
+  verifyCertificate: true
+
+# PostgreSQL, with the users, the talks and the settings, among them the keys of models and connectors.
+# The Community Edition does not encrypt those: guard the database and its backups.
+postgresql:
+  enabled: true
+  nameSuffix: -db
+  image:
+    registry: quay.io
+    repository: edgestack/postgres
+    tag: 18-alpine
+  auth:
+    database: onyx
+    username: onyx
+  persistence:
+    size: 10Gi
+  resources:
+    requests:
+      cpu: 50m
+      memory: 256Mi
+    limits:
+      memory: 2Gi
+# The PostgreSQL to use instead, with postgresql.enabled off. The user has to be one that may make users
+# (CREATEROLE) and owns the database.
+database:
+  host: ""
+  port: 5432
+  name: onyx
+  username: onyx
+  passwordSecret:
+    name: ""
+    key: password
+
+# Valkey, for sessions, locks and the queue of the work.
+valkey:
+  enabled: true
+  nameSuffix: -cache
+  image:
+    registry: quay.io
+    repository: petasus-ai/catalog/valkey/valkey
+    tag: 9.2.2-alpine
+  # The queue is in it: it must refuse, not forget.
+  maxmemoryPolicy: noeviction
+  persistence:
+    enabled: true
+    size: 2Gi
+# The Valkey or Redis to use instead, with valkey.enabled off. Its databases 0, 14 and 15 are used.
+cache:
+  host: ""
+  port: 6379
+  passwordSecret:
+    name: ""
+    key: password
+
+# SeaweedFS, with the files.
+seaweedfs:
+  enabled: true
+  nameSuffix: -s3
+  image:
+    registry: quay.io
+    repository: petasus-ai/catalog/chrislusf/seaweedfs
+    tag: "4.59"
+  buckets: [onyx]
+  persistence:
+    size: 20Gi
+# The S3 bucket to use instead, with seaweedfs.enabled off. It has to be there.
+objectStorage:
+  # Such as https://s3.example.com. Empty: Amazon S3.
+  endpoint: ""
+  region: us-east-1
+  bucket: ""
+  # The Secret, in the release's project, with the keys accessKey and secretKey.
+  accessKeySecret: ""
+
+nodeSelector: {}
+tolerations: []

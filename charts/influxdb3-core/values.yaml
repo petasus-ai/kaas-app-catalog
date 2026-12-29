@@ -1,0 +1,85 @@
+# InfluxDB 3 Core of the Petasus KaaS App Catalog: InfluxData's own chart (charts/influxdb3-core), set to
+# keep its data on a volume, with an administrator's token.
+
+# InfluxData's own chart. What it makes is named <release>, or <release>-influxdb3-core when the
+# release's name does not have influxdb3-core in it.
+influxdb3-core:
+  # The official image. A site that mirrors the catalog's images has its mirror put before the registry
+  # when the catalog puts the chart in the App Store.
+  image:
+    registry: quay.io
+    repository: petasus-ai/catalog/library/influxdb
+    tag: 3.12.4-core
+
+  # Where the data is. Set it at the install: InfluxDB does not move it from one place to the other.
+  objectStorage:
+    # file: on the volume below. s3: in a bucket, with s3 below set.
+    type: file
+    file:
+      # The volume, which stays when the release goes. Set the size at the install: a StatefulSet's
+      # volumes cannot change after, and an upgrade with another size is refused. A larger volume is the
+      # claim's to grow, where its storage class allows it (kubectl edit pvc data-<name>-0).
+      persistence:
+        size: 20Gi
+        # Empty: the cluster's default storage class.
+        storageClass: ""
+    bucket: influxdb3
+    s3:
+      # Such as http://seaweedfs.<project>.svc:8333, for the catalog's SeaweedFS.
+      endpoint: ""
+      # Without it, an address with http:// is refused.
+      allowHttp: true
+      region: us-east-1
+      # A Secret in the release's project with the keys access-key-id and secret-access-key.
+      existingSecret: ""
+
+  security:
+    auth:
+      # The administrator's token, from the Secret this chart makes at the first install. The name is a
+      # template. InfluxDB takes the token at its first start alone. The state (/health) needs none.
+      adminToken:
+        existingSecret: '{{ include "influxdb3-core.fullname" . }}-token'
+
+  # InfluxDB runs Python plugins for whoever has the token. It fetches the packages they ask for from
+  # pypi.org: without the Internet, plugins have Python's own library.
+  processingEngine:
+    pluginDir: /plugins
+
+  extraEnv:
+  # InfluxDB reports its use to its makers otherwise.
+  - name: INFLUXDB3_DISABLE_TELEMETRY_UPLOAD
+    value: "true"
+
+  # InfluxDB takes a share of the memory limit for queries and for its cache.
+  resources:
+    requests:
+      cpu: 100m
+      memory: 512Mi
+    limits:
+      memory: 4Gi
+
+  # The restricted Pod Security profile. 1500 is the image's user influxdb3.
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 1500
+    runAsGroup: 1500
+    fsGroup: 1500
+    fsGroupChangePolicy: OnRootMismatch
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop: [ALL]
+
+  # The plugins that users write, which go with the pod. processingEngine.persistence gives them a volume.
+  extraVolumes:
+  - name: plugins
+    emptyDir: {}
+  extraVolumeMounts:
+  - name: plugins
+    mountPath: /plugins
+
+  # It does not talk to the Kubernetes API.
+  serviceAccount:
+    automountServiceAccountToken: false

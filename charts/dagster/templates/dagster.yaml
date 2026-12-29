@@ -1,0 +1,74 @@
+{{- /*
+What the official chart leaves to others: how to connect, and who may. The database and its password come
+from the catalog's postgresql, or from the outside, under global.database.
+*/ -}}
+{{- $name := .Release.Name }}
+{{- $db := .Values.global.database }}
+{{- if .Values.postgresql.enabled }}
+{{- if or $db.host $db.passwordSecret.name }}
+{{- fail "global.database names a database: turn the bundled one off with postgresql.enabled=false" }}
+{{- end }}
+{{- if or (ne $db.name .Values.postgresql.auth.database) (ne $db.username .Values.postgresql.auth.username) }}
+{{- fail "global.database.name and username have to be those of postgresql.auth" }}
+{{- end }}
+{{- if ne .Values.postgresql.nameSuffix "-db" }}
+{{- fail "postgresql.nameSuffix has to stay -db" }}
+{{- end }}
+{{- else if not (and $db.host $db.passwordSecret.name) }}
+{{- fail "without the bundled database, set global.database.host and global.database.passwordSecret.name" }}
+{{- end }}
+{{- $service := include "dagster.webserver.fullname" .Subcharts.dagster }}
+{{- $port := .Values.dagster.dagsterWebserver.service.port }}
+{{- $host := printf "%s.%s.svc" $service .Release.Namespace }}
+# What a stack reads as outputs.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-connection
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "catalog-dagster.labels" . | nindent 4 }}
+data:
+  host: {{ $host | quote }}
+  port: {{ $port | quote }}
+  url: {{ printf "http://%s:%v" $host $port | quote }}
+  # The API, which the page uses too.
+  graphqlURL: {{ printf "http://%s:%v/graphql" $host $port | quote }}
+{{- with .Values.global.code }}
+---
+# The code of the value global.code.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-code
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    {{- include "catalog-dagster.labels" $ | nindent 4 }}
+data:
+  {{- range $file, $text := . }}
+  {{ $file | quote }}: {{ $text | quote }}
+  {{- end }}
+{{- end }}
+{{- if .Values.networkPolicy.enabled }}
+---
+# The page, and the servers of the user code, which ask nobody who they are.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "catalog-dagster.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/instance: {{ $name }}
+    matchExpressions:
+    - key: app.kubernetes.io/name
+      operator: In
+      values: [dagster, dagster-user-deployments]
+  policyTypes: [Ingress]
+  ingress:
+  - from:
+    - podSelector: {}
+{{- end }}

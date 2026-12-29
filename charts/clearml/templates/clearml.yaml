@@ -1,0 +1,350 @@
+{{- /*
+ClearML, one pod: nginx with the page, the API, the file server and the job that deletes in the background, all of
+one image. The files are on the claim <release>-files, which stays when the release goes, and so do the Secrets
+(keep, read back by every upgrade): <release>, with the keys, <release>-admin and <release>-users, with the
+passwords. <release>-config is made of these each time, as ClearML reads them from its configuration alone.
+
+The image has keys of its own for its servers, which all the world knows, and each works as an account. All
+of them are replaced here.
+*/ -}}
+{{- $name := .Release.Name }}
+{{- $ns := .Release.Namespace }}
+{{- $admin := printf "%s-admin" $name }}
+{{- $people := printf "%s-users" $name }}
+{{- $main := list . "server" }}
+{{- $size := .Values.persistence.size }}
+{{- with lookup "v1" "PersistentVolumeClaim" $ns (printf "%s-files" $name) }}
+{{- $size = .spec.resources.requests.storage }}
+{{- end }}
+{{- $url := .Values.url | default "http://localhost:8080" | trimSuffix "/" }}
+{{- $parsed := urlParse $url }}
+{{- if not (and (has $parsed.scheme (list "http" "https")) $parsed.host (not $parsed.path)) }}
+{{- fail (printf "url is %q: it has to be an address such as https://clearml.example.com" .Values.url) }}
+{{- end }}
+{{- $host := printf "%s.%s.svc" $name $ns }}
+
+{{- $keys := dict "search-password" (include "clearml.keep" (list . $name "search-password" (randAlphaNum 32))) }}
+{{- range list "session-secret" "token-secret" }}
+{{- $_ := set $keys . (include "clearml.keep" (list $ $name . (randAlphaNum 64))) }}
+{{- end }}
+{{- $credentials := dict }}
+{{- range list "apiserver" "fileserver" "webserver" "tests" }}
+{{- $key := include "clearml.keep" (list $ $name (printf "%s-key" .) (randAlphaNum 30 | upper)) }}
+{{- $secret := include "clearml.keep" (list $ $name (printf "%s-secret" .) (randAlphaNum 64)) }}
+{{- $_ := set $keys (printf "%s-key" .) $key }}
+{{- $_ := set $keys (printf "%s-secret" .) $secret }}
+{{- $_ := set $credentials . (dict "user_key" $key "user_secret" $secret) }}
+{{- end }}
+
+{{- $adminName := include "clearml.keep" (list . $admin "username" .Values.admin.username) }}
+{{- $adminPassword := include "clearml.keep" (list . $admin "password" (randAlphaNum 24)) }}
+{{- $users := list (dict "username" $adminName "name" .Values.admin.name "password" $adminPassword) }}
+{{- $passwords := dict }}
+{{- range .Values.users }}
+{{- if not (regexMatch "^[A-Za-z0-9._-]+$" (.username | default "")) }}
+{{- fail (printf "users: the username %q may have letters, digits, dots, - and _ alone" (.username | default "")) }}
+{{- end }}
+{{- if or (eq .username $adminName) (hasKey $passwords .username) }}
+{{- fail (printf "users: the username %q is there twice" .username) }}
+{{- end }}
+{{- $password := include "clearml.keep" (list $ $people .username (randAlphaNum 24)) }}
+{{- $_ := set $passwords .username $password }}
+{{- $users = append $users (dict "username" .username "name" (.name | default .username) "password" $password) }}
+{{- end }}
+
+{{- $own := dict "auth" (dict "fixed_users" (dict "enabled" true "pass_hashed" false "users" $users) "cookies" (dict "secure" (hasPrefix "https://" $url))) "check_for_updates" (dict "enabled" false) "statistics" (dict "supported" false) }}
+{{- $apiserver := mergeOverwrite $own (deepCopy .Values.config) }}
+{{- $secure := dict "http" (dict "session_secret" (dict "apiserver" (index $keys "session-secret"))) "auth" (dict "token_secret" (index $keys "token-secret")) "credentials" $credentials }}
+{{- $web := dict "apiBaseUrl" (printf "%s/api" $url) "fileBaseUrl" (printf "%s/files" $url) "displayedServerUrls" (dict "apiServer" (printf "%s/api" $url) "filesServer" (printf "%s/files" $url)) "hideUpdateNotice" true | toJson }}
+{{- $nginx := .Files.Get "files/web-nginx.conf" }}
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $name }}
+  namespace: {{ $ns }}
+  labels:
+    {{- include "clearml.labels" $main | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  {{- toYaml $keys | nindent 2 }}
+---
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $admin }}
+  namespace: {{ $ns }}
+  labels:
+    {{- include "clearml.labels" $main | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  username: {{ $adminName | quote }}
+  password: {{ $adminPassword | quote }}
+---
+# The people of the value users: a password for each username.
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $people }}
+  namespace: {{ $ns }}
+  labels:
+    {{- include "clearml.labels" $main | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  {{- toYaml $passwords | nindent 2 }}
+---
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $name }}-config
+  namespace: {{ $ns }}
+  labels:
+    {{- include "clearml.labels" $main | nindent 4 }}
+stringData:
+  # ClearML's configuration is HOCON, of which JSON is a part.
+  apiserver.conf: {{ $apiserver | toJson | quote }}
+  secure.conf: {{ $secure | toJson | quote }}
+  hosts.conf: {{ dict "api_server" "http://127.0.0.1:8008" | toJson | quote }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}
+  namespace: {{ $ns }}
+  labels:
+    {{- include "clearml.labels" $main | nindent 4 }}
+data:
+  nginx.conf: |
+    {{- $nginx | nindent 4 }}
+  configuration.json: {{ $web | quote }}
+---
+# What a stack reads as outputs: an output cannot read a Secret, so the user's is named.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-connection
+  namespace: {{ $ns }}
+  labels:
+    {{- include "clearml.labels" $main | nindent 4 }}
+data:
+  host: {{ $host | quote }}
+  port: "80"
+  url: {{ printf "http://%s" $host | quote }}
+  # What clearml.conf calls api_server and files_server. A program needs a key too, which each person makes
+  # on the page, under Settings, Workspace.
+  apiServer: {{ printf "http://%s/api" $host | quote }}
+  filesServer: {{ printf "http://%s/files" $host | quote }}
+  adminSecret: {{ $admin | quote }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ $name }}-files
+  namespace: {{ $ns }}
+  labels:
+    {{- include "clearml.labels" $main | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  accessModes: [ReadWriteOnce]
+  {{- with .Values.persistence.storageClass }}
+  storageClassName: {{ . }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ $size }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  namespace: {{ $ns }}
+  labels:
+    {{- include "clearml.labels" $main | nindent 4 }}
+spec:
+  selector:
+    {{- include "clearml.selectorLabels" $main | nindent 4 }}
+  ports:
+  - name: http
+    port: 80
+    targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  namespace: {{ $ns }}
+  labels:
+    {{- include "clearml.labels" $main | nindent 4 }}
+spec:
+  replicas: 1
+  # The volume is one pod's.
+  strategy:
+    type: Recreate
+  progressDeadlineSeconds: 1800
+  selector:
+    matchLabels:
+      {{- include "clearml.selectorLabels" $main | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "clearml.selectorLabels" $main | nindent 8 }}
+      annotations:
+        # Without the passwords, which differ in each render before the first install.
+        checksum/config: {{ print $nginx $web (toJson .Values.users) (toJson .Values.config) .Values.admin.name $url | sha256sum }}
+    spec:
+      {{- include "clearml.pod" . | nindent 6 }}
+      # The page's nginx runs as www-data of the image; the Python servers say their own user.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 33
+        runAsGroup: 33
+        fsGroup: 33
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: web
+        {{- include "clearml.image" .Values.image | nindent 8 }}
+        command: [/usr/sbin/nginx, -c, /etc/clearml/nginx.conf, -g, daemon off;]
+        ports:
+        - name: http
+          containerPort: 8080
+        # Through nginx to the API, which answers when it has its stores.
+        startupProbe:
+          httpGet:
+            path: /api/debug.ping
+            port: http
+          periodSeconds: 5
+          timeoutSeconds: 5
+          failureThreshold: 180
+        readinessProbe:
+          httpGet:
+            path: /api/debug.ping
+            port: http
+          periodSeconds: 10
+          timeoutSeconds: 5
+        livenessProbe:
+          tcpSocket:
+            port: http
+          periodSeconds: 20
+          timeoutSeconds: 5
+          failureThreshold: 6
+        resources:
+          {{- toYaml .Values.resources.web | nindent 10 }}
+        securityContext:
+          {{- include "clearml.containerSecurityContext" . | nindent 10 }}
+        volumeMounts:
+        - name: web
+          mountPath: /etc/clearml
+          readOnly: true
+        - name: tmp
+          mountPath: /tmp
+          subPath: web
+      - name: api
+        {{- include "clearml.image" .Values.image | nindent 8 }}
+        workingDir: /opt/clearml
+        # gunicorn, as the image's own script starts it. It waits for the stores, which start at the same time.
+        command:
+        - bash
+        - -ec
+        - |
+          for store in "$CLEARML_MONGODB_SERVICE_HOST/$CLEARML_MONGODB_SERVICE_PORT" "$CLEARML_REDIS_SERVICE_HOST/$CLEARML_REDIS_SERVICE_PORT"; do
+            until timeout 5 bash -c "exec 3<>/dev/tcp/$store" 2>/dev/null; do echo "waiting for $store"; sleep 2; done
+          done
+          until curl -sf -m 5 "http://$CLEARML_ELASTIC_SERVICE_HOST:$CLEARML_ELASTIC_SERVICE_PORT/_cluster/health" >/dev/null; do echo "waiting for the search"; sleep 2; done
+          python3 -m apiserver.apierrors_generator
+          exec gunicorn -w {{ int .Values.apiWorkers }} -t 600 --bind=127.0.0.1:8008 apiserver.server:app
+        env:
+        {{- include "clearml.env" . | nindent 8 }}
+        # The kubelet cannot reach an address inside the pod, so the probes ask from there.
+        startupProbe:
+          exec:
+            command: [curl, -sf, -m, "5", -o, /dev/null, "http://127.0.0.1:8008/debug.ping"]
+          periodSeconds: 5
+          timeoutSeconds: 10
+          failureThreshold: 180
+        livenessProbe:
+          exec:
+            command: [curl, -sf, -m, "15", -o, /dev/null, "http://127.0.0.1:8008/debug.ping"]
+          periodSeconds: 30
+          timeoutSeconds: 20
+          failureThreshold: 6
+        resources:
+          {{- toYaml .Values.resources.api | nindent 10 }}
+        securityContext:
+          {{- include "clearml.serverSecurityContext" . | nindent 10 }}
+        volumeMounts:
+        {{- include "clearml.mounts" "api" | nindent 8 }}
+      - name: files
+        {{- include "clearml.image" .Values.image | nindent 8 }}
+        workingDir: /opt/clearml/fileserver
+        # It signs in to the API when it starts.
+        command:
+        - bash
+        - -ec
+        - |
+          until curl -sf -m 5 -o /dev/null http://127.0.0.1:8008/debug.ping; do sleep 3; done
+          exec gunicorn -w 2 --threads 4 -t 600 --bind=127.0.0.1:8081 fileserver:app
+        env:
+        {{- include "clearml.env" . | nindent 8 }}
+        startupProbe:
+          exec:
+            command: [bash, -c, "exec 3<>/dev/tcp/127.0.0.1/8081"]
+          periodSeconds: 5
+          timeoutSeconds: 10
+          failureThreshold: 180
+        livenessProbe:
+          exec:
+            command: [bash, -c, "exec 3<>/dev/tcp/127.0.0.1/8081"]
+          periodSeconds: 30
+          timeoutSeconds: 10
+          failureThreshold: 6
+        resources:
+          {{- toYaml .Values.resources.files | nindent 10 }}
+        securityContext:
+          {{- include "clearml.serverSecurityContext" . | nindent 10 }}
+        volumeMounts:
+        - name: files
+          mountPath: /mnt/fileserver
+        {{- include "clearml.mounts" "files" | nindent 8 }}
+      - name: delete
+        {{- include "clearml.image" .Values.image | nindent 8 }}
+        workingDir: /opt/clearml
+        # After the API, which makes the databases.
+        command:
+        - bash
+        - -ec
+        - |
+          until curl -sf -m 5 -o /dev/null http://127.0.0.1:8008/debug.ping; do sleep 3; done
+          exec python3 -m apiserver.jobs.async_urls_delete --fileserver-host http://127.0.0.1:8081
+        env:
+        {{- include "clearml.env" . | nindent 8 }}
+        resources:
+          {{- toYaml .Values.resources.delete | nindent 10 }}
+        securityContext:
+          {{- include "clearml.serverSecurityContext" . | nindent 10 }}
+        volumeMounts:
+        {{- include "clearml.mounts" "delete" | nindent 8 }}
+      volumes:
+      - name: files
+        persistentVolumeClaim:
+          claimName: {{ $name }}-files
+      - name: config
+        secret:
+          secretName: {{ $name }}-config
+          items:
+          - {key: apiserver.conf, path: apiserver.conf}
+          - {key: secure.conf, path: secure.conf}
+          - {key: hosts.conf, path: hosts.conf}
+      - name: web
+        configMap:
+          name: {{ $name }}
+      - name: tmp
+        emptyDir: {}

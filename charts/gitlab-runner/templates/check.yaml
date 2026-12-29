@@ -1,0 +1,13 @@
+{{- /*
+Stops an install that cannot work, with what to do. On paper (helm template, the catalog's checks) there is no
+cluster to look into, and the example address passes: a project always has its ServiceAccount default.
+*/ -}}
+{{- $sub := index .Values "gitlab-runner" }}
+{{- if lookup "v1" "ServiceAccount" .Release.Namespace "default" }}
+{{- if eq (trimSuffix "/" $sub.gitlabUrl) "https://gitlab.example.com" }}
+{{- fail "gitlab-runner.gitlabUrl is the example's: set the address of your GitLab" }}
+{{- end }}
+{{- if not (dig "data" "runner-token" "" (lookup "v1" "Secret" .Release.Namespace $sub.runners.secret)) }}
+{{- fail (printf "the project %s has no Secret %s with the key runner-token: make it first, as the comment of gitlab-runner.runners.secret says" .Release.Namespace $sub.runners.secret) }}
+{{- end }}
+{{- end }}

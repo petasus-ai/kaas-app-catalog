@@ -1,0 +1,8 @@
+# OpenCost's official chart. The digest is the one the chart index gives:
+# https://opencost.github.io/opencost-helm-chart/index.yaml.
+# renovate: registryUrl=https://opencost.github.io/opencost-helm-chart
+- name: opencost
+  version: 2.5.37
+  url: https://github.com/opencost/opencost-helm-chart/releases/download/opencost-2.5.37/opencost-2.5.37.tgz
+  sha256: b11f5e0cb3c394fd1e2b9a56f4ffa72ab1dedde2cdf8672b12c6ef8430a1f35d
+  remove: [README.md, README.md.gotmpl, tests, values-openshift.yaml]

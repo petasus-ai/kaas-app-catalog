@@ -1,0 +1,55 @@
+{{- /*
+What the catalog adds to KubeAI's chart, which is in charts/kubeai: how to connect, and who may.
+*/ -}}
+# How to connect: what a stack's next task reads as outputs. The API asks for no key.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-connection
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "catalog-kubeai.labels" . | nindent 4 }}
+data:
+  baseURL: {{ printf "http://kubeai.%s.svc/openai/v1" .Release.Namespace | quote }}
+{{- if .Values.networkPolicy.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "catalog-kubeai.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: kubeai
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  policyTypes: [Ingress]
+  ingress:
+  - from:
+    - podSelector: {}
+    {{- with .Values.networkPolicy.from }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+    ports:
+    - port: http
+---
+# The models' servers, whose pods KubeAI labels.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-models
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "catalog-kubeai.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app: model
+      app.kubernetes.io/managed-by: kubeai
+  policyTypes: [Ingress]
+  ingress:
+  - from:
+    - podSelector: {}
+{{- end }}

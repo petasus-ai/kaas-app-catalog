@@ -1,0 +1,33 @@
+# K8ssandra's own chart of its operator, which holds the chart of cass-operator. Out go:
+# - Bitnami's chart common, in both copies of K8ssandra's library (charts/k8ssandra-operator/templates/
+#   _common.tpl has the three templates of it that are used);
+# - what needs cert-manager, and the webhooks with it (templates/webhooks.yaml makes both without);
+# - the Job that upgrades the CustomResourceDefinitions, as it fetches them from the Internet.
+# The digest is the one the chart index gives: https://helm.k8ssandra.io/stable/index.yaml.
+# renovate: registryUrl=https://helm.k8ssandra.io/stable
+- name: k8ssandra-operator
+  version: 1.35.0
+  url: https://helm.k8ssandra.io/stable/k8ssandra-operator-1.35.0.tgz
+  sha256: c13300d9c02ed0f336747fb7cc37e3a33fddea36c24ab15e8ad73d02cfc35120
+  remove:
+  - README.md
+  - charts/k8ssandra-common/charts
+  - charts/k8ssandra-common/Chart.lock
+  - charts/k8ssandra-common/README.md
+  - charts/cass-operator/charts/k8ssandra-common/charts
+  - charts/cass-operator/charts/k8ssandra-common/Chart.lock
+  - charts/cass-operator/charts/k8ssandra-common/README.md
+  - charts/cass-operator/Chart.lock
+  - charts/cass-operator/README.md
+  - charts/cass-operator/UPGRADE.md
+  - charts/cass-operator/templates/certificates.yaml
+  - charts/cass-operator/templates/validatingwebhookconfiguration.yaml
+  - templates/admissionwebhookconfiguration.yaml
+  - templates/crd
+  - templates/issuer.yaml
+  - templates/validatingwebhookconfiguration.yaml
+  - templates/webhook-serving-cert.yaml
+  trim:
+  - crds/*.yaml
+  - charts/cass-operator/crds/*.yaml
+  patches: [k8ssandra-operator.patch]

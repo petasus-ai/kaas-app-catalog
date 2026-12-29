@@ -1,0 +1,63 @@
+The CustomResourceDefinitions as templates, so that an upgrade changes them, which it does not in crds/. They
+stay when the release goes, as in crds/: deleting them would delete the runners of every project.
+
+diff --git a/crds/actions.github.com_autoscalinglisteners.yaml b/templates/crds/actions.github.com_autoscalinglisteners.yaml
+similarity index 99%
+rename from crds/actions.github.com_autoscalinglisteners.yaml
+rename to templates/crds/actions.github.com_autoscalinglisteners.yaml
+index 1f35fbc..5338d34 100644
+--- a/crds/actions.github.com_autoscalinglisteners.yaml
++++ b/templates/crds/actions.github.com_autoscalinglisteners.yaml
+@@ -3,6 +3,7 @@ apiVersion: apiextensions.k8s.io/v1
+ kind: CustomResourceDefinition
+ metadata:
+   annotations:
++    helm.sh/resource-policy: keep
+     controller-gen.kubebuilder.io/version: v0.23.0
+   name: autoscalinglisteners.actions.github.com
+ spec:
+diff --git a/crds/actions.github.com_autoscalingrunnersets.yaml b/templates/crds/actions.github.com_autoscalingrunnersets.yaml
+similarity index 99%
+rename from crds/actions.github.com_autoscalingrunnersets.yaml
+rename to templates/crds/actions.github.com_autoscalingrunnersets.yaml
+index 47fce98..fee9474 100644
+--- a/crds/actions.github.com_autoscalingrunnersets.yaml
++++ b/templates/crds/actions.github.com_autoscalingrunnersets.yaml
+@@ -3,6 +3,7 @@ apiVersion: apiextensions.k8s.io/v1
+ kind: CustomResourceDefinition
+ metadata:
+   annotations:
++    helm.sh/resource-policy: keep
+     controller-gen.kubebuilder.io/version: v0.23.0
+   name: autoscalingrunnersets.actions.github.com
+ spec:
+diff --git a/crds/actions.github.com_ephemeralrunners.yaml b/templates/crds/actions.github.com_ephemeralrunners.yaml
+similarity index 99%
+rename from crds/actions.github.com_ephemeralrunners.yaml
+rename to templates/crds/actions.github.com_ephemeralrunners.yaml
+index 9711ce2..27a4644 100644
+--- a/crds/actions.github.com_ephemeralrunners.yaml
++++ b/templates/crds/actions.github.com_ephemeralrunners.yaml
+@@ -3,6 +3,7 @@ apiVersion: apiextensions.k8s.io/v1
+ kind: CustomResourceDefinition
+ metadata:
+   annotations:
++    helm.sh/resource-policy: keep
+     controller-gen.kubebuilder.io/version: v0.23.0
+   name: ephemeralrunners.actions.github.com
+ spec:
+diff --git a/crds/actions.github.com_ephemeralrunnersets.yaml b/templates/crds/actions.github.com_ephemeralrunnersets.yaml
+similarity index 99%
+rename from crds/actions.github.com_ephemeralrunnersets.yaml
+rename to templates/crds/actions.github.com_ephemeralrunnersets.yaml
+index 74fef71..dc01681 100644
+--- a/crds/actions.github.com_ephemeralrunnersets.yaml
++++ b/templates/crds/actions.github.com_ephemeralrunnersets.yaml
+@@ -3,6 +3,7 @@ apiVersion: apiextensions.k8s.io/v1
+ kind: CustomResourceDefinition
+ metadata:
+   annotations:
++    helm.sh/resource-policy: keep
+     controller-gen.kubebuilder.io/version: v0.23.0
+   name: ephemeralrunnersets.actions.github.com
+ spec:

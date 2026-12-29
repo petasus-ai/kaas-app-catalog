@@ -1,0 +1,23 @@
+{{- /*
+The images that the operators start, each in one piece: people see here what a site has to have, and
+the catalog's list of images takes them from here. The operators read the ConfigMap <...>-image-config.
+*/ -}}
+{{- $config := .Values.global.imageConfig }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-images
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "catalog-k8ssandra-operator.labels" . | nindent 4 }}
+data:
+  {{- range $component, $image := $config.images }}
+  {{ $component }}: {{ list ($image.registry | default $config.defaults.registry) $image.repository $image.name | compact | join "/" }}:{{ $image.tag }}
+  {{- end }}
+  {{- with $config.types.cassandra }}
+  {{- $repository := list (.registry | default $config.defaults.registry) .repository .name | compact | join "/" }}
+  {{- $suffix := .suffix }}
+  {{- range $.Values.cassandraVersions }}
+  cassandra-{{ . }}: {{ $repository }}:{{ . }}{{ $suffix }}
+  {{- end }}
+  {{- end }}

@@ -1,0 +1,27 @@
+The CustomResourceDefinitions stay when the release goes: deleting them would delete every KnativeServing
+and KnativeEventing, and with them Knative and what runs on it.
+
+diff --git a/templates/crds/knativeeventings.yaml b/templates/crds/knativeeventings.yaml
+index 59a2068..3480b4f 100644
+--- a/templates/crds/knativeeventings.yaml
++++ b/templates/crds/knativeeventings.yaml
+@@ -19,6 +19,7 @@ kind: CustomResourceDefinition
+ metadata:
+   annotations:
+     controller-gen.kubebuilder.io/version: v0.20.1
++    helm.sh/resource-policy: keep
+   name: knativeeventings.operator.knative.dev
+   labels:
+     app.kubernetes.io/version: '{{ .Chart.Version }}'
+diff --git a/templates/crds/knativeservings.yaml b/templates/crds/knativeservings.yaml
+index c780f05..9552770 100644
+--- a/templates/crds/knativeservings.yaml
++++ b/templates/crds/knativeservings.yaml
+@@ -19,6 +19,7 @@ kind: CustomResourceDefinition
+ metadata:
+   annotations:
+     controller-gen.kubebuilder.io/version: v0.20.1
++    helm.sh/resource-policy: keep
+   name: knativeservings.operator.knative.dev
+   labels:
+     app.kubernetes.io/version: '{{ .Chart.Version }}'

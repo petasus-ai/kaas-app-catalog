@@ -1,0 +1,378 @@
+The CustomResourceDefinitions as templates, so that an upgrade changes them, which it does not in crds/. They
+stay when the release goes, as in crds/: deleting them would delete the experiments of every project. The
+dashboard's volume stays too. The controller is ready when its webhook answers, without which nobody can make
+an experiment.
+
+diff --git a/templates/chaos-dashboard-pvc.yaml b/templates/chaos-dashboard-pvc.yaml
+index ff7e6fe..66d3f55 100644
+--- a/templates/chaos-dashboard-pvc.yaml
++++ b/templates/chaos-dashboard-pvc.yaml
+@@ -20,6 +20,8 @@ kind: PersistentVolumeClaim
+ metadata:
+   namespace: {{ .Release.Namespace | quote }}
+   name: {{ template "chaos-mesh.name" . }}-chaos-dashboard
++  annotations:
++    helm.sh/resource-policy: keep
+   labels:
+     {{- include "chaos-mesh.labels" . | nindent 4 }}
+     app.kubernetes.io/component: chaos-dashboard
+diff --git a/templates/controller-manager-deployment.yaml b/templates/controller-manager-deployment.yaml
+index ae32866..d82b8ee 100644
+--- a/templates/controller-manager-deployment.yaml
++++ b/templates/controller-manager-deployment.yaml
+@@ -180,6 +180,10 @@ spec:
+           - name: pprof
+             containerPort: 10081
+         {{- end }}
++        readinessProbe:
++          tcpSocket:
++            port: webhook
++          periodSeconds: 5
+       {{- if .Values.chaosDlv.enable }}
+       - name: chaos-mesh-dlv
+         image: {{template "chaos-dlv.image" . }}
+diff --git a/crds/chaos-mesh.org_awschaos.yaml b/templates/crds/chaos-mesh.org_awschaos.yaml
+similarity index 99%
+rename from crds/chaos-mesh.org_awschaos.yaml
+rename to templates/crds/chaos-mesh.org_awschaos.yaml
+index c08fd81..96308f4 100644
+--- a/crds/chaos-mesh.org_awschaos.yaml
++++ b/templates/crds/chaos-mesh.org_awschaos.yaml
+@@ -3,6 +3,7 @@ apiVersion: apiextensions.k8s.io/v1
+ kind: CustomResourceDefinition
+ metadata:
+   annotations:
++    helm.sh/resource-policy: keep
+     controller-gen.kubebuilder.io/version: v0.18.0
+   name: awschaos.chaos-mesh.org
+ spec:
+diff --git a/crds/chaos-mesh.org_azurechaos.yaml b/templates/crds/chaos-mesh.org_azurechaos.yaml
+similarity index 99%
+rename from crds/chaos-mesh.org_azurechaos.yaml
+rename to templates/crds/chaos-mesh.org_azurechaos.yaml
+index b0de854..63e8f88 100644
+--- a/crds/chaos-mesh.org_azurechaos.yaml
++++ b/templates/crds/chaos-mesh.org_azurechaos.yaml
+@@ -3,6 +3,7 @@ apiVersion: apiextensions.k8s.io/v1
+ kind: CustomResourceDefinition
+ metadata:
+   annotations:
++    helm.sh/resource-policy: keep
+     controller-gen.kubebuilder.io/version: v0.18.0
+   name: azurechaos.chaos-mesh.org
+ spec:
+diff --git a/crds/chaos-mesh.org_blockchaos.yaml b/templates/crds/chaos-mesh.org_blockchaos.yaml
+similarity index 99%
+rename from crds/chaos-mesh.org_blockchaos.yaml
+rename to templates/crds/chaos-mesh.org_blockchaos.yaml
+index 0a25df9..66b1018 100644
+--- a/crds/chaos-mesh.org_blockchaos.yaml
++++ b/templates/crds/chaos-mesh.org_blockchaos.yaml
+@@ -3,6 +3,7 @@ apiVersion: apiextensions.k8s.io/v1
+ kind: CustomResourceDefinition
+ metadata:
+   annotations:
++    helm.sh/resource-policy: keep
+     controller-gen.kubebuilder.io/version: v0.18.0
+   name: blockchaos.chaos-mesh.org
+ spec:
+diff --git a/crds/chaos-mesh.org_dnschaos.yaml b/templates/crds/chaos-mesh.org_dnschaos.yaml
+similarity index 99%
+rename from crds/chaos-mesh.org_dnschaos.yaml
+rename to templates/crds/chaos-mesh.org_dnschaos.yaml
+index d91aaf7..46850b7 100644
+--- a/crds/chaos-mesh.org_dnschaos.yaml
++++ b/templates/crds/chaos-mesh.org_dnschaos.yaml
+@@ -3,6 +3,7 @@ apiVersion: apiextensions.k8s.io/v1
+ kind: CustomResourceDefinition
+ metadata:
+   annotations:
++    helm.sh/resource-policy: keep
+     controller-gen.kubebuilder.io/version: v0.18.0
+   name: dnschaos.chaos-mesh.org
+ spec:
+diff --git a/crds/chaos-mesh.org_gcpchaos.yaml b/templates/crds/chaos-mesh.org_gcpchaos.yaml
+similarity index 99%
+rename from crds/chaos-mesh.org_gcpchaos.yaml
+rename to templates/crds/chaos-mesh.org_gcpchaos.yaml
+index c79c7a0..b724179 100644
+--- a/crds/chaos-mesh.org_gcpchaos.yaml
++++ b/templates/crds/chaos-mesh.org_gcpchaos.yaml
+@@ -3,6 +3,7 @@ apiVersion: apiextensions.k8s.io/v1
+ kind: CustomResourceDefinition
+ metadata:
+   annotations:
++    helm.sh/resource-policy: keep
+     controller-gen.kubebuilder.io/version: v0.18.0
+   name: gcpchaos.chaos-mesh.org
+ spec:
+diff --git a/crds/chaos-mesh.org_httpchaos.yaml b/templates/crds/chaos-mesh.org_httpchaos.yaml
+similarity index 99%
+rename from crds/chaos-mesh.org_httpchaos.yaml
+rename to templates/crds/chaos-mesh.org_httpchaos.yaml
+index 708d3a6..8e3f6bc 100644
+--- a/crds/chaos-mesh.org_httpchaos.yaml
++++ b/templates/crds/chaos-mesh.org_httpchaos.yaml
+@@ -3,6 +3,7 @@ apiVersion: apiextensions.k8s.io/v1
+ kind: CustomResourceDefinition
+ metadata:
+   annotations:
++    helm.sh/resource-policy: keep
+     controller-gen.kubebuilder.io/version: v0.18.0
+   name: httpchaos.chaos-mesh.org
+ spec:
+diff --git a/crds/chaos-mesh.org_iochaos.yaml b/templates/crds/chaos-mesh.org_iochaos.yaml
+similarity index 99%
+rename from crds/chaos-mesh.org_iochaos.yaml
+rename to templates/crds/chaos-mesh.org_iochaos.yaml
+index e507c19..a6526df 100644
+--- a/crds/chaos-mesh.org_iochaos.yaml
++++ b/templates/crds/chaos-mesh.org_iochaos.yaml
+@@ -3,6 +3,7 @@ apiVersion: apiextensions.k8s.io/v1
+ kind: CustomResourceDefinition
+ metadata:
+   annotations:
++    helm.sh/resource-policy: keep
+     controller-gen.kubebuilder.io/version: v0.18.0
+   name: iochaos.chaos-mesh.org
+ spec:
+diff --git a/crds/chaos-mesh.org_jvmchaos.yaml b/templates/crds/chaos-mesh.org_jvmchaos.yaml
+similarity index 99%
+rename from crds/chaos-mesh.org_jvmchaos.yaml
+rename to templates/crds/chaos-mesh.org_jvmchaos.yaml
+index 53317d8..f75eb98 100644
+--- a/crds/chaos-mesh.org_jvmchaos.yaml
++++ b/templates/crds/chaos-mesh.org_jvmchaos.yaml
+@@ -3,6 +3,7 @@ apiVersion: apiextensions.k8s.io/v1
+ kind: CustomResourceDefinition
+ metadata:
+   annotations:
++    helm.sh/resource-policy: keep
+     controller-gen.kubebuilder.io/version: v0.18.0
+   name: jvmchaos.chaos-mesh.org
+ spec:
+diff --git a/crds/chaos-mesh.org_kernelchaos.yaml b/templates/crds/chaos-mesh.org_kernelchaos.yaml
+similarity index 99%
+rename from crds/chaos-mesh.org_kernelchaos.yaml
+rename to templates/crds/chaos-mesh.org_kernelchaos.yaml
+index 9fb8f3b..d7d3aab 100644
+--- a/crds/chaos-mesh.org_kernelchaos.yaml
++++ b/templates/crds/chaos-mesh.org_kernelchaos.yaml
+@@ -3,6 +3,7 @@ apiVersion: apiextensions.k8s.io/v1
+ kind: CustomResourceDefinition
+ metadata:
+   annotations:
++    helm.sh/resource-policy: keep
+     controller-gen.kubebuilder.io/version: v0.18.0
+   name: kernelchaos.chaos-mesh.org
+ spec:
+diff --git a/crds/chaos-mesh.org_networkchaos.yaml b/templates/crds/chaos-mesh.org_networkchaos.yaml
+similarity index 99%
+rename from crds/chaos-mesh.org_networkchaos.yaml
+rename to templates/crds/chaos-mesh.org_networkchaos.yaml
+index 595d9fa..1d716bb 100644
+--- a/crds/chaos-mesh.org_networkchaos.yaml
++++ b/templates/crds/chaos-mesh.org_networkchaos.yaml
+@@ -3,6 +3,7 @@ apiVersion: apiextensions.k8s.io/v1
+ kind: CustomResourceDefinition
+ metadata:
+   annotations:
++    helm.sh/resource-policy: keep
+     controller-gen.kubebuilder.io/version: v0.18.0
+   name: networkchaos.chaos-mesh.org
+ spec:
+diff --git a/crds/chaos-mesh.org_physicalmachinechaos.yaml b/templates/crds/chaos-mesh.org_physicalmachinechaos.yaml
+similarity index 99%
+rename from crds/chaos-mesh.org_physicalmachinechaos.yaml
+rename to templates/crds/chaos-mesh.org_physicalmachinechaos.yaml
+index b762263..03ef7c1 100644
+--- a/crds/chaos-mesh.org_physicalmachinechaos.yaml
++++ b/templates/crds/chaos-mesh.org_physicalmachinechaos.yaml
+@@ -3,6 +3,7 @@ apiVersion: apiextensions.k8s.io/v1
+ kind: CustomResourceDefinition
+ metadata:
+   annotations:
++    helm.sh/resource-policy: keep
+     controller-gen.kubebuilder.io/version: v0.18.0
+   name: physicalmachinechaos.chaos-mesh.org
+ spec:
+diff --git a/crds/chaos-mesh.org_physicalmachines.yaml b/templates/crds/chaos-mesh.org_physicalmachines.yaml
+similarity index 96%
+rename from crds/chaos-mesh.org_physicalmachines.yaml
+rename to templates/crds/chaos-mesh.org_physicalmachines.yaml
+index 1b65829..ca6de6a 100644
+--- a/crds/chaos-mesh.org_physicalmachines.yaml
++++ b/templates/crds/chaos-mesh.org_physicalmachines.yaml
+@@ -3,6 +3,7 @@ apiVersion: apiextensions.k8s.io/v1
+ kind: CustomResourceDefinition
+ metadata:
+   annotations:
++    helm.sh/resource-policy: keep
+     controller-gen.kubebuilder.io/version: v0.18.0
+   name: physicalmachines.chaos-mesh.org
+ spec:
+diff --git a/crds/chaos-mesh.org_podchaos.yaml b/templates/crds/chaos-mesh.org_podchaos.yaml
+similarity index 99%
+rename from crds/chaos-mesh.org_podchaos.yaml
+rename to templates/crds/chaos-mesh.org_podchaos.yaml
+index 4f6f5f6..05f5c60 100644
+--- a/crds/chaos-mesh.org_podchaos.yaml
++++ b/templates/crds/chaos-mesh.org_podchaos.yaml
+@@ -3,6 +3,7 @@ apiVersion: apiextensions.k8s.io/v1
+ kind: CustomResourceDefinition
+ metadata:
+   annotations:
++    helm.sh/resource-policy: keep
+     controller-gen.kubebuilder.io/version: v0.18.0
+   name: podchaos.chaos-mesh.org
+ spec:
+diff --git a/crds/chaos-mesh.org_podhttpchaos.yaml b/templates/crds/chaos-mesh.org_podhttpchaos.yaml
+similarity index 99%
+rename from crds/chaos-mesh.org_podhttpchaos.yaml
+rename to templates/crds/chaos-mesh.org_podhttpchaos.yaml
+index 0205a7a..355d53b 100644
+--- a/crds/chaos-mesh.org_podhttpchaos.yaml
++++ b/templates/crds/chaos-mesh.org_podhttpchaos.yaml
+@@ -3,6 +3,7 @@ apiVersion: apiextensions.k8s.io/v1
+ kind: CustomResourceDefinition
+ metadata:
+   annotations:
++    helm.sh/resource-policy: keep
+     controller-gen.kubebuilder.io/version: v0.18.0
+   name: podhttpchaos.chaos-mesh.org
+ spec:
+diff --git a/crds/chaos-mesh.org_podiochaos.yaml b/templates/crds/chaos-mesh.org_podiochaos.yaml
+similarity index 99%
+rename from crds/chaos-mesh.org_podiochaos.yaml
+rename to templates/crds/chaos-mesh.org_podiochaos.yaml
+index 983ecfe..e565f13 100644
+--- a/crds/chaos-mesh.org_podiochaos.yaml
++++ b/templates/crds/chaos-mesh.org_podiochaos.yaml
+@@ -3,6 +3,7 @@ apiVersion: apiextensions.k8s.io/v1
+ kind: CustomResourceDefinition
+ metadata:
+   annotations:
++    helm.sh/resource-policy: keep
+     controller-gen.kubebuilder.io/version: v0.18.0
+   name: podiochaos.chaos-mesh.org
+ spec:
+diff --git a/crds/chaos-mesh.org_podnetworkchaos.yaml b/templates/crds/chaos-mesh.org_podnetworkchaos.yaml
+similarity index 99%
+rename from crds/chaos-mesh.org_podnetworkchaos.yaml
+rename to templates/crds/chaos-mesh.org_podnetworkchaos.yaml
+index ed06496..bebda5b 100644
+--- a/crds/chaos-mesh.org_podnetworkchaos.yaml
++++ b/templates/crds/chaos-mesh.org_podnetworkchaos.yaml
+@@ -3,6 +3,7 @@ apiVersion: apiextensions.k8s.io/v1
+ kind: CustomResourceDefinition
+ metadata:
+   annotations:
++    helm.sh/resource-policy: keep
+     controller-gen.kubebuilder.io/version: v0.18.0
+   name: podnetworkchaos.chaos-mesh.org
+ spec:
+diff --git a/crds/chaos-mesh.org_remoteclusters.yaml b/templates/crds/chaos-mesh.org_remoteclusters.yaml
+similarity index 98%
+rename from crds/chaos-mesh.org_remoteclusters.yaml
+rename to templates/crds/chaos-mesh.org_remoteclusters.yaml
+index 97dd654..3737784 100644
+--- a/crds/chaos-mesh.org_remoteclusters.yaml
++++ b/templates/crds/chaos-mesh.org_remoteclusters.yaml
+@@ -3,6 +3,7 @@ apiVersion: apiextensions.k8s.io/v1
+ kind: CustomResourceDefinition
+ metadata:
+   annotations:
++    helm.sh/resource-policy: keep
+     controller-gen.kubebuilder.io/version: v0.18.0
+   name: remoteclusters.chaos-mesh.org
+ spec:
+diff --git a/crds/chaos-mesh.org_schedules.yaml b/templates/crds/chaos-mesh.org_schedules.yaml
+similarity index 99%
+rename from crds/chaos-mesh.org_schedules.yaml
+rename to templates/crds/chaos-mesh.org_schedules.yaml
+index 1b9bf6b..9b39e7e 100644
+--- a/crds/chaos-mesh.org_schedules.yaml
++++ b/templates/crds/chaos-mesh.org_schedules.yaml
+@@ -3,6 +3,7 @@ apiVersion: apiextensions.k8s.io/v1
+ kind: CustomResourceDefinition
+ metadata:
+   annotations:
++    helm.sh/resource-policy: keep
+     controller-gen.kubebuilder.io/version: v0.18.0
+   name: schedules.chaos-mesh.org
+ spec:
+diff --git a/crds/chaos-mesh.org_statuschecks.yaml b/templates/crds/chaos-mesh.org_statuschecks.yaml
+similarity index 99%
+rename from crds/chaos-mesh.org_statuschecks.yaml
+rename to templates/crds/chaos-mesh.org_statuschecks.yaml
+index beaf1d5..24e1ebb 100644
+--- a/crds/chaos-mesh.org_statuschecks.yaml
++++ b/templates/crds/chaos-mesh.org_statuschecks.yaml
+@@ -3,6 +3,7 @@ apiVersion: apiextensions.k8s.io/v1
+ kind: CustomResourceDefinition
+ metadata:
+   annotations:
++    helm.sh/resource-policy: keep
+     controller-gen.kubebuilder.io/version: v0.18.0
+   name: statuschecks.chaos-mesh.org
+ spec:
+diff --git a/crds/chaos-mesh.org_stresschaos.yaml b/templates/crds/chaos-mesh.org_stresschaos.yaml
+similarity index 99%
+rename from crds/chaos-mesh.org_stresschaos.yaml
+rename to templates/crds/chaos-mesh.org_stresschaos.yaml
+index 8f27e14..2c0587e 100644
+--- a/crds/chaos-mesh.org_stresschaos.yaml
++++ b/templates/crds/chaos-mesh.org_stresschaos.yaml
+@@ -3,6 +3,7 @@ apiVersion: apiextensions.k8s.io/v1
+ kind: CustomResourceDefinition
+ metadata:
+   annotations:
++    helm.sh/resource-policy: keep
+     controller-gen.kubebuilder.io/version: v0.18.0
+   name: stresschaos.chaos-mesh.org
+ spec:
+diff --git a/crds/chaos-mesh.org_timechaos.yaml b/templates/crds/chaos-mesh.org_timechaos.yaml
+similarity index 99%
+rename from crds/chaos-mesh.org_timechaos.yaml
+rename to templates/crds/chaos-mesh.org_timechaos.yaml
+index f3c2fbd..a093739 100644
+--- a/crds/chaos-mesh.org_timechaos.yaml
++++ b/templates/crds/chaos-mesh.org_timechaos.yaml
+@@ -3,6 +3,7 @@ apiVersion: apiextensions.k8s.io/v1
+ kind: CustomResourceDefinition
+ metadata:
+   annotations:
++    helm.sh/resource-policy: keep
+     controller-gen.kubebuilder.io/version: v0.18.0
+   name: timechaos.chaos-mesh.org
+ spec:
+diff --git a/crds/chaos-mesh.org_workflownodes.yaml b/templates/crds/chaos-mesh.org_workflownodes.yaml
+similarity index 99%
+rename from crds/chaos-mesh.org_workflownodes.yaml
+rename to templates/crds/chaos-mesh.org_workflownodes.yaml
+index 624de04..a45cb97 100644
+--- a/crds/chaos-mesh.org_workflownodes.yaml
++++ b/templates/crds/chaos-mesh.org_workflownodes.yaml
+@@ -3,6 +3,7 @@ apiVersion: apiextensions.k8s.io/v1
+ kind: CustomResourceDefinition
+ metadata:
+   annotations:
++    helm.sh/resource-policy: keep
+     controller-gen.kubebuilder.io/version: v0.18.0
+   name: workflownodes.chaos-mesh.org
+ spec:
+diff --git a/crds/chaos-mesh.org_workflows.yaml b/templates/crds/chaos-mesh.org_workflows.yaml
+similarity index 99%
+rename from crds/chaos-mesh.org_workflows.yaml
+rename to templates/crds/chaos-mesh.org_workflows.yaml
+index 6fa5514..c4860ce 100644
+--- a/crds/chaos-mesh.org_workflows.yaml
++++ b/templates/crds/chaos-mesh.org_workflows.yaml
+@@ -3,6 +3,7 @@ apiVersion: apiextensions.k8s.io/v1
+ kind: CustomResourceDefinition
+ metadata:
+   annotations:
++    helm.sh/resource-policy: keep
+     controller-gen.kubebuilder.io/version: v0.18.0
+   name: workflows.chaos-mesh.org
+ spec:

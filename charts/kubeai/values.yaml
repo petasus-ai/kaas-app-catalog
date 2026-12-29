@@ -1,0 +1,128 @@
+# KubeAI of the Petasus KaaS App Catalog: KubeAI's official chart, below, and a NetworkPolicy.
+#
+# A model is a Model in this app's project, such as one that needs no GPU:
+#   apiVersion: kubeai.org/v1
+#   kind: Model
+#   metadata: {name: qwen3-small}
+#   spec:
+#     features: [TextGeneration]
+#     engine: LlamaCpp
+#     url: hf://Qwen/Qwen3-0.6B-GGUF:Q8_0
+#     resourceProfile: cpu:2
+# With minReplicas 0, the default, its server starts at the first request, which waits for it, and stops when
+# requests stay away. http://kubeai.<project>.svc/openai/v1 then answers for the model qwen3-small.
+#
+# A model's server runs as its image's user, which is root for llama.cpp and Ollama, without any capability:
+# the project's Pod Security level may be baseline, and not restricted.
+
+# The API asks for no key, and neither do the models' servers. This keeps other projects from both, on a
+# cluster whose network enforces it.
+networkPolicy:
+  enabled: true
+  # Who else may use the API, such as another project:
+  #   - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: chat}}
+  from: []
+
+# KubeAI's official chart.
+kubeai:
+  # A site that mirrors the catalog's images has its mirror put before each registry when the catalog puts the
+  # chart in the App Store.
+  image:
+    repository: ghcr.io/kubeai-project/kubeai
+    tag: v0.25.1
+    pullPolicy: IfNotPresent
+  imagePullSecrets: []
+
+  # Whose models it serves: empty is this project's alone, ["*"] is every project's. All of them are behind
+  # the one API, and the NetworkPolicy above guards the servers of this project only.
+  watchNamespaces: []
+
+  # The servers, one image for each kind of resourceProfile (its imageName); default is for the others. A model
+  # names another in spec.image. KubeAI also knows the engines SGLang (an image of 14 GB), Infinity and
+  # FasterWhisper, which have no image here: a Model of them has to name one. For embeddings and speech to text
+  # the catalog has the apps tei and whisper.
+  modelServers:
+    # Needs a GPU. vLLM 0.37 goes without the command by which KubeAI 0.25 starts it.
+    VLLM:
+      images:
+        default: quay.io/petasus-ai/catalog/vllm/vllm-openai:v0.36.0
+        nvidia-gpu: quay.io/petasus-ai/catalog/vllm/vllm-openai:v0.36.0
+    # GGUF models of Hugging Face, on processors or on a GPU.
+    LlamaCpp:
+      images:
+        default: ghcr.io/ggml-org/llama.cpp:server-b10680
+        cpu: ghcr.io/ggml-org/llama.cpp:server-b10680
+        nvidia-gpu: ghcr.io/ggml-org/llama.cpp:server-cuda-b10680
+    # Models of ollama.com, on processors or on a GPU.
+    OLlama:
+      images:
+        default: quay.io/petasus-ai/catalog/ollama/ollama:0.40.26
+        nvidia-gpu: quay.io/petasus-ai/catalog/ollama/ollama:0.40.26
+
+  # Copies a model to a shared volume first, for a Model with a cacheProfile.
+  modelLoading:
+    image: ghcr.io/kubeai-project/kubeai-model-loader:v0.25.1
+
+  # What one unit of a resourceProfile gives a model's server: a Model asks for nvidia-gpu:2, say, and gets
+  # twice this. Add your own, with nodeSelector and tolerations if the nodes need them.
+  resourceProfiles:
+    cpu:
+      imageName: cpu
+      requests:
+        cpu: 1
+        memory: 2Gi
+    # A GPU of any model, from NVIDIA's DRA driver, the way of a Petasus Kubernetes cluster, or from NVIDIA's
+    # device plugin. For the GPUs of one device class, such as b200-180gb.gpu.nvidia.com, write a profile with
+    # deviceclass.resource.kubernetes.io/b200-180gb.gpu.nvidia.com: "1" (Kubernetes 1.36 or later).
+    nvidia-gpu:
+      imageName: nvidia-gpu
+      limits:
+        nvidia.com/gpu: "1"
+
+  # Volumes that several servers of a model share, so that it is downloaded once: a Model names the profile in
+  # cacheProfile. The storage class has to give ReadWriteMany volumes. Such as:
+  #   shared: {sharedFilesystem: {storageClassName: cephfs, storageSize: 500Gi}}
+  cacheProfiles: {}
+
+  # Secrets of this project with what the model stores ask for, each needed only for its own: make one of the
+  # name with the keys given.
+  secrets:
+    # Hugging Face (hf://): token.
+    huggingface:
+      create: false
+      name: kubeai-huggingface
+    # S3 (s3://): accessKeyID and secretAccessKey.
+    aws:
+      create: false
+      name: kubeai-aws
+    # Google Cloud Storage (gs://): jsonKeyfile.
+    gcp:
+      create: false
+      name: kubeai-gcp
+    # Alibaba Cloud (oss://): accessKeyID and accessKeySecret.
+    alibaba:
+      create: false
+      name: kubeai-alibaba
+
+  modelServerPods:
+    podSecurityContext:
+      seccompProfile:
+        type: RuntimeDefault
+
+  # The number of servers of a model follows the average of its requests over timeWindow.
+  modelAutoscaling:
+    interval: 10s
+    timeWindow: 10m
+
+  podSecurityContext:
+    runAsNonRoot: true
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    readOnlyRootFilesystem: true
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      memory: 1Gi

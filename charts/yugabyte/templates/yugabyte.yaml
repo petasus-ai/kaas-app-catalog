@@ -1,0 +1,335 @@
+{{- /*
+YugabyteDB: the masters, which keep the catalog of tables, and the tservers, which have the data and
+answer PostgreSQL's protocol. The claims of both StatefulSets stay when the release goes, and so does
+the password Secret (keep, read back by every upgrade).
+
+A StatefulSet's claim template cannot change, so an upgrade keeps the size each StatefulSet has,
+whatever persistence says: a larger volume is the claim's to grow, where its storage class allows it
+(kubectl edit pvc data-<release>-tserver-0).
+*/ -}}
+{{- $name := .Release.Name }}
+{{- $copies := int .Values.replicationFactor }}
+{{- $servers := dict "master" $copies "tserver" (int .Values.tservers) }}
+{{- $sizes := dict "master" .Values.persistence.masterSize "tserver" .Values.persistence.tserverSize }}
+{{- if not (has $copies (list 1 3)) }}
+{{- fail (printf "replicationFactor is %d: it is 1 or 3" $copies) }}
+{{- end }}
+{{- if lt $servers.tserver $copies }}
+{{- fail (printf "tservers is %d: with replicationFactor %d it is %d or more" $servers.tserver $copies $copies) }}
+{{- end }}
+{{- range $kind := list "master" "tserver" }}
+{{- with lookup "apps/v1" "StatefulSet" $.Release.Namespace (printf "%s-%s" $name $kind) }}
+{{- if and (eq $kind "master") (ne (int .spec.replicas) $copies) }}
+{{- fail (printf "replicationFactor is %d, but it was %d at the install, and cannot change" $copies (int .spec.replicas)) }}
+{{- end }}
+{{- if and (eq $kind "tserver") (gt (int .spec.replicas) $servers.tserver) }}
+{{- fail (printf "tservers is %d, but there are %d: the data of the ones that go would be lost" $servers.tserver (int .spec.replicas)) }}
+{{- end }}
+{{- range .spec.volumeClaimTemplates }}
+{{- $_ := set $sizes $kind .spec.resources.requests.storage }}
+{{- end }}
+{{- end }}
+{{- end }}
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "yugabyte.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  password: {{ include "yugabyte.password" . | quote }}
+---
+# How to connect, without the password: what a stack's next task reads as outputs (an output
+# cannot read a Secret), the password Secret by its name.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-connection
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "yugabyte.labels" . | nindent 4 }}
+data:
+  host: {{ printf "%s.%s.svc" $name .Release.Namespace | quote }}
+  port: "5433"
+  database: yugabyte
+  username: yugabyte
+  passwordSecret: {{ $name | quote }}
+---
+# For applications: any tserver answers.
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "yugabyte.labels" . | nindent 4 }}
+spec:
+  selector:
+    {{- include "yugabyte.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: tserver
+  ports:
+  - name: postgresql
+    port: 5433
+    targetPort: postgresql
+---
+# The names of the servers, for each other. They need them before they are ready.
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}-masters
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "yugabyte.labels" . | nindent 4 }}
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: true
+  selector:
+    {{- include "yugabyte.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: master
+  ports:
+  - name: rpc
+    port: 7100
+    targetPort: rpc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}-tservers
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "yugabyte.labels" . | nindent 4 }}
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: true
+  selector:
+    {{- include "yugabyte.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: tserver
+  ports:
+  - name: rpc
+    port: 9100
+    targetPort: rpc
+---
+# The servers' own ports, 7100 and 9100, give all data to whoever reaches them, and their web pages show
+# it. So others reach the tservers' port of SQL alone.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "yugabyte.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "yugabyte.selectorLabels" . | nindent 6 }}
+  policyTypes: [Ingress]
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          {{- include "yugabyte.selectorLabels" . | nindent 10 }}
+  - ports:
+    - port: postgresql
+{{- if gt $copies 1 }}
+{{- range $kind := list "master" "tserver" }}
+---
+# A node that is drained takes one server of each kind at a time.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ $name }}-{{ $kind }}
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    {{- include "yugabyte.labels" $ | nindent 4 }}
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      {{- include "yugabyte.selectorLabels" $ | nindent 6 }}
+      app.kubernetes.io/component: {{ $kind }}
+{{- end }}
+{{- end }}
+{{- range $kind := list "master" "tserver" }}
+{{- $master := eq $kind "master" }}
+{{- $rpc := ternary 7100 9100 $master }}
+{{- $http := ternary 7000 9000 $master }}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ $name }}-{{ $kind }}
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    {{- include "yugabyte.labels" $ | nindent 4 }}
+    app.kubernetes.io/component: {{ $kind }}
+spec:
+  serviceName: {{ $name }}-{{ $kind }}s
+  replicas: {{ get $servers $kind }}
+  # The masters are ready when most of them have found each other.
+  podManagementPolicy: Parallel
+  selector:
+    matchLabels:
+      {{- include "yugabyte.selectorLabels" $ | nindent 6 }}
+      app.kubernetes.io/component: {{ $kind }}
+  template:
+    metadata:
+      labels:
+        {{- include "yugabyte.selectorLabels" $ | nindent 8 }}
+        app.kubernetes.io/component: {{ $kind }}
+    spec:
+      {{- include "yugabyte.pod" $ | nindent 6 }}
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - weight: 100
+            podAffinityTerm:
+              topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels:
+                  {{- include "yugabyte.selectorLabels" $ | nindent 18 }}
+                  app.kubernetes.io/component: {{ $kind }}
+      containers:
+      - name: {{ $kind }}
+        image: {{ $.Values.image.registry }}/{{ $.Values.image.repository }}:{{ $.Values.image.tag }}
+        imagePullPolicy: {{ $.Values.image.pullPolicy }}
+        command: [/sbin/tini, --, bash, -c]
+        args:
+        - |
+          set -eu
+          address=$POD_NAME.{{ $name }}-{{ $kind }}s.{{ $.Release.Namespace }}.svc
+          # The server gives up when it does not find its own name.
+          until getent hosts "$address" > /dev/null; do sleep 1; done
+          mkdir -p /mnt/disk0/cores
+          cd /mnt/disk0/cores
+          {{- if not $master }}
+          # The superuser has a password that everybody knows until this has run. Until then the server is
+          # not ready, and the Service does not lead to it. In the pod itself he needs none.
+          rm -f /tmp/password-is-set
+          (
+            until PGPASSWORD=$YSQL_PASSWORD ysqlsh -h 127.0.0.1 -c 'SELECT 1' > /dev/null 2>&1; do
+              sleep 2
+              ysqlsh -h /tmp/.yb.0.0.0.0:5433 -v password="$YSQL_PASSWORD" > /dev/null 2>&1 \
+                <<< "ALTER ROLE yugabyte PASSWORD :'password'" || true
+            done
+            touch /tmp/password-is-set
+          ) &
+          {{- end }}
+          exec /home/yugabyte/bin/yb-{{ $kind }} \
+            --fs_data_dirs=/mnt/disk0 \
+            --rpc_bind_addresses="$POD_IP:{{ $rpc }}" \
+            --server_broadcast_addresses="$address:{{ $rpc }}" \
+            --webserver_interface=0.0.0.0 \
+            --webserver_port={{ $http }} \
+            --memory_limit_hard_bytes=$((MEMORY_LIMIT / 100 * {{ ternary 85 60 $master }})) \
+            --logtostderr=true \
+            --ysql_enable_auth=true \
+            {{- if $master }}
+            --master_addresses={{ include "yugabyte.masters" $ }} \
+            --replication_factor={{ $copies }} \
+            {{- else }}
+            --tserver_master_addrs={{ include "yugabyte.masters" $ }} \
+            --enable_ysql=true \
+            --pgsql_proxy_bind_address=0.0.0.0:5433 \
+            --ysql_hba_conf_csv="local all yugabyte trust" \
+            --start_cql_proxy=false \
+            {{- end }}
+            {{- range $flag, $value := ternary $.Values.masterFlags $.Values.tserverFlags $master }}
+            --{{ $flag }}={{ $value | toString | squote }} \
+            {{- end }}
+            --callhome_enabled=false
+        env:
+        - name: POD_NAME
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.name
+        - name: POD_IP
+          valueFrom:
+            fieldRef:
+              fieldPath: status.podIP
+        - name: MEMORY_LIMIT
+          valueFrom:
+            resourceFieldRef:
+              resource: limits.memory
+        {{- if not $master }}
+        - name: YSQL_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ $name }}
+              key: password
+        # For ysqlsh in the pod.
+        - name: PGUSER
+          value: yugabyte
+        - name: PGPORT
+          value: "5433"
+        - name: PATH
+          value: /home/yugabyte/bin:/home/yugabyte/postgres/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+        {{- end }}
+        ports:
+        - name: rpc
+          containerPort: {{ $rpc }}
+        - name: http
+          containerPort: {{ $http }}
+        {{- if not $master }}
+        - name: postgresql
+          containerPort: 5433
+        {{- end }}
+        # The first start makes the tables of PostgreSQL's catalog, which takes a few minutes.
+        startupProbe:
+          {{- if $master }}
+          tcpSocket:
+            port: rpc
+          {{- else }}
+          exec:
+            command: [test, -f, /tmp/password-is-set]
+          {{- end }}
+          periodSeconds: 5
+          failureThreshold: 180
+        readinessProbe:
+          {{- if $master }}
+          tcpSocket:
+            port: rpc
+          {{- else }}
+          exec:
+            command: [pg_isready, --quiet, --host=127.0.0.1]
+          {{- end }}
+          periodSeconds: 10
+          timeoutSeconds: 5
+        livenessProbe:
+          tcpSocket:
+            port: rpc
+          periodSeconds: 20
+          timeoutSeconds: 10
+          failureThreshold: 6
+        resources:
+          {{- toYaml (ternary $.Values.masterResources $.Values.tserverResources $master) | nindent 10 }}
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop: [ALL]
+        volumeMounts:
+        - name: data
+          mountPath: /mnt/disk0
+        - name: tmp
+          mountPath: /tmp
+      volumes:
+      - name: tmp
+        emptyDir: {}
+  volumeClaimTemplates:
+  - metadata:
+      name: data
+      labels:
+        {{- include "yugabyte.selectorLabels" $ | nindent 8 }}
+        app.kubernetes.io/component: {{ $kind }}
+    spec:
+      accessModes: [ReadWriteOnce]
+      {{- with $.Values.persistence.storageClass }}
+      storageClassName: {{ . }}
+      {{- end }}
+      resources:
+        requests:
+          storage: {{ get $sizes $kind }}
+{{- end }}

@@ -1,0 +1,90 @@
+# Kong Gateway of the Petasus KaaS App Catalog: Kong's official chart (charts/kong), with the Kong
+# Ingress Controller beside Kong in each pod, and no database.
+#
+# An API of any project gets into Kong by an Ingress of the class kong, for a Service of its project:
+#   apiVersion: networking.k8s.io/v1
+#   kind: Ingress
+#   metadata:
+#     name: orders
+#     annotations: {konghq.com/plugins: limit}   # a KongPlugin of the same project
+#   spec:
+#     ingressClassName: kong
+#     rules:
+#     - host: api.example.com
+#       http: {paths: [{path: /orders, pathType: Prefix, backend: {service: {name: orders, port: {number: 80}}}}]}
+# A Secret of the project with the label konghq.com/credential is a consumer's key or password.
+#
+# The CustomResourceDefinitions stay when the app is deleted, as Helm keeps those of a chart's folder
+# crds. Helm does not upgrade them either: when a new version of this app says so, apply them from
+# https://github.com/Kong/charts, charts/kong/crds.
+kong:
+  # The official images. 3.9 is the newest line of the open source edition that has an image; Kong's
+  # Enterprise Edition (kong/kong-gateway) is not in the catalog. A site that mirrors the catalog's images
+  # has its mirror put before each registry when the catalog puts the chart in the App Store.
+  image:
+    repository: quay.io/petasus-ai/catalog/library/kong
+    tag: "3.9.5"
+
+  # Kong's own settings, each the name of a setting in lower case
+  # (https://developer.konghq.com/gateway/configuration/).
+  env:
+    database: "off"
+    # No reports of its use to Kong Inc.
+    anonymous_reports: "off"
+    nginx_worker_processes: "2"
+    # The project's gateway, in front of Kong, says who asks and whether by HTTPS. Kong believes the
+    # headers X-Forwarded-* of these addresses alone.
+    trusted_ips: "10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
+    real_ip_header: X-Forwarded-For
+
+  # More than one share the work; each has the whole configuration.
+  replicaCount: 1
+
+  ingressController:
+    enabled: true
+    image:
+      repository: quay.io/petasus-ai/catalog/kong/kubernetes-ingress-controller
+      tag: "3.5.16"
+    # The class of the Ingress objects that are Kong's.
+    ingressClass: kong
+    env:
+      kong_admin_tls_skip_verify: true
+      anonymous_reports: "false"
+    # Checks Kong's resources when people make them; it makes its own certificate. When it is away, all is
+    # taken unchecked (Ignore).
+    admissionWebhook:
+      enabled: true
+      failurePolicy: Ignore
+    resources:
+      requests:
+        cpu: 20m
+        memory: 100Mi
+      limits:
+        memory: 512Mi
+
+  # Where the requests come in, the Service <release>-kong-proxy. For an address of its own on a cluster
+  # with load balancers, in place of a route of the project's gateway: LoadBalancer.
+  proxy:
+    type: ClusterIP
+  # Kong's own API, its console (Kong Manager) and the portals: off, as the cluster's resources are what
+  # sets Kong up, and without a database Kong Manager could show but not change it.
+  admin:
+    enabled: false
+  manager:
+    enabled: false
+  portal:
+    enabled: false
+  portalapi:
+    enabled: false
+
+  resources:
+    requests:
+      cpu: 50m
+      memory: 256Mi
+    limits:
+      memory: 1Gi
+
+  # Not one from Google's marketplace: the chart need not look at the nodes for it.
+  gcp:
+    marketplace:
+      enabled: false

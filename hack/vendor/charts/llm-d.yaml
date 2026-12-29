@@ -1,0 +1,7 @@
+# llm-d's official chart of its router (Apache-2.0): the endpoint picker and its proxy, Envoy, without a
+# Gateway of the cluster.
+- name: llm-d-router-standalone
+  version: v1.1.0
+  url: oci://ghcr.io/llm-d/charts/llm-d-router-standalone
+  sha256: ff5953e9819df82dbb6f88e6b45274c76004653675a2928712bc2386f6c6291b
+  patches: [llm-d-router-standalone.patch]

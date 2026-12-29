@@ -1,0 +1,25 @@
+{{- /* kagent has no sign-in, nor have its tools. The database has a password, and is let alone. */ -}}
+{{- if .Values.networkPolicy.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/name: {{ .Chart.Name }}
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+spec:
+  podSelector:
+    matchExpressions:
+    - key: app.kubernetes.io/name
+      operator: NotIn
+      values: [postgresql]
+  policyTypes: [Ingress]
+  ingress:
+  - from:
+    - podSelector: {}
+    {{- with .Values.networkPolicy.from }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+{{- end }}

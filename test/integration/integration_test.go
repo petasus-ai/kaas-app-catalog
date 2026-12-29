@@ -581,8 +581,9 @@ func TestTheCommandsAsTheChartRunsThem(t *testing.T) {
 	importKC := kubeconfig("kaas-catalog-import")
 
 	// The commands' arguments as the chart renders them, the dev channel's (0.0.0-dev),
-	// with the paths and the account added: the paths are the image's.
-	args := chartArgs(t, map[string]interface{}{"importTimeout": "30s", "waitTimeout": "30s", "imageRegistry": mirror})
+	// with the paths and the account added: the paths are the image's. The level is full, which has
+	// every chart.
+	args := chartArgs(t, map[string]interface{}{"level": "full", "importTimeout": "30s", "waitTimeout": "30s", "imageRegistry": mirror})
 	local := []string{"--chart-dir", packages(t), "--import-config", filepath.Join(catalogDir, "import-config.yaml"),
 		"--config", configPath, "--secret-config", secretPath, "--poll=200ms", "--levels", levelsFile}
 	syncLocal := []string{"--template-dir", filepath.Join(catalogDir, "templates"), "--levels", levelsFile}

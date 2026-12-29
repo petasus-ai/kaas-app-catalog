@@ -1,0 +1,5 @@
+# NetBox's own chart is written with the templates of Bitnami's chart common, and brings Bitnami's
+# postgresql and valkey, which the catalog does not redistribute (README, "Licenses"): the chart is the
+# catalog's, with copies of its postgresql and valkey.
+- local: postgresql
+- local: valkey

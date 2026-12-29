@@ -1,0 +1,132 @@
+# GitLab Runner of the Petasus KaaS App Catalog, by GitLab's official chart (charts/gitlab-runner).
+
+gitlab-runner:
+  # The address of GitLab, such as https://gitlab.example.com, or for the catalog's app gitlab in this cluster
+  # http://<release>-webservice-default.<project>.svc:8181. Set it at the install: this one is an example, and
+  # does not install.
+  gitlabUrl: https://gitlab.example.com
+
+  runners:
+    # The Secret, in the release's project, with the token of the runner. In GitLab, as an administrator or in a
+    # group's or project's settings, CI/CD, Runners, make a runner; its tags are set there too. Then:
+    #   kubectl create secret generic gitlab-runner -n <project> --from-literal=runner-token=glrt-...
+    secret: gitlab-runner
+
+    # The runner's own configuration, config.toml. Most of what one changes is below, in jobs. All of it:
+    # https://docs.gitlab.com/runner/executors/kubernetes/
+    config: |
+      [[runners]]
+        {{- with .Values.jobs.cloneUrl }}
+        clone_url = {{ . | quote }}
+        {{- end }}
+        {{- if eq (toString .Values.jobs.restricted) "true" }}
+        # That user has no home of its own, and git and others want to write there.
+        environment = ["HOME=/tmp"]
+        {{- end }}
+        [runners.kubernetes]
+          namespace = {{ .Release.Namespace | quote }}
+          image = "{{ .Values.jobs.image.registry }}/{{ .Values.jobs.image.repository }}:{{ .Values.jobs.image.tag }}"
+          helper_image = "{{ .Values.jobs.helperImage.registry }}/{{ .Values.jobs.helperImage.repository }}:{{ .Values.jobs.helperImage.tag }}"
+          automount_service_account_token = false
+          poll_timeout = 600
+          cpu_request = {{ .Values.jobs.cpuRequest | quote }}
+          memory_request = {{ .Values.jobs.memoryRequest | quote }}
+          memory_limit = {{ .Values.jobs.memoryLimit | quote }}
+          helper_cpu_request = "10m"
+          helper_memory_request = "64Mi"
+          helper_memory_limit = "1Gi"
+          service_cpu_request = "50m"
+          service_memory_request = "128Mi"
+          service_memory_limit = {{ .Values.jobs.memoryLimit | quote }}
+          privileged = false
+          {{- if eq (toString .Values.jobs.restricted) "true" }}
+          allow_privilege_escalation = false
+          [runners.kubernetes.pod_security_context]
+            run_as_non_root = true
+            run_as_user = {{ .Values.jobs.runAsUser }}
+            run_as_group = {{ .Values.jobs.runAsUser }}
+            fs_group = {{ .Values.jobs.runAsUser }}
+            [runners.kubernetes.pod_security_context.seccomp_profile]
+              type = "RuntimeDefault"
+          {{- range list "init_permissions" "build" "helper" "service" }}
+          [runners.kubernetes.{{ . }}_container_security_context]
+            [runners.kubernetes.{{ . }}_container_security_context.capabilities]
+              drop = ["ALL"]
+          {{- end }}
+          {{- end }}
+
+  # The pods of the jobs.
+  jobs:
+    # For a job that names no image.
+    image:
+      registry: quay.io
+      repository: petasus-ai/catalog/library/alpine
+      tag: 3.25.1
+    # Beside each job: it clones the repository, and carries artifacts and caches.
+    helperImage:
+      registry: registry.gitlab.com
+      repository: gitlab-org/gitlab-runner/gitlab-runner-helper
+      tag: v19.7.0
+    # Where jobs clone from, when they do not reach GitLab at the address its pages name: the same as
+    # gitlabUrl for a GitLab in this cluster. Empty: that address.
+    cloneUrl: ""
+    # Jobs run as an ordinary user, by the Pod Security level restricted. An image that wants to be root, such as
+    # one that installs packages in the job, fails then: false lets it, in a project of the level baseline.
+    restricted: true
+    runAsUser: 1000
+    cpuRequest: 100m
+    memoryRequest: 256Mi
+    memoryLimit: 4Gi
+
+  # The most jobs at once; the others wait.
+  concurrent: 5
+  # How often it asks GitLab for jobs, in seconds.
+  checkInterval: 3
+  # When it is to stop, jobs that run may go on for so long, in seconds.
+  terminationGracePeriodSeconds: 600
+  shutdown_timeout: 600
+  # The runner is made in GitLab, and stays there when the app is deleted.
+  unregisterRunners: false
+
+  image:
+    registry: registry.gitlab.com
+    repository: gitlab-org/gitlab-runner
+    tag: alpine-v19.7.0
+
+  # What it may do in this project: make the pods of the jobs, with their Secrets and Services.
+  rbac:
+    create: true
+    rules:
+    - resources: [pods]
+      verbs: [create, delete, get, list, watch]
+    - resources: [pods/attach, pods/exec]
+      verbs: [create, delete, get, patch]
+    - resources: [pods/log]
+      verbs: [get, list]
+    - resources: [secrets]
+      verbs: [create, delete, get, update]
+    - resources: [services]
+      verbs: [create, get]
+    - resources: [serviceaccounts]
+      verbs: [get]
+    - resources: [events]
+      verbs: [list, watch]
+  serviceAccount:
+    create: true
+
+  podSecurityContext:
+    runAsUser: 100
+    runAsGroup: 65533
+    fsGroup: 65533
+    seccompProfile:
+      type: RuntimeDefault
+  resources:
+    requests:
+      cpu: 20m
+      memory: 128Mi
+    limits:
+      memory: 512Mi
+  # The first look at the runner, in seconds after its start.
+  readinessProbe:
+    initialDelaySeconds: 10
+    periodSeconds: 10

@@ -1,0 +1,217 @@
+{{- /*
+Zammad, one pod: nginx, the web server, the live pages (websocket) and the scheduler, of which there may be
+one alone. The init container tables makes and updates the database's tables, and with them the first
+administrator, so that nobody finds a Zammad that takes whoever comes first.
+
+All of it is in the database, the attachments too. The Secret <release>-admin stays when the release goes, as
+the database does (keep, read back by every upgrade).
+*/ -}}
+{{- $name := .Release.Name }}
+{{- $admin := printf "%s-admin" $name }}
+{{- $host := printf "%s.%s.svc" $name .Release.Namespace }}
+# The first administrator, as it was made: a password changed in Zammad is not written back. The end of the
+# password is for Zammad's rules: two small and two capital letters, and a digit.
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $admin }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "zammad.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  username: {{ include "zammad.keep" (list . $admin "username" .Values.admin.email) | quote }}
+  password: {{ include "zammad.keep" (list . $admin "password" (printf "%saaAA1" (randAlphaNum 24))) | quote }}
+---
+# What a stack reads as outputs: an output cannot read a Secret, so the administrator's is named.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-connection
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "zammad.labels" . | nindent 4 }}
+data:
+  host: {{ $host | quote }}
+  port: "80"
+  url: {{ printf "http://%s" $host | quote }}
+  {{- with .Values.url }}
+  publicUrl: {{ . | quote }}
+  {{- end }}
+  adminSecret: {{ $admin }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "zammad.labels" . | nindent 4 }}
+data:
+  {{- (.Files.Glob "files/setup.rb").AsConfig | nindent 2 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "zammad.labels" . | nindent 4 }}
+spec:
+  selector:
+    {{- include "zammad.selectorLabels" . | nindent 4 }}
+  ports:
+  - name: http
+    port: 80
+    targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "zammad.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  progressDeadlineSeconds: 1800
+  selector:
+    matchLabels:
+      {{- include "zammad.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "zammad.labels" . | nindent 8 }}
+      annotations:
+        checksum/setup: {{ .Files.Get "files/setup.rb" | sha256sum }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+      - name: tables
+        command: [bash, -ec, "/opt/zammad/bin/docker-entrypoint zammad-init && exec bundle exec rails runner /scripts/setup.rb"]
+        resources:
+          {{- toYaml .Values.resources.web | nindent 10 }}
+        {{- include "zammad.container" . | nindent 8 }}
+        - name: ZAMMAD_URL
+          value: {{ .Values.url | default "http://localhost:8080" | quote }}
+        - name: LOCALE
+          value: {{ .Values.locale | quote }}
+        - name: MAKERS_SERVICES
+          value: {{ .Values.makersServices | quote }}
+        - name: ADMIN_FIRSTNAME
+          value: {{ .Values.admin.firstname | quote }}
+        - name: ADMIN_LASTNAME
+          value: {{ .Values.admin.lastname | quote }}
+        - name: ADMIN_EMAIL
+          valueFrom:
+            secretKeyRef:
+              name: {{ $admin }}
+              key: username
+        - name: ADMIN_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ $admin }}
+              key: password
+      containers:
+      - name: nginx
+        args: [zammad-nginx]
+        ports:
+        - name: http
+          containerPort: 8080
+        startupProbe:
+          tcpSocket:
+            port: http
+          periodSeconds: 5
+          failureThreshold: 240
+        # Through nginx to the web server and the database.
+        readinessProbe:
+          httpGet:
+            path: /
+            port: http
+          periodSeconds: 15
+          timeoutSeconds: 10
+        livenessProbe:
+          tcpSocket:
+            port: http
+          periodSeconds: 30
+          failureThreshold: 6
+        resources:
+          {{- toYaml .Values.resources.nginx | nindent 10 }}
+        {{- include "zammad.container" . | nindent 8 }}
+      - name: web
+        args: [zammad-railsserver]
+        ports:
+        - name: rails
+          containerPort: 3000
+        startupProbe:
+          tcpSocket:
+            port: rails
+          periodSeconds: 5
+          failureThreshold: 240
+        livenessProbe:
+          tcpSocket:
+            port: rails
+          periodSeconds: 30
+          timeoutSeconds: 5
+          failureThreshold: 6
+        resources:
+          {{- toYaml .Values.resources.web | nindent 10 }}
+        {{- include "zammad.container" . | nindent 8 }}
+      - name: websocket
+        args: [zammad-websocket]
+        ports:
+        - name: websocket
+          containerPort: 6042
+        startupProbe:
+          tcpSocket:
+            port: websocket
+          periodSeconds: 5
+          failureThreshold: 240
+        readinessProbe:
+          tcpSocket:
+            port: websocket
+          periodSeconds: 15
+        livenessProbe:
+          tcpSocket:
+            port: websocket
+          periodSeconds: 30
+          timeoutSeconds: 5
+          failureThreshold: 6
+        resources:
+          {{- toYaml .Values.resources.websocket | nindent 10 }}
+        {{- include "zammad.container" . | nindent 8 }}
+      - name: scheduler
+        args: [zammad-scheduler]
+        resources:
+          {{- toYaml .Values.resources.scheduler | nindent 10 }}
+        {{- include "zammad.container" . | nindent 8 }}
+      volumes:
+      - name: cache
+        emptyDir: {}
+      - name: scripts
+        configMap:
+          name: {{ $name }}

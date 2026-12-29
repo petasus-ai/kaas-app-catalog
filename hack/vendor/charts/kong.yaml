@@ -1,0 +1,9 @@
+# Kong's official chart, without Bitnami's postgresql: Kong keeps no database here. The digest is the
+# one the chart index gives: https://charts.konghq.com/index.yaml.
+# renovate: registryUrl=https://charts.konghq.com
+- name: kong
+  version: 3.4.2
+  url: https://github.com/Kong/charts/releases/download/kong-3.4.2/kong-3.4.2.tgz
+  sha256: 7e12a1f77b514c94f842bdc0d3439034189fe6ea60a8ba135fab305fd4d6ff65
+  drop: [postgresql]
+  remove: [CHANGELOG.md, FAQs.md, README.md, UPGRADE.md]

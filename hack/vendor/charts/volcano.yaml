@@ -1,0 +1,29 @@
+# Volcano's official chart (Apache-2.0).
+#
+# Left out are the monitoring it brings, which the platform has; the agent, which runs with more rights on
+# every node to put batch jobs beside services, and its scheduler; the controller for HyperNodes, which the
+# controller manager has in it; and the hook that makes the webhook's certificate, which
+# charts/volcano/templates/certificate.yaml does.
+#
+# The patch gives the three Deployments probes, or each is called ready before it answers, and
+# keeps the CustomResourceDefinition of NamespaceQueues when the release goes, as the chart does the others.
+# renovate: registryUrl=https://volcano-sh.github.io/helm-charts
+- name: volcano
+  version: 1.16.1
+  url: https://github.com/volcano-sh/helm-charts/releases/download/volcano-1.16.1/volcano-1.16.1.tgz
+  sha256: cb69a888613000bcc41c7a55883a2b0fc696fe6dd2ae646cbe5a0ae7794e42e7
+  remove:
+  - charts/jobflow/crd/v1
+  - config/agent-scheduler.conf
+  - config/volcano-scheduler-ci.conf
+  - crd/v1
+  - crd/v1beta1
+  - templates/admission-init.yaml
+  - templates/agent.yaml
+  - templates/agent_scheduler.yaml
+  - templates/grafana.yaml
+  - templates/hypernode_controller.yaml
+  - templates/kubestatemetrics.yaml
+  - templates/prometheus.yaml
+  trim: [crd/bases/*.yaml, charts/jobflow/crd/bases/*.yaml]
+  patches: [volcano.patch]

@@ -1,0 +1,17 @@
+{{- /* How to reach the APIs behind Kong: what a stack's next task reads as outputs. */ -}}
+{{- $host := printf "%s-proxy.%s.svc" (include "kong.fullname" .Subcharts.kong) .Release.Namespace }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-connection
+  namespace: {{ .Release.Namespace }}
+  labels:
+    helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version }}
+    app.kubernetes.io/name: {{ .Chart.Name }}
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+data:
+  host: {{ $host | quote }}
+  port: "80"
+  url: {{ printf "http://%s" $host | quote }}
+  ingressClass: {{ .Values.kong.ingressController.ingressClass | quote }}

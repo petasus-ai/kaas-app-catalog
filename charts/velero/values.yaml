@@ -1,0 +1,103 @@
+# Velero of the Petasus KaaS App Catalog: Velero's own chart (charts/velero), set for a bucket of S3 or of
+# storage that speaks its protocol.
+
+# Velero's own chart. Its CustomResourceDefinitions stay when the release goes, and an upgrade brings them
+# up to date.
+velero:
+  # The bucket for the backups, which has to be there. Without a bucket, Velero runs and backs up nothing:
+  # make a BackupStorageLocation then (https://velero.io/docs/main/api-types/backupstoragelocation/).
+  # Backups in the cluster they are of help against a mistake, and not against the loss of the cluster.
+  s3:
+    # The address with http:// or https://, such as https://s3.example.com. Empty: Amazon's own S3.
+    endpoint: ""
+    region: us-east-1
+    bucket: ""
+    # A folder in the bucket, for a bucket that several clusters or applications share.
+    prefix: ""
+    # The Secret, in the release's project, that holds the keys accessKey and secretKey. Empty: the rights
+    # come from the node or the ServiceAccount, as on Amazon's clusters.
+    secret: ""
+    # The certificate of an authority of your own for https://, as PEM in base64.
+    caCert: ""
+
+  # The official images. A site that mirrors the catalog's images has its mirror put before the registry
+  # when the catalog puts the chart in the App Store.
+  image:
+    repository: quay.io/petasus-ai/catalog/velero/velero
+    tag: v1.18.2
+  # The plugin for S3, whose version goes with Velero's
+  # (https://github.com/vmware-tanzu/velero-plugin-for-aws#compatibility). Keep it first in the list.
+  initContainers:
+  - name: velero-plugin-for-aws
+    image: quay.io/petasus-ai/catalog/velero/velero-plugin-for-aws:v1.14.5
+    volumeMounts:
+    - name: plugins
+      mountPath: /target
+    securityContext: &containerSecurity
+      allowPrivilegeEscalation: false
+      readOnlyRootFilesystem: true
+      capabilities:
+        drop: [ALL]
+
+  configuration:
+    # Files of volumes are backed up by the node agent below. true: those of every volume, unless a pod's
+    # annotation backup.velero.io/backup-volumes-excludes names it. false: those that a pod's annotation
+    # backup.velero.io/backup-volumes names.
+    defaultVolumesToFsBackup: false
+    # EnableCSI: backups take snapshots of volumes whose storage makes them, by a VolumeSnapshotClass with
+    # the label velero.io/csi-volumesnapshot-class: "true". The cluster needs the snapshot controller.
+    features: ""
+    # The template of this chart makes the location, from s3 above.
+    backupStorageLocation: []
+    volumeSnapshotLocation: []
+    # Velero keeps a cache at its home, which has to be writable.
+    extraEnvVars:
+    - name: HOME
+      value: /scratch
+  backupsEnabled: false
+  snapshotsEnabled: false
+
+  # The node agent backs up the files of volumes: a pod on each node, as root, that reads the volumes of all
+  # its pods on the node's disk. It needs a project with the Pod Security level privileged. Without it, a
+  # backup has the Kubernetes objects, and snapshots where they are on. It skips volumes that are a folder
+  # of the node (hostPath), as local-path-provisioner makes them, and only the backup's log says so.
+  # The files are encrypted with a password that is the same for all of Velero's users, unless you change
+  # the Secret velero-repo-credentials before the first backup: who can read the bucket can read them.
+  deployNodeAgent: false
+  nodeAgent:
+    resources:
+      requests:
+        cpu: 20m
+        memory: 128Mi
+      limits:
+        memory: 1Gi
+
+  # Backups that run at set times, by name, such as
+  #   daily:
+  #     schedule: "0 3 * * *"
+  #     template:
+  #       ttl: 720h
+  #       includedNamespaces: [my-project]
+  # More under https://velero.io/docs/main/api-types/schedule/.
+  schedules: {}
+
+  # The keys come from s3.secret above.
+  credentials:
+    useSecret: false
+
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      memory: 1Gi
+
+  # The restricted Pod Security profile, for Velero itself.
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 65532
+    runAsGroup: 65532
+    fsGroup: 65532
+    seccompProfile:
+      type: RuntimeDefault
+  containerSecurityContext: *containerSecurity

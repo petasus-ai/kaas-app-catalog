@@ -1,0 +1,135 @@
+# KServe's controller of the Petasus KaaS App Catalog: KServe's official chart (kserve-resources, below), and
+# the runtimes that serve the models.
+#
+# A model is an InferenceService in a project of its user, such as KServe's own example:
+#   apiVersion: serving.kserve.io/v1beta1
+#   kind: InferenceService
+#   metadata: {name: sklearn-iris}
+#   spec:
+#     predictor:
+#       model:
+#         modelFormat: {name: sklearn}
+#         storageUri: gs://kfserving-examples/models/sklearn/1.0/model
+# It runs as a Deployment behind the Service <name>-predictor, which answers at
+# /v1/models/<name>:predict. A model's server has no sign-in: who may reach it is for its project to say.
+# KServe never scales a model to zero here: that needs Knative.
+
+# What serves a model by its format, for every project (ClusterServingRuntime). A site that mirrors the
+# catalog's images has its mirror put before each registry when the catalog puts the chart in the App Store.
+runtimes:
+  sklearn:
+    enabled: true
+    image:
+      registry: quay.io
+      repository: petasus-ai/catalog/kserve/sklearnserver
+      tag: v0.21.0
+  xgboost:
+    enabled: true
+    image:
+      registry: quay.io
+      repository: petasus-ai/catalog/kserve/xgbserver
+      tag: v0.21.0
+  lightgbm:
+    enabled: true
+    image:
+      registry: quay.io
+      repository: petasus-ai/catalog/kserve/lgbserver
+      tag: v0.21.0
+  # Language models, with the image of the app vllm, over 10 GB: the format is vLLM, and storageUri such as
+  # hf://Qwen/Qwen3-8B. The InferenceService asks for the GPU and its memory, in spec.predictor.model.resources
+  # (nvidia.com/gpu: "1").
+  vllm:
+    enabled: false
+    image:
+      registry: quay.io
+      repository: petasus-ai/catalog/vllm/vllm-openai
+      tag: v0.36.0
+
+# KServe's official chart.
+kserve-resources:
+  kserve:
+    controller:
+      image: quay.io/petasus-ai/catalog/kserve/kserve-controller
+      tag: v0.21.0
+      imagePullPolicy: IfNotPresent
+      resources:
+        requests:
+          cpu: 50m
+          memory: 128Mi
+        limits:
+          cpu: "1"
+          memory: 512Mi
+      # Guards the controller's metrics: who reads them needs the right to.
+      rbacProxyImage: quay.io/brancz/kube-rbac-proxy:v0.18.0
+      rbacProxy:
+        resources:
+          requests:
+            cpu: 10m
+            memory: 32Mi
+          limits:
+            cpu: "1"
+            memory: 128Mi
+
+      # Each model is a Deployment. The other mode, Knative, needs Knative and Istio.
+      deploymentMode: Standard
+      gateway:
+        # KServe gives a model no address outside the cluster, and the URL its status shows, of the domain
+        # below, leads nowhere. Make a route to its Service in the console, or let KServe make one on a Gateway
+        # of the cluster for every model, without a sign-in: set disableIngressCreation to false,
+        # enableGatewayApi to true, kserveGateway to <project>/<name> of the Gateway, and domain to its domain.
+        disableIngressCreation: true
+        disableIstioVirtualHost: true
+        domain: example.com
+        ingressGateway:
+          enableGatewayApi: false
+          kserveGateway: kserve/kserve-ingress-gateway
+
+    # Runs before a model's server and downloads the model (storageUri): from s3://, gs://, hf://, https://
+    # and others. Keys for S3 are in a Secret of the model's project
+    # (https://kserve.github.io/website/docs/model-serving/storage/providers/s3).
+    storage:
+      image: quay.io/petasus-ai/catalog/kserve/storage-initializer
+      tag: v0.21.0
+      resources:
+        requests:
+          cpu: 100m
+          memory: 100Mi
+        limits:
+          cpu: "1"
+          memory: 4Gi
+      containerSecurityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      s3:
+        # The S3 server, when a Secret names none: empty is Amazon's.
+        endpoint: ""
+        useHttps: ""
+        region: ""
+
+    # Stands before a model that logs or batches its requests, or serves several models.
+    agent:
+      image: quay.io/petasus-ai/catalog/kserve/agent
+      tag: v0.21.0
+    # Serves an InferenceGraph, a chain of models.
+    router:
+      image: quay.io/petasus-ai/catalog/kserve/router
+      tag: v0.21.0
+    # Explains a model's answers, where an InferenceService asks for it.
+    servingruntime:
+      art:
+        image: quay.io/petasus-ai/catalog/kserve/art-explainer:v0.21.0
+    # Copies of models on the nodes: off, as it needs another controller.
+    localmodel:
+      enabled: false
+      defaultJobImage: quay.io/petasus-ai/catalog/kserve/storage-initializer
+      defaultJobTag: v0.21.0
+
+    # What a model's server gets if its InferenceService does not say.
+    inferenceservice:
+      resources:
+        requests:
+          cpu: 100m
+          memory: 512Mi
+        limits:
+          cpu: "1"
+          memory: 2Gi

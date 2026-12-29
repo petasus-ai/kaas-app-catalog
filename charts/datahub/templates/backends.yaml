@@ -1,0 +1,234 @@
+{{- /* OpenSearch and Kafka, one pod each, for this DataHub alone. Their volumes stay when the release goes. */ -}}
+{{- $name := .Release.Name }}
+{{- $ns := .Release.Namespace }}
+# Neither asks for a password: DataHub's own pods get in, and nobody else.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}-backends
+  namespace: {{ $ns }}
+  labels:
+    {{- include "datahub.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/instance: {{ $name }}
+    matchExpressions:
+    - key: app.kubernetes.io/name
+      operator: In
+      values: [datahub-search, datahub-kafka]
+  policyTypes: [Ingress]
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/instance: {{ $name }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}-search
+  namespace: {{ $ns }}
+  labels:
+    {{- include "datahub.labels" . | nindent 4 }}
+spec:
+  selector:
+    {{- include "datahub.partLabels" (list "datahub-search" .) | nindent 4 }}
+  ports:
+  - name: http
+    port: 9200
+    targetPort: http
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ $name }}-search
+  namespace: {{ $ns }}
+  labels:
+    {{- include "datahub.labels" . | nindent 4 }}
+spec:
+  serviceName: {{ $name }}-search
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "datahub.partLabels" (list "datahub-search" .) | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "datahub.partLabels" (list "datahub-search" .) | nindent 8 }}
+    spec:
+      {{- include "datahub.pod" . }}
+      terminationGracePeriodSeconds: 120
+      containers:
+      - name: opensearch
+        image: {{ include "datahub.image" .Values.opensearch.image }}
+        imagePullPolicy: {{ .Values.imagePullPolicy }}
+        env:
+        - name: discovery.type
+          value: single-node
+        - name: DISABLE_SECURITY_PLUGIN
+          value: "true"
+        - name: DISABLE_INSTALL_DEMO_CONFIG
+          value: "true"
+        # Without it the node needs a higher vm.max_map_count, which an administrator has to set.
+        - name: node.store.allow_mmap
+          value: "false"
+        - name: OPENSEARCH_JAVA_OPTS
+          value: -Xms{{ .Values.opensearch.heap }} -Xmx{{ .Values.opensearch.heap }}
+        ports:
+        - name: http
+          containerPort: 9200
+        startupProbe:
+          httpGet:
+            path: /_cluster/health
+            port: http
+          periodSeconds: 5
+          timeoutSeconds: 5
+          failureThreshold: 120
+        readinessProbe:
+          httpGet:
+            path: /_cluster/health
+            port: http
+          periodSeconds: 10
+          timeoutSeconds: 5
+        livenessProbe:
+          tcpSocket:
+            port: http
+          periodSeconds: 20
+          failureThreshold: 6
+        resources:
+          {{- toYaml .Values.opensearch.resources | nindent 10 }}
+        {{- include "datahub.container" . }}
+        volumeMounts:
+        - name: data
+          mountPath: /usr/share/opensearch/data
+  volumeClaimTemplates:
+  - metadata:
+      name: data
+      labels:
+        {{- include "datahub.partLabels" (list "datahub-search" .) | nindent 8 }}
+    spec:
+      accessModes: [ReadWriteOnce]
+      {{- with .Values.opensearch.persistence.storageClass }}
+      storageClassName: {{ . | quote }}
+      {{- end }}
+      resources:
+        requests:
+          storage: {{ .Values.opensearch.persistence.size }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}-kafka
+  namespace: {{ $ns }}
+  labels:
+    {{- include "datahub.labels" . | nindent 4 }}
+spec:
+  # Kafka is its own controller, and asks for itself by this name before it is ready.
+  publishNotReadyAddresses: true
+  selector:
+    {{- include "datahub.partLabels" (list "datahub-kafka" .) | nindent 4 }}
+  ports:
+  - name: kafka
+    port: 9092
+    targetPort: kafka
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ $name }}-kafka
+  namespace: {{ $ns }}
+  labels:
+    {{- include "datahub.labels" . | nindent 4 }}
+spec:
+  serviceName: {{ $name }}-kafka
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "datahub.partLabels" (list "datahub-kafka" .) | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "datahub.partLabels" (list "datahub-kafka" .) | nindent 8 }}
+    spec:
+      {{- include "datahub.pod" . }}
+      terminationGracePeriodSeconds: 60
+      containers:
+      - name: kafka
+        image: {{ include "datahub.image" .Values.kafka.image }}
+        imagePullPolicy: {{ .Values.imagePullPolicy }}
+        env:
+        # With one of these set, the image takes all of its settings from the variables.
+        - name: KAFKA_NODE_ID
+          value: "1"
+        - name: KAFKA_PROCESS_ROLES
+          value: broker,controller
+        - name: KAFKA_LISTENERS
+          value: PLAINTEXT://:9092,CONTROLLER://127.0.0.1:9093
+        - name: KAFKA_ADVERTISED_LISTENERS
+          value: PLAINTEXT://{{ $name }}-kafka:9092
+        - name: KAFKA_LISTENER_SECURITY_PROTOCOL_MAP
+          value: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+        - name: KAFKA_CONTROLLER_LISTENER_NAMES
+          value: CONTROLLER
+        - name: KAFKA_INTER_BROKER_LISTENER_NAME
+          value: PLAINTEXT
+        - name: KAFKA_CONTROLLER_QUORUM_VOTERS
+          value: 1@127.0.0.1:9093
+        # A folder in the volume, as the volume may have a lost+found.
+        - name: KAFKA_LOG_DIRS
+          value: /var/lib/kafka/data/logs
+        # One node.
+        - name: KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR
+          value: "1"
+        - name: KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR
+          value: "1"
+        - name: KAFKA_TRANSACTION_STATE_LOG_MIN_ISR
+          value: "1"
+        - name: KAFKA_SHARE_COORDINATOR_STATE_TOPIC_REPLICATION_FACTOR
+          value: "1"
+        - name: KAFKA_SHARE_COORDINATOR_STATE_TOPIC_MIN_ISR
+          value: "1"
+        - name: KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS
+          value: "0"
+        # DataHub's messages may have 5 MiB.
+        - name: KAFKA_MESSAGE_MAX_BYTES
+          value: "5242880"
+        - name: KAFKA_HEAP_OPTS
+          value: -Xms{{ .Values.kafka.heap }} -Xmx{{ .Values.kafka.heap }}
+        ports:
+        - name: kafka
+          containerPort: 9092
+        startupProbe:
+          tcpSocket:
+            port: kafka
+          periodSeconds: 5
+          failureThreshold: 60
+        readinessProbe:
+          tcpSocket:
+            port: kafka
+          periodSeconds: 10
+        livenessProbe:
+          tcpSocket:
+            port: kafka
+          periodSeconds: 20
+          failureThreshold: 6
+        resources:
+          {{- toYaml .Values.kafka.resources | nindent 10 }}
+        {{- include "datahub.container" . }}
+        volumeMounts:
+        - name: data
+          mountPath: /var/lib/kafka/data
+  volumeClaimTemplates:
+  - metadata:
+      name: data
+      labels:
+        {{- include "datahub.partLabels" (list "datahub-kafka" .) | nindent 8 }}
+    spec:
+      accessModes: [ReadWriteOnce]
+      {{- with .Values.kafka.persistence.storageClass }}
+      storageClassName: {{ . | quote }}
+      {{- end }}
+      resources:
+        requests:
+          storage: {{ .Values.kafka.persistence.size }}

@@ -1,0 +1,6 @@
+# Superset's own chart is deprecated and brings Bitnami's databases: the chart is the catalog's, with copies
+# of its postgresql and valkey.
+- name: postgresql
+  local: postgresql
+- name: valkey
+  local: valkey

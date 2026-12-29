@@ -1,0 +1,7 @@
+# JuiceFS CSI Driver's official chart (Apache-2.0).
+# renovate: registryUrl=https://juicedata.github.io/charts
+- name: juicefs-csi-driver
+  version: 0.34.0
+  url: https://github.com/juicedata/charts/releases/download/helm-chart-juicefs-csi-driver-0.34.0/juicefs-csi-driver-0.34.0.tgz
+  sha256: b62f8a290f9cf98286c3fc1e2e7c66b0501f26411eef7ad8521a91565bd3eb30
+  remove: [README.md, templates/NOTES.txt]

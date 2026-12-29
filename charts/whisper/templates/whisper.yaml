@@ -1,0 +1,327 @@
+{{- /*
+Speaches with Whisper models, one pod. The models are on the claim <release>-models. The claim stays when
+the release goes, and so does the API key's Secret (keep, read back by every upgrade): installed again
+under the same name in the same project, it starts from the models it has, without a download.
+*/ -}}
+{{- $name := .Release.Name }}
+{{- $gpu := .Values.gpu }}
+{{- if not (has $gpu.request (list "dra" "extended" "none")) }}
+{{- fail (printf "gpu.request is dra, extended or none, not %s" $gpu.request) }}
+{{- end }}
+{{- if and (ne $gpu.request "none") (ne (int $gpu.count) 1) }}
+{{- fail "gpu.count is 1: a pod uses one GPU" }}
+{{- end }}
+{{- $models := .Values.models }}
+{{- if kindIs "string" $models }}
+{{- $models = regexSplit "[\\s,]+" (trim $models) -1 | compact }}
+{{- end }}
+{{- if not $models }}
+{{- fail "models is empty: name a Whisper model, such as Systran/faster-whisper-small" }}
+{{- end }}
+{{- $cpu := eq $gpu.request "none" }}
+{{- $image := ternary .Values.image .Values.gpuImage $cpu }}
+{{- $key := printf "sk-%s" (randAlphaNum 40) }}
+{{- with lookup "v1" "Secret" .Release.Namespace $name }}
+{{- with .data }}
+{{- with index . "api-key" }}
+{{- $key = b64dec . }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- $host := printf "%s.%s.svc" $name .Release.Namespace }}
+{{- $aliases := dict "whisper-1" (first $models) | toJson }}
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "whisper.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  api-key: {{ $key | quote }}
+---
+# How to connect, without the key: what a stack's next task reads as outputs (an output cannot read a
+# Secret), the key's Secret by its name.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-connection
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "whisper.labels" . | nindent 4 }}
+data:
+  baseURL: {{ printf "http://%s/v1" $host | quote }}
+  model: {{ first $models | quote }}
+  apiKeySecret: {{ $name | quote }}
+---
+# The names a request may use for a model.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-aliases
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "whisper.labels" . | nindent 4 }}
+data:
+  model_aliases.json: {{ $aliases | quote }}
+{{- if not .Values.persistence.existingClaim }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "whisper.claimName" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "whisper.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  accessModes: [ReadWriteOnce]
+  {{- with .Values.persistence.storageClass }}
+  storageClassName: {{ . }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ include "whisper.volumeSize" . }}
+{{- end }}
+{{- if eq $gpu.request "dra" }}
+---
+apiVersion: resource.k8s.io/v1
+kind: ResourceClaimTemplate
+metadata:
+  name: {{ include "whisper.claimTemplateName" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "whisper.labels" . | nindent 4 }}
+spec:
+  metadata:
+    labels:
+      {{- include "whisper.selectorLabels" . | nindent 6 }}
+  spec:
+    {{- include "whisper.claimSpec" . | nindent 4 }}
+{{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "whisper.labels" . | nindent 4 }}
+spec:
+  selector:
+    {{- include "whisper.selectorLabels" . | nindent 4 }}
+  ports:
+  - name: http
+    port: 80
+    targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "whisper.labels" . | nindent 4 }}
+  annotations:
+    # Both images, for the list a closed site mirrors (make images): a pod has only one of them.
+    catalog.petasus.io/gpu-image: {{ printf "%s/%s:%s" .Values.gpuImage.registry .Values.gpuImage.repository .Values.gpuImage.tag }}
+spec:
+  replicas: 1
+  # The old pod goes first: a new one beside it would wait for the volume, and for the GPU it holds.
+  strategy:
+    type: Recreate
+  # A first start pulls the image and downloads the models. After the default 10 minutes Kubernetes would
+  # call that a failure.
+  progressDeadlineSeconds: 14400
+  selector:
+    matchLabels:
+      {{- include "whisper.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "whisper.selectorLabels" . | nindent 8 }}
+      annotations:
+        checksum/aliases: {{ $aliases | sha256sum }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      # The images' user ubuntu.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        # Models are large files: change their group only when the volume's top has another.
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- if eq $gpu.request "dra" }}
+      resourceClaims:
+      - name: gpu
+        resourceClaimTemplateName: {{ include "whisper.claimTemplateName" . }}
+      {{- end }}
+      {{- if .Values.huggingFace.download }}
+      initContainers:
+      # What is on the volume whole is not asked for again: the pod then starts without Hugging Face. A
+      # download cut short goes on where it stopped.
+      - name: download
+        image: {{ $image.registry }}/{{ $image.repository }}:{{ $image.tag }}
+        imagePullPolicy: {{ $image.pullPolicy }}
+        command: [python, -c]
+        args:
+        - |
+          import os, pathlib, sys
+          from huggingface_hub import snapshot_download
+
+          for model in sys.argv[1:]:
+              done = pathlib.Path("/models/.downloaded", model.replace("/", "--"))
+              if done.exists():
+                  print(model, "is on the volume", flush=True)
+                  continue
+              print("downloading", model, flush=True)
+              # The files that faster-whisper reads, and the card by which Speaches knows its kind.
+              snapshot_download(model, allow_patterns=[
+                  "config.json", "preprocessor_config.json", "model.bin", "tokenizer.json", "vocabulary.*",
+                  "README.md"])
+              done.parent.mkdir(exist_ok=True)
+              done.touch()
+        {{- range $models }}
+        - {{ . | quote }}
+        {{- end }}
+        env:
+        - name: HF_HUB_CACHE
+          value: /models
+        - name: HF_HOME
+          value: /tmp/huggingface
+        {{- with .Values.huggingFace.endpoint }}
+        - name: HF_ENDPOINT
+          value: {{ . | quote }}
+        {{- end }}
+        {{- with .Values.huggingFace.tokenSecret }}
+        {{- if .name }}
+        - name: HF_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: {{ .name }}
+              key: {{ .key }}
+        {{- end }}
+        {{- end }}
+        resources:
+          requests:
+            cpu: 100m
+            memory: 128Mi
+          limits:
+            memory: 2Gi
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: [ALL]
+        volumeMounts:
+        - name: models
+          mountPath: /models
+        - name: tmp
+          mountPath: /tmp
+      {{- end }}
+      containers:
+      - name: whisper
+        image: {{ $image.registry }}/{{ $image.repository }}:{{ $image.tag }}
+        imagePullPolicy: {{ $image.pullPolicy }}
+        env:
+        - name: API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: {{ $name }}
+              key: api-key
+        - name: HF_HUB_CACHE
+          value: /models
+        - name: HF_HOME
+          value: /tmp/huggingface
+        # The models are in the pod: nothing is looked up on Hugging Face.
+        - name: HF_HUB_OFFLINE
+          value: "1"
+        # The web page, which does not ask for the key.
+        - name: ENABLE_UI
+          value: "false"
+        - name: LOG_LEVEL
+          value: info
+        - name: WHISPER__INFERENCE_DEVICE
+          value: {{ ternary "cpu" "cuda" $cpu }}
+        - name: WHISPER__COMPUTE_TYPE
+          value: {{ .Values.computeType | default (ternary "int8" "float16" $cpu) | quote }}
+        - name: WHISPER__TTL
+          value: {{ int .Values.unloadAfterSeconds | quote }}
+        {{- with .Values.extraEnv }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+        ports:
+        - name: http
+          containerPort: 8000
+        # Every address asks for the key, /health too, and only the container has it.
+        startupProbe:
+          exec: &health
+            command:
+            - sh
+            - -c
+            - 'curl -fsS -m 4 -o /dev/null -H "Authorization: Bearer $API_KEY" http://127.0.0.1:8000/health'
+          periodSeconds: 3
+          timeoutSeconds: 5
+          failureThreshold: 200
+        readinessProbe:
+          exec: *health
+          periodSeconds: 10
+          timeoutSeconds: 5
+        livenessProbe:
+          exec: *health
+          periodSeconds: 20
+          timeoutSeconds: 10
+          failureThreshold: 6
+        {{- $resources := deepCopy .Values.resources }}
+        {{- if eq $gpu.request "dra" }}
+        {{- $_ := set $resources "claims" (list (dict "name" "gpu" "request" "whisper")) }}
+        {{- else if eq $gpu.request "extended" }}
+        {{- $_ := set $resources "limits" (merge (dict $gpu.resourceName (int $gpu.count)) ($resources.limits | default dict)) }}
+        {{- end }}
+        resources:
+          {{- toYaml $resources | nindent 10 }}
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: [ALL]
+        volumeMounts:
+        - name: models
+          mountPath: /models
+          readOnly: true
+        - name: aliases
+          mountPath: /home/ubuntu/speaches/model_aliases.json
+          subPath: model_aliases.json
+          readOnly: true
+        # What people upload, while it is transcribed.
+        - name: tmp
+          mountPath: /tmp
+      volumes:
+      - name: models
+        persistentVolumeClaim:
+          claimName: {{ include "whisper.claimName" . }}
+      - name: aliases
+        configMap:
+          name: {{ $name }}-aliases
+      - name: tmp
+        emptyDir: {}

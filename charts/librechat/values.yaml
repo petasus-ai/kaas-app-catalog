@@ -1,0 +1,117 @@
+# LibreChat of the Petasus KaaS App Catalog.
+
+# The address people open, such as https://chat.example.com, without a slash at the end. Give its host
+# name a route of the project's gateway to the Service <release>, port 80. With https here, the cookie of
+# the session is sent over https alone, so the address in the browser has to be https too. Empty: only
+# http://localhost:3080, by kubectl port-forward service/<release> 3080:80, to look at it first.
+url: ""
+
+# The official image, the one that holds the server with the pages built in. A site that mirrors the
+# catalog's images has its mirror put before the registry when the catalog puts the chart in the App
+# Store.
+image:
+  registry: ghcr.io
+  repository: librechat-ai/librechat-api
+  tag: v0.8.9
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# The first administrator, made at the first start with a password made at random, both in the Secret
+# <release>-admin. People sign in with the email. It is made once: later, LibreChat is where to change it.
+admin:
+  email: admin@example.com
+  name: Admin
+  username: admin
+
+# On, anyone who reaches the page may make an account. Off, the administrator adds people, in a terminal
+# of the pod: cd /app && npm run create-user
+registration: false
+
+# An OpenAI-compatible API that has the models, such as that of the app litellm or vllm:
+# http://litellm.llm-chat.svc:4000/v1.
+openai:
+  baseURL: ""
+  # The names of the models to offer. Empty: what the API lists as its models.
+  models: []
+  # What people read above its models.
+  name: Models
+  # The Secret, in the release's project, with the key of the API.
+  apiKeySecret:
+    name: ""
+    key: api-key
+
+# LibreChat's own configuration, librechat.yaml
+# (https://www.librechat.ai/docs/configuration/librechat_yaml), laid over what the chart writes: more
+# model providers (endpoints.custom, added to the one above), MCP servers, what the page shows. An
+# address inside the cluster that people's agents and MCP servers may ask has to be listed there
+# (allowedAddresses), as LibreChat refuses private addresses. A key goes into a Secret, and here as
+# ${NAME} with the variable NAME under extraEnv:
+#   config:
+#     endpoints:
+#       custom:
+#       - name: Mistral
+#         apiKey: ${MISTRAL_API_KEY}
+#         baseURL: https://api.mistral.ai/v1
+#         models: {default: [mistral-small], fetch: true}
+config: {}
+
+# More settings, as environment variables (https://www.librechat.ai/docs/configuration/dotenv), such as
+# OPENAI_API_KEY for OpenAI's own endpoint, or those of a mail server. A password belongs in a Secret
+# (valueFrom). The chart leaves two parts out, which need servers of their own: the search in one's
+# chats (SEARCH, MEILI_HOST and MEILI_MASTER_KEY, with a Meilisearch), and the search in files
+# (RAG_API_URL, with LibreChat's rag_api). Without the second, a file goes to the model as a whole.
+extraEnv: []
+
+# MongoDB with the users, chats and agents: this chart's own, one server named <release>-db, or, with
+# enabled false, the one under database.
+mongodb:
+  enabled: true
+  # Percona Server for MongoDB, as the app mongodb-cluster runs it. On amd64 it needs a processor with
+  # AVX, as each MongoDB since version 5 does.
+  image:
+    registry: quay.io
+    repository: petasus-ai/catalog/percona/percona-server-mongodb
+    tag: 8.3.17-5
+    pullPolicy: IfNotPresent
+  persistence:
+    size: 10Gi
+    # Empty: the cluster's default storage class.
+    storageClass: ""
+  # MongoDB takes half of the memory limit above 1 GiB, and at least 256 MiB, as its cache.
+  resources:
+    requests:
+      cpu: 50m
+      memory: 256Mi
+    limits:
+      memory: 1Gi
+
+# A MongoDB that is there, for mongodb.enabled false. The app mongodb-cluster says these in its
+# ConfigMap <release>-connection; with it, options is replicaSet=rs0.
+database:
+  host: ""
+  port: 27017
+  name: librechat
+  username: librechat
+  # The password goes into an address as it is: letters and digits alone.
+  passwordSecret:
+    name: ""
+    key: password
+  # What goes behind the ? of the address, such as replicaSet=rs0&authSource=admin.
+  options: ""
+
+# The volume of the files people upload and the pictures models make, kept when the app is deleted. An
+# upgrade keeps the size that is there: a larger volume is the claim's to grow, where its storage class
+# allows it (kubectl edit pvc <release>-files).
+persistence:
+  size: 10Gi
+  storageClass: ""
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 512Mi
+  limits:
+    memory: 2Gi
+
+nodeSelector: {}
+tolerations: []

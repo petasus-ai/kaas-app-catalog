@@ -1,0 +1,214 @@
+{{- /*
+The hub: one pod with Selenium's router, distributor, queue and event bus. It keeps nothing on disk.
+
+  <release>-admin     the sign-in, and the password of the live view: they stay when the release goes.
+  <release>-internal  what the pods with browsers show the hub to be let in.
+*/ -}}
+{{- $name := .Release.Name }}
+{{- $admin := printf "%s-admin" $name }}
+{{- $internal := printf "%s-internal" $name }}
+{{- if not (or .Values.chromium.enabled .Values.firefox.enabled) }}
+{{- fail "a grid needs a browser: set chromium.enabled or firefox.enabled" }}
+{{- end }}
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $admin }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "catalog-selenium-grid.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  username: {{ .Values.admin.username | quote }}
+  password: {{ include "catalog-selenium-grid.keep" (list . $admin "password" (randAlphaNum 32)) | quote }}
+  # VNC takes 8 characters and no more.
+  liveViewPassword: {{ include "catalog-selenium-grid.keep" (list . $admin "liveViewPassword" (randAlphaNum 8)) | quote }}
+---
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $internal }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "catalog-selenium-grid.labels" . | nindent 4 }}
+stringData:
+  registrationSecret: {{ include "catalog-selenium-grid.keep" (list . $internal "registrationSecret" (randAlphaNum 32)) | quote }}
+---
+# How to connect, without the password: what a stack's next task reads as outputs (an output cannot
+# read a Secret), the Secret by its name.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-connection
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "catalog-selenium-grid.labels" . | nindent 4 }}
+data:
+  host: {{ printf "%s.%s.svc" $name .Release.Namespace | quote }}
+  port: "4444"
+  url: {{ printf "http://%s.%s.svc:4444" $name .Release.Namespace | quote }}
+  adminSecret: {{ $admin | quote }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "catalog-selenium-grid.labels" . | nindent 4 }}
+spec:
+  selector:
+    {{- include "catalog-selenium-grid.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: hub
+  ports:
+  - name: http
+    port: 4444
+    targetPort: http
+---
+# For the pods with browsers only: the event bus.
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}-bus
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "catalog-selenium-grid.labels" . | nindent 4 }}
+spec:
+  selector:
+    {{- include "catalog-selenium-grid.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: hub
+  # The browsers register before the hub is ready to take tests.
+  publishNotReadyAddresses: true
+  ports:
+  - name: publish
+    port: 4442
+    targetPort: publish
+  - name: subscribe
+    port: 4443
+    targetPort: subscribe
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}-hub
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "catalog-selenium-grid.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  # Two hubs would each have half of the browsers.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "catalog-selenium-grid.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: hub
+  template:
+    metadata:
+      labels:
+        {{- include "catalog-selenium-grid.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: hub
+      annotations:
+        checksum/username: {{ .Values.admin.username | toString | sha256sum }}
+    spec:
+      {{- include "catalog-selenium-grid.pod" . | nindent 6 }}
+      containers:
+      - name: hub
+        image: {{ .Values.hub.image.registry }}/{{ .Values.hub.image.repository }}:{{ .Values.hub.image.tag }}
+        imagePullPolicy: {{ .Values.imagePullPolicy }}
+        env:
+        {{- include "catalog-selenium-grid.env" . | nindent 8 }}
+        - name: SE_ROUTER_USERNAME
+          valueFrom:
+            secretKeyRef:
+              name: {{ $admin }}
+              key: username
+        - name: SE_ROUTER_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ $admin }}
+              key: password
+        - name: SE_SESSION_REQUEST_TIMEOUT
+          value: {{ .Values.hub.sessionRequestTimeout | quote }}
+        ports:
+        - name: http
+          containerPort: 4444
+        - name: publish
+          containerPort: 4442
+        - name: subscribe
+          containerPort: 4443
+        # /readyz is the one page that asks for no password.
+        startupProbe:
+          httpGet:
+            path: /readyz
+            port: http
+          periodSeconds: 5
+          timeoutSeconds: 5
+          failureThreshold: 60
+        readinessProbe:
+          httpGet:
+            path: /readyz
+            port: http
+          periodSeconds: 10
+          timeoutSeconds: 10
+        livenessProbe:
+          httpGet:
+            path: /readyz
+            port: http
+          periodSeconds: 30
+          timeoutSeconds: 20
+          failureThreshold: 6
+        resources:
+          {{- toYaml .Values.hub.resources | nindent 10 }}
+        securityContext:
+          {{- include "catalog-selenium-grid.containerSecurityContext" . | nindent 10 }}
+{{- if .Values.networkPolicy.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}-hub
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "catalog-selenium-grid.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "catalog-selenium-grid.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: hub
+  policyTypes: [Ingress]
+  ingress:
+  - ports:
+    - port: http
+  - from:
+    - podSelector:
+        matchLabels:
+          {{- include "catalog-selenium-grid.selectorLabels" . | nindent 10 }}
+          app.kubernetes.io/component: browser
+    ports:
+    - port: publish
+    - port: subscribe
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}-browsers
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "catalog-selenium-grid.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "catalog-selenium-grid.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: browser
+  policyTypes: [Ingress]
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          {{- include "catalog-selenium-grid.selectorLabels" . | nindent 10 }}
+          app.kubernetes.io/component: hub
+{{- end }}

@@ -1,0 +1,8 @@
+# The official chart of a scale set of GitHub's Actions Runner Controller (Apache-2.0).
+# renovate: registryUrl=oci://ghcr.io/actions/actions-runner-controller-charts
+- name: gha-runner-scale-set
+  version: 0.15.1
+  url: oci://ghcr.io/actions/actions-runner-controller-charts/gha-runner-scale-set
+  sha256: 233b3c53a7c5ebe91f24ca87736f4b76caf1ae2079482a1d036da828cbe247b1
+  remove: [ci]
+  patches: [gha-runner-scale-set.patch]

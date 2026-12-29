@@ -78,6 +78,68 @@ charts:
   uptime-kuma: standard
   wikijs: standard
 
+  argo-rollouts: full
+  backstage: full
+  chaos-mesh: full
+  chromadb: full
+  clearml: full
+  comfyui: full
+  dagster: full
+  datahub: full
+  debezium-operator: full
+  dependency-track: full
+  erpnext: full
+  falco: full
+  feast-feature-server: full
+  flyte-binary: full
+  gha-runner-scale-set: full
+  gha-runner-scale-set-controller: full
+  gitlab: full
+  gitlab-runner: full
+  influxdb3-core: full
+  jitsi-meet: full
+  juicefs-csi-driver: full
+  k6-operator: full
+  k8ssandra-operator: full
+  kagent: full
+  kagent-crds: full
+  kestra: full
+  knative-operator: full
+  knative-serving: full
+  kong: full
+  kserve-crd: full
+  kserve-resources: full
+  kube-starrocks: full
+  kubeai: full
+  langflow-ide: full
+  librechat: full
+  llm-d: full
+  meilisearch: full
+  nats: full
+  neo4j: full
+  netbox: full
+  onyx: full
+  opencost: full
+  prefect-server: full
+  prefect-worker: full
+  pulsar: full
+  questdb: full
+  ragflow: full
+  redash: full
+  selenium-grid: full
+  signoz: full
+  skypilot: full
+  superset: full
+  tei: full
+  temporal: full
+  velero: full
+  volcano: full
+  weaviate: full
+  whisper: full
+  yugabyte: full
+  zabbix: full
+  zammad: full
+
 templates:
   git-server: minimal
   llm-chat: minimal
@@ -96,3 +158,11 @@ templates:
   slurm-cluster: standard
   streaming-analytics: standard
   training-platform: standard
+
+  agent-builder: full
+  change-data-capture: full
+  data-catalog: full
+  data-pipelines: full
+  experiment-tracking: full
+  ml-pipelines: full
+  supply-chain-security: full

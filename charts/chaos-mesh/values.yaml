@@ -1,0 +1,106 @@
+# Chaos Mesh of the Petasus KaaS App Catalog: the official chart (charts/chaos-mesh).
+#
+# Its project needs the Pod Security level privileged, for the daemon that runs on every node:
+#   kubectl label namespace <project> pod-security.kubernetes.io/enforce=privileged --overwrite
+#
+# Experiments work on the projects that allow it alone (controllerManager.enableFilterNamespace):
+#   kubectl annotate namespace <project> chaos-mesh.org/inject=enabled
+#
+# An experiment is a resource, such as a PodChaos: https://chaos-mesh.org/docs/. Or make it on the web page:
+#   kubectl port-forward -n <project of this app> svc/chaos-dashboard 2333
+# The page asks for a name and a token of Kubernetes, and shows and does what the token's rights allow. It
+# tells how to make a ServiceAccount for that, with a Role for one project or the whole cluster.
+#
+# Fault injection in the kernel (KernelChaos) is not in it: it builds a module for the node's kernel.
+
+chaos-mesh:
+  controllerManager:
+    # The official images. A site that mirrors the catalog's images has its mirror put before each registry
+    # when the catalog puts the chart in the App Store.
+    image:
+      registry: ghcr.io
+      repository: chaos-mesh/chaos-mesh
+      tag: v2.8.10
+    # One works at a time; more only take over sooner when a node fails.
+    replicaCount: 1
+    # true: only the projects with the annotation above. false: every project of the cluster, the platform's own
+    # with them.
+    enableFilterNamespace: true
+    podChaos:
+      podFailure:
+        # What the containers of a pod run while the experiment pod-failure lasts.
+        pauseImage: registry.k8s.io/pause:3.10.1
+    securityContext: &restricted
+      runAsNonRoot: true
+      runAsUser: 65532
+      runAsGroup: 65532
+      fsGroup: 65532
+      seccompProfile:
+        type: RuntimeDefault
+    resources:
+      requests:
+        cpu: 25m
+        memory: 128Mi
+      limits:
+        memory: 1Gi
+
+  # On every node, with all its rights: it enters the pods' network, processes and disks.
+  chaosDaemon:
+    image:
+      registry: ghcr.io
+      repository: chaos-mesh/chaos-daemon
+      tag: v2.8.10
+    # The nodes' container runtime and its socket: containerd, or crio with /var/run/crio/crio.sock.
+    runtime: containerd
+    socketPath: /run/containerd/containerd.sock
+    resources:
+      requests:
+        cpu: 10m
+        memory: 64Mi
+      limits:
+        memory: 1Gi
+
+  # The web page. Give it a route, to the Service chaos-dashboard, port 2333, only if people outside the
+  # cluster are to come to it.
+  dashboard:
+    create: true
+    image:
+      registry: ghcr.io
+      repository: chaos-mesh/chaos-dashboard
+      tag: v2.8.10
+    # The address people open it at.
+    rootUrl: http://localhost:2333
+    # Asks for a token. Off, whoever reaches the page may stop pods in every project.
+    securityMode: true
+    securityContext: *restricted
+    service:
+      type: ClusterIP
+    # The history of the experiments, kept when the app is deleted.
+    persistentVolume:
+      enabled: true
+      size: 2Gi
+      # Empty: the cluster's default storage class.
+      storageClassName: ""
+    resources:
+      requests:
+        cpu: 10m
+        memory: 128Mi
+      limits:
+        memory: 512Mi
+
+  # Answers for the names an experiment DNSChaos breaks.
+  dnsServer:
+    create: true
+    image:
+      registry: ghcr.io
+      repository: chaos-mesh/chaos-coredns
+      tag: v0.2.8
+    resources:
+      requests:
+        cpu: 10m
+        memory: 32Mi
+      limits:
+        memory: 256Mi
+
+  # The Go profiler's ports.
+  enableProfiling: false

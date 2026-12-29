@@ -1,0 +1,21 @@
+# Flyte's official chart (Apache-2.0), without its web console: the console's image is under the Union
+# License, which forbids to offer it to others as a service. Without the chart of the connectors too, whose
+# image has the clients of other clouds' services in it.
+# renovate: registryUrl=https://flyteorg.github.io/flyte
+- name: flyte-binary
+  version: v2.0.60
+  url: https://flyteorg.github.io/flyte/flyte-binary-v2.0.60.tgz
+  sha256: f7fd1033058d4295651e682c953ef4a0626158cc653c63f03c4d471f5e130e36
+  remove:
+  - Makefile
+  - README.md
+  - templates/console
+  - templates/ingress
+  - templates/NOTES.txt
+  drop: [flyteconnector]
+  trim: [templates/crds/*.yaml]
+  patches: [flyte-binary.patch]
+- name: postgresql
+  local: postgresql
+- name: seaweedfs
+  local: seaweedfs

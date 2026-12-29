@@ -1,0 +1,12 @@
+# The k6 operator's official chart (Apache-2.0). The digest is the one the chart index gives:
+# https://grafana.github.io/helm-charts/index.yaml.
+# renovate: registryUrl=https://grafana.github.io/helm-charts
+- name: k6-operator
+  version: 4.8.0
+  url: https://github.com/grafana/helm-charts/releases/download/helm-k6-operator-4.8.0/k6-operator-4.8.0.tgz
+  sha256: 408dab18ac5f21c120227a5b58bb65485dd5c6f5c0468b9f95e6b37eeeaa1a0a
+  remove: [README.md, README.md.gotmpl, samples]
+  # The descriptions of the CRDs, without which a release fits in its Secret.
+  trim: [templates/crds/*.yaml]
+  # They stay when the release goes.
+  patches: [k6-operator-keep-crds.patch]

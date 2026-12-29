@@ -1,0 +1,86 @@
+# Backstage of the Petasus KaaS App Catalog.
+#
+# Backstage's plugins and ways to sign in are built into its image. This one has what a new Backstage app
+# has: the software catalog, templates, search, TechDocs, Kubernetes, notifications, and the sign-in as a
+# guest. For more, build your own (https://backstage.io/docs/deployment/docker) and name it here.
+image:
+  registry: ghcr.io
+  repository: backstage/backstage
+  tag: 1.55.2
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# The address people open, such as https://backstage.example.com. Empty: the address inside the cluster,
+# which is enough for a port-forward too. Browsers show all of Backstage only over https, or at localhost,
+# as with a port-forward: over http at another name its menu fails.
+url: ""
+
+# The name on the pages.
+title: Backstage
+organization: My Company
+
+# Lets everybody in as the same user, without a password. Off once your own image has a real sign-in.
+guest:
+  enabled: true
+
+# Lets only the pods of its own project reach it, where the cluster's network enforces NetworkPolicies.
+# Give it no route while guests are let in. With a real sign-in, turn this off.
+networkPolicy:
+  enabled: true
+
+# The addresses of catalog files, such as
+# https://github.com/example/service/blob/main/catalog-info.yaml. More can be registered on the pages.
+locations: []
+
+# For repositories on github.com: a Secret of this project with an access token. Public ones can be
+# read without, a few times an hour.
+github:
+  tokenSecret:
+    name: ""
+    key: token
+
+# More of Backstage's configuration, as in its app-config.yaml. It goes over the chart's own. A password is
+# not written here: name a variable, such as ${LDAP_PASSWORD}, and give it in extraEnv. TechDocs
+# only shows pages that a pipeline built, so it wants techdocs.publisher.
+# With a mistake in it Backstage does not become ready, and its log says what is wrong.
+config: {}
+
+# More variables, also from Secrets (valueFrom).
+extraEnv: []
+
+# The PostgreSQL of its own, the catalog's app postgresql.
+postgresql:
+  enabled: true
+  # Its names are <release>-db.
+  nameSuffix: -db
+  image:
+    registry: quay.io
+    repository: edgestack/postgres
+    tag: 18-alpine
+  auth:
+    database: backstage
+    username: backstage
+  persistence:
+    size: 8Gi
+
+# Another PostgreSQL, with postgresql.enabled false: a database that nothing else uses, and its owner.
+# Backstage makes a schema in it for each plugin.
+database:
+  host: ""
+  port: 5432
+  name: backstage
+  username: backstage
+  # The Secret, in the release's project, that holds the password.
+  passwordSecret:
+    name: ""
+    key: password
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 512Mi
+  limits:
+    memory: 1536Mi
+
+nodeSelector: {}
+tolerations: []

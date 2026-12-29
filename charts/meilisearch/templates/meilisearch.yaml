@@ -1,0 +1,48 @@
+{{- /*
+The master key, which Meilisearch's own chart gives the server from this Secret
+(meilisearch.auth.existingMasterKeySecret), and how to connect. The key is the Secret's when there is one,
+so an upgrade keeps it, else a new one, and the Secret stays when the release goes (keep), like the
+claim. Helm's lookup reads with the rights of whoever installs; the console's project roles that may
+install an app may read the project's Secrets.
+*/ -}}
+{{- $name := include "meilisearch.fullname" .Subcharts.meilisearch }}
+{{- $secret := printf "%s-master-key" $name }}
+{{- $key := randAlphaNum 32 }}
+{{- with lookup "v1" "Secret" .Release.Namespace $secret }}
+{{- with .data }}
+{{- with index . "MEILI_MASTER_KEY" }}
+{{- $key = b64dec . }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- $port := .Values.meilisearch.service.port }}
+{{- $host := printf "%s.%s.svc" $name .Release.Namespace }}
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $secret }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "catalog-meilisearch.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  # The pod takes every key of this Secret as a variable, so it has this one alone.
+  MEILI_MASTER_KEY: {{ $key | quote }}
+---
+# How to connect, without the key: what a stack's next task reads as outputs (an output cannot read a
+# Secret), the key's Secret by its name.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-connection
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "catalog-meilisearch.labels" . | nindent 4 }}
+data:
+  host: {{ $host | quote }}
+  port: {{ $port | quote }}
+  url: {{ printf "http://%s:%v" $host $port | quote }}
+  apiKeySecret: {{ $secret | quote }}
+  apiKeySecretKey: MEILI_MASTER_KEY

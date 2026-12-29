@@ -1,0 +1,4 @@
+# Zammad's own chart is under the AGPL-3.0 and brings PostgreSQL and Redis from Docker Hub beside
+# Elasticsearch by an operator: the chart is the catalog's, with copies of its postgresql and valkey.
+- local: postgresql
+- local: valkey

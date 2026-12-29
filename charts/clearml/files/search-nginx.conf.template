@@ -1,0 +1,44 @@
+# OpenSearch for ClearML's client, which is made for Elasticsearch: it writes the media types of
+# Elasticsearch, which OpenSearch does not know, and takes an answer only with the header below. Lets in
+# who has the password.
+worker_processes 2;
+pid /tmp/nginx.pid;
+error_log /dev/stderr warn;
+events { worker_connections 1024; }
+http {
+  access_log off;
+  server_tokens off;
+  client_body_temp_path /tmp/client;
+  proxy_temp_path /tmp/proxy;
+  fastcgi_temp_path /tmp/fastcgi;
+  scgi_temp_path /tmp/scgi;
+  uwsgi_temp_path /tmp/uwsgi;
+  client_max_body_size 100m;
+
+  map $http_content_type $type {
+    default $http_content_type;
+    "~*elasticsearch\+json" application/json;
+    "~*elasticsearch\+x-ndjson" application/x-ndjson;
+  }
+
+  server {
+    listen 9200;
+    # For the probes: it says nothing of the data.
+    location = /_cluster/health {
+      proxy_pass http://127.0.0.1:9201;
+    }
+    location / {
+      auth_basic search;
+      auth_basic_user_file /tmp/htpasswd;
+      proxy_pass http://127.0.0.1:9201;
+      proxy_http_version 1.1;
+      proxy_set_header Connection "";
+      proxy_set_header Authorization "";
+      proxy_set_header Accept application/json;
+      proxy_set_header Content-Type $type;
+      add_header X-Elastic-Product Elasticsearch always;
+      proxy_read_timeout 600s;
+      proxy_send_timeout 600s;
+    }
+  }
+}

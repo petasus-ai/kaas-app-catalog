@@ -1,0 +1,4 @@
+apiVersion: v2
+appVersion: 3.8.0
+name: debezium-operator
+version: 3.8.0

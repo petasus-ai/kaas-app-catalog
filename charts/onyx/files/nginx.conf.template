@@ -1,0 +1,55 @@
+# The page and, under /api, the API, as Onyx's own nginx has them (deployment/data/nginx in its
+# repository), for a user that is not root: port 8080, and what nginx writes in /tmp.
+server_tokens off;
+client_body_temp_path /tmp/client;
+
+upstream api_server {
+  server ${API_HOST}:8080 fail_timeout=0;
+}
+upstream web_server {
+  server 127.0.0.1:3000 fail_timeout=0;
+}
+
+map $http_upgrade $connection_upgrade {
+  default upgrade;
+  '' close;
+}
+# The gateway before it says whether the browser came by https.
+map $http_x_forwarded_proto $scheme_seen {
+  default $http_x_forwarded_proto;
+  '' $scheme;
+}
+
+server {
+  listen 8080 default_server;
+  access_log off;
+  client_max_body_size 5G;
+
+  proxy_http_version 1.1;
+  proxy_buffering off;
+  proxy_redirect off;
+  proxy_connect_timeout 60s;
+  proxy_send_timeout 300s;
+  proxy_read_timeout 300s;
+  proxy_set_header Host $http_host;
+  proxy_set_header X-Real-IP $remote_addr;
+  proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+  proxy_set_header X-Forwarded-Proto $scheme_seen;
+  proxy_set_header X-Forwarded-Host $http_host;
+  proxy_set_header Upgrade $http_upgrade;
+  proxy_set_header Connection $connection_upgrade;
+
+  location = /nginx-health {
+    return 200 "ok\n";
+  }
+  location ~ ^/auth/saml(/.*)?$ {
+    proxy_pass http://api_server;
+  }
+  location ~ ^/(api|openapi.json)(/.*)?$ {
+    rewrite ^/api(/.*)$ $1 break;
+    proxy_pass http://api_server;
+  }
+  location / {
+    proxy_pass http://web_server;
+  }
+}

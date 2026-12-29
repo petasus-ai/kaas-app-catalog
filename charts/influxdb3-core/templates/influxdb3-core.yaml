@@ -1,0 +1,51 @@
+{{- /*
+The administrator's token, which InfluxData's own chart gives the server from this Secret
+(influxdb3-core.security.auth.adminToken.existingSecret), and how to connect. The token is the Secret's
+when there is one, so an upgrade keeps it, else a new one, and the Secret stays when the release goes
+(keep), like the StatefulSet's claim. Helm's lookup reads with the rights of whoever installs; the
+console's project roles that may install an app may read the project's Secrets.
+*/ -}}
+{{- $values := index .Values "influxdb3-core" }}
+{{- $name := include "influxdb3-core.fullname" (index .Subcharts "influxdb3-core") }}
+{{- $secret := printf "%s-token" $name }}
+{{- /* InfluxDB wants a token to begin so. */}}
+{{- $token := printf "apiv3_%s" (randAlphaNum 64) }}
+{{- with lookup "v1" "Secret" .Release.Namespace $secret }}
+{{- with .data }}
+{{- with index . "token" }}
+{{- $token = b64dec . }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- $port := $values.service.port }}
+{{- $host := printf "%s.%s.svc" $name .Release.Namespace }}
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $secret }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "catalog-influxdb3-core.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  token: {{ $token | quote }}
+  # The same, in the form that InfluxDB reads at its first start.
+  admin-token.json: {{ dict "token" $token "name" "admin" "description" "The administrator's token, of the app's install" | toJson | quote }}
+---
+# How to connect, without the token: what a stack's next task reads as outputs (an output cannot read a
+# Secret), the token's Secret by its name.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-connection
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "catalog-influxdb3-core.labels" . | nindent 4 }}
+data:
+  host: {{ $host | quote }}
+  port: {{ $port | quote }}
+  url: {{ printf "http://%s:%v" $host $port | quote }}
+  # The key token of this Secret.
+  tokenSecret: {{ $secret | quote }}

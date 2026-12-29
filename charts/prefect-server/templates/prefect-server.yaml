@@ -1,0 +1,208 @@
+{{- /*
+Prefect Server, one pod: its API, its page and its background services, which would need a Redis to be
+in pods of their own. The data is in PostgreSQL. The Secret <release>-admin stays when the release goes
+(keep, read back by every upgrade), as the database does.
+*/ -}}
+{{- $name := .Release.Name }}
+{{- $admin := printf "%s-admin" $name }}
+{{- $db := .Values.database }}
+{{- if and .Values.postgresql.enabled $db.host }}
+{{- fail "database.host is set: turn the bundled database off with postgresql.enabled=false" }}
+{{- end }}
+{{- if not (or .Values.postgresql.enabled (and $db.host $db.passwordSecret.name)) }}
+{{- fail "without the bundled database, set database.host and database.passwordSecret.name" }}
+{{- end }}
+{{- if .Values.postgresql.enabled }}
+{{- $bundled := printf "%s%s" $name .Values.postgresql.nameSuffix }}
+{{- $auth := .Values.postgresql.auth }}
+{{- $db = dict "host" (printf "%s.%s.svc" $bundled .Release.Namespace) "port" 5432 "name" $auth.database "username" $auth.username "passwordSecret" (dict "name" $bundled "key" "password") }}
+{{- end }}
+{{- $username := include "prefect-server.keep" (list . $admin "username" .Values.admin.username) }}
+{{- $password := include "prefect-server.keep" (list . $admin "password" (randAlphaNum 32)) }}
+{{- $host := printf "%s.%s.svc" $name .Release.Namespace }}
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $admin }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "prefect-server.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  username: {{ $username | quote }}
+  password: {{ $password | quote }}
+  # The two as Prefect takes them.
+  auth-string: {{ include "prefect-server.keep" (list . $admin "auth-string" (printf "%s:%s" $username $password)) | quote }}
+---
+# What a stack reads as outputs: an output cannot read a Secret, so the administrator's is named.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-connection
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "prefect-server.labels" . | nindent 4 }}
+data:
+  host: {{ $host | quote }}
+  port: "80"
+  url: {{ printf "http://%s" $host | quote }}
+  # What PREFECT_API_URL takes.
+  apiURL: {{ printf "http://%s/api" $host | quote }}
+  adminSecret: {{ $admin | quote }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "prefect-server.labels" . | nindent 4 }}
+spec:
+  selector:
+    {{- include "prefect-server.selectorLabels" . | nindent 4 }}
+  ports:
+  - name: http
+    port: 80
+    targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "prefect-server.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  # One version at a time on the database: the migrations of a new one may change what the old one
+  # reads. And two servers would need a Redis to share their events.
+  strategy:
+    type: Recreate
+  progressDeadlineSeconds: 1200
+  selector:
+    matchLabels:
+      {{- include "prefect-server.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "prefect-server.selectorLabels" . | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      # The image's user prefect.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1001
+        runAsGroup: 1001
+        fsGroup: 1001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: server
+        image: {{ .Values.image.registry }}/{{ .Values.image.repository }}:{{ .Values.image.tag }}
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        # It waits for the database, which starts beside it at the install.
+        command: [/usr/bin/tini, -g, --, bash, -c]
+        args:
+        - |
+          until (exec 3<>"/dev/tcp/$PREFECT_SERVER_DATABASE_HOST/$PREFECT_SERVER_DATABASE_PORT") 2>/dev/null; do
+            echo "waiting for the database at $PREFECT_SERVER_DATABASE_HOST"
+            sleep 2
+          done
+          exec prefect server start --host 0.0.0.0 --port 4200
+        env:
+        - name: HOME
+          value: /tmp/home
+        - name: PREFECT_HOME
+          value: /tmp/home/.prefect
+        # The page's files, which it writes when it starts.
+        - name: PREFECT_SERVER_UI_STATIC_DIRECTORY
+          value: /tmp/ui
+        # Where the page finds the API: on the server it came from, whatever its name.
+        - name: PREFECT_SERVER_UI_API_URL
+          value: /api
+        {{- with .Values.url }}
+        - name: PREFECT_UI_URL
+          value: {{ . | quote }}
+        {{- end }}
+        - name: PREFECT_SERVER_API_AUTH_STRING
+          valueFrom:
+            secretKeyRef:
+              name: {{ $admin }}
+              key: auth-string
+        - name: PREFECT_SERVER_DATABASE_DRIVER
+          value: postgresql+asyncpg
+        - name: PREFECT_SERVER_DATABASE_HOST
+          value: {{ $db.host | quote }}
+        - name: PREFECT_SERVER_DATABASE_PORT
+          value: {{ $db.port | quote }}
+        - name: PREFECT_SERVER_DATABASE_NAME
+          value: {{ $db.name | quote }}
+        - name: PREFECT_SERVER_DATABASE_USER
+          value: {{ $db.username | quote }}
+        - name: PREFECT_SERVER_DATABASE_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ $db.passwordSecret.name | quote }}
+              key: {{ $db.passwordSecret.key | quote }}
+        - name: PREFECT_SERVER_ANALYTICS_ENABLED
+          value: "false"
+        - name: DO_NOT_TRACK
+          value: "1"
+        - name: PREFECT_SERVER_UI_SHOW_PROMOTIONAL_CONTENT
+          value: "false"
+        {{- with .Values.extraEnv }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+        ports:
+        - name: http
+          containerPort: 4200
+        # The first start makes the tables.
+        startupProbe:
+          httpGet:
+            path: /api/health
+            port: http
+          periodSeconds: 5
+          timeoutSeconds: 5
+          failureThreshold: 180
+        # This one asks the database too.
+        readinessProbe:
+          httpGet:
+            path: /api/ready
+            port: http
+          periodSeconds: 10
+          timeoutSeconds: 5
+        livenessProbe:
+          httpGet:
+            path: /api/health
+            port: http
+          periodSeconds: 20
+          timeoutSeconds: 10
+          failureThreshold: 6
+        resources:
+          {{- toYaml .Values.resources | nindent 10 }}
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: [ALL]
+        volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+      volumes:
+      - name: tmp
+        emptyDir: {}

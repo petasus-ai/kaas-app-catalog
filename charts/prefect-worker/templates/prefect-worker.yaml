@@ -1,0 +1,222 @@
+{{- /*
+Prefect's worker for Kubernetes. An init container makes its work pool, whose template holds the settings
+of the runs' Jobs. The Role is what the worker needs: to make Jobs, and to look at their pods. Whoever may
+make Jobs may mount the Secrets of the project, so a project of its own is what keeps the workflows away
+from other apps.
+*/ -}}
+{{- $name := .Release.Name }}
+{{- $labels := include "prefect-worker.labels" . }}
+{{- $auth := .Values.server.authSecret }}
+{{- $apiURL := .Values.server.apiURL | default (printf "http://prefect-server.%s.svc/api" .Release.Namespace) }}
+{{- $jobs := .Values.jobs }}
+{{- $env := dict "HOME" "/tmp" }}
+{{- range $k, $v := $jobs.env }}{{ $_ := set $env $k (toString $v) }}{{ end }}
+{{- $requests := $jobs.resources.requests | default dict }}
+{{- $limits := $jobs.resources.limits | default dict }}
+{{- $defaults := dict
+  "image" (printf "%s/%s:%s" $jobs.image.registry $jobs.image.repository $jobs.image.tag)
+  "image_pull_policy" $jobs.image.pullPolicy
+  "namespace" .Release.Namespace
+  "finished_job_ttl" (int $jobs.ttlSecondsAfterFinished)
+  "pod_watch_timeout_seconds" (int $jobs.podWatchTimeoutSeconds)
+  "env" $env
+  "cpu_request" (toString ($requests.cpu | default ""))
+  "memory_request" (toString ($requests.memory | default ""))
+  "cpu_limit" (toString ($limits.cpu | default ""))
+  "memory_limit" (toString ($limits.memory | default "")) }}
+{{- $pod := dict "automountServiceAccountToken" false "enableServiceLinks" false "securityContext" $jobs.podSecurityContext }}
+{{- with .Values.imagePullSecrets }}{{ $_ := set $pod "imagePullSecrets" . }}{{ end }}
+{{- with .Values.nodeSelector }}{{ $_ := set $pod "nodeSelector" . }}{{ end }}
+{{- with .Values.tolerations }}{{ $_ := set $pod "tolerations" . }}{{ end }}
+{{- $config := dict "defaults" $defaults "pod" $pod "container" (dict "securityContext" $jobs.containerSecurityContext) | toJson }}
+{{- $script := .Files.Get "files/pool.py" }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- $labels | nindent 4 }}
+data:
+  jobs.json: {{ $config | quote }}
+  pool.py: |
+    {{- $script | nindent 4 }}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- $labels | nindent 4 }}
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- $labels | nindent 4 }}
+rules:
+- apiGroups: [""]
+  resources: [events, pods, pods/log, pods/status]
+  verbs: [get, list, watch]
+- apiGroups: [batch]
+  resources: [jobs]
+  verbs: [get, list, watch, create, update, patch, delete]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- $labels | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ $name }}
+subjects:
+- kind: ServiceAccount
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- $labels | nindent 4 }}
+spec:
+  replicas: 1
+  # The server may take its time beside it, and the init container waits for it.
+  progressDeadlineSeconds: 1200
+  selector:
+    matchLabels:
+      {{- include "prefect-worker.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "prefect-worker.selectorLabels" . | nindent 8 }}
+      annotations:
+        checksum/pool: {{ printf "%s%s" $config $script | sha256sum }}
+    spec:
+      serviceAccountName: {{ $name }}
+      automountServiceAccountToken: true
+      enableServiceLinks: false
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      # The image's user prefect.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1001
+        runAsGroup: 1001
+        fsGroup: 1001
+        seccompProfile:
+          type: RuntimeDefault
+      {{- range $c := list "init" "worker" }}
+      {{ ternary "initContainers" "containers" (eq $c "init") }}:
+      - name: {{ ternary "pool" "worker" (eq $c "init") }}
+        image: {{ $.Values.image.registry }}/{{ $.Values.image.repository }}:{{ $.Values.image.tag }}
+        imagePullPolicy: {{ $.Values.image.pullPolicy }}
+        {{- if eq $c "init" }}
+        command: [python, /etc/prefect-worker/pool.py]
+        {{- else }}
+        command: [/usr/bin/tini, -g, --, prefect, worker, start]
+        args:
+        - --type=kubernetes
+        - --pool={{ $.Values.pool.name }}
+        - --name={{ $name }}
+        - --install-policy=never
+        - --with-healthcheck
+        {{- with int $.Values.limit }}
+        - --limit={{ . }}
+        {{- end }}
+        {{- end }}
+        env:
+        - name: HOME
+          value: /tmp
+        - name: POOL_NAME
+          value: {{ $.Values.pool.name | quote }}
+        - name: PREFECT_API_URL
+          value: {{ $apiURL | quote }}
+        - name: PREFECT_API_AUTH_STRING
+          valueFrom:
+            secretKeyRef:
+              name: {{ $auth.name | quote }}
+              key: {{ $auth.key | quote }}
+        # A run's Job reads it from the Secret as well, and has not the password itself.
+        - name: PREFECT_INTEGRATIONS_KUBERNETES_WORKER_API_AUTH_STRING_SECRET_NAME
+          value: {{ $auth.name | quote }}
+        - name: PREFECT_INTEGRATIONS_KUBERNETES_WORKER_API_AUTH_STRING_SECRET_KEY
+          value: {{ $auth.key | quote }}
+        # It watches the pods of this project alone.
+        - name: PREFECT_INTEGRATIONS_KUBERNETES_OBSERVER_NAMESPACES
+          value: {{ $.Release.Namespace | quote }}
+        # Its name of the cluster. It would read the uid of kube-system, which a project's worker may not.
+        - name: PREFECT_INTEGRATIONS_KUBERNETES_CLUSTER_UID
+          value: {{ printf "%s/%s" $.Release.Namespace $name | quote }}
+        - name: DO_NOT_TRACK
+          value: "1"
+        {{- with $.Values.extraEnv }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+        {{- if eq $c "worker" }}
+        ports:
+        - name: health
+          containerPort: 8080
+        startupProbe:
+          httpGet:
+            path: /health
+            port: health
+          periodSeconds: 5
+          timeoutSeconds: 5
+          failureThreshold: 60
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: health
+          periodSeconds: 20
+          timeoutSeconds: 5
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: health
+          periodSeconds: 30
+          timeoutSeconds: 10
+          failureThreshold: 6
+        {{- end }}
+        resources:
+          {{- toYaml $.Values.resources | nindent 10 }}
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: [ALL]
+        volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+        {{- if eq $c "init" }}
+        - name: config
+          mountPath: /etc/prefect-worker
+          readOnly: true
+        {{- end }}
+      {{- end }}
+      volumes:
+      - name: tmp
+        emptyDir: {}
+      - name: config
+        configMap:
+          name: {{ $name }}
