@@ -23,6 +23,7 @@ charts:
   cloudnative-pg: standard
   coder: standard
   collabora-online: standard
+  dagster: standard
   dify: standard
   dynamo: standard
   dynamo-model: standard
@@ -72,6 +73,7 @@ charts:
   sonarqube: standard
   spark-operator: standard
   strimzi-kafka-operator: standard
+  superset: standard
   tempo: standard
   trino: standard
   trivy-operator: standard
@@ -84,7 +86,6 @@ charts:
   chromadb: full
   clearml: full
   comfyui: full
-  dagster: full
   datahub: full
   debezium-operator: full
   dependency-track: full
@@ -129,7 +130,6 @@ charts:
   selenium-grid: full
   signoz: full
   skypilot: full
-  superset: full
   tei: full
   temporal: full
   velero: full
@@ -147,6 +147,7 @@ templates:
   wordpress: minimal
 
   cicd-suite: standard
+  data-analytics: standard
   distributed-inference: standard
   distributed-tracing: standard
   file-sharing: standard
