@@ -75,6 +75,27 @@ spec:
   - name: http
     port: 3000
     targetPort: http
+{{- with .Values.route }}
+{{- if .hostname }}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: {{ $name }}
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    {{- include "langfuse.labels" $ | nindent 4 }}
+spec:
+  parentRefs:
+  - name: {{ .gateway.name }}
+    namespace: {{ .gateway.namespace }}
+  hostnames: [{{ .hostname | quote }}]
+  rules:
+  - backendRefs:
+    - name: {{ $name }}
+      port: 3000
+{{- end }}
+{{- end }}
 ---
 apiVersion: apps/v1
 kind: Deployment

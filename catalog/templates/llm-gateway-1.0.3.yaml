@@ -1,8 +1,13 @@
 # The LLM gateway example: one address for every language model (LiteLLM), and a record of what is
-# sent through it (Langfuse), with the databases of both, then a route to both pages on the
-# cluster's shared Gateway. sync-templates (internal/templates) makes it once the cluster has the
-# Gateway, the placeholders filled from it (${ROUTE_DOMAIN}, ${ROUTE_SCHEME}), released and
-# labelled built-in. A released version never changes: a fix is a new file, the next version.
+# sent through it (Langfuse), with the databases of both. sync-templates (internal/templates) makes
+# it, released and labelled built-in, once the cluster has the operator below, with the placeholders
+# (${ROUTE_DOMAIN}, ${ROUTE_SCHEME}) filled from the cluster's shared Gateway. A released version
+# never changes: a fix is a new file, the next version.
+#
+# It does not require the shared Gateway: without a hostname nothing has a route, and both apps are
+# for the cluster alone. The routes are the charts' (route.hostname), as a template cannot leave out
+# an object. LiteLLM's is to the calls to models: whoever has the master key can do everything on
+# its admin page, which therefore has none.
 #
 # The operator CloudNativePG, the app cloudnative-pg, runs its PostgreSQL. A cluster has one operator for all
 # its databases, so the template asks for it rather than installs it.
@@ -13,58 +18,56 @@
 apiVersion: stacks.petasus.io/v1alpha1
 kind: StackTemplate
 metadata:
-  name: llm-gateway-1.0.2
+  name: llm-gateway-1.0.3
   annotations:
     # The color of its frame in the App Store, and its drawing, from catalog/icons (make icons).
     catalog.petasus.io/area: ai
     catalog.petasus.io/icon: data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMDAwIiBzdHJva2Utd2lkdGg9IjEuOSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJNMi41IDQuNWgyLjhsMyA0LjZNMi41IDE5LjVoMi44bDMtNC42TTIuNSAxMmg0LjIiLz48Y2lyY2xlIGN4PSIxMCIgY3k9IjEyIiByPSIzLjIiLz48cGF0aCBkPSJNMTMuMiAxMmgxLjZsMS43LTQuNiAyLjIgOS4yIDEuNS00LjZoMS42Ii8+PC9zdmc+Cg==
-    # A route anywhere but on the shared Gateway is refused.
-    catalog.petasus.io/requires: shared-gateway,crd:clusters.postgresql.cnpg.io
+    catalog.petasus.io/requires: crd:clusters.postgresql.cnpg.io
 spec:
   name: llm-gateway
-  version: 1.0.2
+  version: 1.0.3
   state: Released
   displayName: LLM Gateway
   description: >-
     Gives programs one OpenAI-compatible API (LiteLLM) for language models of many providers and of
     the cluster's own model servers, with keys, budgets and limits, and records each request, its
-    answer, its tokens and its cost in Langfuse. Both pages are on the cluster's shared gateway. It
-    needs no GPU: you add the models on LiteLLM's page after the install. One per cluster, in the
-    project llm-gateway. Deleting the stack leaves the traces, the settings, the keys and the
-    passwords in the project, and installing it again picks them up.
-    The databases run on until you delete them.
+    tokens and its cost in Langfuse, without the questions and answers unless you want them. On a
+    cluster with the shared gateway, the model API and Langfuse can have a public address; LiteLLM's
+    admin page has none. It needs no GPU: you add the models on that page after the install. One per
+    cluster, in the project llm-gateway. Deleting the stack leaves the traces, the settings, the keys
+    and the passwords in the project, and installing it again picks them up. The databases run on
+    until you delete them.
   parameters:
   - name: host
     type: string
-    required: true
     # On a cluster with a domain, the one name the project may use that HTTPS serves too: the
-    # enum locks it. Without a domain, the default and the enum go, and the user gives a name.
+    # enum locks it. Without a domain, the default and the enum go, and the user gives a name, or
+    # none.
     default: llm-gateway.${ROUTE_DOMAIN}
     enum: ["llm-gateway.${ROUTE_DOMAIN}"]
-    pattern: '^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$'
+    pattern: '^([a-z0-9]([-a-z0-9.]*[a-z0-9])?)?$'
     label: {en: Hostname, ko: 호스트 이름, zh: 主机名, tc: 主機名稱, ja: ホスト名}
     description:
       en: >-
-        Hostname of the route to Langfuse and, under /litellm, to LiteLLM. On a cluster with a
-        domain it is set to llm-gateway.<domain> and cannot be changed. If it is empty, the
-        cluster has no domain: enter the hostname the cluster administrator assigned to the
-        project llm-gateway.
+        Hostname of the public address. On a cluster with a domain it is set to llm-gateway.<domain>
+        and cannot be changed. If it is empty, the cluster has no domain: enter the hostname the
+        cluster administrator assigned to the project llm-gateway, or leave it empty, and nothing is
+        public.
       ko: >-
-        Langfuse 라우트의 호스트 이름이며, LiteLLM은 같은 호스트의 /litellm 경로에서 열립니다. 클러스터에
-        도메인이 있으면 llm-gateway.<도메인>으로 자동 설정되며 변경할 수 없습니다. 비어 있으면 클러스터에
-        도메인이 없으므로, 클러스터 관리자가 llm-gateway 프로젝트에 지정한 호스트 이름을 입력하세요.
+        공개 주소의 호스트 이름입니다. 클러스터에 도메인이 있으면 llm-gateway.<도메인>으로 자동 설정되며
+        변경할 수 없습니다. 비어 있으면 클러스터에 도메인이 없습니다. 클러스터 관리자가 llm-gateway
+        프로젝트에 지정한 호스트 이름을 입력하세요. 비워 두면 아무것도 공개되지 않습니다.
       zh: >-
-        Langfuse 路由的主机名，LiteLLM 位于同一主机名的 /litellm 路径下。集群有域名时，自动设置为
-        llm-gateway.<域名>，且不可更改。如果为空，则集群没有域名，请输入集群管理员分配给项目 llm-gateway
-        的主机名。
+        公开地址的主机名。集群有域名时，自动设置为 llm-gateway.<域名>，且不可更改。如果为空，则集群没有域名，
+        请输入集群管理员分配给项目 llm-gateway 的主机名。留空则不公开任何内容。
       tc: >-
-        Langfuse 路由的主機名稱，LiteLLM 位於同一主機名稱的 /litellm 路徑下。叢集有網域時，會自動設定為
-        llm-gateway.<網域>，且無法變更。如果為空，表示叢集沒有網域，請輸入叢集管理員指派給專案 llm-gateway
-        的主機名稱。
+        公開位址的主機名稱。叢集有網域時，會自動設定為 llm-gateway.<網域>，且無法變更。如果為空，表示叢集沒有網域，
+        請輸入叢集管理員指派給專案 llm-gateway 的主機名稱。留空則不公開任何內容。
       ja: >-
-        Langfuseのルートのホスト名です。LiteLLMは同じホスト名の/litellmで開きます。クラスターにドメインがある
-        場合は、llm-gateway.<ドメイン>に自動設定され、変更できません。空の場合はクラスターにドメインがないため、
-        クラスター管理者がプロジェクトllm-gatewayに割り当てたホスト名を入力してください。
+        公開アドレスのホスト名です。クラスターにドメインがある場合は、llm-gateway.<ドメイン>に自動設定され、変更
+        できません。空の場合はクラスターにドメインがないため、クラスター管理者がプロジェクトllm-gatewayに
+        割り当てたホスト名を入力してください。空のままにすると、何も公開されません。
   - name: scheme
     type: string
     required: true
@@ -72,11 +75,98 @@ spec:
     enum: [http, https]
     label: {en: Protocol, ko: 프로토콜, zh: 协议, tc: 通訊協定, ja: プロトコル}
     description:
-      en: Protocol of both pages' URLs. The default is https when the shared gateway serves HTTPS.
-      ko: 두 페이지 URL의 프로토콜입니다. 공유 게이트웨이가 HTTPS를 제공하면 기본값은 https입니다.
-      zh: 两个页面 URL 的协议。共享网关提供 HTTPS 时，默认值为 https。
-      tc: 兩個頁面 URL 的通訊協定。共用閘道提供 HTTPS 時，預設值為 https。
-      ja: 2つのページのURLのプロトコルです。共有ゲートウェイがHTTPSを提供する場合、デフォルト値はhttpsです。
+      en: >-
+        Protocol of the public address. The default is https when the shared gateway serves HTTPS. If
+        nothing is public, either will do.
+      ko: >-
+        공개 주소의 프로토콜입니다. 공유 게이트웨이가 HTTPS를 제공하면 기본값은 https입니다. 아무것도 공개하지
+        않으면 어느 것을 선택해도 됩니다.
+      zh: 公开地址的协议。共享网关提供 HTTPS 时，默认值为 https。如果不公开任何内容，可任选其一。
+      tc: 公開位址的通訊協定。共用閘道提供 HTTPS 時，預設值為 https。如果不公開任何內容，可任選其一。
+      ja: >-
+        公開アドレスのプロトコルです。共有ゲートウェイがHTTPSを提供する場合、デフォルト値はhttpsです。何も公開
+        しない場合は、どちらを選択してもかまいません。
+  - name: publishApi
+    type: boolean
+    default: true
+    label: {en: Public model API, ko: 모델 API 공개, zh: 公开模型 API, tc: 公開模型 API, ja: モデルAPIの公開}
+    description:
+      en: >-
+        Lets programs outside the cluster call the models, with a key, under /litellm/v1 of the
+        hostname. LiteLLM's admin page is never public. Programs in the cluster can call the models
+        either way.
+      ko: >-
+        클러스터 밖의 프로그램이 호스트 이름의 /litellm/v1 경로에서 키로 모델을 호출할 수 있습니다. LiteLLM 관리
+        페이지는 공개되지 않습니다. 클러스터 안의 프로그램은 이 설정과 관계없이 모델을 호출할 수 있습니다.
+      zh: >-
+        允许集群外的程序通过主机名的 /litellm/v1 路径使用密钥调用模型。LiteLLM 的管理页面始终不公开。无论是否开启，
+        集群内的程序都可以调用模型。
+      tc: >-
+        允許叢集外的程式透過主機名稱的 /litellm/v1 路徑使用金鑰呼叫模型。LiteLLM 的管理頁面一律不公開。無論是否開啟，
+        叢集內的程式都可以呼叫模型。
+      ja: >-
+        クラスター外のプログラムが、ホスト名の/litellm/v1でキーを使ってモデルを呼び出せます。LiteLLMの管理ページは
+        公開されません。クラスター内のプログラムは、この設定に関係なくモデルを呼び出せます。
+  - name: publishLangfuse
+    type: boolean
+    default: true
+    label: {en: Public Langfuse, ko: Langfuse 공개, zh: 公开 Langfuse, tc: 公開 Langfuse, ja: Langfuseの公開}
+    description:
+      en: >-
+        Puts Langfuse's page, which asks for an account, on the hostname. Without it, the page opens
+        with kubectl port-forward alone.
+      ko: >-
+        로그인이 필요한 Langfuse 페이지를 호스트 이름에서 엽니다. 끄면 kubectl port-forward로만 페이지를 열 수
+        있습니다.
+      zh: 在主机名上开放需要登录的 Langfuse 页面。关闭后，只能通过 kubectl port-forward 打开该页面。
+      tc: 在主機名稱上開放需要登入的 Langfuse 頁面。關閉後，只能透過 kubectl port-forward 開啟該頁面。
+      ja: >-
+        ログインが必要なLangfuseのページをホスト名で開きます。無効にすると、kubectl port-forwardでのみページを
+        開けます。
+  - name: hideMessages
+    type: boolean
+    default: true
+    label: {en: Leave out questions and answers, ko: 질문과 답변 제외, zh: 不记录提问和回答, tc: 不記錄提問和回答, ja: 質問と回答を除外}
+    description:
+      en: >-
+        Records each request in Langfuse without its question and answer: the time, the model, the
+        tokens and the cost remain. Turn it off only if everybody who may see the traces may read
+        what people write. It counts for new requests.
+      ko: >-
+        Langfuse에 요청을 기록할 때 질문과 답변을 제외합니다. 시간, 모델, 토큰, 비용은 기록됩니다. 트레이스를 볼 수
+        있는 모든 사람이 사용자가 쓴 내용을 읽어도 되는 경우에만 끄세요. 새 요청부터 적용됩니다.
+      zh: >-
+        在 Langfuse 中记录请求时不包含提问和回答，仍记录时间、模型、Token 和费用。仅当所有能查看追踪数据的人都可以
+        阅读用户所写内容时才关闭。对新请求生效。
+      tc: >-
+        在 Langfuse 中記錄請求時不包含提問和回答，仍記錄時間、模型、Token 和費用。僅當所有能檢視追蹤資料的人都可以
+        閱讀使用者所寫內容時才關閉。對新請求生效。
+      ja: >-
+        Langfuseにリクエストを記録するとき、質問と回答を除外します。時間、モデル、トークン、コストは記録されます。
+        トレースを表示できる全員が、利用者の書いた内容を読んでもよい場合にのみ無効にしてください。新しい
+        リクエストから適用されます。
+  - name: limitEgress
+    type: boolean
+    default: false
+    label: {en: Models of the cluster only, ko: 클러스터 안의 모델만 사용, zh: 仅使用集群内的模型, tc: 僅使用叢集內的模型, ja: クラスター内のモデルのみ使用}
+    description:
+      en: >-
+        Lets LiteLLM connect to the project llm-gateway and to the model servers of the app vllm, and
+        nowhere else, where the cluster's network enforces network policies. Models of outside
+        providers, and other model servers, then stop working.
+      ko: >-
+        LiteLLM이 llm-gateway 프로젝트와 vllm 앱의 모델 서버에만 연결할 수 있습니다. 클러스터의 네트워크가 네트워크
+        정책을 적용해야 효과가 있습니다. 켜면 외부 업체의 모델과 다른 모델 서버는 동작하지 않습니다.
+      zh: >-
+        LiteLLM 只能连接到项目 llm-gateway 和应用 vllm 的模型服务器。仅当集群的网络执行网络策略时有效。开启后，
+        外部提供商的模型和其他模型服务器将无法使用。
+      tc: >-
+        LiteLLM 只能連線到專案 llm-gateway 和應用程式 vllm 的模型伺服器。僅當叢集的網路執行網路策略時有效。開啟後，
+        外部供應商的模型和其他模型伺服器將無法使用。
+      ja: >-
+        LiteLLMの接続先を、プロジェクトllm-gatewayとアプリvllmのモデルサーバーに限定します。クラスターのネットワークが
+        ネットワークポリシーを適用する場合にのみ有効です。有効にすると、外部プロバイダーのモデルとその他の
+        モデルサーバーは動作しなくなります。
   - name: signUp
     type: boolean
     default: false
@@ -211,12 +301,13 @@ spec:
     timeout: 30m
     helm:
       app: langfuse
-      version: 1.0.1
+      version: 1.1.0
       project: llm-gateway
       releaseName: langfuse
       # The playground may call the gateway: Langfuse refuses addresses in the cluster otherwise.
       values: |
-        url: "{{ .Values.scheme }}://{{ .Values.host }}"
+        url: "{{ if and .Values.publishLangfuse .Values.host }}{{ .Values.scheme }}://{{ .Values.host }}{{ else }}http://localhost:3000{{ end }}"
+        route: {hostname: "{{ if .Values.publishLangfuse }}{{ .Values.host }}{{ end }}"}
         signUp: "{{ .Values.signUp }}"
         extraEnv:
         - {name: LANGFUSE_LLM_CONNECTION_WHITELISTED_HOST, value: litellm.llm-gateway.svc}
@@ -255,18 +346,24 @@ spec:
     timeout: 30m
     helm:
       app: litellm
-      version: 1.1.0
+      version: 1.2.0
       project: llm-gateway
       releaseName: litellm
-      # Its page and API are under /litellm, beside Langfuse on the one hostname that HTTPS serves.
-      # In the cluster the API answers without it too. langfuse_otel is the callback for a Langfuse
-      # that takes traces over OpenTelemetry alone, as version 4 does.
+      # Its API is under /litellm, beside Langfuse on the one hostname that HTTPS serves. It is not
+      # told that address (PROXY_BASE_URL): the admin page would send whoever signs in through
+      # kubectl port-forward there, where it is not. langfuse_otel is the callback for a Langfuse
+      # that takes traces over OpenTelemetry alone, as version 4 does. The registration key is for
+      # the platform, which adds the cluster's models.
       values: |
+        rootPath: /litellm
+        route: {hostname: "{{ if .Values.publishApi }}{{ .Values.host }}{{ end }}"}
+        registration: {enabled: true}
+        networkPolicy: {egress: {enabled: "{{ .Values.limitEgress }}"}}
         config:
-          litellm_settings: {callbacks: [langfuse_otel]}
+          litellm_settings:
+            callbacks: [langfuse_otel]
+            turn_off_message_logging: "{{ .Values.hideMessages }}"
         extraEnv:
-        - {name: SERVER_ROOT_PATH, value: /litellm}
-        - {name: PROXY_BASE_URL, value: "{{ .Values.scheme }}://{{ .Values.host }}/litellm"}
         - {name: LANGFUSE_OTEL_HOST, value: "{{ .Outputs.langfuse.baseURL }}"}
         - name: LANGFUSE_PUBLIC_KEY
           valueFrom: {secretKeyRef: {name: "{{ .Outputs.langfuse.apiKeySecret }}", key: public-key}}
@@ -285,29 +382,12 @@ spec:
     outputs:
     - {name: baseURL, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: llm-gateway, name: litellm-connection, jsonPath: .data.baseURL}}
     - {name: apiKeySecret, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: llm-gateway, name: litellm-connection, jsonPath: .data.apiKeySecret}}
-  - name: route
-    dependsOn: [langfuse, litellm]
-    manifest:
-      project: llm-gateway
-      # An answer may take minutes, longer than a gateway waits by itself, so LiteLLM's rule has no
-      # time limit.
-      manifest: |
-        apiVersion: gateway.networking.k8s.io/v1
-        kind: HTTPRoute
-        metadata: {name: llm-gateway}
-        spec:
-          parentRefs: [{name: kubelb, namespace: kubelb}]
-          hostnames: ["{{ .Values.host }}"]
-          rules:
-          - matches: [{path: {type: PathPrefix, value: /litellm}}]
-            backendRefs: [{name: litellm, port: 4000}]
-            timeouts: {request: 0s}
-          - matches: [{path: {type: PathPrefix, value: /}}]
-            backendRefs: [{name: langfuse, port: 3000}]
   outputs:
   - name: url
-    description: Langfuse's address, where the traces are.
-    value: "{{ .Values.scheme }}://{{ .Values.host }}/"
+    description: >-
+      Langfuse's address, where the traces are. localhost is for kubectl port-forward -n llm-gateway
+      svc/langfuse 3000.
+    value: "{{ if and .Values.publishLangfuse .Values.host }}{{ .Values.scheme }}://{{ .Values.host }}/{{ else }}http://localhost:3000/{{ end }}"
   - name: adminEmail
     description: The email to sign in to Langfuse with.
     value: "{{ .Outputs.langfuse.adminEmail }}"
@@ -315,8 +395,10 @@ spec:
     description: The Secret that holds the password for it, under admin-password.
     value: "llm-gateway/{{ .Outputs.langfuse.adminPasswordSecret }}"
   - name: gatewayURL
-    description: The address of LiteLLM's page, where the models and the keys are. The user is admin.
-    value: "{{ .Values.scheme }}://{{ .Values.host }}/litellm/ui/"
+    description: >-
+      The address of LiteLLM's admin page, where the models and the keys are, while kubectl
+      port-forward -n llm-gateway svc/litellm 4000 runs on your computer. The user is admin.
+    value: http://localhost:4000/litellm/ui/
   - name: gatewaySecret
     description: The Secret that holds the password for it, under master-key.
     value: llm-gateway/litellm
@@ -324,8 +406,8 @@ spec:
     description: The OpenAI-compatible API's address inside the cluster.
     value: "{{ .Outputs.litellm.baseURL }}"
   - name: publicApiURL
-    description: The same API's address from outside.
-    value: "{{ .Values.scheme }}://{{ .Values.host }}/litellm/v1"
+    description: The same API's address from outside, or none.
+    value: "{{ if and .Values.publishApi .Values.host }}{{ .Values.scheme }}://{{ .Values.host }}/litellm/v1{{ else }}none{{ end }}"
   - name: apiKeySecret
     description: The Secret that holds an API key for the models, under api-key.
     value: "llm-gateway/{{ .Outputs.litellm.apiKeySecret }}"
