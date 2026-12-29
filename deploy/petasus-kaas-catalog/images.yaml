@@ -64,8 +64,6 @@ images:
   level: standard
 - image: ghcr.io/backstage/backstage:1.55.2
   level: standard
-- image: ghcr.io/berriai/litellm:v1.115.1
-  level: minimal
 - image: ghcr.io/chaos-mesh/chaos-coredns:v0.2.8
   level: full
 - image: ghcr.io/chaos-mesh/chaos-daemon:v2.8.10
@@ -516,6 +514,8 @@ images:
   level: standard
 - image: quay.io/petasus-ai/catalog/zabbix/zabbix-web-nginx-pgsql:alpine-8.0.1
   level: standard
+- image: quay.io/petasus-ai/litellm:v1.115.1-oss.1
+  level: minimal
 - image: quay.io/prometheus/mysqld-exporter:v0.21.0
   level: minimal
 - image: quay.io/prometheuscommunity/postgres-exporter:v0.21.1

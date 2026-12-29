@@ -77,12 +77,18 @@ jobs:
     uses: ./.github/workflows/mirror.yml
     secrets: inherit
 
+  # So does the one the catalog makes itself.
+  litellm:
+    name: LiteLLM
+    uses: ./.github/workflows/litellm.yml
+    secrets: inherit
+
   image:
     name: Image (${{ matrix.platform }})
     runs-on: ${{ matrix.runner }}
-    needs: [plan, mirror]
-    # A fork's pull request skips the mirror and still builds.
-    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.mirror.result != 'failure' }}
+    needs: [plan, mirror, litellm]
+    # A fork's pull request skips the images and still builds.
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.mirror.result != 'failure' && needs.litellm.result != 'failure' }}
     timeout-minutes: 30
     strategy:
       fail-fast: false

@@ -1,0 +1,66 @@
+name: LiteLLM
+
+# Publishes quay.io/petasus-ai/litellm, LiteLLM's official image without its enterprise code
+# (images/litellm), under the tag that charts/litellm names. The Image workflow calls it on each push,
+# of a branch too, before it publishes the catalog, so that the chart does not name an image that is not
+# there yet. A tag that is there already is not built again.
+on:
+  workflow_call: {}
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: litellm-image
+  cancel-in-progress: false
+
+jobs:
+  litellm:
+    name: Publish LiteLLM's image
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    # A fork's pull request gets no secrets, and the push ran for one of this repository.
+    if: github.event_name != 'pull_request'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Look for the chart's image
+        id: image
+        run: |
+          set -euo pipefail
+          image=$(make -s litellm-image-name)
+          echo "name=$image" >> "$GITHUB_OUTPUT"
+          there=$(go run ./hack/mirror -has "$image")
+          echo "$image: $there"
+          echo "there=$there" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@bb05f3f5519dd87d3ba754cc423b652a5edd6d2c # v4
+        if: steps.image.outputs.there != 'true'
+      # The runner's own platform. The other one's files go through the same steps, without emulation.
+      - name: Build it and compare it with the official one
+        if: steps.image.outputs.there != 'true'
+        run: docker buildx build --load -t "$IMAGE" images/litellm && images/litellm/compare.sh "$IMAGE"
+        env:
+          IMAGE: ${{ steps.image.outputs.name }}
+      - name: Log in to Quay
+        if: steps.image.outputs.there != 'true'
+        uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4
+        with:
+          registry: quay.io
+          username: edgestack
+          password: ${{ secrets.QUAY_CI_BOT_SECRET }}
+      - name: Build it for both platforms, and push
+        if: steps.image.outputs.there != 'true'
+        run: >-
+          docker buildx build --platform linux/amd64,linux/arm64 --provenance=false --sbom=false
+          --label "org.opencontainers.image.revision=$GITHUB_SHA" --push -t "$IMAGE" images/litellm
+        env:
+          IMAGE: ${{ steps.image.outputs.name }}
+      - name: Make it public
+        if: steps.image.outputs.there != 'true'
+        run: go run ./hack/mirror -open "$IMAGE"
+        env:
+          IMAGE: ${{ steps.image.outputs.name }}
+          QUAY_API_TOKEN: ${{ secrets.QUAY_API_TOKEN }}
