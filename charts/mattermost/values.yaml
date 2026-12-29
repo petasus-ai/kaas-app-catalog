@@ -4,6 +4,8 @@
 # host name a route of the project's gateway to the Service <release>, port 80. Links, invitations
 # and the desktop and mobile apps use it, and a browser at another address gets no new messages until
 # it loads the page again. Empty: the administrator sets it in System Console > Web Server > Site URL.
+# To share a host name with other apps, end it with a path, such as https://example.com/chat, and give
+# the route that path, as it is: Mattermost wants to see it.
 url: ""
 
 # The official image, amd64 only. A site that mirrors the catalog's images has its mirror put before
@@ -22,6 +24,25 @@ imagePullSecrets: []
 admin:
   username: sysadmin
   email: admin@example.com
+
+# A first team, made with the administrator in it, so that people have something to join. Empty: the
+# administrator makes the first one on the page.
+team:
+  # Its name in addresses: small letters, digits and hyphens, two or more.
+  name: ""
+  # What people read. Empty: the name.
+  displayName: ""
+  # Slash commands of the team, such as /meet: Mattermost sends what somebody types to the url of a program,
+  # by POST, and shows its answer. ?token=<the key token of the Secret <release>-commands> is added to the
+  # url: a program knows by it that Mattermost asks. One in the cluster also has to be allowed, by its host
+  # name, in MM_SERVICESETTINGS_ALLOWEDUNTRUSTEDINTERNALCONNECTIONS, in env.
+  # Each is made once. Later, Mattermost's own page, Integrations, is where to change or delete it.
+  commands: []
+  # - trigger: meet
+  #   url: http://meetings.my-project.svc/meet
+  #   title: Meeting
+  #   hint: "[name]"
+  #   description: Starts a meeting
 
 # Mattermost's settings, as environment variables (MM_<section>_<setting>, in upper case). What is
 # here cannot be changed in the System Console; everything else can, and is kept in the database.
