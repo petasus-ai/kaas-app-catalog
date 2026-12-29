@@ -33,8 +33,8 @@ A cluster gets one level, chosen when it is created. Each level holds the ones b
 | Level | For | Templates | Helm apps |
 |---|---|---|---|
 | `minimal` | Small or closed sites: the basics and one example of each kind | 4 | 9 |
-| `standard` | Most clusters, and the default | 25 | 71 |
-| `full` | Sites that want everything | 32 | 115 |
+| `standard` | Most clusters, and the default | 26 | 72 |
+| `full` | Sites that want everything | 33 | 115 |
 
 - **The templates make the level.** A chart that templates install is at the lowest level of those
   templates. A Helm app that no template installs is never `minimal`: it is `standard` when many
@@ -225,7 +225,7 @@ Notes:
 | Coder | `standard` | `coder` | 1.0.0 | In the catalog. AGPL, License: the image holds enterprise code |
 | GitLab | `full` | `gitlab`, `gitlab-runner` | 1.0.0 | In the catalog. Community Edition |
 | GitHub Actions runners | `full` | `gha-runner-scale-set-controller`, `gha-runner-scale-set` | 1.0.0 | In the catalog. Operator |
-| Backstage | `full` | `backstage` | 1.0.0 | In the catalog. The official image, meant for trying it out; all who reach it are guests |
+| Backstage | `standard` | `backstage` | 1.0.1 | In the catalog. The official image, meant for trying it out; all who reach it are guests |
 | Argo Rollouts | `full` | `argo-rollouts` | 1.0.0 | In the catalog. Operator |
 | Selenium Grid | `full` | `selenium-grid` | 1.0.0 | In the catalog |
 | k6 | `full` | `k6-operator` | 1.0.0 | In the catalog. Operator. AGPL: k6 itself, which the tests run |

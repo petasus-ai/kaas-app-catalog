@@ -134,7 +134,7 @@ spec:
   - name: gitdb
     helm:
       app: postgresql-cluster
-      version: 1.0.0
+      version: 1.0.1
       project: developer-portal
       releaseName: gitea-db
       values: |
@@ -150,7 +150,7 @@ spec:
   - name: portaldb
     helm:
       app: postgresql-cluster
-      version: 1.0.0
+      version: 1.0.1
       project: developer-portal
       releaseName: backstage-db
       values: |
