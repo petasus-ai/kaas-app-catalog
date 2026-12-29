@@ -28,13 +28,14 @@ single-instance app, a plain chart is enough.
 
 ## Levels
 
-A cluster gets one level, chosen when it is created. Each level holds the ones before it.
+A cluster gets one level, chosen when it is created, up to the site's own. Without a choice it gets the
+site's. Each level holds the ones before it.
 
 | Level | For | Templates | Helm apps |
 |---|---|---|---|
 | `minimal` | Small or closed sites: the basics and one example of each kind | 4 | 9 |
-| `standard` | Most clusters, and the default | 28 | 76 |
-| `full` | Sites that want everything | 35 | 115 |
+| `standard` | Most clusters, and the default | 28 | 77 |
+| `full` | Sites that want everything | 35 | 116 |
 
 - **The templates make the level.** A chart that templates install is at the lowest level of those
   templates. A Helm app that no template installs is never `minimal`: it is `standard` when many
@@ -291,14 +292,10 @@ Notes:
 
 ## What has to change first
 
-1. **Levels, when a cluster is created.** This repository has the levels: `catalog/levels.yaml` and
-   the add-on's value `level`. The console's create form has to offer them, and
-   petasus-resource-manager to give the value to the add-on, with `imageRegistry` and
-   `gpu.enabled`. Its code did not install the add-on yet when this was written.
-2. **Long first starts.** The console calls a release failed when its resources are not ready in 15
-   minutes (ks-controller-manager's `readyTimeout`), whatever the task's `timeout` says. The task
-   recovers by itself, but a large model takes longer than that. The release should take its limit
-   from the task.
+**Long first starts.** The console calls a release failed when its resources are not ready in 15
+minutes (ks-controller-manager's `readyTimeout`), whatever the task's `timeout` says. The task
+recovers by itself, but a large model takes longer than that. The release should take its limit
+from the task.
 
 ## Order of work
 
