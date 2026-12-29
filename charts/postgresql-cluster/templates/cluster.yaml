@@ -7,6 +7,12 @@ release goes (keep), and the database runs on. Installed again under the same na
 project, the release takes it back as it is.
 */ -}}
 {{- $name := .Release.Name }}
+{{- $reader := printf "%s-reader" $name }}
+{{- /* Turned off later, the user stays, as it may own rights on tables, and cannot sign in. */}}
+{{- $hadReader := lookup "v1" "Secret" .Release.Namespace $reader }}
+{{- if and .Values.readOnlyUser.enabled (has .Values.readOnlyUser.username (list .Values.auth.username "postgres" "streaming_replica" "")) }}
+{{- fail "readOnlyUser.username is the owner's or one of PostgreSQL's own: give another name" }}
+{{- end }}
 apiVersion: v1
 kind: Secret
 type: kubernetes.io/basic-auth
@@ -21,7 +27,24 @@ metadata:
     helm.sh/resource-policy: keep
 stringData:
   username: {{ .Values.auth.username | quote }}
-  password: {{ include "postgresql-cluster.password" . | quote }}
+  password: {{ include "postgresql-cluster.password" (list . $name) | quote }}
+{{- if .Values.readOnlyUser.enabled }}
+---
+apiVersion: v1
+kind: Secret
+type: kubernetes.io/basic-auth
+metadata:
+  name: {{ $reader }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "postgresql-cluster.labels" . | nindent 4 }}
+    cnpg.io/reload: "true"
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  username: {{ .Values.readOnlyUser.username | quote }}
+  password: {{ include "postgresql-cluster.password" (list . $reader) | quote }}
+{{- end }}
 ---
 # How to connect, without the password: what a stack's next task reads as outputs (an output
 # cannot read a Secret), the password Secret by its name. host is the primary's, and follows a
@@ -41,6 +64,10 @@ data:
   database: {{ .Values.auth.database | quote }}
   username: {{ .Values.auth.username | quote }}
   passwordSecret: {{ $name | quote }}
+  {{- if .Values.readOnlyUser.enabled }}
+  readOnlyUsername: {{ .Values.readOnlyUser.username | quote }}
+  readOnlyPasswordSecret: {{ $reader | quote }}
+  {{- end }}
 ---
 apiVersion: postgresql.cnpg.io/v1
 kind: Cluster
@@ -91,6 +118,18 @@ spec:
       {{- end }}
       {{- end }}
     {{- end }}
+  {{- if or .Values.readOnlyUser.enabled $hadReader }}
+  managed:
+    roles:
+    - name: {{ .Values.readOnlyUser.username | quote }}
+      ensure: present
+      login: {{ .Values.readOnlyUser.enabled }}
+      {{- if and .Values.readOnlyUser.enabled .Values.readOnlyUser.allTables }}
+      inRoles: [pg_read_all_data]
+      {{- end }}
+      passwordSecret:
+        name: {{ $reader }}
+  {{- end }}
   postgresql:
     {{- if and .Values.synchronous (gt (int .Values.instances) 1) }}
     synchronous:
@@ -132,3 +171,26 @@ spec:
     {{- end }}
   resources:
     {{- toYaml .Values.resources | nindent 4 }}
+{{- if .Values.readOnlyUser.enabled }}
+{{- /* The operator lets only the owner connect to a database. These add the reader, and go with the release: the
+databases stay (retain), and so does what they granted. */}}
+{{- range $i, $database := prepend .Values.auth.moreDatabases .Values.auth.database }}
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: {{ $name }}{{ with $i }}-{{ . }}{{ end }}
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    {{- include "postgresql-cluster.labels" $ | nindent 4 }}
+spec:
+  name: {{ $database | quote }}
+  owner: {{ $.Values.auth.username | quote }}
+  databaseReclaimPolicy: retain
+  permissions:
+    connect:
+    - name: {{ $.Values.readOnlyUser.username | quote }}
+  cluster:
+    name: {{ $name }}
+{{- end }}
+{{- end }}
