@@ -2,10 +2,12 @@
 # memory. The arguments are those of vllm serve: with them vLLM reads the model's configuration and
 # looks for its architecture as it does at its start. The names in config.json alone would not tell:
 # Mistral has a file of its own, vLLM gives some architectures another name, and it runs many
-# that it does not list with the Transformers library.
+# that it does not list with the Transformers library. Then vLLM loads the tokenizer and makes a
+# prompt of a chat. Both may need code that the model brings, though vLLM has the architecture.
+# Without it vLLM starts for some models, and refuses every chat.
 #
-# It stops the pod only on vLLM's own word that it cannot run the model, and says why in the
-# termination message. Whatever else goes wrong here is left to vllm serve, which reports it better
+# It stops the pod only on vLLM's own word that it cannot run the model, or for a tokenizer that
+# knows no words, and says why in the termination message. Whatever else goes wrong here is left to vllm serve, which reports it better
 # and has the GPU that this container has not.
 import json
 import logging
@@ -21,8 +23,17 @@ UNKNOWN = [
     r"Model architecture \S+ is not supported in-tree anymore\. Please install the plugin at \S+",
     r"model type `[^`]*` but Transformers does not recognize this architecture",
 ]
-# And of one that brings its own code, without the leave to run it.
+# And of a model or a tokenizer that brings its own code, without the leave to run it. vLLM says it
+# too of a tokenizer whose class Transformers does not have.
 OWN_CODE = r"(?:consider setting|pass the argument) `trust_remote_code=True`"
+# What vLLM says of a chat, when it leaves the prompt to the tokenizer's own code and that is not there.
+NATIVE_CHAT = r"The \S+ tokenizer mode requires native chat encoding"
+
+UNCHECKED = "To start vLLM without this check, set model.check to false."
+TRUST = (
+    "vLLM may run it with --trust-remote-code in extraArgs. That lets the model's code run in the pod: "
+    "use it only for a publisher you trust."
+)
 
 
 class InspectionErrors(logging.Handler):
@@ -46,6 +57,28 @@ def described(model):
         return "The model has no config.json that names its architecture."
 
 
+def files(directory):
+    """The names of its files, without the weights."""
+    try:
+        names = sorted(n for n in os.listdir(directory) if not n.endswith((".safetensors", ".bin")))
+        return ", ".join(names)[:1000] or "none"
+    except OSError:
+        return "not readable"
+
+
+def tokenizer_class(tokenizer):
+    """The class that tokenizer_config.json names, and whether the class is code beside it."""
+    try:
+        with open(os.path.join(tokenizer, "tokenizer_config.json"), encoding="utf-8") as f:
+            config = json.load(f)
+        own = config.get("auto_map") or {}
+        # Older ones give the classes alone, without AutoTokenizer.
+        own = own.get("AutoTokenizer") if isinstance(own, dict) else own
+        return config.get("tokenizer_class") or "not named", bool(own)
+    except Exception:
+        return "not named", False
+
+
 def stop(*lines):
     message = "\n".join(lines)
     print(message, file=sys.stderr, flush=True)
@@ -55,6 +88,70 @@ def stop(*lines):
     except OSError:
         pass
     sys.exit(1)
+
+
+def check_tokenizer(version, config):
+    """Stops for a tokenizer or a chat that vLLM cannot do. Gives back what kept it from checking."""
+    tokenizer = None
+    try:
+        from vllm.config import CacheConfig, DeviceConfig, VllmConfig
+        from vllm.renderers import renderer_from_config
+        from vllm.renderers.params import ChatParams
+        from vllm.tokenizers import cached_tokenizer_from_config
+
+        tokenizer = cached_tokenizer_from_config(config)
+        # --skip-tokenizer-init: vLLM takes token IDs alone.
+        if tokenizer is None:
+            return None
+        empty = not tokenizer.encode("Hello", add_special_tokens=False)
+        if not empty:
+            # The model's configuration alone: the rest of vllm serve's asks for the GPUs. Without
+            # one, vLLM refuses the prefix cache for some models, and a prompt does not need it.
+            renderer = renderer_from_config(
+                VllmConfig(
+                    model_config=config,
+                    device_config=DeviceConfig(device="cpu"),
+                    cache_config=CacheConfig(enable_prefix_caching=False),
+                )
+            )
+            renderer.render_messages([{"role": "user", "content": "Hello"}], ChatParams())
+            return None
+    except (Exception, SystemExit) as e:
+        text = " ".join(str(e).split())
+        about = f"Tokenizer in tokenizer_config.json: {tokenizer_class(config.tokenizer)[0]}. Architecture: {config.architecture}."
+        if tokenizer is None and re.search(OWN_CODE, text):
+            if tokenizer_class(config.tokenizer)[1]:
+                stop(
+                    f"vLLM {version} supports this model's architecture, but not its tokenizer by itself: the model brings its own code for it.",
+                    about,
+                    TRUST,
+                    UNCHECKED,
+                )
+            stop(
+                f"vLLM {version} supports this model's architecture, but does not know its tokenizer.",
+                about,
+                "Choose a model whose tokenizer this vLLM knows, or a version of the app with a vLLM that knows this one.",
+                UNCHECKED,
+            )
+        if re.search(NATIVE_CHAT, text):
+            stop(
+                f"vLLM {version} supports this model's architecture, but not its chats by itself: the model brings its own code to make a prompt of them.",
+                about,
+                TRUST,
+                UNCHECKED,
+            )
+        reason = f"{type(e).__name__}: {text[:1000]}"
+        if tokenizer is None:
+            return reason
+        # A chat fails for good reasons too: a model that is not for chats has no chat template.
+        print(f"Could not try a chat with the model, which may not be for chats: {reason}", flush=True)
+        return None
+    stop(
+        f"vLLM {version} supports this model's architecture, but the tokenizer it loads knows no words.",
+        f"The model's directory has most likely no file for it, such as tokenizer.json. It has: {files(config.tokenizer)}.",
+        "Look at model.exclude, or at what the model's image holds.",
+        UNCHECKED,
+    )
 
 
 def main():
@@ -83,7 +180,7 @@ def main():
             revision=engine.revision,
             trust_remote_code=engine.trust_remote_code,
         )
-        found = engine.create_model_config().architecture
+        config = engine.create_model_config()
     # A wrong argument ends the parser with SystemExit.
     except (Exception, SystemExit) as e:
         text = " ".join(str(e).split())
@@ -93,18 +190,27 @@ def main():
                 f"vLLM {version} does not support this model: {said}",
                 described(model),
                 "Choose a model that this vLLM supports, or a version of the app with a vLLM that supports this one.",
-                "To start vLLM without this check, set model.check to false.",
+                UNCHECKED,
             )
         if re.search(OWN_CODE, text):
             stop(
                 f"vLLM {version} does not support this model by itself: the model brings its own code.",
                 described(model),
-                "vLLM may run it with --trust-remote-code in extraArgs. That lets the model's code run in the pod: use it only for a publisher you trust.",
-                "To start vLLM without this check, set model.check to false.",
+                TRUST,
+                UNCHECKED,
             )
         print(f"Could not check the model, vLLM will: {type(e).__name__}: {text[:1000]}", flush=True)
         return
-    print(f"vLLM {version} supports this model, as {found}", flush=True)
+    unchecked = check_tokenizer(version, config)
+    if unchecked:
+        print(
+            f"vLLM {version} supports this model, as {config.architecture}. "
+            f"Could not check its tokenizer, vLLM will: {unchecked}",
+            flush=True,
+        )
+        return
+    too = "" if config.skip_tokenizer_init else ", and its tokenizer"
+    print(f"vLLM {version} supports this model, as {config.architecture}{too}", flush=True)
 
 
 if __name__ == "__main__":
