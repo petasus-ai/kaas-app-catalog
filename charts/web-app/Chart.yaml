@@ -7,7 +7,7 @@ description: >-
 type: application
 # The catalog's own version of the chart; appVersion is the sample's Bun. A change, of the chart,
 # the sample or the image, is a new version: a released stack template names this one for good.
-version: 1.0.1
+version: 1.0.2
 appVersion: "1.5.0"
 kubeVersion: ">=1.30.0-0"
 home: https://github.com/petasus-ai/kaas-app-catalog

@@ -133,23 +133,33 @@ spec:
           readOnlyRootFilesystem: {{ $readOnly }}
           capabilities:
             drop: [ALL]
-        {{- if $readOnly }}
+        {{- if or $readOnly .Values.volumeMounts }}
         volumeMounts:
+        {{- if $readOnly }}
         - name: tmp
           mountPath: /tmp
+        {{- end }}
         {{- if $sample }}
         - name: sample
           mountPath: /sample
           readOnly: true
         {{- end }}
+        {{- with .Values.volumeMounts }}
+        {{- toYaml . | nindent 8 }}
         {{- end }}
-      {{- if $readOnly }}
+        {{- end }}
+      {{- if or $readOnly .Values.volumes }}
       volumes:
+      {{- if $readOnly }}
       - name: tmp
         emptyDir: {}
+      {{- end }}
       {{- if $sample }}
       - name: sample
         configMap:
           name: {{ $name }}-sample
+      {{- end }}
+      {{- with .Values.volumes }}
+      {{- toYaml . | nindent 6 }}
       {{- end }}
       {{- end }}

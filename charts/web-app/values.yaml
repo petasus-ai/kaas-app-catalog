@@ -59,6 +59,14 @@ cache:
 env: []
 envFrom: []
 
+# Volumes of the project for the container, as a pod's volumes and a container's volumeMounts have them, such as
+# a ConfigMap with its configuration:
+#   volumes: [{name: config, configMap: {name: my-config}}]
+#   volumeMounts: [{name: config, mountPath: /etc/my-app, readOnly: true}]
+# The names tmp and sample are the chart's own.
+volumes: []
+volumeMounts: []
+
 # The paths a running application answers on, and one ready for requests. An answer of 400 or
 # above fails the probe. Empty: the probe checks only that the port takes connections.
 probes:
