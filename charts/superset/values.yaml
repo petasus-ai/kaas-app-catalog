@@ -12,7 +12,8 @@ image:
 imagePullSecrets: []
 
 # The address people open, such as https://superset.example.com, without a slash at the end, for the links
-# in its mails. The page itself works at any address.
+# in its mails. The page itself works at any address. With a path, such as https://example.com/superset, all of
+# Superset is below that path, inside the cluster too: give the route the path as it is, without taking it off.
 url: ""
 
 # The first administrator, made at the first start. The password is made at random, in the Secret
