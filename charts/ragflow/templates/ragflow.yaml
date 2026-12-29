@@ -22,6 +22,12 @@ whatever nats.persistence.size says.
 {{- end }}
 {{- $start := .Files.Get "files/start.sh" }}
 {{- $nginx := .Files.Get "files/nginx.conf" }}
+{{- $chat := .Values.defaultModels.chat }}
+{{- $embedding := .Values.defaultModels.embedding }}
+{{- $models := "" }}
+{{- if or $chat.name $embedding.name }}
+{{- $models = .Files.Get "files/models.sh" }}
+{{- end }}
 {{- $host := printf "%s.%s.svc" $name .Release.Namespace }}
 {{- $image := printf "%s/%s:%s" .Values.image.registry .Values.image.repository .Values.image.tag }}
 apiVersion: v1
@@ -67,6 +73,10 @@ data:
     {{- $start | nindent 4 }}
   nginx.conf: |
     {{- $nginx | nindent 4 }}
+  {{- with $models }}
+  models.sh: |
+    {{- . | nindent 4 }}
+  {{- end }}
 ---
 # What a stack reads as outputs: an output cannot read a Secret, so the administrator's is named.
 apiVersion: v1
@@ -115,7 +125,7 @@ spec:
       labels:
         {{- include "ragflow.selectorLabels" $labels | nindent 8 }}
       annotations:
-        checksum/config: {{ print $start $nginx | sha256sum }}
+        checksum/config: {{ print $start $nginx $models | sha256sum }}
     spec:
       {{- include "ragflow.pod" . | nindent 6 }}
       # The images say root. Only the server needs it, see below.
@@ -236,6 +246,46 @@ spec:
         volumeMounts:
         - name: data
           mountPath: /data
+      {{- if $models }}
+      # Gives the accounts their models, see defaultModels.
+      - name: models
+        {{- with .Values.mariadb.image }}
+        image: {{ .registry }}/{{ .repository }}:{{ .tag }}
+        {{- end }}
+        command: [bash, /etc/ragflow/models.sh]
+        env:
+        {{- range $env := include "ragflow.storesEnv" . | fromYamlArray }}
+        {{- if hasPrefix "DB_" $env.name }}
+        {{- $_ := set $env "name" (eq $env.name "DB_PASSWORD" | ternary "MYSQL_PWD" $env.name) }}
+        {{- list $env | toYaml | nindent 8 }}
+        {{- end }}
+        {{- end }}
+        {{- range $type, $model := dict "CHAT" $chat "EMBEDDING" $embedding }}
+        - name: {{ $type }}_MODEL
+          value: {{ $model.name | quote }}
+        - name: {{ $type }}_URL
+          value: {{ if $model.name }}{{ required (printf "defaultModels.%s.baseURL is empty: it is the address of the model's API" (lower $type)) $model.baseURL | quote }}{{ else }}""{{ end }}
+        - name: {{ $type }}_CONTEXT
+          value: {{ $model.contextLength | int64 | quote }}
+        {{- if $model.apiKeySecret.name }}
+        {{- include "ragflow.secretEnv" (list (printf "%s_KEY" $type) $model.apiKeySecret.name $model.apiKeySecret.key) | nindent 8 }}
+        {{- else }}
+        - name: {{ $type }}_KEY
+          value: ""
+        {{- end }}
+        {{- end }}
+        resources:
+          {{- toYaml .Values.defaultModels.resources | nindent 10 }}
+        securityContext:
+          {{- include "ragflow.containerSecurityContext" . | nindent 10 }}
+        volumeMounts:
+        - name: config
+          mountPath: /etc/ragflow
+          readOnly: true
+        - name: tmp
+          mountPath: /tmp
+          subPath: models
+      {{- end }}
       volumes:
       - name: config
         configMap:
