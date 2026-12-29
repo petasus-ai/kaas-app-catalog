@@ -36,6 +36,8 @@ charts:
   kafka-ui: standard
   kai-scheduler: standard
   keda: standard
+  kserve-crd: standard
+  kserve-resources: standard
   kubeflow-trainer: standard
   kuberay-operator: standard
   kueue: standard
@@ -107,8 +109,6 @@ charts:
   knative-operator: full
   knative-serving: full
   kong: full
-  kserve-crd: full
-  kserve-resources: full
   kube-starrocks: full
   kubeai: full
   langflow-ide: full
@@ -153,6 +153,7 @@ templates:
   lakehouse: standard
   llm-gateway: standard
   ml-workbench: standard
+  model-serving: standard
   rag-platform: standard
   secret-management: standard
   slurm-cluster: standard
