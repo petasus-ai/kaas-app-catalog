@@ -5,6 +5,9 @@
 // values.yaml before the chart goes into the App Store, so the app pulls from the mirror
 // whether a user installs it or a stack does, and sync-templates fills ${IMAGE_REGISTRY} with
 // it.
+//
+// The images at docker.io keep their address (Kept): their licenses let nobody but their owners hand
+// them out, so no site gets them mirrored.
 package registry
 
 import (
@@ -43,8 +46,18 @@ func Normalize(prefix string) (string, error) {
 	return prefix, nil
 }
 
-// Values returns values.yaml with the prefix before the registry of each image, and how many
-// it changed. An image is a map with both registry and repository, as the catalog's charts and
+// Kept says whether the image, or the registry, stays at its own address whatever the prefix: one at
+// docker.io. The catalog names an image of Docker Hub at its copy, quay.io/petasus-ai/catalog, and
+// at docker.io only when its license does not let others give it away
+// (release/docker-hub-images.yaml).
+func Kept(image string) bool {
+	return image == dockerHub || strings.HasPrefix(image, dockerHub+"/")
+}
+
+const dockerHub = "docker.io"
+
+// Values returns values.yaml with the prefix before the registry of each image but the Kept, and how
+// many it changed. An image is a map with both registry and repository, as the catalog's charts and
 // Gitea's give one. Nothing else of the file changes, its comments included: the console shows
 // it to a user who installs the app.
 //
@@ -112,8 +125,8 @@ func Values(data []byte, prefix string, paths ...string) ([]byte, int, error) {
 	return out, len(regs), nil
 }
 
-// registries are the value nodes of the registries of the images in values.yaml, in the order
-// of the file.
+// registries are the value nodes of the registries of the images in values.yaml that the prefix goes
+// before, in the order of the file.
 func registries(data []byte, paths []string) ([]*yaml.Node, error) {
 	var doc yaml.Node
 	if err := yaml.Unmarshal(data, &doc); err != nil {
@@ -159,7 +172,13 @@ func registries(data []byte, paths []string) ([]*yaml.Node, error) {
 		}
 		out = append(out, n)
 	}
-	return out, nil
+	moved := out[:0]
+	for _, n := range out {
+		if !Kept(n.Value) {
+			moved = append(moved, n)
+		}
+	}
+	return moved, nil
 }
 
 // ImagePaths, an annotation of a chart, lists the values that name a registry without being an

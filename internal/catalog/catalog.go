@@ -15,6 +15,8 @@ import (
 	"github.com/petasus-ai/kaas-app-catalog/internal/charts"
 	"github.com/petasus-ai/kaas-app-catalog/internal/importer"
 	"github.com/petasus-ai/kaas-app-catalog/internal/level"
+	"github.com/petasus-ai/kaas-app-catalog/internal/registry"
+	"github.com/petasus-ai/kaas-app-catalog/internal/requires"
 	"github.com/petasus-ai/kaas-app-catalog/internal/templates"
 )
 
@@ -171,45 +173,21 @@ func readOutput(objs []charts.Object, o templates.Output) (interface{}, error) {
 }
 
 // ImageList renders each chart with its defaults, and with the values of each template task
-// that installs it, and lists the images, those an operator is told to start too; registry is
+// that installs it, and lists the images, those an operator is told to start too; prefix is
 // ${IMAGE_REGISTRY} in the templates.
-func (c *Catalog) ImageList(registry string) (*charts.ImageList, error) {
-	values := SampleValues
-	values.ImageRegistry = registry
+func (c *Catalog) ImageList(prefix string) (*charts.ImageList, error) {
 	images, levels := map[string]map[string]bool{}, map[string]string{}
-	addKey := func(key string, l level.Level, list []string) {
-		for _, img := range list {
-			if images[key] == nil {
-				images[key] = map[string]bool{}
-				levels[key] = string(l)
+	err := c.eachUse(prefix, func(u use) {
+		for _, img := range u.images {
+			if images[u.key] == nil {
+				images[u.key] = map[string]bool{}
+				levels[u.key] = string(u.owner)
 			}
-			images[key][img] = true
+			images[u.key][img] = true
 		}
-	}
-	add := func(ch *chart.Chart, objs []charts.Object) {
-		addKey(ch.Name()+"-"+ch.Metadata.Version, c.Levels.Charts[ch.Name()], charts.AllImages(ch, objs, registry))
-	}
-	for _, ch := range c.Charts {
-		objs, err := charts.Render(ch, ch.Name(), "default", nil)
-		if err != nil {
-			return nil, fmt.Errorf("%s with its defaults: %w", ch.Name(), err)
-		}
-		add(ch, objs)
-	}
-	for _, t := range c.Templates {
-		rendered, err := c.RenderTemplate(t, values, nil)
-		if err != nil {
-			return nil, fmt.Errorf("%s: %w", t.Name(), err)
-		}
-		for _, r := range rendered {
-			if r.Task.Helm == nil {
-				// A manifest task's images are the template's own.
-				addKey(t.Name(), c.Levels.Templates[t.SpecName()], append(charts.Images(r.Objects), charts.Named(r.Objects)...))
-				continue
-			}
-			ch, _ := c.ChartFor(r.Task.Helm.App, r.Task.Helm.Version)
-			add(ch, r.Objects)
-		}
+	})
+	if err != nil {
+		return nil, err
 	}
 	list := &charts.ImageList{Images: map[string][]string{}, Levels: levels}
 	for key, set := range images {
@@ -219,4 +197,95 @@ func (c *Catalog) ImageList(registry string) (*charts.ImageList, error) {
 		sort.Strings(list.Images[key])
 	}
 	return list, nil
+}
+
+// MirrorList is what a site mirrors: each image of the catalog with the least a cluster has to take
+// for an app or a template to need it.
+func (c *Catalog) MirrorList() (*charts.MirrorList, error) {
+	needs := map[string]map[charts.Need]bool{}
+	err := c.eachUse("", func(u use) {
+		for _, img := range u.images {
+			if needs[img] == nil {
+				needs[img] = map[charts.Need]bool{}
+			}
+			needs[img][charts.Need{Level: string(u.level), GPU: u.gpu}] = true
+		}
+	})
+	if err != nil {
+		return nil, err
+	}
+	list := &charts.MirrorList{}
+	for img, all := range needs {
+		for n := range all {
+			// One that another covers says nothing: a cluster that needs the image for n has it.
+			covered := false
+			for o := range all {
+				covered = covered || o != n && level.Level(n.Level).Holds(level.Level(o.Level)) && (n.GPU || !o.GPU)
+			}
+			if covered {
+				continue
+			}
+			m := charts.MirrorImage{Image: img, Need: n}
+			if registry.Kept(img) {
+				list.Kept = append(list.Kept, m)
+			} else {
+				list.Images = append(list.Images, m)
+			}
+		}
+	}
+	list.Sort()
+	return list, nil
+}
+
+// use is the images one render of a chart, or a template's manifest task, needs.
+type use struct {
+	// key names the chart, <name>-<version>, or the template, and owner is its level.
+	key   string
+	owner level.Level
+	// level and gpu are what a cluster takes to need the images: the chart's own, or those of the
+	// template that installs the chart, which may set a larger image.
+	level  level.Level
+	gpu    bool
+	images []string
+}
+
+// eachUse renders each chart with its defaults, and with the values of each template task that
+// installs it, and gives f the images of each; prefix is ${IMAGE_REGISTRY} in the templates.
+func (c *Catalog) eachUse(prefix string, f func(use)) error {
+	values := SampleValues
+	values.ImageRegistry = prefix
+	gpu := func(annotations map[string]string) bool {
+		return requires.Parse(annotations[requires.Annotation]).Has(requires.GPU)
+	}
+	of := func(ch *chart.Chart, objs []charts.Object) use {
+		l := c.Levels.Charts[ch.Name()]
+		return use{key: ch.Name() + "-" + ch.Metadata.Version, owner: l, level: l, gpu: gpu(ch.Metadata.Annotations),
+			images: charts.AllImages(ch, objs, prefix)}
+	}
+	for _, ch := range c.Charts {
+		objs, err := charts.Render(ch, ch.Name(), "default", nil)
+		if err != nil {
+			return fmt.Errorf("%s with its defaults: %w", ch.Name(), err)
+		}
+		f(of(ch, objs))
+	}
+	for _, t := range c.Templates {
+		rendered, err := c.RenderTemplate(t, values, nil)
+		if err != nil {
+			return fmt.Errorf("%s: %w", t.Name(), err)
+		}
+		l, g := c.Levels.Templates[t.SpecName()], gpu(t.Object.GetAnnotations())
+		for _, r := range rendered {
+			if r.Task.Helm == nil {
+				// A manifest task's images are the template's own.
+				f(use{key: t.Name(), owner: l, level: l, gpu: g, images: append(charts.Images(r.Objects), charts.Named(r.Objects)...)})
+				continue
+			}
+			ch, _ := c.ChartFor(r.Task.Helm.App, r.Task.Helm.Version)
+			u := of(ch, r.Objects)
+			u.level, u.gpu = l, u.gpu || g
+			f(u)
+		}
+	}
+	return nil
 }

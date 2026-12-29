@@ -50,6 +50,7 @@ import (
 	"github.com/petasus-ai/kaas-app-catalog/internal/contract"
 	"github.com/petasus-ai/kaas-app-catalog/internal/importer"
 	"github.com/petasus-ai/kaas-app-catalog/internal/level"
+	"github.com/petasus-ai/kaas-app-catalog/internal/registry"
 	"github.com/petasus-ai/kaas-app-catalog/internal/requires"
 	"github.com/petasus-ai/kaas-app-catalog/internal/templates"
 )
@@ -754,6 +755,10 @@ func checkPackage(t *testing.T, backend *s3mem.Backend, source map[string]*chart
 	}
 	var want []string
 	for _, img := range charts.AllImages(own, ownObjs, "") {
+		if registry.Kept(img) {
+			want = append(want, img)
+			continue
+		}
 		want = append(want, mirror+img)
 	}
 	got := charts.AllImages(ch, objs, mirror)

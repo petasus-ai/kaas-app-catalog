@@ -46,12 +46,12 @@ icons:
 apps:
 	go run ./hack/apps
 
-# release/catalog-images.yaml, from the charts' renders.
+# release/catalog-images.yaml and the add-on chart's images.yaml, from the charts' renders.
 images:
 	go run ./hack/images
 
 check-images: images
-	git diff --exit-code release/catalog-images.yaml
+	git diff --exit-code release/catalog-images.yaml deploy/petasus-kaas-catalog/images.yaml
 
 # The copies of Docker Hub's images at quay.io/petasus-ai/catalog (release/docker-hub-images.yaml), those
 # that are missing. It needs quay.io's docker login, and QUAY_API_TOKEN for a new repository.
