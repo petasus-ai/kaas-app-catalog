@@ -6,11 +6,12 @@ description: >-
   on, the video goes through the video bridge by UDP, port 10000, which no gateway for HTTP carries: set
   videobridge.service.type to LoadBalancer or NodePort, and videobridge.addresses to the address that
   people reach. A host opens a meeting, with the name and random password in the Secret <release>-admin;
-  guests then come in by the link alone. The hosts' accounts stay when the app is deleted.
+  guests then come in by the link alone. The hosts' accounts stay when the app is deleted. With auth.type
+  jwt, another program makes the hosts, by links with a token.
 type: application
 # The catalog's own version of the chart; appVersion is that of Jitsi's images. A change, of the chart or an
 # image, is a new version: a released stack template names this one for good.
-version: 1.0.0
+version: 1.0.1
 appVersion: "stable-11653"
 kubeVersion: ">=1.30.0-0"
 home: https://jitsi.org/jitsi-meet/

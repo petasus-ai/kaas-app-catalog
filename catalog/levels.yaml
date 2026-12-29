@@ -32,6 +32,7 @@ charts:
   grafana: standard
   grove: standard
   jenkins: standard
+  jitsi-meet: standard
   jupyterhub: standard
   kafka-ui: standard
   kai-scheduler: standard
@@ -97,7 +98,6 @@ charts:
   gitlab: full
   gitlab-runner: full
   influxdb3-core: full
-  jitsi-meet: full
   juicefs-csi-driver: full
   k6-operator: full
   k8ssandra-operator: full
@@ -157,6 +157,7 @@ templates:
   secret-management: standard
   slurm-cluster: standard
   streaming-analytics: standard
+  team-collaboration: standard
   training-platform: standard
 
   agent-builder: full

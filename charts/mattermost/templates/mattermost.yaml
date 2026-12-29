@@ -1,7 +1,8 @@
 {{- /*
 Mattermost, one pod. The messages and settings are in the database, the files on the claim
 <release>-files, which stays when the release goes, and so does the Secret <release>-admin with the
-first administrator (keep, read back by every upgrade).
+first administrator, and <release>-commands with the token of the slash commands (keep, read back by every
+upgrade).
 
 A claim cannot shrink, and not every storage class lets one grow, so an upgrade keeps the size it
 has, whatever persistence.size says: a larger volume is the claim's to grow, where its storage
@@ -14,7 +15,14 @@ class allows it (kubectl edit pvc <release>-files).
 {{- $size = .spec.resources.requests.storage }}
 {{- end }}
 {{- $db := include "mattermost.database" . | fromYaml }}
+{{- $commands := and .Values.team.name .Values.team.commands }}
+{{- if and .Values.team.commands (not .Values.team.name) }}
+{{- fail "team.commands needs a team: set team.name" }}
+{{- end }}
 {{- $setup := (.Files.Glob "files/*").AsConfig }}
+{{- if .Values.team.name }}
+{{- $setup = printf "%s\n%s" $setup (dict "commands.sh" (include "mattermost.commands" . | trim) | toYaml) }}
+{{- end }}
 # The first administrator, as it was made: a password changed in Mattermost is not written back.
 apiVersion: v1
 kind: Secret
@@ -27,10 +35,26 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
 stringData:
-  username: {{ include "mattermost.keep" (list . "username" .Values.admin.username) | quote }}
-  email: {{ include "mattermost.keep" (list . "email" .Values.admin.email) | quote }}
-  password: {{ include "mattermost.keep" (list . "password" (randAlphaNum 24)) | quote }}
+  username: {{ include "mattermost.keep" (list . $admin "username" .Values.admin.username) | quote }}
+  email: {{ include "mattermost.keep" (list . $admin "email" .Values.admin.email) | quote }}
+  password: {{ include "mattermost.keep" (list . $admin "password" (randAlphaNum 24)) | quote }}
 ---
+{{- if $commands }}
+# What Mattermost shows the programs behind the team's slash commands.
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $name }}-commands
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "mattermost.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  token: {{ include "mattermost.keep" (list . (printf "%s-commands" $name) "token" (randAlphaNum 32)) | quote }}
+---
+{{- end }}
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
@@ -70,8 +94,11 @@ metadata:
 data:
   host: {{ printf "%s.%s.svc" $name .Release.Namespace | quote }}
   port: "80"
-  url: {{ printf "http://%s.%s.svc" $name .Release.Namespace | quote }}
+  url: {{ printf "http://%s.%s.svc%s" $name .Release.Namespace (include "mattermost.path" .) | quote }}
   adminSecret: {{ $admin | quote }}
+  {{- if $commands }}
+  commandsSecret: {{ printf "%s-commands" $name | quote }}
+  {{- end }}
 ---
 apiVersion: v1
 kind: Service
@@ -158,6 +185,10 @@ spec:
             secretKeyRef:
               name: {{ $db.secret }}
               key: {{ $db.key }}
+        {{- with .Values.team.name }}
+        - name: TEAM_NAME
+          value: {{ . | quote }}
+        {{- end }}
         resources:
           requests:
             cpu: 10m
@@ -198,6 +229,19 @@ spec:
             secretKeyRef:
               name: {{ $admin }}
               key: password
+        {{- if .Values.team.name }}
+        - name: TEAM_NAME
+          value: {{ .Values.team.name | quote }}
+        - name: TEAM_DISPLAY_NAME
+          value: {{ .Values.team.displayName | default .Values.team.name | quote }}
+        {{- end }}
+        {{- if $commands }}
+        - name: COMMANDS_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: {{ $name }}-commands
+              key: token
+        {{- end }}
         {{- with .Values.envSecret }}
         envFrom:
         - secretRef:
@@ -232,20 +276,20 @@ spec:
           containerPort: 8065
         startupProbe:
           httpGet:
-            path: /api/v4/system/ping
+            path: {{ include "mattermost.path" . }}/api/v4/system/ping
             port: http
           periodSeconds: 5
           timeoutSeconds: 5
           failureThreshold: 120
         readinessProbe:
           httpGet:
-            path: /api/v4/system/ping
+            path: {{ include "mattermost.path" . }}/api/v4/system/ping
             port: http
           periodSeconds: 10
           timeoutSeconds: 5
         livenessProbe:
           httpGet:
-            path: /api/v4/system/ping
+            path: {{ include "mattermost.path" . }}/api/v4/system/ping
             port: http
           periodSeconds: 20
           timeoutSeconds: 10

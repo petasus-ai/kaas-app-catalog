@@ -15,7 +15,12 @@ auth:
   # Only a host opens a meeting; who comes by the link before waits for one. false: everybody who reaches
   # the page opens meetings.
   enabled: true
-  # The first host, made at the first start. The password is made at random, in the Secret <release>-admin; one
+  # internal: hosts have accounts here. jwt: a host is who comes by a link with a token at its end,
+  # https://<url>/<room>?jwt=<token>, which another program gives to its own users. It signs it (HS256) with
+  # the key secret of the Secret <release>-jwt, and says in it: iss and aud, both the key appId of that Secret;
+  # sub, "*"; room, the room's name in small letters, or "*"; exp, until when the link opens the room.
+  type: internal
+  # The first host of the type internal, made at the first start. The password is made at random, in the Secret <release>-admin; one
   # changed later in Prosody is not written back.
   username: host
 

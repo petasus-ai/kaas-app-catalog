@@ -62,6 +62,15 @@ capabilities:
   drop: [ALL]
 {{- end }}
 
+{{- /* How a host shows that he is one: internal or jwt. */ -}}
+{{- define "jitsi-meet.authType" -}}
+{{- $type := .Values.auth.type | default "internal" -}}
+{{- if not (has $type (list "internal" "jwt")) -}}
+{{- fail (printf "auth.type is %q: it has to be internal or jwt" $type) -}}
+{{- end -}}
+{{- $type -}}
+{{- end }}
+
 {{- /* The settings all four share. The names of Prosody's inner domains are the images' own, whatever the
 address outside. More of the environment can follow. */ -}}
 {{- define "jitsi-meet.env" -}}
@@ -83,6 +92,10 @@ address outside. More of the environment can follow. */ -}}
   value: {{ .Values.auth.enabled | quote }}
 - name: ENABLE_GUESTS
   value: {{ .Values.auth.enabled | quote }}
+{{- if and .Values.auth.enabled (eq (include "jitsi-meet.authType" .) "jwt") }}
+- name: AUTH_TYPE
+  value: jwt
+{{- end }}
 - name: JVB_AUTH_USER
   value: jvb
 {{- range $k, $v := .Values.prosody.env }}
