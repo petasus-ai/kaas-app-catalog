@@ -62,6 +62,47 @@ agent:
     limits:
       memory: 128Mi
 
+# Off by default: a CronJob that keeps a host in Zabbix for each device and virtual machine of NetBox that is active
+# and has a primary IP address. It gives the host the site, role and platform as tags. It touches only the hosts it made,
+# which have the tag netbox, and deletes none: a host whose device is gone, or not active, is disabled. A host that a
+# person changed keeps its other tags, its other templates, and its state.
+#
+# How a device is watched is in its config context in NetBox, given to a role, a platform, a site or a tag:
+#   {"zabbix": {"templates": ["Cisco IOS by SNMP"], "interface": "snmp"}}
+# interface is agent, snmp or a list of both. The community of SNMP is Zabbix's global macro {$SNMP_COMMUNITY}.
+#
+# A Job <release>-netbox-setup-<hash> makes the user netbox-import for it, who may change the hosts of the group below and
+# nothing else, with a password in the Secret <release>-netbox-import.
+netboxImport:
+  enabled: false
+  # NetBox's address inside the cluster, with its path. The app netbox says it as url in its ConfigMap <release>-connection.
+  url: ""
+  # The address people open, for a link in the description of each host. Empty: no link.
+  publicUrl: ""
+  # The Secret, in the release's project, that holds a token of NetBox's API that may read. The app netbox makes one with
+  # apiReader.enabled.
+  tokenSecret:
+    name: ""
+    key: token
+  schedule: "*/5 * * * *"
+  # The host group of Zabbix for these hosts. It is made if it is not there.
+  hostGroup: NetBox
+  # What a device is watched with when its config context names no templates: by ping. Those that it names later take their
+  # place.
+  templates: [ICMP Ping]
+  # The official image, for a program of Python's standard library alone.
+  image:
+    registry: quay.io
+    repository: petasus-ai/catalog/library/python
+    tag: 3.12.16-slim
+    pullPolicy: IfNotPresent
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      memory: 256Mi
+
 imagePullSecrets: []
 
 # The Service <release>, port 10051, to which agents and proxies report. ClusterIP: those in the cluster.
@@ -110,6 +151,12 @@ externalDatabase:
     key: password
   # true: only by TLS. The certificate is not checked.
   tls: false
+
+# A user of the database, there already, who may read hosts, problems and numbers that were measured, for a tool such as
+# Grafana. The rights are given at each start of the web page. He reads no users, sessions, keys or passwords. The app
+# postgresql-cluster makes such a user with readOnlyUser: {enabled: true, allTables: false}.
+databaseReader:
+  username: ""
 
 nodeSelector: {}
 tolerations: []

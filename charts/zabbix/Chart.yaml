@@ -6,11 +6,12 @@ description: >-
   80, a route. Agents and proxies report to the Service <release>, port 10051, which is TCP and not HTTP:
   for those outside the cluster set service.type. The administrator, Admin, has a password made at random,
   in the Secret <release>-admin. What was measured stays when the app is deleted, so installing it again
-  with the same name in the same project picks it up.
+  with the same name in the same project picks it up. It can take its hosts from the app netbox, and let
+  another app, such as Grafana, read what was measured in the database.
 type: application
 # The catalog's own version of the chart; Zabbix's is appVersion. A change, of the chart or an image, is a
 # new version: a released stack template names this one for good.
-version: 1.0.0
+version: 1.0.1
 appVersion: "8.0.1"
 kubeVersion: ">=1.30.0-0"
 home: https://www.zabbix.com

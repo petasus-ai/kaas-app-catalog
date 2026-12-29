@@ -12,6 +12,8 @@ imagePullSecrets: []
 # The address people open, such as https://netbox.example.com, without a slash at the end. Give its host
 # name a route of the project's gateway to the Service <release>, port 80. NetBox refuses the forms of a
 # page opened at another address: "CSRF verification failed". It can change at any time.
+# With a path, such as https://example.com/netbox, NetBox lives under it, inside the cluster too, and the route
+# passes the path on as it is.
 # Empty: only http://localhost:8080, by kubectl port-forward service/<release> 8080:80, to look at it
 # first.
 url: ""
@@ -22,6 +24,13 @@ url: ""
 admin:
   username: admin
   email: admin@example.com
+
+# A user for a program that reads what NetBox records, such as another app of a stack, and may change nothing. It
+# reads all but the users, the tokens and the scripts, and cannot sign in to the pages. Its token is made at random, in
+# the Secret <release>-api-reader, the key token: a program sends the header "Authorization: Bearer <token>".
+apiReader:
+  enabled: false
+  username: api-reader
 
 # NetBox's settings, as the variables of its image
 # (https://github.com/netbox-community/netbox-docker/blob/release/configuration/configuration.py).
