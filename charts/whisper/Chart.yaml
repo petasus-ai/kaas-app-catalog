@@ -8,7 +8,7 @@ description: >-
 type: application
 # The catalog's own version of the chart; that of Speaches is appVersion. A change, of the chart or the
 # image, is a new version: a released stack template names this one for good.
-version: 1.0.0
+version: 1.0.1
 appVersion: "0.8.3"
 # With gpu.request dra it asks for a GPU with resource.k8s.io/v1, which Kubernetes serves from 1.34.
 kubeVersion: ">=1.30.0-0"

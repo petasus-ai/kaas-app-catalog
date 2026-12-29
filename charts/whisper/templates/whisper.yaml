@@ -209,6 +209,9 @@ spec:
           value: /models
         - name: HF_HOME
           value: /tmp/huggingface
+        # No second copy of the model there.
+        - name: HF_XET_CHUNK_CACHE_SIZE_BYTES
+          value: "0"
         {{- with .Values.huggingFace.endpoint }}
         - name: HF_ENDPOINT
           value: {{ . | quote }}
