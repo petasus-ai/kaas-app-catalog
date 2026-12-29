@@ -17,14 +17,17 @@ type Quay struct {
 	Token string
 }
 
-// Open makes the repository of a copy public. It changes no repository but those of Home.
+// org is where the catalog's images are: the copies, below Home, and the ones it makes itself.
+const org = "quay.io/petasus-ai/"
+
+// Open makes the repository of one of the catalog's images public. It changes no repository but those of org.
 func (q Quay) Open(ctx context.Context, image string) error {
-	name, ok := strings.CutPrefix(image, Home)
+	name, ok := strings.CutPrefix(image, org)
 	repository, _, tagged := strings.Cut(name, ":")
 	if !ok || !tagged || repository == "" {
-		return fmt.Errorf("%s is not a copy of the catalog's", image)
+		return fmt.Errorf("%s is not an image of the catalog's", image)
 	}
-	path := strings.TrimPrefix(Home, "quay.io/") + repository
+	path := strings.TrimPrefix(org, "quay.io/") + repository
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, q.API+"/repository/"+path+"/changevisibility",

@@ -1,7 +1,10 @@
 package catalog
 
 import (
+	"os"
+	"path/filepath"
 	"reflect"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -184,5 +187,35 @@ func TestLiteLLMLongName(t *testing.T) {
 	}
 	if name := one(t, objs, "CronJob").Name(); len(name) > 52 || strings.Contains(name, "--") {
 		t.Errorf("the CronJob's name is %s, of %d characters", name, len(name))
+	}
+}
+
+// The chart's image is the one images/litellm makes, of the version the chart says, and not the official
+// one, which holds code that a site may not mirror.
+func TestLiteLLMImage(t *testing.T) {
+	ch := load(t).Charts["litellm"]
+	data, err := os.ReadFile(filepath.Join(root, "images", "litellm", "Dockerfile"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	version := "v" + ch.Metadata.AppVersion
+	for _, want := range []string{
+		"ARG OFFICIAL=ghcr.io/berriai/litellm:" + version + "@sha256:",
+		" LITELLM_RELEASE_TAG=" + version + " ",
+		`org.opencontainers.image.base.name="ghcr.io/berriai/litellm:` + version + `"`,
+	} {
+		if !strings.Contains(string(data), want) {
+			t.Errorf("images/litellm/Dockerfile does not have %s", want)
+		}
+	}
+	image := regexp.MustCompile(`^quay\.io/petasus-ai/litellm:` + regexp.QuoteMeta(version) + `-oss\.[1-9][0-9]*$`)
+	images := charts.Images(renderLiteLLM(t, "registration: {enabled: true}"))
+	if len(images) == 0 {
+		t.Error("the chart has no image")
+	}
+	for _, img := range images {
+		if !image.MatchString(img) {
+			t.Errorf("the chart runs %s", img)
+		}
 	}
 }

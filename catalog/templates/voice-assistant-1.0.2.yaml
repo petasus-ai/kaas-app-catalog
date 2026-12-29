@@ -13,7 +13,7 @@
 apiVersion: stacks.petasus.io/v1alpha1
 kind: StackTemplate
 metadata:
-  name: voice-assistant-1.0.1
+  name: voice-assistant-1.0.2
   annotations:
     # The color of its frame in the App Store, and its drawing, from catalog/icons (make icons).
     catalog.petasus.io/area: ai
@@ -22,7 +22,7 @@ metadata:
     catalog.petasus.io/requires: shared-gateway,crd:clusters.postgresql.cnpg.io
 spec:
   name: voice-assistant
-  version: 1.0.1
+  version: 1.0.2
   state: Released
   displayName: Voice Assistant (Whisper, Open WebUI)
   description: >-
@@ -193,7 +193,7 @@ spec:
     timeout: 30m
     helm:
       app: litellm
-      version: 1.3.0
+      version: 1.3.1
       project: voice-assistant
       releaseName: litellm
       # The calls to models are under /litellm/v1, beside Open WebUI on the one hostname that HTTPS serves. Its

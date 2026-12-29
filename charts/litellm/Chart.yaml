@@ -8,7 +8,7 @@ description: >-
 type: application
 # The catalog's own version of the chart; LiteLLM's is appVersion. A change, of the chart or the
 # image, is a new version: a released stack template names this one for good.
-version: 1.3.0
+version: 1.3.1
 appVersion: "1.115.1"
 kubeVersion: ">=1.30.0-0"
 home: https://docs.litellm.ai
@@ -22,7 +22,7 @@ keywords:
 - openai
 annotations:
   # The licenses of what it installs, for docs/apps.md.
-  catalog.petasus.io/license: "MIT, but for the image's enterprise directory, under a license of its own"
+  catalog.petasus.io/license: MIT
 maintainers:
 - name: Petasus
   url: https://github.com/petasus-ai/kaas-app-catalog

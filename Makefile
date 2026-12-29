@@ -5,7 +5,7 @@ ENVTEST_VERSION ?= v0.25.3
 CONTROLLER_GEN_VERSION ?= v0.20.1
 IMAGE ?= quay.io/edgestack/kaas-app-catalog:dev
 
-.PHONY: all build fmt vet generate vendor icons apps test test-integration images check-images mirror package image check
+.PHONY: all build fmt vet generate vendor icons apps test test-integration images check-images mirror litellm-image litellm-image-name package image check
 
 all: check
 
@@ -57,6 +57,15 @@ check-images: images
 # that are missing. It needs quay.io's docker login, and QUAY_API_TOKEN for a new repository.
 mirror:
 	go run ./hack/mirror
+
+# LiteLLM's image without its enterprise code, for this machine's platform, and the check that nothing else
+# differs from the official one (images/litellm).
+LITELLM_IMAGE = $(shell awk '/^  registry:/ {r=$$2} /^  repository:/ {n=$$2} /^  tag:/ {print r "/" n ":" $$2; exit}' charts/litellm/values.yaml)
+litellm-image-name:
+	@echo $(LITELLM_IMAGE)
+litellm-image:
+	docker build -t $(LITELLM_IMAGE) images/litellm
+	images/litellm/compare.sh $(LITELLM_IMAGE)
 
 # The charts as the image carries them, into dist/charts.
 package:

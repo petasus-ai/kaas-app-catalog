@@ -3,10 +3,16 @@
 // pulls. The workflow mirror.yml runs it with the login of quay.io (docker login's).
 //
 //	mirror [-n]
+//	mirror -has <image>
+//	mirror -open <image>
 //
 // An image that is there already stays: a tag never changes. quay.io makes the repository of a first push
 // private, so mirror makes it public, with the OAuth token in QUAY_API_TOKEN, and checks that the image
 // can be pulled without a login, as a cluster does. -n only lists what is missing.
+//
+// -has and -open are for an image that the catalog makes itself and another tool pushes
+// (.github/workflows/litellm.yml): -has prints whether it can be pulled without a login, true or false,
+// and -open makes its repository public in the same way.
 package main
 
 import (
@@ -27,10 +33,24 @@ import (
 
 func main() {
 	list := flag.Bool("n", false, "only list the copies that are missing")
+	has := flag.String("has", "", "only say whether this `image` can be pulled without a login")
+	public := flag.String("open", "", "only make this `image` public")
 	flag.Parse()
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
-	if err := run(ctx, *list); err != nil {
+	var err error
+	switch {
+	case *has != "":
+		var there bool
+		if there, err = dockerhub.Exists(ctx, *has, remote.WithAuth(authn.Anonymous)); err == nil {
+			fmt.Println(there)
+		}
+	case *public != "":
+		err = open(ctx, quay(), *public)
+	default:
+		err = run(ctx, *list)
+	}
+	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
@@ -58,7 +78,6 @@ func run(ctx context.Context, listOnly bool) error {
 		return err
 	}
 
-	quay := dockerhub.Quay{API: "https://quay.io/api/v1", Token: os.Getenv("QUAY_API_TOKEN")}
 	login := remote.WithAuthFromKeychain(authn.DefaultKeychain)
 	failed := each(copies, func(c dockerhub.Copy) error {
 		public, err := dockerhub.Exists(ctx, c.To, remote.WithAuth(authn.Anonymous))
@@ -81,13 +100,17 @@ func run(ctx context.Context, listOnly bool) error {
 			}
 			fmt.Printf("copied %s in %s\n", c.To, time.Since(start).Round(time.Second))
 		}
-		return open(ctx, quay, c.To)
+		return open(ctx, quay(), c.To)
 	})
 	if failed > 0 {
 		return fmt.Errorf("%d of %d images are not public at %s; run it again to go on", failed, len(copies), dockerhub.Home)
 	}
 	fmt.Printf("all %d images are there and public\n", len(copies))
 	return nil
+}
+
+func quay() dockerhub.Quay {
+	return dockerhub.Quay{API: "https://quay.io/api/v1", Token: os.Getenv("QUAY_API_TOKEN")}
 }
 
 // open makes the image's repository public, unless it is, and waits until the image can be pulled
