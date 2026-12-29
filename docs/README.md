@@ -20,6 +20,14 @@ How to use the stack templates of the App Catalog.
 | [Slurm Cluster](slurm-cluster.md) | `slurm-cluster` |
 | [Streaming Analytics](streaming-analytics.md) | `streaming-analytics` |
 | [Training Platform](training-platform.md) | `training-platform` |
+| [Customer Support](customer-support.md) | `customer-support` |
+| [Data Analytics](data-analytics.md) | `data-analytics` |
+| [ERP with Analytics](erp-analytics.md) | `erp-analytics` |
+| [Event-Driven App](event-driven-app.md) | `event-driven-app` |
+| [Model Serving](model-serving.md) | `model-serving` |
+| [Team Collaboration](team-collaboration.md) | `team-collaboration` |
+| [Vision Training](vision-training.md) | `vision-training` |
+| [Voice Assistant](voice-assistant.md) | `voice-assistant` |
 | [Agent Builder](agent-builder.md) | `agent-builder` |
 | [Change Data Capture](change-data-capture.md) | `change-data-capture` |
 | [Data Catalog](data-catalog.md) | `data-catalog` |
