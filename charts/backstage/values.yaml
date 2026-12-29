@@ -24,7 +24,8 @@ guest:
   enabled: true
 
 # Lets only the pods of its own project reach it, where the cluster's network enforces NetworkPolicies.
-# Give it no route while guests are let in. With a real sign-in, turn this off.
+# Give it no route while guests are let in, but to the port of signIn below. With a real sign-in in your own
+# image, turn this off.
 networkPolicy:
   enabled: true
 
@@ -38,6 +39,48 @@ github:
   tokenSecret:
     name: ""
     key: token
+
+# A Gitea to work with, such as the catalog's app gitea: the repositories of one organization that have a
+# catalog-info.yaml appear in the catalog within a minute or so, and templates make new repositories there
+# (the action publish:gitea). At its start Backstage makes in Gitea, where it is missing, an account of its own and the
+# organization. The account's password is made at the first install, and stays in the Secret <release>-gitea.
+gitea:
+  enabled: false
+  # The address people open, such as https://git.example.com or https://example.com/git. Links lead there.
+  url: ""
+  # The same place by its address inside the cluster, such as http://gitea-http.<project>.svc:3000 (and /git, if
+  # Gitea has USE_SUB_URL_PATH), for Backstage itself. Empty: it uses url.
+  clusterUrl: ""
+  # The Secret, in the release's project, with Gitea's administrator (username and password): gitea-admin with the
+  # catalog's gitea. It is used once, to make the account. Empty: give the account yourself.
+  adminSecret: ""
+  account: backstage
+  # Whoever reaches this Backstage can read all repositories of the organization through it, private ones too.
+  organization: apps
+  # Repositories with another main branch than this are not found.
+  branch: main
+  # In an organization without repositories, one named portal, with a first team and a first template.
+  starter: true
+  # Adds Backstage's modules for Gitea, of the version of the image above. Off with an image that has them.
+  modules: true
+
+# Lets people in only with an account of the Gitea above: Envoy, in the same pod, sends them to Gitea to sign in. A
+# route may lead to its port, web (80) of the Service. In Backstage they are all the same guest, who may do
+# everything. All of Gitea's accounts are let in, so turn off its registration. Needs url with https.
+# <url>/oauth2/sign-out ends the session. By itself it ends with Gitea's access token, after an hour, or
+# Gitea's setting oauth2.ACCESS_TOKEN_EXPIRATION_TIME, in seconds. An account that is disabled in Gitea is out then.
+signIn:
+  enabled: false
+  image:
+    registry: quay.io
+    repository: petasus-ai/catalog/envoyproxy/envoy
+    tag: distroless-v1.40.2
+  resources:
+    requests:
+      cpu: 20m
+      memory: 64Mi
+    limits:
+      memory: 256Mi
 
 # More of Backstage's configuration, as in its app-config.yaml. It goes over the chart's own. A password is
 # not written here: name a variable, such as ${LDAP_PASSWORD}, and give it in extraEnv. TechDocs

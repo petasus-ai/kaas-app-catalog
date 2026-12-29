@@ -18,6 +18,7 @@ charts:
   airflow: standard
   argo-events: standard
   argo-workflows: standard
+  backstage: standard
   clickhouse: standard
   clickhouse-operator: standard
   cloudnative-pg: standard
@@ -79,7 +80,6 @@ charts:
   wikijs: standard
 
   argo-rollouts: full
-  backstage: full
   chaos-mesh: full
   chromadb: full
   clearml: full
@@ -147,6 +147,7 @@ templates:
   wordpress: minimal
 
   cicd-suite: standard
+  developer-portal: standard
   distributed-inference: standard
   distributed-tracing: standard
   file-sharing: standard
