@@ -154,13 +154,15 @@ images:
   - registry.gitlab.com/gitlab-org/gitlab-runner/gitlab-runner-helper:v19.7.0
   - registry.gitlab.com/gitlab-org/gitlab-runner:alpine-v19.7.0
   grafana-1.0.1:
+  - quay.io/petasus-ai/catalog/curlimages/curl:8.24.0
   - quay.io/petasus-ai/catalog/grafana/grafana:13.4.1-distroless
   grove-1.0.0:
   - ghcr.io/ai-dynamo/grove/grove-initc:v0.2.1-beta1
   - ghcr.io/ai-dynamo/grove/grove-install-crds:v0.2.1-beta1
   - ghcr.io/ai-dynamo/grove/grove-operator:v0.2.1-beta1
-  influxdb3-core-1.0.0:
+  influxdb3-core-1.0.1:
   - quay.io/petasus-ai/catalog/library/influxdb:3.12.4-core
+  - quay.io/petasus-ai/catalog/library/python:3.12.16-slim
   jenkins-1.0.1:
   - quay.io/petasus-ai/catalog/jenkins/inbound-agent:3398.v6017b_7079644-2-jdk25
   - quay.io/petasus-ai/catalog/jenkins/jenkins:2.580.3-jdk25
@@ -339,12 +341,12 @@ images:
   - container-registry.oracle.com/mysql/community-operator:26.10.0-2.3.2
   - container-registry.oracle.com/mysql/community-router:26.10.0
   - container-registry.oracle.com/mysql/community-server:26.10.0
-  nats-1.0.0:
+  nats-1.0.1:
   - quay.io/petasus-ai/catalog/library/nats:2.15.4-alpine
   - quay.io/petasus-ai/catalog/natsio/nats-server-config-reloader:0.25.0
   neo4j-1.0.0:
   - docker.io/library/neo4j:2026.11.0-community
-  netbox-1.0.0:
+  netbox-1.0.1:
   - ghcr.io/netbox-community/netbox:v4.7.8-5.1.2
   - quay.io/edgestack/postgres:18-alpine
   - quay.io/petasus-ai/catalog/valkey/valkey:9.2.2-alpine
@@ -519,8 +521,9 @@ images:
   - quay.io/petasus-ai/catalog/library/wordpress:7.2.0-php8.5-fpm
   yugabyte-1.0.0:
   - quay.io/petasus-ai/catalog/yugabytedb/yugabyte:2026.1.3.3-b3
-  zabbix-1.0.0:
+  zabbix-1.0.1:
   - quay.io/edgestack/postgres:18-alpine
+  - quay.io/petasus-ai/catalog/library/python:3.12.16-slim
   - quay.io/petasus-ai/catalog/zabbix/zabbix-agent2:alpine-8.0.1
   - quay.io/petasus-ai/catalog/zabbix/zabbix-server-pgsql:alpine-8.0.1
   - quay.io/petasus-ai/catalog/zabbix/zabbix-web-nginx-pgsql:alpine-8.0.1
@@ -569,7 +572,7 @@ levels:
   gitlab-runner-1.0.0: full
   grafana-1.0.1: standard
   grove-1.0.0: standard
-  influxdb3-core-1.0.0: full
+  influxdb3-core-1.0.1: standard
   jenkins-1.0.1: standard
   jitsi-meet-1.0.1: standard
   juicefs-csi-driver-1.0.0: full
@@ -610,9 +613,9 @@ levels:
   mongodb-operator-1.0.1: standard
   mysql-cluster-1.0.0: standard
   mysql-operator-1.0.0: standard
-  nats-1.0.0: full
+  nats-1.0.1: standard
   neo4j-1.0.0: full
-  netbox-1.0.0: full
+  netbox-1.0.1: standard
   nextcloud-1.0.1: standard
   ollama-1.0.1: standard
   onyx-1.0.0: full
@@ -666,5 +669,5 @@ levels:
   wikijs-1.0.0: standard
   wordpress-1.0.1: minimal
   yugabyte-1.0.0: full
-  zabbix-1.0.0: full
+  zabbix-1.0.1: standard
   zammad-1.0.0: standard

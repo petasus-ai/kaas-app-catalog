@@ -33,8 +33,8 @@ A cluster gets one level, chosen when it is created. Each level holds the ones b
 | Level | For | Templates | Helm apps |
 |---|---|---|---|
 | `minimal` | Small or closed sites: the basics and one example of each kind | 4 | 9 |
-| `standard` | Most clusters, and the default | 26 | 72 |
-| `full` | Sites that want everything | 33 | 115 |
+| `standard` | Most clusters, and the default | 28 | 76 |
+| `full` | Sites that want everything | 35 | 115 |
 
 - **The templates make the level.** A chart that templates install is at the lowest level of those
   templates. A Helm app that no template installs is never `minimal`: it is `standard` when many
@@ -74,6 +74,7 @@ A cluster gets one level, chosen when it is created. Each level holds the ones b
 | Customer support | `standard` | Web | `postgresql-cluster` (twice), `zammad`, `metabase` | PostgreSQL HA | Ticket database → Zammad; its read-only user's name and password Secret → Metabase | In the catalog. Zammad AGPL-3.0; without Elasticsearch, so no search in the texts of messages |
 | ERP with analytics | `standard` | Web | `mariadb`, `postgresql-cluster`, `erpnext`, `superset` | PostgreSQL HA | Database → ERPNext; the read-only user's name and password Secret of ERPNext's MariaDB → Superset | In the catalog. ERPNext GPL-3.0; its MariaDB is one server; Superset below a path is a beta of its makers |
 | IoT monitoring | `standard` | Data | `nats`, `influxdb3-core`, `grafana` |  | NATS address and password Secret → the pod beside InfluxDB that writes the messages; InfluxDB URL and token Secret → Grafana | In the catalog. MQTT over WebSocket through the gateway |
+| Infrastructure monitoring | `standard` | Platform | `postgresql-cluster` (twice), `netbox`, `zabbix`, `grafana` | PostgreSQL HA | NetBox's URL and read-only token Secret → Zabbix, which imports its hosts; the read-only user of Zabbix's database → Grafana | In the catalog. For the customer's network, not for the cluster |
 | Voice assistant | `standard` | AI | `postgresql-cluster` (twice), `valkey`, `whisper`, `litellm`, `open-webui` | PostgreSQL HA | Whisper's address, model and key Secret → LiteLLM; LiteLLM's → Open WebUI, for speech and for chats | In the catalog. No language model included: a provider's, or the app `ollama` in the same project |
 | Document Q&A | `standard` | AI | `vllm`, `tei`, `ragflow` | NVIDIA GPU | Address, model and key Secret of vLLM and of TEI → RAGFlow, which gives them to every account | In the catalog. Needs a GPU and the Pod Security level `baseline`. No reranking: TEI and RAGFlow speak different forms of it |
 | Data analytics | `standard` | Data | `postgresql-cluster` (twice), `clickhouse`, `dagster`, `superset` | PostgreSQL HA | Databases → Dagster and Superset; ClickHouse address and Secret names → Dagster (writes) and Superset (reads) | In the catalog. Dagster has no sign-in, so no route. Superset gets its ClickHouse driver from PyPI or a mirror at each start |
@@ -178,7 +179,7 @@ Notes:
 | Neo4j | `full` | `neo4j` | 1.0.0 | In the catalog. GPL. Chart of our own. License: the image holds parts that are not open source; the web page among them is off |
 | Cassandra | `full` | `k8ssandra-operator` | 1.0.0 | In the catalog. Operator |
 | YugabyteDB | `full` | `yugabyte` | 1.0.0 | In the catalog. Chart of our own, as the official one has no license |
-| InfluxDB 3 | `full` | `influxdb3-core` | 1.0.0 | In the catalog. The Core edition |
+| InfluxDB 3 | `standard` | `influxdb3-core` | 1.0.1 | In the catalog. The Core edition |
 | QuestDB | `full` | `questdb` | 1.0.0 | In the catalog |
 | Meilisearch | `full` | `meilisearch` | 1.0.0 | In the catalog. The Community Edition |
 
@@ -190,7 +191,7 @@ Notes:
 | Kafka UI | `standard` | `kafka-ui` | 1.0.0 | In the catalog |
 | RabbitMQ | `standard` | `rabbitmq-operator` | 1.0.1 | In the catalog. Operator |
 | SeaweedFS (S3) | `standard` | `seaweedfs` | 1.0.1 | In the catalog |
-| NATS | `full` | `nats` | 1.0.0 | In the catalog. One server or three, with JetStream |
+| NATS | `standard` | `nats` | 1.0.1 | In the catalog. One server or three, with JetStream |
 | Pulsar | `full` | `pulsar` | 1.0.0 | In the catalog. Standalone by default |
 | Debezium | `full` | `debezium-operator` | 1.0.0 | In the catalog. Operator. Without its web console, whose images are for amd64 alone and which has no sign-in by itself |
 | Velero | `full` | `velero` | 1.0.0 | In the catalog. Backs up to S3; the volumes too with its node agent, which is off by default |
@@ -252,7 +253,7 @@ Notes:
 | Falco | `full` | `falco` | 1.0.0 | In the catalog. Needs the Pod Security level `privileged` |
 | SigNoz | `full` | `signoz` | 1.0.1 | In the catalog. Chart of our own, with the community image. The collector is AGPL |
 | OpenCost | `full` | `opencost` | 1.0.0 | In the catalog. Without Prometheus. No sign-in |
-| Zabbix | `full` | `zabbix` | 1.0.0 | In the catalog. AGPL. Chart of our own |
+| Zabbix | `standard` | `zabbix` | 1.0.1 | In the catalog. AGPL. Chart of our own |
 
 ### Collaboration and business
 
@@ -267,7 +268,7 @@ Notes:
 | Zammad | `standard` | `zammad` | 1.0.0 | In the catalog. AGPL. Chart of our own |
 | ERPNext | `standard` | `erpnext` | 1.0.1 | In the catalog. GPL. Chart of our own |
 | Jitsi Meet | `standard` | `jitsi-meet` | 1.0.1 | In the catalog. Chart of our own. Needs a UDP port from outside |
-| NetBox | `full` | `netbox` | 1.0.0 | In the catalog. Chart of our own |
+| NetBox | `standard` | `netbox` | 1.0.1 | In the catalog. Chart of our own |
 
 ## Not in the catalog
 

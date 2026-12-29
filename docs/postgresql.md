@@ -1,6 +1,6 @@
 # The Database of a Stack
 
-Thirteen stack templates keep their data in PostgreSQL run by the operator CloudNativePG, which copies the
+Twenty-three stack templates keep their data in PostgreSQL run by the operator CloudNativePG, which copies the
 data to three servers and puts another in place of the main one when it fails:
 
 | Template | Project | Databases |
@@ -18,6 +18,7 @@ data to three servers and puts another in place of the main one when it fails:
 | [Developer Portal](developer-portal.md) | `developer-portal` | `gitea-db`, `backstage-db` |
 | [ERP with Analytics](erp-analytics.md) | `erp-analytics` | `superset-db` |
 | [Event-Driven App](event-driven-app.md) | `event-driven-app` | `temporal-db` |
+| [Infrastructure Monitoring](infrastructure-monitoring.md) | `infrastructure-monitoring` | `netbox-db`, `zabbix-db` |
 | [Model Serving](model-serving.md) | `model-serving` | `mlflow-db` |
 | [Team Collaboration](team-collaboration.md) | `team-collaboration` | `mattermost-db`, `openproject-db` |
 | [Vision Training](vision-training.md) | `vision-training` | `labelstudio-db` |
