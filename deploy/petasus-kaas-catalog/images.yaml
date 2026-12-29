@@ -143,28 +143,28 @@ images:
 - image: ghcr.io/kagent-dev/kmcp/controller:0.3.0
   level: full
 - gpu: true
-  image: ghcr.io/kai-scheduler/kai-scheduler/admission:v0.19.1
+  image: ghcr.io/kai-scheduler/kai-scheduler/admission:v0.22.0
   level: standard
 - gpu: true
-  image: ghcr.io/kai-scheduler/kai-scheduler/binder:v0.19.1
+  image: ghcr.io/kai-scheduler/kai-scheduler/binder:v0.22.0
   level: standard
 - gpu: true
-  image: ghcr.io/kai-scheduler/kai-scheduler/helm-hooks:v0.19.1
+  image: ghcr.io/kai-scheduler/kai-scheduler/helm-hooks:v0.22.0
   level: standard
 - gpu: true
-  image: ghcr.io/kai-scheduler/kai-scheduler/operator:v0.19.1
+  image: ghcr.io/kai-scheduler/kai-scheduler/operator:v0.22.0
   level: standard
 - gpu: true
-  image: ghcr.io/kai-scheduler/kai-scheduler/podgroupcontroller:v0.19.1
+  image: ghcr.io/kai-scheduler/kai-scheduler/podgroupcontroller:v0.22.0
   level: standard
 - gpu: true
-  image: ghcr.io/kai-scheduler/kai-scheduler/podgrouper:v0.19.1
+  image: ghcr.io/kai-scheduler/kai-scheduler/podgrouper:v0.22.0
   level: standard
 - gpu: true
-  image: ghcr.io/kai-scheduler/kai-scheduler/queuecontroller:v0.19.1
+  image: ghcr.io/kai-scheduler/kai-scheduler/queuecontroller:v0.22.0
   level: standard
 - gpu: true
-  image: ghcr.io/kai-scheduler/kai-scheduler/scheduler:v0.19.1
+  image: ghcr.io/kai-scheduler/kai-scheduler/scheduler:v0.22.0
   level: standard
 - image: ghcr.io/kedacore/keda-admission-webhooks:2.21.2
   level: standard

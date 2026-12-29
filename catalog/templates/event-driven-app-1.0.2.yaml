@@ -18,16 +18,16 @@
 apiVersion: stacks.petasus.io/v1alpha1
 kind: StackTemplate
 metadata:
-  name: event-driven-app-1.0.1
+  name: event-driven-app-1.0.2
   annotations:
     # The color of its frame in the App Store, and its drawing, from catalog/icons (make icons).
     catalog.petasus.io/area: platform
     catalog.petasus.io/icon: data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMDAwIiBzdHJva2Utd2lkdGg9IjEuOSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJNOSAyLjVMMyAxMWg0bC0xLjUgNi41TDEyIDlIOHoiLz48cGF0aCBkPSJNMTUgNWgzYTMgMyAwIDAgMSAzIDN2OC41YTMgMyAwIDAgMS0zIDNoLTdNMTMuOCAxNi43TDExIDE5LjVsMi44IDIuOCIvPjwvc3ZnPgo=
     # A route anywhere but on the shared Gateway is refused.
-    catalog.petasus.io/requires: shared-gateway,crd:kafkas.kafka.strimzi.io,crd:clusters.postgresql.cnpg.io
+    catalog.petasus.io/requires: shared-gateway,crd:kafkas.kafka.strimzi.io,crd:clusters.postgresql.cnpg.io,crd:podmonitors.monitoring.coreos.com
 spec:
   name: event-driven-app
-  version: 1.0.1
+  version: 1.0.2
   state: Released
   displayName: Event-Driven App (Kafka, Temporal)
   description: >-
@@ -385,6 +385,18 @@ spec:
             - pattern: "kafka.server<type=broker-metadata-metrics><>(.+):"
               name: kafka_server_brokermetadatametrics_$1
               type: GAUGE
+        ---
+        # Has the cluster's monitoring ask the brokers and the exporter of the consumer groups.
+        apiVersion: monitoring.coreos.com/v1
+        kind: PodMonitor
+        metadata: {name: events-kafka-metrics}
+        spec:
+          selector:
+            matchLabels: {strimzi.io/cluster: events, strimzi.io/kind: Kafka}
+          podMetricsEndpoints:
+          - port: tcp-prometheus
+            path: /metrics
+            interval: 30s
         ---
         # How to connect, for the next tasks.
         apiVersion: v1

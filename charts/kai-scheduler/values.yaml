@@ -31,7 +31,7 @@ kai-scheduler:
     # A site that mirrors the catalog's images has its mirror put before this registry when the
     # catalog puts the chart in the App Store. templates/images.yaml lists the images.
     registry: ghcr.io/kai-scheduler/kai-scheduler
-    tag: v0.19.1
+    tag: v0.22.0
 
     # The restricted Pod Security profile. The operator gives what it starts the container's part
     # only, so that part says all.

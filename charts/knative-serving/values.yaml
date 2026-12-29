@@ -22,9 +22,9 @@ scheme: http
 config: {}
 
 # The requests of each service, their answers and how long they took, on the port http-usermetric of its pods,
-# for the cluster's monitoring. Prometheus asks once the service's project has a PodMonitor for it:
-# https://github.com/petasus-ai/kaas-app-catalog/blob/main/docs/monitoring.md#knative. Turned on or off later,
-# the pods of the services are replaced one by one.
+# for the cluster's monitoring, which the app knative-operator points at the services of all projects. Turned on or
+# off later, the pods of the services are replaced one by one. Off, turn the operator's metrics off too, or
+# Prometheus counts the pods as down.
 metrics:
   enabled: true
 

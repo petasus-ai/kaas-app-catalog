@@ -119,7 +119,7 @@ Notes:
 | Open WebUI | `minimal` | `open-webui` | 1.0.0 | In the catalog. Its name and logo may not be changed |
 | Ollama | `standard` | `ollama` | 1.0.1 | In the catalog. GPU, but runs without one |
 | Ray | `standard` | `kuberay-operator`, `ray-cluster` | 1.0.0, 1.1.0 | In the catalog. Operator. GPU, but runs without one |
-| KAI Scheduler | `standard` | `kai-scheduler` | 1.1.0 | In the catalog. GPU |
+| KAI Scheduler | `standard` | `kai-scheduler` | 1.2.0 | In the catalog. GPU |
 | Grove | `standard` | `grove` | 1.0.0 | In the catalog. GPU, Beta |
 | NVIDIA Dynamo | `standard` | `dynamo`, `dynamo-model` | 1.0.1, 1.1.0 | In the catalog. GPU, Operator |
 | KServe | `standard` | `kserve-crd`, `kserve-resources` | 1.0.0 | In the catalog. Operator. Makes its own certificate, so it needs no cert-manager |
@@ -249,7 +249,7 @@ Notes:
 | Tempo | `standard` | `tempo` | 1.0.1 | In the catalog. AGPL |
 | Grafana | `standard` | `grafana` | 1.0.1 | In the catalog. AGPL |
 | Uptime Kuma | `standard` | `uptime-kuma` | 1.0.1 | In the catalog |
-| Knative | `full` | `knative-operator`, `knative-serving` | 1.0.0, 1.1.0 | In the catalog. Operator. Serving needs Kubernetes 1.35 |
+| Knative | `full` | `knative-operator`, `knative-serving` | 1.1.0, 1.1.0 | In the catalog. Operator. Serving needs Kubernetes 1.35 |
 | Kong | `full` | `kong` | 1.0.0 | In the catalog. Without a database |
 | Temporal | `standard` | `temporal` | 1.1.0 | In the catalog. Chart of our own |
 | Falco | `full` | `falco` | 1.0.0 | In the catalog. Needs the Pod Security level `privileged` |
