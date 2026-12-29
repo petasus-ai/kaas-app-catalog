@@ -11,7 +11,7 @@
 apiVersion: stacks.petasus.io/v1alpha1
 kind: StackTemplate
 metadata:
-  name: agent-builder-1.0.0
+  name: agent-builder-1.0.1
   annotations:
     # The color of its frame in the App Store, and its drawing, from catalog/icons (make icons).
     catalog.petasus.io/area: ai
@@ -19,7 +19,7 @@ metadata:
     catalog.petasus.io/requires: shared-gateway,crd:clusters.postgresql.cnpg.io
 spec:
   name: agent-builder
-  version: 1.0.0
+  version: 1.0.1
   state: Released
   displayName: Agent Builder (Langflow, LiteLLM, Qdrant)
   description: >-
@@ -175,7 +175,7 @@ spec:
     timeout: 30m
     helm:
       app: litellm
-      version: 1.0.0
+      version: 1.1.0
       project: agent-builder
       releaseName: litellm
       # Its page and API are under /litellm, beside Langflow on the one hostname that HTTPS serves.
