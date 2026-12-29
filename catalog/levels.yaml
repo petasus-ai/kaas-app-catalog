@@ -77,6 +77,7 @@ charts:
   trino: standard
   trivy-operator: standard
   uptime-kuma: standard
+  whisper: standard
   wikijs: standard
   zammad: standard
 
@@ -136,7 +137,6 @@ charts:
   velero: full
   volcano: full
   weaviate: full
-  whisper: full
   yugabyte: full
   zabbix: full
 
@@ -160,6 +160,7 @@ templates:
   slurm-cluster: standard
   streaming-analytics: standard
   training-platform: standard
+  voice-assistant: standard
 
   agent-builder: full
   change-data-capture: full
