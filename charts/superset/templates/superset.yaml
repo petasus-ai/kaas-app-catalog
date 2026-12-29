@@ -202,6 +202,10 @@ spec:
           value: {{ .Values.web.workers | quote }}
         - name: SERVER_THREADS_AMOUNT
           value: {{ .Values.web.threads | quote }}
+        # Superset closes a connection after 2 idle seconds if not told. A gateway keeps them for the next request,
+        # and answers 503 when it sends one just as Superset closes, so give it much longer.
+        - name: GUNICORN_KEEPALIVE
+          value: "75"
         command: [bash, -c, exec /app/docker/entrypoints/run-server.sh]
         ports:
         - name: http
