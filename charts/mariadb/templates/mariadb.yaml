@@ -9,6 +9,17 @@ whatever persistence.size says: a larger volume is the claim's to grow, where it
 allows it (kubectl edit pvc data-<release>-0).
 */ -}}
 {{- $name := printf "%s%s" .Release.Name .Values.nameSuffix }}
+{{- $reader := printf "%s-reader" $name }}
+{{- $readerPassword := include "mariadb.password" (list . "password" "-reader") }}
+{{- $readerSQL := or .Values.readOnlyUser.enabled (lookup "v1" "Secret" .Release.Namespace $reader) }}
+{{- if .Values.readOnlyUser.enabled }}
+{{- if not (regexMatch "^[A-Za-z0-9_]+$" .Values.readOnlyUser.username) }}
+{{- fail "readOnlyUser.username: letters, digits and underscores" }}
+{{- end }}
+{{- if has .Values.readOnlyUser.username (list .Values.auth.username "root" "mysql" "healthcheck") }}
+{{- fail "readOnlyUser.username is that of auth.username, or one of MariaDB's own: give another name" }}
+{{- end }}
+{{- end }}
 {{- $size := .Values.persistence.size }}
 {{- $existing := lookup "apps/v1" "StatefulSet" .Release.Namespace $name }}
 {{- if $existing }}
@@ -32,6 +43,36 @@ stringData:
   username: {{ .Values.auth.username | quote }}
   password: {{ include "mariadb.password" (list . "password") | quote }}
   root-password: {{ include "mariadb.password" (list . "root-password") | quote }}
+{{- if .Values.readOnlyUser.enabled }}
+---
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $reader }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "mariadb.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  username: {{ .Values.readOnlyUser.username | quote }}
+  password: {{ $readerPassword | quote }}
+{{- end }}
+{{- if $readerSQL }}
+---
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $name }}-start
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "mariadb.labels" . | nindent 4 }}
+stringData:
+  start.sql: |
+    {{- include "mariadb.readerSQL" (list . $readerPassword) | nindent 4 }}
+{{- end }}
 ---
 # How to connect, without the password: what a stack's next task reads as outputs (an output
 # cannot read a Secret), the password Secret by its name.
@@ -48,6 +89,10 @@ data:
   database: {{ .Values.auth.database | quote }}
   username: {{ .Values.auth.username | quote }}
   passwordSecret: {{ $name | quote }}
+  {{- if .Values.readOnlyUser.enabled }}
+  readOnlyUsername: {{ .Values.readOnlyUser.username | quote }}
+  readOnlyPasswordSecret: {{ $reader | quote }}
+  {{- end }}
 ---
 apiVersion: v1
 kind: Service
@@ -81,6 +126,11 @@ spec:
     metadata:
       labels:
         {{- include "mariadb.selectorLabels" . | nindent 8 }}
+      {{- if $readerSQL }}
+      annotations:
+        # The server reads it when it starts.
+        checksum/start: {{ include "mariadb.readerSQL" (list . "") | sha256sum }}
+      {{- end }}
     spec:
       automountServiceAccountToken: false
       enableServiceLinks: false
@@ -113,6 +163,9 @@ spec:
         # A new volume may have the directory lost+found, which is no database.
         args:
         - --ignore-db-dir=lost+found
+        {{- if $readerSQL }}
+        - --init-file=/etc/mysql-start/start.sql
+        {{- end }}
         {{- with .Values.args }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
@@ -168,7 +221,17 @@ spec:
           mountPath: /run/mysqld
         - name: tmp
           mountPath: /tmp
+        {{- if $readerSQL }}
+        - name: start
+          mountPath: /etc/mysql-start
+          readOnly: true
+        {{- end }}
       volumes:
+      {{- if $readerSQL }}
+      - name: start
+        secret:
+          secretName: {{ $name }}-start
+      {{- end }}
       - name: run
         emptyDir: {}
       - name: tmp
