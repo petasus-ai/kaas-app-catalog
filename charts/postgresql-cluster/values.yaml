@@ -31,6 +31,17 @@ auth:
   # Extensions to make in the first one with it, such as vector (pgvector).
   extensions: []
 
+# A second user who reads and cannot write, for a tool that analyzes the data of an application, or a person. Its
+# password is made at random, in the Secret <release>-reader, and the ConfigMap <release>-connection says both names.
+# It can be turned on and off on a cluster that has data; off, the user stays and cannot sign in.
+readOnlyUser:
+  enabled: false
+  username: reader
+  # It reads every table of every database here, those made later too: also the passwords and keys that an application
+  # keeps in its tables, and the hashes of this cluster's passwords. false: it reads none, until the owner gives it
+  # some, as in GRANT SELECT ON orders, items TO reader.
+  allTables: true
+
 # PostgreSQL's settings, such as max_connections: "200". The operator restarts the nodes one by one
 # where a setting needs it.
 parameters: {}

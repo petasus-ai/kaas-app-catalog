@@ -7,12 +7,12 @@ app.kubernetes.io/managed-by: {{ .Release.Service }}
 {{- end }}
 
 {{- /*
-The password: the Secret's when there is one, so an upgrade keeps it, else a new one. Helm's
-lookup reads with the rights of whoever installs; the console's project roles that may install
+The password in a Secret, called with (list $ <Secret>): the Secret's when there is one, so an
+upgrade keeps it, else a new one. Helm's lookup reads with the rights of whoever installs; the console's project roles that may install
 an app may read the project's Secrets.
 */ -}}
 {{- define "postgresql-cluster.password" -}}
-{{- $existing := lookup "v1" "Secret" .Release.Namespace .Release.Name -}}
+{{- $existing := lookup "v1" "Secret" (index . 0).Release.Namespace (index . 1) -}}
 {{- if and $existing $existing.data (index $existing.data "password") -}}
 {{- index $existing.data "password" | b64dec -}}
 {{- else -}}
