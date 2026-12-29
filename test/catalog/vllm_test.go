@@ -1,0 +1,350 @@
+package catalog
+
+import (
+	"os"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+
+	"helm.sh/helm/v3/pkg/chart"
+	"helm.sh/helm/v3/pkg/chartutil"
+	"helm.sh/helm/v3/pkg/engine"
+	"sigs.k8s.io/yaml"
+
+	"github.com/petasus-ai/kaas-app-catalog/internal/charts"
+)
+
+type values = map[string]interface{}
+
+func vllm(t *testing.T) *chart.Chart {
+	t.Helper()
+	ch := load(t).Charts["vllm"]
+	if ch == nil {
+		t.Fatal("no chart vllm")
+	}
+	return ch
+}
+
+func parse(t *testing.T, text string) values {
+	t.Helper()
+	v := values{}
+	if err := yaml.Unmarshal([]byte(text), &v); err != nil {
+		t.Fatal(err)
+	}
+	return v
+}
+
+// renderVLLM renders the chart as the release m in the project p.
+func renderVLLM(t *testing.T, text string) ([]charts.Object, error) {
+	t.Helper()
+	return charts.Render(vllm(t), "m", "p", parse(t, text))
+}
+
+func one(t *testing.T, objs []charts.Object, kind string) charts.Object {
+	t.Helper()
+	var found []charts.Object
+	for _, o := range objs {
+		if o.Kind() == kind {
+			found = append(found, o)
+		}
+	}
+	if len(found) != 1 {
+		t.Fatalf("%d of %s, not one", len(found), kind)
+	}
+	return found[0]
+}
+
+// at follows keys of maps and indexes of lists.
+func at(t *testing.T, v interface{}, path ...interface{}) interface{} {
+	t.Helper()
+	for _, p := range path {
+		switch key := p.(type) {
+		case string:
+			switch m := v.(type) {
+			case charts.Object:
+				v = m[key]
+			case map[string]interface{}:
+				v = m[key]
+			default:
+				t.Fatalf("no map at %v of %v", key, path)
+			}
+		case int:
+			l, _ := v.([]interface{})
+			if key >= len(l) {
+				t.Fatalf("no item %d of %v", key, path)
+			}
+			v = l[key]
+		}
+	}
+	return v
+}
+
+func container(t *testing.T, objs []charts.Object) interface{} {
+	t.Helper()
+	return at(t, one(t, objs, "Deployment"), "spec", "template", "spec", "containers", 0)
+}
+
+func serveArgs(t *testing.T, objs []charts.Object) string {
+	t.Helper()
+	var out []string
+	for _, a := range at(t, container(t, objs), "args").([]interface{}) {
+		out = append(out, a.(string))
+	}
+	return strings.Join(out, " ")
+}
+
+// The chart's templates cannot read values.yaml, so files/run-defaults.yaml has the settings of a
+// profile again.
+func TestVLLMProfileDefaultsAreTheValues(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join(root, "charts", "vllm", "files", "run-defaults.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	all := vllm(t).Values
+	for key, want := range parse(t, string(data)) {
+		if !reflect.DeepEqual(all[key], want) {
+			t.Errorf("%s is %v in values.yaml, and %v in files/run-defaults.yaml", key, all[key], want)
+		}
+	}
+}
+
+const profiles = `
+modelDefaults:
+  extraArgs: [--reasoning-parser=qwen3]
+  extraEnv: [{name: A, value: model}, {name: B, value: model}]
+  startupMinutes: 30
+profiles:
+  standard:
+    maxModelLen: 65536
+    gpu: {deviceClass: h100-80gb.gpu.nvidia.com, selectors: [profile]}
+    extraArgs: --from profile
+    resources: {limits: {memory: 64Gi}}
+  long:
+    maxModelLen: 1048576
+`
+
+func TestVLLMProfile(t *testing.T) {
+	objs, err := renderVLLM(t, profiles+`
+profile: standard
+overrides:
+  gpu: {count: 2, selectors: []}
+  extraArgs: [--from=overrides]
+  extraEnv: [{name: A, value: mine}]
+`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	args := serveArgs(t, objs)
+	if want := "--tensor-parallel-size=2 --max-model-len=65536 --reasoning-parser=qwen3 --from profile --from=overrides"; !strings.HasSuffix(args, want) {
+		t.Errorf("the arguments are %s, and do not end in %s", args, want)
+	}
+	// Those of the chart's own model.
+	if strings.Contains(args, "hermes") {
+		t.Errorf("the arguments have Qwen3's: %s", args)
+	}
+	request := at(t, one(t, objs, "ResourceClaimTemplate"), "spec", "spec", "devices", "requests", 0, "exactly").(map[string]interface{})
+	if request["deviceClassName"] != "h100-80gb.gpu.nvidia.com" || request["count"] != float64(2) || request["selectors"] != nil {
+		t.Errorf("the claim is %v", request)
+	}
+	c := container(t, objs)
+	if got := at(t, c, "resources"); !reflect.DeepEqual(got.(map[string]interface{})["limits"], map[string]interface{}{"memory": "64Gi"}) ||
+		!reflect.DeepEqual(got.(map[string]interface{})["requests"], map[string]interface{}{"cpu": "2", "memory": "8Gi"}) {
+		t.Errorf("the resources are %v", got)
+	}
+	if got := at(t, c, "startupProbe", "failureThreshold"); got != float64(180) {
+		t.Errorf("startupMinutes of modelDefaults is not there: %v", got)
+	}
+	env := map[string]interface{}{}
+	for _, e := range at(t, c, "env").([]interface{}) {
+		name := at(t, e, "name").(string)
+		if _, twice := env[name]; twice {
+			t.Errorf("the variable %s comes twice", name)
+		}
+		env[name] = at(t, e, "value")
+	}
+	if env["A"] != "mine" || env["B"] != "model" {
+		t.Errorf("A is %v and B is %v", env["A"], env["B"])
+	}
+}
+
+// Each message names what to change.
+func TestVLLMRefusesValuesThatWouldNotCount(t *testing.T) {
+	for name, c := range map[string]struct{ values, message string }{
+		"a value at the top":       {profiles + "profile: standard\nmaxModelLen: 8192\ngpu: {count: 2}", "gpu, maxModelLen cannot be set at the top: put it under overrides"},
+		"no such profile":          {profiles + "profile: other", `profile is one of long, standard, not "other"`},
+		"profiles, and none named": {profiles, `profile is one of long, standard, not ""`},
+		"overrides alone":          {"overrides: {maxModelLen: 8192}", "set the values themselves"},
+		"another setting":          {profiles + "profile: standard\noverrides: {nodeSelector: {a: b}}", "overrides.nodeSelector: a profile has only"},
+		"a misspelt setting":       {profiles + "profile: standard\noverrides: {gpu: {deviceclass: x}}", "overrides.gpu.deviceclass: gpu has only"},
+		"another kind of model":    {"model: {kind: image}", "model.kind is chat or embedding"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := renderVLLM(t, c.values)
+			if err == nil || !strings.Contains(err.Error(), c.message) {
+				t.Fatalf("got %v, not %q", err, c.message)
+			}
+		})
+	}
+}
+
+// Numbers of YAML are floating-point ones, which a template prints as 1.048576e+06 from a million on.
+func TestVLLMWritesLargeNumbersWhole(t *testing.T) {
+	for name, text := range map[string]string{
+		"at the top":   "maxModelLen: 1048576\nextraArgs: [--max-num-batched-tokens, 2000000, --gpu-memory-utilization, 0.85]",
+		"in a profile": profiles + "profile: long\noverrides: {extraArgs: [--max-num-batched-tokens, 2000000, --gpu-memory-utilization, 0.85]}",
+	} {
+		t.Run(name, func(t *testing.T) {
+			objs, err := renderVLLM(t, text)
+			if err != nil {
+				t.Fatal(err)
+			}
+			args := serveArgs(t, objs)
+			if !strings.Contains(args, "--max-model-len=1048576 ") || !strings.HasSuffix(args, "--max-num-batched-tokens 2000000 --gpu-memory-utilization 0.85") {
+				t.Errorf("the arguments are %s", args)
+			}
+		})
+	}
+}
+
+func TestVLLMLetsIn(t *testing.T) {
+	const (
+		project    = `{"podSelector":{}}`
+		prometheus = `{"namespaceSelector":{"matchLabels":{"kubernetes.io/metadata.name":"monitoring-system"}},"podSelector":{"matchLabels":{"app.kubernetes.io/name":"prometheus"}}}`
+		gateway    = `{"namespaceSelector":{"matchLabels":{"kubernetes.io/metadata.name":"llm-gateway"}},"podSelector":{"matchLabels":{"app.kubernetes.io/name":"litellm"}}}`
+		platform   = `{"namespaceSelector":{"matchLabels":{"kubernetes.io/metadata.name":"petasus-system"}}}`
+	)
+	for name, c := range map[string]struct {
+		values string
+		peers  []string
+	}{
+		"by default":        {"", []string{project, prometheus}},
+		"a model's app":     {"gateway: {register: true}\nnetworkPolicy: {sameProject: false}", []string{prometheus, gateway, platform}},
+		"without metrics":   {"metrics: {enabled: false}", []string{project}},
+		"nobody, no policy": {"networkPolicy: {enabled: false}", nil},
+		// An empty list of peers would be everyone.
+		"nobody": {"metrics: {enabled: false}\nnetworkPolicy: {sameProject: false}", []string{}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			objs, err := renderVLLM(t, c.values)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if c.peers == nil {
+				for _, o := range objs {
+					if o.Kind() == "NetworkPolicy" {
+						t.Fatal("there is a policy")
+					}
+				}
+				return
+			}
+			spec := at(t, one(t, objs, "NetworkPolicy"), "spec").(map[string]interface{})
+			if !reflect.DeepEqual(spec["policyTypes"], []interface{}{"Ingress"}) {
+				t.Errorf("policyTypes is %v", spec["policyTypes"])
+			}
+			rules := spec["ingress"].([]interface{})
+			if len(c.peers) == 0 {
+				if len(rules) != 0 {
+					t.Fatalf("the rules are %v", rules)
+				}
+				return
+			}
+			if len(rules) != 1 {
+				t.Fatalf("%d rules", len(rules))
+			}
+			var want []interface{}
+			for _, p := range c.peers {
+				want = append(want, map[string]interface{}(parse(t, p)))
+			}
+			if got := at(t, rules[0], "from"); !reflect.DeepEqual(got, want) {
+				t.Errorf("it lets in %v, not %v", got, want)
+			}
+		})
+	}
+}
+
+func TestVLLMConnection(t *testing.T) {
+	const label = "models.petasus.io/register"
+	objs, err := renderVLLM(t, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := one(t, objs, "ConfigMap")
+	if got := at(t, c, "metadata", "labels", label); got != nil {
+		t.Errorf("a model is registered unasked: %v", got)
+	}
+	if want := (values{"baseURL": "http://m.p.svc:8000/v1", "model": "Qwen/Qwen3-8B", "apiKeySecret": "m", "kind": "chat"}); !reflect.DeepEqual(c["data"], want) {
+		t.Errorf("the data are %v", c["data"])
+	}
+
+	objs, err = renderVLLM(t, "gateway: {register: true}\nmodel: {kind: embedding}\napiKeySecret: {name: petasus-model-key}")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c = one(t, objs, "ConfigMap")
+	if got := at(t, c, "metadata", "labels", label); got != "true" {
+		t.Errorf("the label is %v", got)
+	}
+	if at(t, c, "data", "kind") != "embedding" || at(t, c, "data", "apiKeySecret") != "petasus-model-key" {
+		t.Errorf("the data are %v", c["data"])
+	}
+	if name := one(t, objs, "Secret").Name(); name != "petasus-model-key" {
+		t.Errorf("the Secret is %s", name)
+	}
+	if got := at(t, container(t, objs), "env", 0, "valueFrom", "secretKeyRef", "name"); got != "petasus-model-key" {
+		t.Errorf("vLLM's key is of the Secret %v", got)
+	}
+}
+
+// Where the cluster does not know a ServiceMonitor, one would make the install fail.
+func TestVLLMServiceMonitor(t *testing.T) {
+	const kind = "monitoring.coreos.com/v1/ServiceMonitor"
+	for name, c := range map[string]struct {
+		values string
+		known  bool
+		want   bool
+	}{
+		"with monitoring":    {"", true, true},
+		"without monitoring": {"", false, false},
+		"turned off":         {"metrics: {enabled: false}", true, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			caps := chartutil.DefaultCapabilities.Copy()
+			if c.known {
+				caps.APIVersions = append(append(chartutil.VersionSet{}, caps.APIVersions...), kind)
+			}
+			ch := vllm(t)
+			vals, err := chartutil.ToRenderValues(ch, parse(t, c.values), chartutil.ReleaseOptions{Name: "m", Namespace: "p"}, caps)
+			if err != nil {
+				t.Fatal(err)
+			}
+			files, err := engine.Render(ch, vals)
+			if err != nil {
+				t.Fatal(err)
+			}
+			objs, err := charts.ParseManifest(files["vllm/templates/vllm.yaml"], "p")
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := false
+			for _, o := range objs {
+				got = got || o.Kind() == "ServiceMonitor"
+			}
+			if got != c.want {
+				t.Fatalf("a ServiceMonitor: %v", got)
+			}
+			if !got {
+				return
+			}
+			monitor := at(t, one(t, objs, "ServiceMonitor"), "spec", "selector", "matchLabels").(map[string]interface{})
+			for key, value := range monitor {
+				if has := at(t, one(t, objs, "Service"), "metadata", "labels", key); has != value {
+					t.Errorf("the Service's label %s is %v, not %v", key, has, value)
+				}
+			}
+			if port := at(t, one(t, objs, "ServiceMonitor"), "spec", "endpoints", 0, "port"); port != at(t, one(t, objs, "Service"), "spec", "ports", 0, "name") {
+				t.Errorf("the Service has no port %v", port)
+			}
+		})
+	}
+}
