@@ -1,4 +1,4 @@
-Four things of Dagster's chart for the catalog.
+Five things of Dagster's chart for the catalog.
 
 The password of the database comes from a Secret whose name is a value and whose key is always
 postgresql-password. With a name that follows the release's, and the key as a value too, the chart reads the
@@ -11,13 +11,17 @@ fails on them: the release's name comes before it. And the volumes of the user c
 ConfigMap with the code of the value global.code, which counts for the id of the code's server: by that the page
 sees that the code is another.
 
+The variables of the value global.codeEnv go to the user code and to its runs, beside the deployment's env. The
+deployments are a list, which Helm replaces as a whole: without it, one variable means to write the entry again,
+with its image.
+
 --- a/charts/dagster-user-deployments/templates/deployment-user.yaml	2026-12-29 11:30:44
 +++ b/charts/dagster-user-deployments/templates/deployment-user.yaml	2026-12-29 11:30:44
 @@ -1,6 +1,6 @@
  {{- $celeryConfigSecretName := .Values.global.celeryConfigSecretName | default .Values.celeryConfigSecretName }}
  {{ range $deployment := .Values.deployments }}
 -{{- $userDeploymentChecksum := $deployment | toJson | sha256sum }}
-+{{- $userDeploymentChecksum := list $deployment ($.Values.global | default dict).code | toJson | sha256sum }}
++{{- $userDeploymentChecksum := list $deployment ($.Values.global | default dict).code ($.Values.global | default dict).codeConfigMap ($.Values.global | default dict).codeEnv | toJson | sha256sum }}
  {{- if and $deployment.codeServerArgs (gt (int ($deployment.replicaCount | default 1)) 1) }}
  {{- fail (printf "deployment %q: codeServerArgs cannot be used with replicaCount > 1. A reloadable code server cannot be reloaded consistently across multiple replicas behind a round-robin service." $deployment.name) }}
  {{- end }}
@@ -30,7 +34,17 @@ sees that the code is another.
              {{- end }}
              {{- $includeConfigInLaunchedRuns := $deployment.includeConfigInLaunchedRuns | default (dict "enabled" true) }}
              {{- if $includeConfigInLaunchedRuns.enabled }}
-@@ -222,7 +222,7 @@
+@@ -91,6 +91,9 @@
+             {{- if and ($deployment.env) (kindIs "slice" $deployment.env) }}
+             {{- toYaml $deployment.env | nindent 12 }}
+             {{- end}}
++            {{- with $global.codeEnv }}
++            {{- toYaml . | nindent 12 }}
++            {{- end }}
+           envFrom:
+             - configMapRef:
+                 name: {{ include "dagster.fullname" $ }}-user-deployments-shared-env
+@@ -221,7 +224,7 @@
          {{- end }}
          {{- if $deployment.volumes }}
          {{- range $volume := $deployment.volumes }}
@@ -59,8 +73,20 @@ sees that the code is another.
      {{- end }}
      {{- if .labels }}
      labels: {{- .labels | toYaml | nindent 6 }}
+@@ -184,8 +184,9 @@
+     {{- end }}
+     namespace: {{ coalesce .deploymentNamespace $.Release.Namespace }}
+     service_account_name: {{ include "dagsterUserDeployments.serviceAccountName" $ }}
+-    {{- if and (.env) (kindIs "slice" .env) }}
+-    env: {{- .env | toYaml | nindent 6 }}
++    {{- $env := concat (ternary .env list (kindIs "slice" .env)) (($.Values.global | default dict).codeEnv | default list) }}
++    {{- if $env }}
++    env: {{- $env | toYaml | nindent 6 }}
+     {{- end }}
+     run_k8s_config:
+       pod_spec_config:
 --- a/charts/dagster-user-deployments/templates/service-user.yaml	2026-12-29 11:30:44
-+++ b/charts/dagster-user-deployments/templates/service-user.yaml	2026-12-29 11:30:55
++++ b/charts/dagster-user-deployments/templates/service-user.yaml	2026-12-29 11:30:44
 @@ -2,7 +2,7 @@
  apiVersion: v1
  kind: Service
@@ -71,7 +97,7 @@ sees that the code is another.
      {{- include "dagster.labels" $ | nindent 4 }}
      component: user-deployments
 --- a/templates/configmap-workspace.yaml	2026-12-29 11:30:44
-+++ b/templates/configmap-workspace.yaml	2026-12-29 11:30:55
++++ b/templates/configmap-workspace.yaml	2026-12-29 11:30:44
 @@ -31,7 +31,7 @@
      {{- if $deployments }}
      load_from:
@@ -93,7 +119,7 @@ sees that the code is another.
            envFrom:
              - configMapRef:
 --- a/templates/deployment-daemon.yaml	2026-12-29 11:30:44
-+++ b/templates/deployment-daemon.yaml	2026-12-29 11:30:55
++++ b/templates/deployment-daemon.yaml	2026-12-29 11:30:44
 @@ -68,7 +68,7 @@
          {{- range $deployment := $userDeployments.deployments }}
          - name: "init-user-deployment-{{- $deployment.name -}}"
@@ -113,7 +139,7 @@ sees that the code is another.
              - name: DAGSTER_DAEMON_HEARTBEAT_TOLERANCE
                value: "{{ .Values.dagsterDaemon.heartbeatTolerance }}"
 --- a/templates/helpers/_deployment-webserver.tpl	2026-12-29 11:30:44
-+++ b/templates/helpers/_deployment-webserver.tpl	2026-12-29 11:30:55
++++ b/templates/helpers/_deployment-webserver.tpl	2026-12-29 11:30:44
 @@ -68,7 +68,7 @@
          {{- range $deployment := $userDeployments.deployments }}
          - name: "init-user-deployment-{{- $deployment.name -}}"

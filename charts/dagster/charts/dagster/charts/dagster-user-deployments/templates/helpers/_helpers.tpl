@@ -184,8 +184,9 @@ DAGSTER_K8S_PIPELINE_RUN_ENV_CONFIGMAP: "{{ template "dagster.fullname" . }}-pip
     {{- end }}
     namespace: {{ coalesce .deploymentNamespace $.Release.Namespace }}
     service_account_name: {{ include "dagsterUserDeployments.serviceAccountName" $ }}
-    {{- if and (.env) (kindIs "slice" .env) }}
-    env: {{- .env | toYaml | nindent 6 }}
+    {{- $env := concat (ternary .env list (kindIs "slice" .env)) (($.Values.global | default dict).codeEnv | default list) }}
+    {{- if $env }}
+    env: {{- $env | toYaml | nindent 6 }}
     {{- end }}
     run_k8s_config:
       pod_spec_config:
