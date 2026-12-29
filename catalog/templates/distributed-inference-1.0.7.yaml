@@ -15,7 +15,7 @@
 apiVersion: stacks.petasus.io/v1alpha1
 kind: StackTemplate
 metadata:
-  name: distributed-inference-1.0.6
+  name: distributed-inference-1.0.7
   annotations:
     # The color of its frame in the App Store, and its drawing, from catalog/icons (make icons).
     catalog.petasus.io/area: ai
@@ -24,7 +24,7 @@ metadata:
     catalog.petasus.io/requires: gpu,shared-gateway,crd:clusters.postgresql.cnpg.io
 spec:
   name: distributed-inference
-  version: 1.0.6
+  version: 1.0.7
   state: Released
   displayName: Distributed Inference
   description: >-
@@ -290,7 +290,7 @@ spec:
   - name: kai
     helm:
       app: kai-scheduler
-      version: 1.1.0
+      version: 1.2.0
       project: distributed-inference
       releaseName: kai-scheduler
       # Grove restores a group that lost pods; without this KAI Scheduler evicts the rest of it

@@ -1,10 +1,10 @@
-# KAI Scheduler's official chart, at the version that NVIDIA Dynamo 1.8.0 names. Without the
+# KAI Scheduler's official chart. NVIDIA Dynamo 1.8.0 names 0.19.1, which came before this one. Without the
 # subchart for fractions of a GPU: that takes GPUs from NVIDIA's device plugin, which a Petasus cluster
 # does not run.
 - name: kai-scheduler
-  version: v0.19.1
+  version: v0.22.0
   url: oci://ghcr.io/kai-scheduler/kai-scheduler/kai-scheduler
-  sha256: 4b3a3f11f6291b4381c76a9ab6087747fa0c2a75970e26357df65a46d395e3a1
+  sha256: 9c7cab8016bcbe89e8118c41fab38a285aa965d7bef95de2adf0ff72c6b6a7c5
   drop: [gpu-fractioning]
   remove: [examples]
   # The namespace for GPU reservations may be the release's own: a chart of the catalog makes

@@ -7,6 +7,17 @@
 # The operator starts Knative's own images. The app knative-serving names them, so that a site's
 # mirror reaches them. Who writes a KnativeServing or KnativeEventing by hand has to name them in it
 # (spec.registry), or they are pulled from gcr.io.
+
+# The metrics of the pods of all Knative Services, for the cluster's monitoring and its dashboards. The app
+# knative-serving has the pods count their requests; the chart makes one PodMonitor for all projects, in the
+# project of the cluster's Prometheus: the platform gives the metrics of a monitor in any other project to that
+# project. Where there is no such project or the cluster does not know the kind, it makes none; where monitoring
+# comes later, the next upgrade does. With the metrics of knative-serving off, or that app older than 1.1.0, turn
+# them off here too, or Prometheus counts the pods as down.
+metrics:
+  enabled: true
+  prometheusProject: monitoring-system
+
 knative-operator:
   knative_operator:
     # A site that mirrors the catalog's images has its mirror put before each registry when the catalog

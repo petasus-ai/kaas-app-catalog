@@ -282,6 +282,9 @@ manifest:
 
 - **A Job cannot change**: a parameter in its pod makes the next upgrade fail with `field is immutable`. Keep parameters out of Jobs, or
   put them into a ConfigMap that the Job reads. A Job that ran does not run again.
+- **A ServiceMonitor or a PodMonitor** for what the manifests make goes beside it, for the platform's dashboards, with
+  `crd:podmonitors.monitoring.coreos.com` in `requires`: a manifest cannot ask whether the cluster knows a kind, as a chart does. Every
+  Petasus Kubernetes cluster knows these.
 - **What a Job does can be done twice**: `CREATE TABLE IF NOT EXISTS`, "make it unless it is there". It runs again when the stack is
   installed again, on the old data.
 - The pods here have the same `securityContext`, `resources` and fixed images as [an app's](authoring-apps.md#pods). The image list

@@ -14,15 +14,15 @@
 apiVersion: stacks.petasus.io/v1alpha1
 kind: StackTemplate
 metadata:
-  name: change-data-capture-1.0.2
+  name: change-data-capture-1.0.3
   annotations:
     # The color of its frame in the App Store, and its drawing, from catalog/icons (make icons).
     catalog.petasus.io/area: data
     catalog.petasus.io/icon: data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMDAwIiBzdHJva2Utd2lkdGg9IjEuOSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48ZWxsaXBzZSBjeD0iNiIgY3k9IjUuNSIgcng9IjMuNSIgcnk9IjIiLz48cGF0aCBkPSJNMi41IDUuNXY4YzAgMS4xIDEuNiAyIDMuNSAyczMuNS0uOSAzLjUtMnYtOCIvPjxlbGxpcHNlIGN4PSIxOCIgY3k9IjEwLjUiIHJ4PSIzLjUiIHJ5PSIyIi8+PHBhdGggZD0iTTE0LjUgMTAuNXY4YzAgMS4xIDEuNiAyIDMuNSAyczMuNS0uOSAzLjUtMnYtOE0xMi41IDQuNWg1LjVNMTUuOCAyLjNMMTggNC41bC0yLjIgMi4yIi8+PC9zdmc+Cg==
-    catalog.petasus.io/requires: crd:clusters.postgresql.cnpg.io,crd:kafkas.kafka.strimzi.io,crd:debeziumservers.debezium.io
+    catalog.petasus.io/requires: crd:clusters.postgresql.cnpg.io,crd:kafkas.kafka.strimzi.io,crd:debeziumservers.debezium.io,crd:podmonitors.monitoring.coreos.com
 spec:
   name: change-data-capture
-  version: 1.0.2
+  version: 1.0.3
   state: Released
   displayName: Change Data Capture (Debezium, Kafka, ClickHouse)
   description: >-
@@ -418,6 +418,18 @@ spec:
             - pattern: "kafka.server<type=broker-metadata-metrics><>(.+):"
               name: kafka_server_brokermetadatametrics_$1
               type: GAUGE
+        ---
+        # Has the cluster's monitoring ask the brokers and the exporter of the consumer groups.
+        apiVersion: monitoring.coreos.com/v1
+        kind: PodMonitor
+        metadata: {name: cdc-kafka-metrics}
+        spec:
+          selector:
+            matchLabels: {strimzi.io/cluster: cdc, strimzi.io/kind: Kafka}
+          podMetricsEndpoints:
+          - port: tcp-prometheus
+            path: /metrics
+            interval: 30s
         ---
         # How to connect, for the next tasks.
         apiVersion: v1

@@ -160,7 +160,7 @@ kubectl logs -n distributed-inference -l nvidia.com/dynamo-component-type=decode
 The pods wait for GPUs in the queue `distributed-inference`, a child of `dynamo-default`. It has no
 limit. The app `dynamo-model`, which the stack installs as the release `model`, makes both the queue and the
 `DynamoGraphDeployment`. To share the GPUs with other teams, give each a queue with its own quota: see
-[KAI Scheduler's documents](https://github.com/kai-scheduler/KAI-Scheduler/tree/v0.19.1/docs/queues).
+[KAI Scheduler's documents](https://github.com/kai-scheduler/KAI-Scheduler/tree/v0.22.0/docs/queues).
 
 ## Change it
 

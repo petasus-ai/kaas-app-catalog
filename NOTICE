@@ -109,7 +109,7 @@ The catalog redistributes these charts, each under its own license:
   0.10.7 (https://github.com/kagent-dev/kagent), by the kagent authors, Apache License 2.0, without the
   charts of Substrate, Grafana's MCP server and oauth2-proxy, and changed as
   hack/vendor/charts/kagent.patch and kagent-crds.patch say.
-- charts/kai-scheduler/charts/kai-scheduler: KAI Scheduler's official Helm chart v0.19.1
+- charts/kai-scheduler/charts/kai-scheduler: KAI Scheduler's official Helm chart v0.22.0
   (https://github.com/kai-scheduler/KAI-Scheduler), Copyright 2025 NVIDIA CORPORATION, Apache License
   2.0, without its chart gpu-fractioning, and changed as hack/vendor/charts/kai-scheduler*.patch say.
 - charts/keda/charts/keda: KEDA's official Helm chart 2.21.2 (https://github.com/kedacore/charts), by

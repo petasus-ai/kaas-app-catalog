@@ -17,17 +17,17 @@
 apiVersion: stacks.petasus.io/v1alpha1
 kind: StackTemplate
 metadata:
-  name: streaming-analytics-1.0.3
+  name: streaming-analytics-1.0.4
   annotations:
     # The color of its frame in the App Store, and its drawing, from catalog/icons (make icons).
     catalog.petasus.io/area: data
     catalog.petasus.io/icon: data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMDAwIiBzdHJva2Utd2lkdGg9IjEuOSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJNMyA2YzEuNS0yIDMtMiA0LjUgMHMzIDIgNC41IDAgMy0yIDQuNSAwIDMgMiA0LjUgME00LjUgMjAuNXYtNU05LjUgMjAuNXYtOC41TTE0LjUgMjAuNXYtNi41TTE5LjUgMjAuNVYxMSIvPjwvc3ZnPgo=
     # A route anywhere but on the shared Gateway is refused, and the operators are apps of their
     # own, one per cluster.
-    catalog.petasus.io/requires: shared-gateway,crd:kafkas.kafka.strimzi.io,crd:flinkdeployments.flink.apache.org
+    catalog.petasus.io/requires: shared-gateway,crd:kafkas.kafka.strimzi.io,crd:flinkdeployments.flink.apache.org,crd:podmonitors.monitoring.coreos.com
 spec:
   name: streaming-analytics
-  version: 1.0.3
+  version: 1.0.4
   state: Released
   displayName: Streaming Analytics
   description: >-
@@ -358,6 +358,18 @@ spec:
             - pattern: "kafka.server<type=broker-metadata-metrics><>(.+):"
               name: kafka_server_brokermetadatametrics_$1
               type: GAUGE
+        ---
+        # Has the cluster's monitoring ask the brokers and the exporter of the consumer groups.
+        apiVersion: monitoring.coreos.com/v1
+        kind: PodMonitor
+        metadata: {name: stream-kafka-metrics}
+        spec:
+          selector:
+            matchLabels: {strimzi.io/cluster: stream, strimzi.io/kind: Kafka}
+          podMetricsEndpoints:
+          - port: tcp-prometheus
+            path: /metrics
+            interval: 30s
         ---
         # How to connect, for the next tasks.
         apiVersion: v1
