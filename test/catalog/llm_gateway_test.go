@@ -135,6 +135,46 @@ func TestLLMGatewayOptions(t *testing.T) {
 	}
 }
 
+// LiteLLM's admin page has no public address in the agent builder either: its one route is Langflow's.
+func TestAgentBuilderRoute(t *testing.T) {
+	c := load(t)
+	var tpl *templates.Template
+	for _, v := range c.Templates {
+		if strings.HasPrefix(v.Name(), "agent-builder-") {
+			tpl = v
+		}
+	}
+	if tpl == nil {
+		t.Fatal("no template agent-builder")
+	}
+	rendered, err := c.RenderTemplate(tpl, catalog.SampleValues, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var backends []string
+	for _, r := range rendered {
+		for _, o := range r.Objects {
+			if o.Kind() != "HTTPRoute" {
+				continue
+			}
+			for _, rule := range at(t, o, "spec", "rules").([]interface{}) {
+				for _, b := range at(t, rule, "backendRefs").([]interface{}) {
+					backends = append(backends, at(t, b, "name").(string))
+				}
+			}
+		}
+		if r.Task.Name == "litellm" {
+			proxy := env(t, at(t, named(r.Objects, "Deployment", "litellm"), "spec", "template", "spec", "containers", 0))
+			if v, ok := proxy["PROXY_BASE_URL"]; ok {
+				t.Errorf("LiteLLM is told the address %v", v)
+			}
+		}
+	}
+	if !reflect.DeepEqual(backends, []string{"langflow"}) {
+		t.Errorf("the routes lead to %v, not to Langflow alone", backends)
+	}
+}
+
 // env is the variables of a container that have a value of their own.
 func env(t *testing.T, c interface{}) values {
 	t.Helper()

@@ -57,8 +57,7 @@ The outputs:
 |---|---|
 | `url` | The page's address |
 | `adminSecret` | The Secret with the `email` and `password` of its administrator |
-| `gatewayURL` | The address of LiteLLM's page. The user is `admin`. |
-| `gatewaySecret` | The Secret with the password for it, under `master-key` |
+| `gatewaySecret` | The Secret with the password of LiteLLM's page, under `master-key`. The user is `admin`. |
 | `apiURL`, `publicApiURL` | The address of the API, inside the cluster and from outside |
 | `apiKeySecret` | The Secret with a key for it, under `api-key` |
 
@@ -77,7 +76,15 @@ The outputs:
 
 LiteLLM keeps the models and the keys of their providers. A model you add there is in the page's list a few seconds later.
 
-1. Open `gatewayURL`, and sign in as `admin` with the master key:
+LiteLLM's page has no public address, as one master key opens all of it. You reach it with `kubectl port-forward`.
+
+1. On the computer with your browser, run this, and leave it running:
+
+   ```sh
+   kubectl -n voice-assistant port-forward svc/litellm 4000
+   ```
+
+   Open `http://localhost:4000/litellm/ui/`, and sign in as `admin` with the master key:
 
    ```sh
    kubectl -n voice-assistant get secret litellm -o jsonpath='{.data.master-key}' | base64 -d
@@ -134,10 +141,11 @@ curl -sS $API/chat/completions -H "Authorization: Bearer $KEY" -H "Content-Type:
 jq -r '.choices[0].message.content'
 ```
 
+- From outside, only the calls to models are open, and each needs a key.
 - `response_format=srt` or `vtt` gives subtitles, and `verbose_json` the time of each sentence.
 - `-F language=ko` says which language it is. Without it Whisper finds out by itself, from the first half minute.
 - Inside the cluster, take `apiURL`, `http://litellm.voice-assistant.svc:4000/v1`.
-- Give each program a key of its own, under **Virtual Keys** on LiteLLM's page. `whisper-1` does not show in the list of models that a key
+- Give each program a key of its own, under **Virtual Keys** on [LiteLLM's page](#add-a-language-model). `whisper-1` does not show in the list of models that a key
   gets, as it is no model to chat with, and works all the same.
 
 ## Better or faster

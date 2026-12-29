@@ -1,8 +1,8 @@
 # The voice assistant: speech to text (Whisper) and a language model behind one address (LiteLLM), and a page
 # that listens, writes down what was said and works with it (Open WebUI), with the databases of the last two,
-# then a route to both pages on the cluster's shared Gateway. sync-templates (internal/templates) makes it once
-# the cluster has the Gateway, the placeholders filled from it (${ROUTE_DOMAIN}, ${ROUTE_SCHEME}), released and
-# labelled built-in. A released version never changes: a fix is a new file, the next version.
+# then a route to the page on the cluster's shared Gateway, with the calls to models beside it. sync-templates
+# (internal/templates) makes it once the cluster has the Gateway, the placeholders filled from it
+# (${ROUTE_DOMAIN}, ${ROUTE_SCHEME}), released and labelled built-in. A released version never changes: a fix is a new file, the next version.
 #
 # The operator CloudNativePG, the app cloudnative-pg, runs its PostgreSQL. A cluster has one operator for all
 # its databases, so the template asks for it rather than installs it.
@@ -28,10 +28,10 @@ spec:
   description: >-
     Turns speech into text, and lets a language model sum it up and answer questions about it. People speak into
     the microphone or upload recordings on a chat page (Open WebUI), Whisper writes down what was said, on
-    processors alone, and LiteLLM is the one door to it and to the language models, for programs too. Both pages
-    are on the cluster's shared gateway. It needs no GPU, and brings no language model: add one of a provider, or
-    of a model server in the cluster, to LiteLLM. Whisper's model comes from Hugging Face at the first start. One
-    per cluster, in the project voice-assistant. Deleting the stack leaves the chats, the recordings, the
+    processors alone, and LiteLLM is the one door to it and to the language models, for programs too. The page and
+    the calls to models are on the cluster's shared gateway; LiteLLM's admin page has no public address. It needs
+    no GPU, and brings no language model: add one of a provider, or of a model server in the cluster, to LiteLLM.
+    Whisper's model comes from Hugging Face at the first start. One per cluster, in the project voice-assistant. Deleting the stack leaves the chats, the recordings, the
     settings and the passwords in the project, and installing it again picks them up. The databases run on until
     you delete them.
   parameters:
@@ -196,10 +196,13 @@ spec:
       version: 1.2.0
       project: voice-assistant
       releaseName: litellm
-      # Its page and API are under /litellm, beside Open WebUI on the one hostname that HTTPS serves. In the
-      # cluster the API answers without it too. Whisper has the name that OpenAI's clients send. It is no model
+      # The calls to models are under /litellm/v1, beside Open WebUI on the one hostname that HTTPS serves. Its
+      # admin page, which one key opens whole, has no route, and it is not told a public address
+      # (PROXY_BASE_URL), to which that page would send whoever signs in through kubectl port-forward. Whisper has the name that OpenAI's clients send. It is no model
       # to chat with, so the list of models that Open WebUI shows leaves it out (discoverable).
       values: |
+        rootPath: /litellm
+        route: {hostname: "{{ .Values.host }}"}
         config:
           model_list:
           - model_name: whisper-1
@@ -211,8 +214,6 @@ spec:
         extraEnv:
         - name: WHISPER_API_KEY
           valueFrom: {secretKeyRef: {name: "{{ .Outputs.speech.apiKeySecret }}", key: api-key}}
-        - {name: SERVER_ROOT_PATH, value: /litellm}
-        - {name: PROXY_BASE_URL, value: "{{ .Values.scheme }}://{{ .Values.host }}/litellm"}
         database:
           host: "{{ .Outputs.gatewaydb.host }}"
           port: "{{ .Outputs.gatewaydb.port }}"
@@ -276,9 +277,6 @@ spec:
           parentRefs: [{name: kubelb, namespace: kubelb}]
           hostnames: ["{{ .Values.host }}"]
           rules:
-          - matches: [{path: {type: PathPrefix, value: /litellm}}]
-            backendRefs: [{name: litellm, port: 4000}]
-            timeouts: {request: 0s}
           - matches: [{path: {type: PathPrefix, value: /}}]
             backendRefs: [{name: open-webui, port: 8080}]
             timeouts: {request: 0s}
@@ -289,11 +287,8 @@ spec:
   - name: adminSecret
     description: The Secret that holds the email and password of Open WebUI's administrator.
     value: voice-assistant/open-webui-admin
-  - name: gatewayURL
-    description: The address of LiteLLM's page, where you add the language model. The user is admin.
-    value: "{{ .Values.scheme }}://{{ .Values.host }}/litellm/ui/"
   - name: gatewaySecret
-    description: The Secret that holds the password for it, under master-key.
+    description: The Secret that holds the password of LiteLLM's admin page, under master-key. The user is admin.
     value: voice-assistant/litellm
   - name: apiURL
     description: The OpenAI-compatible API's address inside the cluster, for speech and for the language models.
