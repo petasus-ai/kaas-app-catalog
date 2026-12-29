@@ -4,7 +4,9 @@ Backstage, one pod. All it keeps is in the database.
   <release>-api  token: for pipelines and scripts, which sign in with it at Backstage's API. It stays
                  when the release goes (keep), as the database does.
 */ -}}
+{{- include "catalog-backstage.check" . }}
 {{- $name := .Release.Name }}
+{{- $gitea := .Values.gitea }}
 {{- $api := printf "%s-api" $name }}
 {{- $db := include "catalog-backstage.database" . | fromYaml }}
 {{- $config := mergeOverwrite (include "catalog-backstage.config" . | fromYaml) (deepCopy (.Values.config | default dict)) | toYaml }}
@@ -36,6 +38,10 @@ data:
   url: {{ printf "http://%s.%s.svc:7007" $name .Release.Namespace | quote }}
   # Its key is token.
   tokenSecret: {{ $api | quote }}
+  {{- if .Values.signIn.enabled }}
+  # The port of the Service with the sign-in before it, for a route.
+  webPort: "80"
+  {{- end }}
 ---
 apiVersion: v1
 kind: ConfigMap
@@ -62,6 +68,11 @@ spec:
   - name: http
     port: 7007
     targetPort: http
+  {{- if .Values.signIn.enabled }}
+  - name: web
+    port: 80
+    targetPort: web
+  {{- end }}
 {{- if .Values.networkPolicy.enabled }}
 ---
 apiVersion: networking.k8s.io/v1
@@ -79,6 +90,11 @@ spec:
   ingress:
   - from:
     - podSelector: {}
+  {{- if .Values.signIn.enabled }}
+  # From everywhere, as there the sign-in is first.
+  - ports:
+    - port: web
+  {{- end }}
 {{- end }}
 ---
 apiVersion: apps/v1
@@ -102,6 +118,9 @@ spec:
         {{- include "catalog-backstage.selectorLabels" . | nindent 8 }}
       annotations:
         checksum/config: {{ $config | sha256sum }}
+        {{- if $gitea.enabled }}
+        checksum/gitea: {{ include "catalog-backstage.giteaFiles" . | sha256sum }}
+        {{- end }}
     spec:
       automountServiceAccountToken: false
       enableServiceLinks: false
@@ -124,11 +143,56 @@ spec:
       tolerations:
         {{- toYaml . | nindent 8 }}
       {{- end }}
+      {{- if $gitea.enabled }}
+      initContainers:
+      # Makes in Gitea what is missing there.
+      - name: gitea
+        image: {{ .Values.image.registry }}/{{ .Values.image.repository }}:{{ .Values.image.tag }}
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        command: [node, /app/gitea/connect.js]
+        env:
+        {{- include "catalog-backstage.giteaEnv" . | nindent 8 }}
+        - name: GITEA_USERNAME
+          value: {{ $gitea.account | quote }}
+        - name: GITEA_ORGANIZATION
+          value: {{ $gitea.organization | quote }}
+        - name: GITEA_BRANCH
+          value: {{ $gitea.branch | quote }}
+        - name: GITEA_STARTER
+          value: {{ $gitea.starter | quote }}
+        {{- with $gitea.adminSecret }}
+        - name: GITEA_ADMIN_USERNAME
+          valueFrom:
+            secretKeyRef: {name: {{ . | quote }}, key: username, optional: true}
+        - name: GITEA_ADMIN_PASSWORD
+          valueFrom:
+            secretKeyRef: {name: {{ . | quote }}, key: password, optional: true}
+        {{- end }}
+        {{- if .Values.signIn.enabled }}
+        - name: SIGN_IN_REDIRECT
+          value: {{ printf "%s/oauth2/callback" (.Values.url | trimSuffix "/") | quote }}
+        - name: SIGN_IN_COOKIE_KEY
+          valueFrom:
+            secretKeyRef: {name: {{ $name }}-gitea, key: cookieKey}
+        {{- end }}
+        resources:
+          requests: {cpu: 20m, memory: 64Mi}
+          limits: {memory: 256Mi}
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop: [ALL]
+        volumeMounts:
+        - {name: gitea, mountPath: /app/gitea, readOnly: true}
+        {{- if .Values.signIn.enabled }}
+        - {name: sign-in, mountPath: /run/sign-in}
+        {{- end }}
+      {{- end }}
       containers:
       - name: backstage
         image: {{ .Values.image.registry }}/{{ .Values.image.repository }}:{{ .Values.image.tag }}
         imagePullPolicy: {{ .Values.image.pullPolicy }}
-        command: [node, packages/backend, --config, app-config.yaml, --config, /config/app-config.yaml]
+        command: [node, {{ if $gitea.enabled }}--require, /app/gitea/start.js, {{ end }}packages/backend, --config, app-config.yaml, --config, /config/app-config.yaml]
         env:
         - name: POSTGRES_HOST
           value: {{ $db.host | quote }}
@@ -156,6 +220,11 @@ spec:
               name: {{ .name | quote }}
               key: {{ .key | quote }}
         {{- end }}
+        {{- end }}
+        {{- if $gitea.enabled }}
+        {{- include "catalog-backstage.giteaEnv" . | nindent 8 }}
+        - name: GITEA_MODULES
+          value: {{ $gitea.modules | quote }}
         {{- end }}
         {{- with .Values.extraEnv }}
         {{- toYaml . | nindent 8 }}
@@ -193,7 +262,59 @@ spec:
         - name: config
           mountPath: /config
           readOnly: true
+        {{- if $gitea.enabled }}
+        # Under /app, where the modules find the packages they need.
+        - name: gitea
+          mountPath: /app/gitea
+          readOnly: true
+        {{- end }}
+      {{- if .Values.signIn.enabled }}
+      - name: sign-in
+        image: {{ .Values.signIn.image.registry }}/{{ .Values.signIn.image.repository }}:{{ .Values.signIn.image.tag }}
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        command: [envoy, -c, /run/sign-in/envoy.yaml, --log-level, warning, --concurrency, "2"]
+        ports:
+        - name: web
+          containerPort: 8080
+        readinessProbe:
+          tcpSocket:
+            port: web
+          periodSeconds: 10
+        livenessProbe:
+          tcpSocket:
+            port: web
+          periodSeconds: 20
+          failureThreshold: 6
+        resources:
+          {{- toYaml .Values.signIn.resources | nindent 10 }}
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: [ALL]
+        volumeMounts:
+        - {name: sign-in, mountPath: /run/sign-in, readOnly: true}
+      {{- end }}
       volumes:
       - name: config
         configMap:
           name: {{ $name }}
+      {{- if $gitea.enabled }}
+      - name: gitea
+        configMap:
+          name: {{ $name }}-gitea
+          items:
+          {{- range $path, $_ := .Files.Glob "files/gitea/**" }}
+          - {key: {{ include "catalog-backstage.fileKey" $path }}, path: {{ trimPrefix "files/gitea/" $path }}}
+          {{- end }}
+          {{- if .Values.signIn.enabled }}
+          - {key: envoy.yaml, path: envoy.yaml}
+          {{- end }}
+      {{- end }}
+      {{- if .Values.signIn.enabled }}
+      # Envoy's configuration, with the secret that Gitea gave.
+      - name: sign-in
+        emptyDir:
+          medium: Memory
+          sizeLimit: 1Mi
+      {{- end }}

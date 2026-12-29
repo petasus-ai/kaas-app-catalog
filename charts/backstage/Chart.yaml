@@ -4,14 +4,16 @@ description: >-
   Backstage, a portal for developers: a catalog of your software and who owns it, read from files in your
   repositories, and templates that start new projects, with a PostgreSQL of its own or one you have. It
   installs the project's own image, which is made for trying Backstage: everybody who reaches it is let
-  in as a guest, so only the app's own project does. For a team, build an image with your sign-in and
+  in as a guest, so only the app's own project does. With a Gitea, such as the catalog's, it shows the
+  repositories of an organization and makes new ones, and lets in from outside who has an account there
+  (gitea and signIn). For a team, build an image with your sign-in and
   plugins, and name it here. The database and the Secrets stay when the app is deleted, so
   installing it again with the same name in the same project picks them up. The ConfigMap
   <release>-connection holds how to connect, for the next task of a stack.
 type: application
 # The catalog's own version of the chart; Backstage's is appVersion. A change, of the chart or an
 # image, is a new version: a released stack template names this one for good.
-version: 1.0.0
+version: 1.0.1
 appVersion: "1.55.2"
 kubeVersion: ">=1.30.0-0"
 home: https://backstage.io

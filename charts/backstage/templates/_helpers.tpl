@@ -96,4 +96,54 @@ catalog:
     target: {{ . | quote }}
   {{- else }} []
   {{- end }}
+{{- if .Values.gitea.enabled }}
+  providers:
+    gitea:
+      organization:
+        host: {{ include "catalog-backstage.giteaHost" . | quote }}
+        organization: {{ .Values.gitea.organization | quote }}
+        branch: {{ .Values.gitea.branch | quote }}
+        schedule:
+          frequency: {minutes: 1}
+          timeout: {minutes: 2}
+          initialDelay: {seconds: 5}
+integrations:
+  gitea:
+  - host: {{ include "catalog-backstage.giteaHost" . | quote }}
+    baseUrl: {{ .Values.gitea.url | trimSuffix "/" | quote }}
+    username: {{ .Values.gitea.account | quote }}
+    password: ${GITEA_PASSWORD}
+scaffolder:
+  # For templates, as environment.parameters.
+  defaultEnvironment:
+    parameters:
+      giteaHost: {{ include "catalog-backstage.giteaHost" . | quote }}
+      giteaOrganization: {{ .Values.gitea.organization | quote }}
+      giteaBranch: {{ .Values.gitea.branch | quote }}
+{{- end }}
+{{- end }}
+
+{{- /* The host of gitea.url, with its port if it has one. */ -}}
+{{- define "catalog-backstage.giteaHost" -}}
+{{- (urlParse .Values.gitea.url).host -}}
+{{- end }}
+
+{{- /* Stops at values that cannot work together. */ -}}
+{{- define "catalog-backstage.check" -}}
+{{- if and .Values.gitea.enabled (not .Values.gitea.url) }}
+{{- fail "gitea.enabled needs gitea.url, the address people open" }}
+{{- end }}
+{{- if .Values.signIn.enabled }}
+{{- if not .Values.gitea.enabled }}
+{{- fail "signIn.enabled needs gitea.enabled: people sign in with their accounts of Gitea" }}
+{{- end }}
+{{- if not (hasPrefix "https://" .Values.url) }}
+{{- fail "signIn.enabled needs url, the address people open, with https: browsers keep the session only over it" }}
+{{- end }}
+{{- end }}
+{{- end }}
+
+{{- /* The key of a ConfigMap for a file of files/gitea: no slashes. */ -}}
+{{- define "catalog-backstage.fileKey" -}}
+{{- . | trimPrefix "files/gitea/" | replace "/" "__" -}}
 {{- end }}

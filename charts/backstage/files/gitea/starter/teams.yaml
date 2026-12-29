@@ -1,0 +1,20 @@
+# Who owns what. A component names one of these teams as its owner.
+apiVersion: backstage.io/v1alpha1
+kind: Group
+metadata:
+  name: developers
+  description: The first team. Rename it, or add more.
+spec:
+  type: team
+  children: []
+---
+# Backstage knows everybody who signs in as this one user.
+apiVersion: backstage.io/v1alpha1
+kind: User
+metadata:
+  name: guest
+  namespace: development
+spec:
+  profile:
+    displayName: Guest
+  memberOf: [group:default/developers]
