@@ -9,7 +9,8 @@ one the run gets the variable from containerConfig, which may hold a template no
 The Services of the user code have the names of the deployments alone, and a second release in the project
 fails on them: the release's name comes before it. And the volumes of the user code may hold templates, for the
 ConfigMap with the code of the value global.code, which counts for the id of the code's server: by that the page
-sees that the code is another.
+sees that the code is another. Of a ConfigMap of the user's, the value global.codeConfigMap, the chart does not know
+the contents: there each start of the server has an id of its own.
 
 The variables of the value global.codeEnv go to the user code and to its runs, beside the deployment's env. The
 deployments are a list, which Helm replaces as a whole: without it, one variable means to write the entry again,
@@ -25,6 +26,15 @@ with its image.
  {{- if and $deployment.codeServerArgs (gt (int ($deployment.replicaCount | default 1)) 1) }}
  {{- fail (printf "deployment %q: codeServerArgs cannot be used with replicaCount > 1. A reloadable code server cannot be reloaded consistently across multiple replicas behind a round-robin service." $deployment.name) }}
  {{- end }}
+@@ -60,7 +60,7 @@
+           imagePullPolicy: {{ $deployment.image.pullPolicy }}
+           image: {{ include "dagster.dagsterImage.name" (list $ $deployment.image) | quote }}
+           {{- if $deployment.dagsterApiGrpcArgs }}
+-          args: ["dagster", "api", "grpc", "-h", "0.0.0.0", "-p", "{{ $deployment.port }}", "--fixed-server-id", "{{ $userDeploymentChecksum }}", "{{- join "\",\"" $deployment.dagsterApiGrpcArgs }}"]
++          args: ["dagster", "api", "grpc", "-h", "0.0.0.0", "-p", "{{ $deployment.port }}", {{ if not (and ($.Values.global | default dict).codeConfigMap (eq (int ($deployment.replicaCount | default 1)) 1)) }}"--fixed-server-id", "{{ $userDeploymentChecksum }}", {{ end }}"{{- join "\",\"" $deployment.dagsterApiGrpcArgs }}"]
+           {{- else if $deployment.codeServerArgs }}
+           args: ["dagster", "code-server", "start", "-h", "0.0.0.0", "-p", "{{ $deployment.port }}", "{{- join "\",\"" $deployment.codeServerArgs }}"]
+           {{- end }}
 @@ -73,7 +73,7 @@
                valueFrom:
                  secretKeyRef:
