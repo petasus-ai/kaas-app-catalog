@@ -60,7 +60,7 @@ spec:
           imagePullPolicy: {{ $deployment.image.pullPolicy }}
           image: {{ include "dagster.dagsterImage.name" (list $ $deployment.image) | quote }}
           {{- if $deployment.dagsterApiGrpcArgs }}
-          args: ["dagster", "api", "grpc", "-h", "0.0.0.0", "-p", "{{ $deployment.port }}", "--fixed-server-id", "{{ $userDeploymentChecksum }}", "{{- join "\",\"" $deployment.dagsterApiGrpcArgs }}"]
+          args: ["dagster", "api", "grpc", "-h", "0.0.0.0", "-p", "{{ $deployment.port }}", {{ if not (and ($.Values.global | default dict).codeConfigMap (eq (int ($deployment.replicaCount | default 1)) 1)) }}"--fixed-server-id", "{{ $userDeploymentChecksum }}", {{ end }}"{{- join "\",\"" $deployment.dagsterApiGrpcArgs }}"]
           {{- else if $deployment.codeServerArgs }}
           args: ["dagster", "code-server", "start", "-h", "0.0.0.0", "-p", "{{ $deployment.port }}", "{{- join "\",\"" $deployment.codeServerArgs }}"]
           {{- end }}
