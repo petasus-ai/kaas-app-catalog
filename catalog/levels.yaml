@@ -55,6 +55,7 @@ charts:
   mysql-cluster: standard
   mysql-operator: standard
   nats: standard
+  netbox: standard
   nextcloud: standard
   ollama: standard
   openbao: standard
@@ -79,6 +80,7 @@ charts:
   trivy-operator: standard
   uptime-kuma: standard
   wikijs: standard
+  zabbix: standard
 
   argo-rollouts: full
   backstage: full
@@ -117,7 +119,6 @@ charts:
   llm-d: full
   meilisearch: full
   neo4j: full
-  netbox: full
   onyx: full
   opencost: full
   prefect-server: full
@@ -137,7 +138,6 @@ charts:
   weaviate: full
   whisper: full
   yugabyte: full
-  zabbix: full
   zammad: full
 
 templates:
@@ -150,6 +150,7 @@ templates:
   distributed-inference: standard
   distributed-tracing: standard
   file-sharing: standard
+  infrastructure-monitoring: standard
   iot-monitoring: standard
   lakehouse: standard
   llm-gateway: standard
