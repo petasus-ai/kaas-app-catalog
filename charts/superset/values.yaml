@@ -30,6 +30,21 @@ admin:
 # extraEnv. For a cluster without either, build an image on the one above.
 drivers: []
 
+# Connections to databases that are there when Superset starts, for the data to draw. The address is SQLAlchemy's,
+# as the page Database Connections takes it, without the password, which comes from a Secret of the release's
+# project. Give Superset a user who only reads: whoever may use SQL Lab can do what that user can.
+#   databases:
+#   - name: Sales                    # its name on the page
+#     uri: postgresql://reader@sales-db.shop.svc:5432/sales
+#     passwordSecret: {name: sales-db-reader, key: password}
+#     # At its making only, later the page is where to change them: allow_run_async, cache_timeout (seconds),
+#     # expose_in_sqllab, allow_file_upload, allow_ctas, allow_cvas, allow_dml, extra.
+#     settings: {cache_timeout: 300}
+# At each start the address and the password are written again, so they follow the values and the Secret. The name
+# says which one it is: with another one here, a second connection is made. One taken out here stays in
+# Superset, with the charts that use it, until somebody deletes it there.
+databases: []
+
 # Superset's settings, in Python, after those of the chart: what is here wins. See
 # https://github.com/apache/superset/blob/6.1.0/superset/config.py. No passwords here: give them as
 # variables from a Secret in extraEnv, and read them with os.environ.
