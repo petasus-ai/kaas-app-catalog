@@ -13,6 +13,13 @@ data to three servers and puts another in place of the main one when it fails:
 | [ML Workbench](ml-workbench.md) | `ml-workbench` | `mlflow-db` |
 | [RAG Platform](rag-platform.md) | `rag-platform` | `dify-db` |
 | [Training Platform](training-platform.md) | `training-platform` | `training-db` |
+| [Customer Support](customer-support.md) | `customer-support` | `zammad-db`, `metabase-db` |
+| [ERP with Analytics](erp-analytics.md) | `erp-analytics` | `superset-db` |
+| [Event-Driven App](event-driven-app.md) | `event-driven-app` | `temporal-db` |
+| [Model Serving](model-serving.md) | `model-serving` | `mlflow-db` |
+| [Team Collaboration](team-collaboration.md) | `team-collaboration` | `mattermost-db`, `openproject-db` |
+| [Vision Training](vision-training.md) | `vision-training` | `labelstudio-db` |
+| [Voice Assistant](voice-assistant.md) | `voice-assistant` | `litellm-db`, `open-webui-db` |
 | [Agent Builder](agent-builder.md) | `agent-builder` | `litellm-db`, `langflow-db` |
 | [Data Catalog](data-catalog.md) | `data-catalog` | `datahub-db` |
 | [Data Pipelines](data-pipelines.md) | `data-pipelines` | `airflow-db`, `polaris-db` |

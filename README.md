@@ -14,10 +14,10 @@ cluster when the site turns it on.
 | Template | Apps | What it shows |
 |---|---|---|
 | `git-server-1.0.1` | `postgresql`, `gitea`, each 1.0.0 | Tasks in order, one task's outputs as the next one's values, a manifest task (a route). A Git server inside the cluster for Git-based apps and the Git tasks of stacks. |
-| `three-tier-web-app-1.0.1` | `postgresql` 1.0.0, `valkey` 1.0.1, `web-app` 1.0.1 | Two tasks side by side, and a third that takes the outputs of both. The one to copy for your own application: it runs a small sample until the copy sets an image. |
+| `three-tier-web-app-1.0.2` | `postgresql` 1.0.0, `valkey` 1.0.1, `web-app` 1.0.2 | Two tasks side by side, and a third that takes the outputs of both. The one to copy for your own application: it runs a small sample until the copy sets an image. |
 | `llm-chat-1.0.3` | `postgresql` (twice) 1.0.0, `valkey` 1.0.1, `vllm` 1.1.1, `litellm` 1.0.0, `open-webui` 1.0.0 | A longer chain with a GPU: a model served by vLLM, LiteLLM as the gateway in front of it, and Open WebUI to chat with it. |
 | `wordpress-1.0.3` | `mariadb` 1.1.2, `wordpress` 1.0.1 | The one that needs nothing of the cluster but storage, and so the one to try a new cluster with. A WordPress site on nginx and PHP-FPM, at an IP address of its own where a Service Hub gives one, else at a port of the nodes. |
-| `cicd-suite-1.0.2` | `postgresql-cluster` (twice), `sonarqube`, `gitea`, `gitea-actions`, each 1.0.0 | A Secret that two apps share and nobody makes by hand, one hostname for two apps, and one app's token handed to another's jobs. A Git server that runs workflows and checks code. |
+| `cicd-suite-1.0.2` | `postgresql-cluster` (twice) 1.0.1, `sonarqube`, `gitea`, `gitea-actions`, each 1.0.0 | A Secret that two apps share and nobody makes by hand, one hostname for two apps, and one app's token handed to another's jobs. A Git server that runs workflows and checks code. |
 | `distributed-inference-1.0.2` | `kai-scheduler` 1.0.0, `grove` 1.0.0, `dynamo` 1.0.1, `dynamo-model` 1.0.0, `postgresql-cluster` 1.0.1, `litellm` 1.0.0 | Three operators for the whole cluster that work together, and a model on several GPUs: Dynamo splits it into prefill and decode workers, Grove runs them as one unit, KAI Scheduler gives them their GPUs together, and LiteLLM is the gateway in front. |
 | `distributed-tracing-1.0.1` | `seaweedfs` 1.0.1, `tempo` 1.0.1, `opentelemetry-collector` 1.0.0, `grafana` 1.0.1 | S3 storage made for one app: Tempo keeps traces in SeaweedFS, the OpenTelemetry Collector takes them from applications over OTLP, and Grafana shows them, with Tempo as its data source from the start. |
 | `file-sharing-1.0.2` | `postgresql-cluster` 1.0.1, `valkey` 1.0.1, `seaweedfs` 1.0.1, `collabora-online` 1.0.1, `nextcloud` 1.0.1 | Two web apps on one hostname, split by path, that call each other inside the cluster. Nextcloud for a team's files, kept in an S3 bucket, with office documents edited in the browser. |
@@ -29,6 +29,14 @@ cluster when the site turns it on.
 | `slurm-cluster-1.0.2` | `mariadb` 1.1.2, `slurm-operator` 1.0.0, `slurm` 1.0.0 | Slurm for batch jobs: a login node reached by SSH key or the pod's terminal, compute nodes that are pods, with GPUs if asked for, and the records of past jobs in MariaDB. |
 | `streaming-analytics-1.0.2` | `clickhouse` 1.0.2, `kafka-ui` 1.0.0; the operators `strimzi-kafka-operator` and `flink-operator` have to be there first | Custom resources of operators in manifest tasks, and Jobs that wait for them. Events from Kafka, counted by Flink each minute, kept in ClickHouse. |
 | `training-platform-1.0.2` | `kueue` 1.0.0, `kubeflow-trainer` 1.0.1, `postgresql-cluster` 1.0.1, `seaweedfs` 1.0.1, `mlflow` 1.0.0 | Two operators and the objects that make them one platform, in a manifest task: a queue with a quota, and a training runtime that knows MLflow and the S3 storage. Needs a GPU. |
+| `customer-support-1.0.0` | `postgresql-cluster` (twice) 1.0.1, `zammad` 1.0.0, `metabase` 1.0.1 | A tool that reads another app's database as a user of its own, with rights for chosen tables only, which a Job gives once the app has made them. Zammad for tickets, and Metabase under a path of the same hostname for charts of them. |
+| `data-analytics-1.0.0` | `postgresql-cluster` (twice) 1.0.1, `clickhouse` 1.0.2, `dagster` 1.0.1, `superset` 1.0.1 | An app that writes to a database and another that only reads it, each with a user of its own. Dagster collects and transforms data in Python, ClickHouse keeps it, and Superset draws it. The pipelines are an example, or a ConfigMap of yours. |
+| `erp-analytics-1.0.0` | `mariadb` 1.1.2, `postgresql-cluster` 1.0.1, `erpnext` 1.0.1, `superset` 1.0.1 | A user of MariaDB who only reads, with rights for chosen tables only, which a Job gives once the app has made them, and a Superset that starts with that connection. ERPNext for the company, and Superset under a path of the same hostname for charts of it. |
+| `event-driven-app-1.0.0` | `postgresql-cluster` 1.0.1, `temporal` 1.0.0, `web-app` 1.0.2; the operators `strimzi-kafka-operator` and `cloudnative-pg` have to be there first | An event in Kafka starts a workflow in Temporal, whose result goes back to Kafka and onto a page. The one to copy for an application that events drive: its sample is a ConfigMap of Python, mounted into an image of the catalog. |
+| `model-serving-1.0.0` | `postgresql-cluster` 1.0.1, `seaweedfs` 1.0.1, `mlflow` 1.0.0 | An operator that the cluster has once, taught to work with an app of the stack: KServe fetches a version of a model from MLflow's registry and serves it. A small gateway in a manifest task asks for keys that the user keeps in a Secret, and MLflow and the models share one hostname. |
+| `team-collaboration-1.0.0` | `postgresql-cluster` (twice) 1.0.1, `mattermost` 1.0.1, `openproject` 1.0.2, `jitsi-meet` 1.0.1 | Three web apps on one hostname, two under paths and one that has the rest, and a small program between them that has no route. In Mattermost, `/task` makes a task in OpenProject and `/meet` opens a room in Jitsi Meet with a signed pass; OpenProject's webhooks tell a channel the news. |
+| `vision-training-1.0.0` | `postgresql-cluster` 1.0.1, `mongodb-cluster` 1.0.2, `seaweedfs` 1.0.1, `label-studio` 1.0.2, `clearml` 1.0.0; the operators `cloudnative-pg` and `mongodb-operator` have to be there first | People, a store and programs that pass the same files on. Label Studio shows the images of an S3 bucket and writes the labels back, a program makes a ClearML dataset of them, and the training runs name the version they used. The browser gets each image by an address signed for it alone, through the app's own hostname. |
+| `voice-assistant-1.0.0` | `postgresql-cluster` (twice) 1.0.1, `valkey` 1.0.1, `whisper` 1.0.1, `litellm` 1.0.0, `open-webui` 1.0.0 | One gateway for models of two kinds. Whisper writes down speech on processors, LiteLLM puts it behind the same address and key as the language models, and Open WebUI takes the microphone and recordings and sends them there. No GPU, and no language model included. |
 | `agent-builder-1.0.1` | `postgresql-cluster` (twice) 1.0.1, `valkey` 1.0.1, `qdrant` 1.0.1, `litellm` 1.0.0, `langflow-ide` 1.0.0 | An app that finds the models and the vector store of its neighbors without any setup. People draw agents in Langflow; the keys of the models' providers stay in LiteLLM. |
 | `change-data-capture-1.0.1` | `clickhouse` 1.0.2; the operators `cloudnative-pg`, `strimzi-kafka-operator` and `debezium-operator` have to be there first | A sample source that the parameters replace with your own database. Each change of a PostgreSQL goes through Debezium and Kafka into ClickHouse. |
 | `data-catalog-1.0.1` | `postgresql-cluster` 1.0.1, `datahub` 1.0.0 | An app with stores of its own, whose one precious store is outside it, on three servers. DataHub shows which data there is, and where it comes from. |
@@ -41,9 +49,10 @@ How to use each template: [docs](docs/README.md). All the Helm apps: [docs/apps.
 
 The first four are the `minimal` ones, the last seven are `full`, and those between `standard`. All but `wordpress`,
 `slurm-cluster` and `change-data-capture` put a route on the cluster's shared gateway, and a cluster without one does not get
-them. `llm-chat`, `training-platform` and `distributed-inference` need a GPU. The templates with
+them. `llm-chat`, `training-platform`, `distributed-inference` and `document-qa` need a GPU. The templates with
 `postgresql-cluster` need the operator CloudNativePG, the app `cloudnative-pg`, in the cluster first
-([The database of a stack](docs/postgresql.md)). `experiment-tracking` needs `mongodb-operator` in the same way.
+([The database of a stack](docs/postgresql.md)). `experiment-tracking` and
+`vision-training` need `mongodb-operator` in the same way, and `model-serving` needs `kserve-crd` and `kserve-resources`.
 
 A cluster gets as much of the catalog as its level says, the add-on's value `level`:
 
@@ -198,7 +207,7 @@ The release must be in `petasus-system`, the namespace of the App Store's Config
 - **Deleting a Git server stack** leaves its data: the database's and Gitea's volumes and their
   password Secrets stay in the project `git-server`, and installing the template again picks
   them up. Delete the PVCs and Secrets there to free the space. The other templates do the same in
-  their projects, but for `streaming-analytics`, whose Kafka cluster goes with its messages. A
+  their projects, but for `streaming-analytics` and `event-driven-app`, whose Kafka cluster goes with its messages. A
   database of `postgresql-cluster` even runs on. Each guide says what stays.
 
 ## Licenses
