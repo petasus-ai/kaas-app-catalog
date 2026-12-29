@@ -38,7 +38,7 @@ image:
   repository: edgestack/postgres
   tag: 18-alpine
 sidecar:
-  image: {registry: "docker.io", repository: library/busybox, tag: "1.37"}
+  image: {registry: "ghcr.io", repository: library/busybox, tag: "1.37"}
 gitea:
   image:
     registry: 'docker.gitea.com'
@@ -58,7 +58,7 @@ func TestValues(t *testing.T) {
 	}
 	want := strings.NewReplacer(
 		"registry: quay.io #", "registry: "+harbor+"quay.io #",
-		`registry: "docker.io"`, `registry: "`+harbor+`docker.io"`,
+		`registry: "ghcr.io"`, `registry: "`+harbor+`ghcr.io"`,
 		"registry: 'docker.gitea.com'", "registry: '"+harbor+"docker.gitea.com'",
 	).Replace(values)
 	if n != 3 || string(out) != want {
@@ -137,7 +137,7 @@ func unpack(t *testing.T, pkg []byte) map[string]string {
 }
 
 func TestPackage(t *testing.T) {
-	sub := "image: {registry: docker.io, repository: x}\n"
+	sub := "image: {registry: ghcr.io, repository: x}\n"
 	in := map[string]string{
 		"app/Chart.yaml":             "name: app\n",
 		"app/values.yaml":            "image: {registry: quay.io, repository: x}\n",
@@ -166,7 +166,7 @@ func TestPackage(t *testing.T) {
 func TestValuesAtPaths(t *testing.T) {
 	in := `trino:
   image:
-    repository: docker.io/trinodb/trino # with its registry
+    repository: reg.example.io/trinodb/trino # with its registry
     tag: "480"
   sidecars:
   - image: "quay.io/x/y:1"
@@ -181,7 +181,7 @@ own:
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := strings.NewReplacer("docker.io/trinodb", harbor+"docker.io/trinodb", "quay.io", harbor+"quay.io", "ghcr.io", harbor+"ghcr.io").Replace(in)
+	want := strings.NewReplacer("reg.example.io/trinodb", harbor+"reg.example.io/trinodb", "quay.io", harbor+"quay.io", "ghcr.io", harbor+"ghcr.io").Replace(in)
 	if n != 4 || string(out) != want {
 		t.Fatalf("%d registries\n%s\nwant\n%s", n, out, want)
 	}
@@ -200,13 +200,42 @@ own:
 func TestPackageReadsThePathsOfTheChart(t *testing.T) {
 	in := map[string]string{
 		"app/Chart.yaml":  "name: app\nannotations:\n  catalog.petasus.io/image-paths: |\n    sub/image\n",
-		"app/values.yaml": "sub: {image: docker.io/x/y:1}\n",
+		"app/values.yaml": "sub: {image: ghcr.io/x/y:1}\n",
 	}
 	pkg, n, err := Package(pack(t, in), harbor)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := unpack(t, pkg)["app/values.yaml"]; n != 1 || got != "sub: {image: "+harbor+"docker.io/x/y:1}\n" {
+	if got := unpack(t, pkg)["app/values.yaml"]; n != 1 || got != "sub: {image: "+harbor+"ghcr.io/x/y:1}\n" {
 		t.Fatalf("%d registries, %s", n, got)
+	}
+}
+
+// An image at docker.io stays there, whichever way the values name it, and the others move.
+func TestImagesOfDockerHubStay(t *testing.T) {
+	in := `# the web server
+image: {registry: docker.io, repository: langfuse/langfuse, tag: 4.106.0}
+db:
+  registry: quay.io
+  repository: edgestack/postgres
+worker: docker.io/langfuse/langfuse-worker
+side: ghcr.io/acme/side
+`
+	want := strings.NewReplacer("registry: quay.io", "registry: harbor.example/kaas-catalog/quay.io",
+		"side: ghcr.io", "side: harbor.example/kaas-catalog/ghcr.io").Replace(in)
+	got, n, err := Values([]byte(in), "harbor.example/kaas-catalog", "worker", "side")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != want || n != 2 {
+		t.Errorf("%d changed:\n%s\nwant 2:\n%s", n, got, want)
+	}
+	for image, kept := range map[string]bool{
+		"docker.io": true, "docker.io/library/sonarqube:26": true,
+		"docker.io.example/x": false, "quay.io/petasus-ai/catalog/library/nginx:1": false,
+	} {
+		if Kept(image) != kept {
+			t.Errorf("Kept(%s) is not %v", image, kept)
+		}
 	}
 }

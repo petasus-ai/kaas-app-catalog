@@ -1,5 +1,5 @@
 // images writes release/catalog-images.yaml, the images of the catalog's charts at their own
-// registries (make images).
+// registries, and the add-on chart's images.yaml, those a site mirrors (make images).
 package main
 
 import (
@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 
 	"github.com/petasus-ai/kaas-app-catalog/internal/catalog"
+	"github.com/petasus-ai/kaas-app-catalog/internal/charts"
 )
 
 func main() {
@@ -23,12 +24,21 @@ func main() {
 	if err != nil {
 		fail(err)
 	}
-	data, err := list.Marshal()
+	mirror, err := c.MirrorList()
 	if err != nil {
 		fail(err)
 	}
-	if err := os.WriteFile(filepath.Join(root, "release", "catalog-images.yaml"), data, 0o644); err != nil {
-		fail(err)
+	for file, marshal := range map[string]func() ([]byte, error){
+		"release/catalog-images.yaml": list.Marshal,
+		charts.MirrorFile:             mirror.Marshal,
+	} {
+		data, err := marshal()
+		if err != nil {
+			fail(err)
+		}
+		if err := os.WriteFile(filepath.Join(root, filepath.FromSlash(file)), data, 0o644); err != nil {
+			fail(err)
+		}
 	}
 }
 

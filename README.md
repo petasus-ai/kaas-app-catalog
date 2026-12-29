@@ -68,8 +68,8 @@ this repository ─build→ quay.io/edgestack/kaas-app-catalog   (charts, templa
                 └publish→ the chart petasus-kaas-catalog      (petasus-ai/edgestack-helm)
 edgespray ─mirror→ the site Harbor
                      library/       the chart and the image above (an add-on)
-                     kaas-catalog/  the apps' images, each under its own name
-                                    (release/catalog-images.yaml)
+                     kaas-catalog/  the apps' images, each under its own name (images.yaml of
+                                    that chart), when the site asks for them
 petasus-resource-manager ─HelmChartProxy→ the release kaas-catalog in petasus-system,
   │                                        with imageRegistry: <Harbor>/kaas-catalog/
   ├ the hook job kaas-catalog-import, after every install and upgrade
@@ -117,8 +117,14 @@ changes, so the values stay those of the run that made it.
 The charts name each image at its own registry, such as `quay.io/edgestack/postgres` and
 `docker.gitea.com/gitea`: nothing in this repository names a site. A site that keeps the images
 itself mirrors each under one prefix, as `<prefix><image>`, and gives the prefix to the add-on
-once, as its value `imageRegistry`. edgespray mirrors them into its Harbor's project
-`kaas-catalog`, and petasus-resource-manager gives `<Harbor>/kaas-catalog/`.
+once, as its value `imageRegistry`. On a site that sets `kaas_catalog_images_mirrored`,
+edgespray mirrors them into the site Harbor's project `kaas-catalog` (`cluster.yml`, the tags
+`download-kaas-catalog-images` and `upload-kaas-catalog-images`), and petasus-resource-manager
+gives `<Harbor>/kaas-catalog/`.
+
+The add-on's chart carries the list, `deploy/petasus-kaas-catalog/images.yaml`: each image with the
+lowest level that needs it, and whether only `gpu.enabled` does. So the list a site mirrors is that
+of the catalog it installs.
 
 - The import puts the prefix before the `registry` of each image in a chart's `values.yaml`, in
   the package the App Store keeps: `registry: quay.io` becomes
@@ -139,8 +145,9 @@ clusters of a site often share one address. So the charts name a copy, `docker.i
 `quay.io/petasus-ai/catalog/valkey/valkey`, with the same tag, for linux/amd64 and linux/arm64.
 `release/docker-hub-images.yaml` lists each image with its license, where its source is, and whether the
 license lets the catalog keep a public copy. Where it does not, the image
-stays at `docker.io`, as Mattermost's does: a site that uses those apps much mirrors them, or gives its
-nodes an account of Docker Hub.
+stays at `docker.io`, as Mattermost's does, and gets no prefix: it is under `kept` in `images.yaml`,
+and edgespray does not mirror it. A site that uses those apps much gives its nodes an account of
+Docker Hub.
 
 The images of `vllm` and of Dynamo's workers are over 10 GB each: only a site with `gpu.enabled`
 needs to mirror them. PyTorch's, over 3 GB, comes with `kubeflow-trainer`, which every `standard`
@@ -164,7 +171,7 @@ These belong to other components. When they change, the catalog changes with the
 | The S3 store's pods, `app: seaweedfs` and `tier: storage`, on port 8333 (`appStore.s3`), behind the console's NetworkPolicy `seaweedfs-all-in-one`, which lets in the console's own pods alone; the chart's NetworkPolicy `kaas-catalog-import-app-store` lets the import in too | the console |
 | A store copy, `<app ID>-store`, of each active app | the console |
 | The Gateway `kubelb/kubelb`, which is there while the cluster is bound to a Service Hub (`wordpress` asks for a LoadBalancer then), its annotation `routes.kubesphere.io/project-domain` and its listener `cluster-https`, which a cluster without a Service Hub does not have | petasus-resource-manager |
-| The images of `release/catalog-images.yaml`, each as `<prefix><image>` in the site Harbor's public project `kaas-catalog` | edgespray |
+| The images of `deploy/petasus-kaas-catalog/images.yaml`, each as `<prefix><image>` in the site Harbor's public project `kaas-catalog` | edgespray |
 | The values `imageRegistry`, that prefix (`<Harbor>/kaas-catalog/`), `level` and `gpu.enabled` | petasus-resource-manager |
 
 The release must be in `petasus-system`, the namespace of the App Store's ConfigMap and Secret.
@@ -227,7 +234,8 @@ one's organization. Published charts that bundle some, as Gitea's does, are vend
 - **An app a cluster takes once**, such as an operator with its custom resource definitions, has
   `catalog.petasus.io/single-instance: "true"` in its `Chart.yaml`. The App Store then refuses a second
   release, and says where the first one is. Its managers can change that for each app.
-- Then `make images` (`release/catalog-images.yaml`, the images a site mirrors), `make apps`
+- Then `make images` (`release/catalog-images.yaml`, and the add-on chart's `images.yaml`, which a
+  site mirrors), `make apps`
   (`docs/apps.md`) and `make check`.
 
 To try a template on a test cluster:
@@ -238,7 +246,7 @@ To try a template on a test cluster:
 ```sh
 make test              # unit tests and the catalog's checks
 make test-integration  # the commands against a real API server (envtest)
-make images            # release/catalog-images.yaml
+make images            # release/catalog-images.yaml and the add-on chart's images.yaml
 make mirror            # the copies of Docker Hub's images that are missing at quay.io
 make apps              # docs/apps.md
 make icons             # catalog/icons, into the charts and templates

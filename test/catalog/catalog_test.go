@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strings"
 	"testing"
 
@@ -27,6 +28,7 @@ import (
 	"github.com/petasus-ai/kaas-app-catalog/internal/constants"
 	"github.com/petasus-ai/kaas-app-catalog/internal/dockerhub"
 	"github.com/petasus-ai/kaas-app-catalog/internal/icons"
+	"github.com/petasus-ai/kaas-app-catalog/internal/level"
 	"github.com/petasus-ai/kaas-app-catalog/internal/registry"
 	"github.com/petasus-ai/kaas-app-catalog/internal/requires"
 	"github.com/petasus-ai/kaas-app-catalog/internal/templates"
@@ -106,7 +108,8 @@ func TestChartImagesNameTheirRegistry(t *testing.T) {
 
 // The import's prefix reaches every image and changes nothing else: the charts packaged as the
 // image carries them, with the prefix put in as the import does, render the image list's
-// images, each behind the prefix, with their own values and with the templates'.
+// images, each behind the prefix but those that stay at their registry (registry.Kept), with their own
+// values and with the templates'.
 func TestTheImportsPrefixReachesEveryImage(t *testing.T) {
 	c := load(t)
 	plain, err := c.ImageList("")
@@ -141,7 +144,11 @@ func TestTheImportsPrefixReachesEveryImage(t *testing.T) {
 		want := make([]string, len(images))
 		for i, img := range images {
 			want[i] = mirror + img
+			if registry.Kept(img) {
+				want[i] = img
+			}
 		}
+		sort.Strings(want)
 		if strings.Join(got.Images[key], " ") != strings.Join(want, " ") {
 			t.Errorf("%s: %v with the prefix, want %v", key, got.Images[key], want)
 		}
@@ -260,12 +267,117 @@ func valuesImages(v interface{}) []string {
 
 var wholeImage = regexp.MustCompile(`^(docker|quay)\.io/[a-z0-9._/-]+:[A-Za-z0-9._-]+$`)
 
-func TestTheImageListIsUpToDate(t *testing.T) {
-	list, err := load(t).ImageList("")
+// The images of kept (images.yaml) are those release/docker-hub-images.yaml has not copied, and a
+// template does not put the prefix before one: sync-templates fills it in whatever comes after it.
+func TestImagesThatStayAreNotMirrored(t *testing.T) {
+	c := load(t)
+	hub, err := dockerhub.Load(root)
 	if err != nil {
 		t.Fatal(err)
 	}
-	want, err := list.Marshal()
+	list, err := c.MirrorList()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(list.Images) == 0 || len(list.Kept) == 0 {
+		t.Fatalf("%d images and %d kept", len(list.Images), len(list.Kept))
+	}
+	for _, m := range list.Images {
+		if strings.HasPrefix(m.Image, dockerhub.Host) {
+			t.Errorf("%s is of Docker Hub and to be mirrored", m.Image)
+		}
+	}
+	for _, m := range list.Kept {
+		name, ok := strings.CutPrefix(m.Image, dockerhub.Host)
+		repository, tag, _ := strings.Cut(name, ":")
+		if _, entry, known := hub.For(repository, tag); !ok || !known || entry.Copy {
+			t.Errorf("%s is not mirrored, and %s does not say copy: false", m.Image, dockerhub.File)
+		}
+	}
+	for _, tpl := range c.Templates {
+		data, err := yaml.Marshal(tpl.Object.Object)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(data), "${IMAGE_REGISTRY}"+dockerhub.Host) {
+			t.Errorf("%s has ${IMAGE_REGISTRY} before an image of %s, which no site mirrors", tpl.Name(), dockerhub.Host)
+		}
+	}
+}
+
+// A site that mirrors the list's images of its level and GPU switch has every image the charts and
+// templates it takes need, and no more than they need.
+func TestTheMirrorListHasWhatEachLevelNeeds(t *testing.T) {
+	c := load(t)
+	list, err := c.MirrorList()
+	if err != nil {
+		t.Fatal(err)
+	}
+	all, err := c.ImageList("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, l := range []level.Level{level.Minimal, level.Standard, level.Full} {
+		for _, gpu := range []bool{false, true} {
+			got := map[string]bool{}
+			for _, m := range append(append([]charts.MirrorImage(nil), list.Images...), list.Kept...) {
+				if l.Holds(level.Level(m.Level)) && (gpu || !m.GPU) {
+					got[m.Image] = true
+				}
+			}
+			// The charts of the level, with their defaults, need theirs.
+			for name, ch := range c.Charts {
+				if !l.Holds(c.Levels.Charts[name]) || !gpu && requires.Parse(ch.Metadata.Annotations[requires.Annotation]).Has(requires.GPU) {
+					continue
+				}
+				objs, err := charts.Render(ch, name, "default", nil)
+				if err != nil {
+					t.Fatal(err)
+				}
+				for _, img := range charts.AllImages(ch, objs, "") {
+					if !got[img] {
+						t.Errorf("%s, gpu %v: %s of the chart %s is not in the list", l, gpu, img, name)
+					}
+				}
+			}
+			if l == level.Full && gpu {
+				every := map[string]bool{}
+				for _, images := range all.Images {
+					for _, img := range images {
+						every[img] = true
+					}
+				}
+				if len(got) != len(every) {
+					t.Errorf("the whole catalog has %d images, and the list %d", len(every), len(got))
+				}
+			}
+			for img := range got {
+				if !gpu && strings.HasPrefix(img, "nvcr.io/") {
+					t.Errorf("%s without GPU apps has %s", l, img)
+				}
+			}
+		}
+	}
+}
+
+func TestTheImageListIsUpToDate(t *testing.T) {
+	c := load(t)
+	mirrored, err := c.MirrorList()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := mirrored.Marshal()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(charts.MirrorFile))); err != nil || !bytes.Equal(got, want) {
+		t.Errorf("%s is not the catalog's images: run make images (%v)", charts.MirrorFile, err)
+	}
+	list, err := c.ImageList("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err = list.Marshal()
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -11,11 +11,12 @@ image:
   pullPolicy: ""
 imagePullSecrets: []
 
-# The prefix the site mirrors the catalog's app images under (release/catalog-images.yaml),
+# The prefix the site mirrors the catalog's app images under (images.yaml, beside this file),
 # apart from the platform's add-ons, such as <Harbor>/kaas-catalog/. The import puts it before
 # the registry of each image in each chart's values (quay.io/... becomes <prefix>quay.io/...)
 # when it puts the chart in the App Store, and the stack templates have it as
-# ${IMAGE_REGISTRY}. Empty: each image comes from its own registry. A version already in the
+# ${IMAGE_REGISTRY}. An image of docker.io stays there: its license does not let a site be given
+# a copy. Empty: each image comes from its own registry. A version already in the
 # App Store keeps the prefix it was imported with.
 imageRegistry: ""
 
