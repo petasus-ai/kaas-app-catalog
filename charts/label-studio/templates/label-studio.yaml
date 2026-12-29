@@ -7,6 +7,7 @@ A claim cannot shrink, and not every storage class lets one grow, so an upgrade 
 has, whatever persistence.size says: a larger volume is the claim's to grow, where its storage
 class allows it (kubectl edit pvc <release>-data).
 */ -}}
+{{- $root := . }}
 {{- $name := .Release.Name }}
 {{- $host := printf "%s.%s.svc" $name .Release.Namespace }}
 {{- $admin := printf "%s-admin" $name }}
@@ -14,6 +15,14 @@ class allows it (kubectl edit pvc <release>-data).
 {{- $url := .Values.url | trimSuffix "/" }}
 {{- $prefix := "" }}
 {{- with $url }}{{ $prefix = (urlParse .).path }}{{ end }}
+{{- $signed := "" }}
+{{- if .Values.s3SignedAddresses }}
+{{- $s3 := urlParse .Values.s3Endpoint }}
+{{- if or (ne $s3.scheme "http") (not $s3.host) (trimPrefix "/" $s3.path) }}
+{{- fail (printf "s3SignedAddresses needs an s3Endpoint such as http://seaweedfs.my-project.svc:8333, not %q" .Values.s3Endpoint) }}
+{{- end }}
+{{- $signed = include "label-studio.signed" (dict "host" $s3.host "prefix" $prefix) }}
+{{- end }}
 {{- $size := .Values.persistence.size }}
 {{- with lookup "v1" "PersistentVolumeClaim" .Release.Namespace (printf "%s-data" $name) }}
 {{- $size = .spec.resources.requests.storage }}
@@ -61,6 +70,20 @@ data:
   port: "8080"
   url: {{ printf "http://%s:8080%s" $host $prefix | quote }}
   adminSecret: {{ $admin | quote }}
+{{- with $signed }}
+---
+# The signed addresses of files in S3: a part of nginx's configuration, and the script that the image runs after
+# its own to put it there.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-signed
+  namespace: {{ $root.Release.Namespace }}
+  labels:
+    {{- include "label-studio.labels" $root | nindent 4 }}
+data:
+  {{- . | nindent 2 }}
+{{- end }}
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim
@@ -132,6 +155,10 @@ spec:
     metadata:
       labels:
         {{- include "label-studio.selectorLabels" . | nindent 8 }}
+      {{- with $signed }}
+      annotations:
+        checksum/signed: {{ . | sha256sum }}
+      {{- end }}
     spec:
       automountServiceAccountToken: false
       enableServiceLinks: false
@@ -286,6 +313,13 @@ spec:
         - name: nginx
           mountPath: /tmp
           subPath: tmp
+        {{- if $signed }}
+        - name: signed
+          mountPath: /label-studio/deploy/docker-entrypoint.d/nginx/20-signed-addresses.sh
+          subPath: script
+        - name: signed
+          mountPath: /etc/label-studio-signed
+        {{- end }}
         ports:
         - name: http
           containerPort: 8085
@@ -300,6 +334,13 @@ spec:
         emptyDir: {}
       - name: nginx
         emptyDir: {}
+      {{- if $signed }}
+      - name: signed
+        configMap:
+          name: {{ $name }}-signed
+          # The image runs scripts that may be run alone.
+          defaultMode: 0555
+      {{- end }}
       - name: data
         persistentVolumeClaim:
           claimName: {{ $name }}-data
