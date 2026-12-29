@@ -26,6 +26,8 @@ How to use the stack templates of the App Catalog.
 | [Document Q&A](document-qa.md) | `document-qa` |
 | [ERP with Analytics](erp-analytics.md) | `erp-analytics` |
 | [Event-Driven App](event-driven-app.md) | `event-driven-app` |
+| [Infrastructure Monitoring](infrastructure-monitoring.md) | `infrastructure-monitoring` |
+| [IoT Monitoring](iot-monitoring.md) | `iot-monitoring` |
 | [Model Serving](model-serving.md) | `model-serving` |
 | [Team Collaboration](team-collaboration.md) | `team-collaboration` |
 | [Vision Training](vision-training.md) | `vision-training` |
@@ -38,7 +40,7 @@ How to use the stack templates of the App Catalog.
 | [ML Pipelines](ml-pipelines.md) | `ml-pipelines` |
 | [Supply Chain Security](supply-chain-security.md) | `supply-chain-security` |
 
-What thirteen of them share: [the database of a stack](postgresql.md), PostgreSQL on three servers.
+What twenty-three of them share: [the database of a stack](postgresql.md), PostgreSQL on three servers.
 
 The Helm apps, with their versions and licenses: [Helm apps](apps.md).
 

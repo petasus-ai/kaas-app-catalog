@@ -198,7 +198,7 @@ images:
 - image: ghcr.io/mlflow/mlflow:v3.19.0-full
   level: standard
 - image: ghcr.io/netbox-community/netbox:v4.7.8-5.1.2
-  level: full
+  level: standard
 - image: ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-k8s:0.167.0
   level: standard
 - image: ghcr.io/open-webui/open-webui:v0.14.3
@@ -321,6 +321,8 @@ images:
   level: standard
 - image: quay.io/petasus-ai/catalog/collabora/code:26.04.7.1.1
   level: standard
+- image: quay.io/petasus-ai/catalog/curlimages/curl:8.24.0
+  level: standard
 - image: quay.io/petasus-ai/catalog/dagster/dagster-k8s:1.13.35
   level: standard
 - image: quay.io/petasus-ai/catalog/dpage/pgadmin4:9.20
@@ -388,7 +390,7 @@ images:
 - image: quay.io/petasus-ai/catalog/library/flink:2.1.3-java17
   level: standard
 - image: quay.io/petasus-ai/catalog/library/influxdb:3.12.4-core
-  level: full
+  level: standard
 - image: quay.io/petasus-ai/catalog/library/kong:3.9.5
   level: full
 - image: quay.io/petasus-ai/catalog/library/mariadb:11.8.10
@@ -398,7 +400,7 @@ images:
 - image: quay.io/petasus-ai/catalog/library/nats:2.14.4
   level: standard
 - image: quay.io/petasus-ai/catalog/library/nats:2.15.4-alpine
-  level: full
+  level: standard
 - image: quay.io/petasus-ai/catalog/library/nextcloud:35.0.4-fpm
   level: standard
 - image: quay.io/petasus-ai/catalog/library/nginx:1.30.9-alpine
@@ -420,7 +422,7 @@ images:
 - image: quay.io/petasus-ai/catalog/natsio/nats-server-config-reloader:0.23.0
   level: standard
 - image: quay.io/petasus-ai/catalog/natsio/nats-server-config-reloader:0.25.0
-  level: full
+  level: standard
 - image: quay.io/petasus-ai/catalog/natsio/prometheus-nats-exporter:0.20.1
   level: standard
 - image: quay.io/petasus-ai/catalog/ollama/ollama:0.40.26
@@ -505,11 +507,11 @@ images:
 - image: quay.io/petasus-ai/catalog/yugabytedb/yugabyte:2026.1.3.3-b3
   level: full
 - image: quay.io/petasus-ai/catalog/zabbix/zabbix-agent2:alpine-8.0.1
-  level: full
+  level: standard
 - image: quay.io/petasus-ai/catalog/zabbix/zabbix-server-pgsql:alpine-8.0.1
-  level: full
+  level: standard
 - image: quay.io/petasus-ai/catalog/zabbix/zabbix-web-nginx-pgsql:alpine-8.0.1
-  level: full
+  level: standard
 - image: quay.io/streamshub/flink-sql-runner:0.4.0
   level: standard
 - image: quay.io/strimzi/buildah:1.4.0

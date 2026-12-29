@@ -118,7 +118,7 @@ uses an operator needs the operator there first, and the `admin` role in its pro
 | `clickhouse` | ClickHouse, a column database for fast queries over many rows, with one replica, from the official image. | `standard` | 1.0.2 | 26.8.79.8 | Apache-2.0 |
 | `clickhouse-operator` | Altinity's operator for ClickHouse clusters with shards and replicas, for the whole cluster: it makes them from ClickHouseInstallation resources. | `standard` | 1.0.1 | 0.28.1 | Apache-2.0 |
 | `cloudnative-pg` | CloudNativePG, an operator that runs PostgreSQL clusters with replicas, automatic failover and backups to an S3 store. | `standard` | 1.0.0 | 1.31.0 | Apache-2.0 |
-| `influxdb3-core` | InfluxDB 3 Core, a database for time series such as metrics and sensor data, with SQL and InfluxQL, one replica. | `full` | 1.0.0 | 3.12.4 | MIT OR Apache-2.0 |
+| `influxdb3-core` | InfluxDB 3 Core, a database for time series such as metrics and sensor data, with SQL and InfluxQL, one replica. | `standard` | 1.0.1 | 3.12.4 | MIT OR Apache-2.0 |
 | `k8ssandra-operator` | K8ssandra's operator, which runs Apache Cassandra clusters, with repairs by Reaper and backups by Medusa. | `full` | 1.0.0 | 1.35.0 | Apache-2.0 |
 | `kube-starrocks` | The operator of StarRocks, a database that answers analytical queries over billions of rows, spoken to as a MySQL: it runs a StarRocks for each StarRocksCluster resource, in any project. | `full` | 1.0.0 | 1.11.8 | Apache-2.0 |
 | `mariadb` | MariaDB, a database that speaks MySQL's protocol, with one replica, from the official image. | `minimal` | 1.1.2 | 11.8.10 | GPL-2.0 |
@@ -147,7 +147,7 @@ uses an operator needs the operator there first, and the `admin` role in its pro
 | App | What it is | Level | Chart | App version | License |
 |---|---|---|---|---|---|
 | `kafka-ui` | Kafbat UI, a web page to look into Apache Kafka clusters: their topics, messages, consumer groups and settings. | `standard` | 1.0.0 | 1.5.1 | Apache-2.0 |
-| `nats` | NATS, a messaging system for applications, with JetStream, which keeps messages on a volume, and one server, or three as a cluster. | `full` | 1.0.0 | 2.15.4 | Apache-2.0 |
+| `nats` | NATS, a messaging system for applications, with JetStream, which keeps messages on a volume, and one server, or three as a cluster. | `standard` | 1.0.1 | 2.15.4 | Apache-2.0 |
 | `pulsar` | Apache Pulsar, a messaging and streaming platform. | `full` | 1.0.0 | 5.0.2 | Apache-2.0 |
 | `rabbitmq-operator` | The RabbitMQ Cluster Operator, which runs RabbitMQ clusters, a message broker, in every project. | `standard` | 1.0.1 | 2.23.3 | MPL-2.0 |
 | `strimzi-kafka-operator` | Strimzi, an operator that runs Apache Kafka clusters, with their topics and users as Kubernetes resources. | `standard` | 1.0.0 | 1.4.0 | Apache-2.0 |
@@ -162,7 +162,7 @@ uses an operator needs the operator there first, and the `admin` role in its pro
 | `signoz` | SigNoz, community edition: the traces, metrics and logs of your apps, sent to it by OpenTelemetry, with dashboards and alerts, and its ClickHouse. | `full` | 1.0.1 | 0.157.2 | SigNoz community edition MIT; SigNoz OpenTelemetry Collector AGPL-3.0; ClickHouse Apache-2.0 |
 | `tempo` | Grafana Tempo, a store for traces that takes them over OTLP and that Grafana searches, as a single binary with one replica. | `standard` | 1.0.1 | 3.1.2 | AGPL-3.0-only |
 | `uptime-kuma` | Uptime Kuma, a monitor that checks websites, ports and other services, tells when one is down, and shows status pages. | `standard` | 1.0.1 | 2.5.13 | MIT |
-| `zabbix` | Zabbix, which watches servers, network devices, applications and services, by agents, SNMP and HTTP, and sends alerts, with its web page and its PostgreSQL. | `full` | 1.0.0 | 8.0.1 | Zabbix AGPL-3.0; PostgreSQL PostgreSQL License |
+| `zabbix` | Zabbix, which watches servers, network devices, applications and services, by agents, SNMP and HTTP, and sends alerts, with its web page and its PostgreSQL. | `standard` | 1.0.1 | 8.0.1 | Zabbix AGPL-3.0; PostgreSQL PostgreSQL License |
 
 ## Platform
 
@@ -172,7 +172,7 @@ uses an operator needs the operator there first, and the `admin` role in its pro
 | `knative-operator` | The Knative operator, which installs and upgrades Knative Serving, for services that scale with their requests down to no pod, and Knative Eventing, which passes events between them. | `full` | 1.0.0 | 1.24.2 | Apache-2.0 |
 | `knative-serving` | Knative Serving, which runs a container as a service that scales with its requests, down to no pod when there are none, with Kourier, which takes its requests in. | `full` | 1.0.0 | 1.24.0 | Apache-2.0 |
 | `kong` | Kong Gateway, the open source edition, with the Kong Ingress Controller: an API gateway that takes its routes, plugins and consumers from resources of the cluster (Ingress, HTTPRoute, KongPlugin, KongConsumer), in every project, and needs no database. | `full` | 1.0.0 | 3.9.5 | Apache-2.0 |
-| `netbox` | NetBox, the record of a network and its data centers: addresses, racks, devices, cables, circuits and virtual machines, with a REST and a GraphQL API, and with its PostgreSQL and Valkey. | `full` | 1.0.0 | 4.7.8 | NetBox Apache-2.0; PostgreSQL PostgreSQL License; Valkey BSD-3-Clause |
+| `netbox` | NetBox, the record of a network and its data centers: addresses, racks, devices, cables, circuits and virtual machines, with a REST and a GraphQL API, and with its PostgreSQL and Valkey. | `standard` | 1.0.1 | 4.7.8 | NetBox Apache-2.0; PostgreSQL PostgreSQL License; Valkey BSD-3-Clause |
 | `temporal` | Temporal, a server for workflows written as code, which go on where they stopped after any failure, with its web page and its PostgreSQL. | `standard` | 1.0.0 | 1.33.0 | Temporal MIT; PostgreSQL PostgreSQL License |
 
 ## Security
