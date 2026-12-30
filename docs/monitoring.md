@@ -20,6 +20,7 @@ app turns its metrics off.
 | `mysql-cluster` | MySQL | |
 | `mongodb-cluster` | MongoDB | |
 | `valkey` | Redis | |
+| `valkey-cluster` | Redis | Each of the servers. The proxies in front of them have none |
 | `clickhouse` | ClickHouse | |
 | `clickhouse-cluster` | ClickHouse | The servers and the Keepers |
 | `seaweedfs` | SeaweedFS | |

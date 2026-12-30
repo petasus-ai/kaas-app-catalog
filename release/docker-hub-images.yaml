@@ -107,6 +107,7 @@ images:
   library/busybox: {copy: true, license: GPL-2.0-only, source: https://busybox.net/downloads}
   library/docker: {copy: true, license: Apache-2.0, source: https://github.com/moby/moby, tags: [29.10.2-dind]}
   library/flink: {copy: true, license: Apache-2.0, source: https://github.com/apache/flink}
+  library/haproxy: {copy: true, license: GPL-2.0-or-later, source: https://github.com/haproxy/haproxy}
   library/influxdb: {copy: true, license: MIT or Apache-2.0, source: https://github.com/influxdata/influxdb}
   library/kong: {copy: true, license: Apache-2.0, source: https://github.com/Kong/kong}
   library/mariadb: {copy: true, license: GPL-2.0-only, source: https://github.com/MariaDB/server}

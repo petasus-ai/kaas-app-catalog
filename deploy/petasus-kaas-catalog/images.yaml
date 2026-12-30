@@ -391,6 +391,8 @@ images:
   level: standard
 - image: quay.io/petasus-ai/catalog/library/flink:2.1.3-java17
   level: standard
+- image: quay.io/petasus-ai/catalog/library/haproxy:3.4.11-alpine
+  level: standard
 - image: quay.io/petasus-ai/catalog/library/influxdb:3.12.4-core
   level: standard
 - image: quay.io/petasus-ai/catalog/library/kong:3.9.5

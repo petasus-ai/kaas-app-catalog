@@ -7,8 +7,8 @@ keeps a record of what goes through it:
   servers in the cluster, with a key, a budget and limits for each program.
 - **Langfuse** records each request that LiteLLM gets: the time, the model, the tokens and the cost, and
   the question and the answer if you want them. It also has prompts, evaluations and a playground.
-- Two **PostgreSQL** databases, a **ClickHouse** for the traces, a **Valkey** and an S3 storage
-  (**SeaweedFS**) serve the two.
+- Two **PostgreSQL** databases, a **ClickHouse** for the traces, a **Valkey** for the counts of the limits and the
+  budgets, and an S3 storage (**SeaweedFS**) serve the two.
 
 It runs no model itself, and needs no GPU. A cluster takes one, in the project `llm-gateway`.
 Programs in any project may use it.
@@ -19,8 +19,8 @@ This page is for the user who installs the stack.
 
 | What | How much |
 |---|---|
-| CPU and memory | 1.2 CPUs and 6.1 GiB requested; the memory limits add up to 21.5 GiB. Each more pod of LiteLLM asks for 0.1 CPUs and 1 GiB, and may use 3 GiB and one CPU. |
-| Storage | 80 GiB by default, from the default storage class: 20 for the traces, 10 for the S3 storage, 8 for each of the three servers of the two databases, and 2 for Valkey. |
+| CPU and memory | 1.3 CPUs and 6.5 GiB requested; the memory limits add up to 23.8 GiB. Each more pod of LiteLLM asks for 0.1 CPUs and 1 GiB, and may use 3 GiB and one CPU. |
+| Storage | 84 GiB by default, from the default storage class: 20 for the traces, 10 for the S3 storage, 8 for each of the three servers of the two databases, and 2 for each of the three servers of Valkey. |
 | Internet | None for the stack itself. LiteLLM must reach the providers whose models you add. |
 | The shared gateway | Only for the addresses outside the cluster. Without it, both apps are for the cluster alone. |
 
@@ -52,6 +52,8 @@ stack's PostgreSQL: see [The database of a stack](postgresql.md#before-the-first
    | `signUp` | Sign-up in Langfuse | Off by default. See [Add people](#add-people). |
    | `traceStorage` | Trace volume capacity | `20Gi` by default. It counts at the first install only: a later change does not resize the volume. |
    | `dbReplicas` | Database replicas | `3` by default, or `1`, for each of the two databases. You can change it later. See [One server or three](postgresql.md#one-server-or-three). |
+   | `gatewayDbStorage` | Gateway database volume capacity | `8Gi` by default, for each server of LiteLLM's database. You can make it larger later, if the storage class allows it, but never smaller. See [Give LiteLLM's database more space](#give-litellms-database-more-space). |
+   | `valkeyReplicas` | Valkey replicas | `3` by default, or `1`. You can change it later. See [One Valkey or three](#one-valkey-or-three). |
 
 4. Click **Next**, check the summary, and click **Install**.
 
@@ -184,7 +186,8 @@ of a team also share the team's.
 - **A call holds its highest possible cost while it runs.** Without `max_tokens` in the call or a maximum of output
   tokens with the model, that is the cost of about 16,000 output tokens, and many calls at once are refused before the budget
   is spent. Set `max_output_tokens` in the model's info.
-- While Valkey is down, calls go on, and can go somewhat over a budget.
+- While Valkey is down, calls go on, and can go somewhat over a budget. With [three servers](#one-valkey-or-three), that is
+  about a minute: another server takes over in seconds, and LiteLLM asks Valkey again a minute after its errors.
 
 ## More calls, more pods
 
@@ -209,6 +212,50 @@ See the pods and what the cluster knows about them:
 ```sh
 kubectl get hpa litellm -n llm-gateway
 ```
+
+## One Valkey or three
+
+Valkey counts the limits and the budgets for all pods of LiteLLM, and holds the traces that Langfuse has not written yet.
+The parameter `valkeyReplicas` is the number of its servers: `3` by default, or `1`.
+
+| | `3` | `1` |
+|---|---|---|
+| A node is drained, or a server is stopped in order | Another takes over within 2 seconds | Valkey is away until the server is back |
+| A server dies | Another takes over within 3 seconds | The same |
+| The node of the main server is lost | Another takes over in about 6 seconds | Valkey is away until the node is back |
+| Volumes | 6 GiB | 2 GiB |
+
+With three, give the cluster three nodes or more: the servers go to different nodes where there are enough. Two proxies in
+front of them send the programs to the main server, so the address stays the same.
+
+- **When a node is lost, some new connections to Valkey fail for up to a minute**, about half of them if a proxy was on that
+  node: until Kubernetes marks the node as not ready, it sends connections there too.
+- **You can change the number later, in both directions.** The data stays. Valkey takes no writes for some seconds meanwhile,
+  about 8 in our tests, and limits and budgets are less exact for about a minute.
+- **From `3` to `1`, the volumes of the other two servers stay.** To free the space, delete the PVCs `data-valkey-1` and
+  `data-valkey-2`. They are used again when you go back to `3`.
+
+## Give LiteLLM's database more space
+
+LiteLLM's database holds the keys, the budgets and a record of each call. `gatewayDbStorage` is the capacity of the volume of each
+of its servers. See how much is used:
+
+```sh
+kubectl exec -n llm-gateway litellm-db-1 -c postgres -- df -h /var/lib/postgresql/data
+```
+
+To get more, first see whether the storage class can expand volumes. `ALLOWVOLUMEEXPANSION` has to be `true`:
+
+```sh
+kubectl get storageclass
+```
+
+Then change `gatewayDbStorage` to the larger number. The volumes grow while the database runs, and the data stays. A smaller number
+is refused, and so is a larger one where the storage class cannot expand volumes: the task `gatewaydb` fails, the database goes on
+unchanged, and entering the old number ends the failure.
+
+The capacity is for this database alone. That of Langfuse's database, of Valkey and of the S3 storage is fixed at 8, 2 and 10 GiB:
+for another, copy the template before the first install.
 
 ## Record questions and answers
 
@@ -255,6 +302,17 @@ Nobody can sign up in Langfuse at first. To add people:
 
 In LiteLLM, the administrator adds users on its page.
 
+## Upgrade from 1.0.8 or older
+
+One Valkey server becomes three, with the same data, password and address. The parameter `valkeyReplicas` set to `1` in the
+upgrade keeps it at one.
+
+- **Valkey takes no writes for some seconds**, about 8 in our tests. Calls to models go on, but may go somewhat over a
+  limit or a budget for about a minute. In our test under load, none of 3,351 calls failed.
+- **Some traces are missing.** Langfuse refuses new ones in those seconds. The calls are still in LiteLLM's own records.
+- **It needs 4 GiB more storage**, for the volumes of the two new servers, and about 0.4 GiB more memory requested.
+- `gatewayDbStorage` is new too. Keep its default, `8Gi`, which is what the database has.
+
 ## Upgrade from 1.0.7 or older
 
 LiteLLM becomes two pods, and more when there is more to do: see [More calls, more pods](#more-calls-more-pods).
@@ -298,7 +356,7 @@ encrypted with.
 
 - **Traces stay until you delete them.** Nothing deletes old ones. Watch the volumes of ClickHouse
   and SeaweedFS.
-- **One replica of each part but PostgreSQL and LiteLLM.** While Langfuse restarts, LiteLLM goes on, and traces of
+- **One replica of each part but PostgreSQL, Valkey and LiteLLM.** While Langfuse, ClickHouse or SeaweedFS restarts, LiteLLM goes on, and traces of
   that time may be lost.
 - **No files in the browser.** Images and other files in traces are kept, but the browser cannot open
   them, and exports as files are off: the S3 storage has no route.
@@ -313,6 +371,8 @@ encrypted with.
 | The task `langfuse` takes long, and its pod shows `Init:Error` or `Init:CrashLoopBackOff` at first | A database was not ready yet | Wait: it tries again. If it goes on, read `kubectl logs -n llm-gateway deploy/langfuse -c migrations`. |
 | A request works, but there is no trace | Langfuse does not answer, or the time range does not hold it | See the pods of `langfuse` and `langfuse-worker`, and LiteLLM's log for export errors. |
 | LiteLLM answers `422` with `budget_exceeded` | The key's or the team's budget is spent, or calls that run at the same time hold the rest | See [Set budgets](#set-budgets). |
+| The task `gatewaydb` fails after a change of `gatewayDbStorage` | The number is smaller than before, or the storage class cannot expand volumes | Enter the number from before. See [Give LiteLLM's database more space](#give-litellms-database-more-space). |
+| `kubectl get pods` shows a pod `valkey-1` or `valkey-2` that stays `Pending` | There is no space for its volume, or no node with memory for it | See `kubectl describe pod -n llm-gateway` with the pod's name. With fewer resources, set `valkeyReplicas` to `1`. |
 | Calls take long to start, or cannot connect | All pods of LiteLLM are busy | See [More calls, more pods](#more-calls-more-pods). If `kubectl get hpa -n llm-gateway` shows as many pods as `gatewayMax`, raise it. |
 | `kubectl get hpa` shows `<unknown>` in the first minutes | The cluster has no numbers of LiteLLM yet | Wait two minutes. If it stays, the cluster has no metrics API: `kubectl top pods -n llm-gateway` fails too. |
 | LiteLLM answers `Invalid model name` | The model is not added, or the key may not use it | See **Model Management**, and the key's models. |

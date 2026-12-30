@@ -17,7 +17,7 @@
 apiVersion: stacks.petasus.io/v1alpha1
 kind: StackTemplate
 metadata:
-  name: training-platform-1.0.3
+  name: training-platform-1.0.4
   annotations:
     # The color of its frame in the App Store, and its drawing, from catalog/icons (make icons).
     catalog.petasus.io/area: ai
@@ -26,7 +26,7 @@ metadata:
     catalog.petasus.io/requires: gpu,shared-gateway,crd:clusters.postgresql.cnpg.io
 spec:
   name: training-platform
-  version: 1.0.3
+  version: 1.0.4
   state: Released
   displayName: Training Platform
   description: >-
@@ -172,7 +172,7 @@ spec:
   - name: db
     helm:
       app: postgresql-cluster
-      version: 1.1.0
+      version: 1.1.1
       project: training-platform
       releaseName: training-db
       values: |

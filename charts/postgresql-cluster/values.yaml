@@ -48,7 +48,8 @@ readOnlyUser:
 # where a setting needs it.
 parameters: {}
 
-# A volume for each node. A larger size grows the volumes, where their storage class allows it.
+# A volume for each node. A larger size grows the volumes where their storage class can expand them.
+# Elsewhere an upgrade to another size fails and changes nothing, and a smaller one always does.
 persistence:
   size: 8Gi
   # Empty: the cluster's default storage class.

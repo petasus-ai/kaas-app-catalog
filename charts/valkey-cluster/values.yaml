@@ -1,0 +1,80 @@
+# Valkey on three servers, of the Petasus KaaS App Catalog.
+
+# The official image. A site that mirrors the catalog's images has its mirror put before the
+# registry when the catalog puts the chart in the App Store. Its user, valkey, is uid 999.
+image:
+  registry: quay.io
+  repository: petasus-ai/catalog/valkey/valkey
+  tag: 9.2.2-alpine
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# The servers: 3, or 1 for a trial. With 3, each has all the data, and Valkey's own Sentinel, beside each
+# server, makes another the main one when it fails. A proxy sends programs to the main one, so they keep
+# one address. It can change later, both ways: 1 to 3 copies the data to the new servers, 3 to 1
+# leaves the volumes of the other two.
+replicas: 3
+
+# The memory the data may take, and what Valkey does once it is full: noeviction refuses writes,
+# allkeys-lru drops the keys used longest ago, which suits a cache alone. Keep it under the
+# container's memory limit, which the data's overhead, the saves and the copies to the other
+# servers need too.
+maxmemory: 256mb
+maxmemoryPolicy: noeviction
+
+# The volume of each server (an append-only file). Set the size at the install: a StatefulSet's
+# volumes cannot change after.
+persistence:
+  size: 2Gi
+  # Empty: the cluster's default storage class.
+  storageClass: ""
+
+# How a server that fails is replaced, with 3 servers. Without an answer for downAfter milliseconds, two of
+# the three agree that it is down, and choose the next.
+failover:
+  downAfter: 5000
+  timeout: 30000
+
+# The proxy in front of 3 servers (HAProxy). It has none of the data.
+proxy:
+  replicas: 2
+  image:
+    registry: quay.io
+    repository: petasus-ai/catalog/library/haproxy
+    tag: 3.4.11-alpine
+    pullPolicy: IfNotPresent
+  resources:
+    requests:
+      cpu: 20m
+      memory: 64Mi
+    limits:
+      memory: 256Mi
+
+# Valkey's metrics, for the cluster's monitoring and its dashboards: redis_exporter beside each
+# server, on port 9121. The chart makes a ServiceMonitor where the cluster knows that kind; where
+# monitoring comes later, the next upgrade does. Changing it restarts the servers one by one.
+metrics:
+  enabled: true
+  # redis_exporter's official image.
+  image:
+    registry: quay.io
+    repository: oliver006/redis_exporter
+    tag: v1.100.0
+    pullPolicy: IfNotPresent
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      memory: 128Mi
+
+# Of each server.
+resources:
+  requests:
+    cpu: 20m
+    memory: 64Mi
+  limits:
+    memory: 512Mi
+
+nodeSelector: {}
+tolerations: []

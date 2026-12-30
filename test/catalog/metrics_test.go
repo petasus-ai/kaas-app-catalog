@@ -170,7 +170,7 @@ func TestAppsWithMonitors(t *testing.T) {
 	want := map[string]int{
 		"clickhouse": 1, "clickhouse-cluster": 2, "dynamo-model": 2, "kafka-cluster": 1, "kafka-ui": 1, "kai-scheduler": 1, "knative-operator": 1, "kubeai": 1, "kubeflow-trainer": 2,
 		"kueue": 1, "litellm": 1, "llm-d": 2, "mariadb": 1, "mariadb-cluster": 1, "mongodb-cluster": 1, "mysql-cluster": 1,
-		"opensearch-cluster": 1, "postgresql": 1, "postgresql-cluster": 1, "rabbitmq-cluster": 1, "ray-cluster": 1, "seaweedfs": 1, "slurm": 1, "valkey": 1,
+		"opensearch-cluster": 1, "postgresql": 1, "postgresql-cluster": 1, "rabbitmq-cluster": 1, "ray-cluster": 1, "seaweedfs": 1, "slurm": 1, "valkey": 1, "valkey-cluster": 1,
 		"vllm": 1, "volcano": 1,
 	}
 	got := map[string]int{}

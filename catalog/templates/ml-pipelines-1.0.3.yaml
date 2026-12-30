@@ -15,7 +15,7 @@
 apiVersion: stacks.petasus.io/v1alpha1
 kind: StackTemplate
 metadata:
-  name: ml-pipelines-1.0.2
+  name: ml-pipelines-1.0.3
   annotations:
     # The color of its frame in the App Store, and its drawing, from catalog/icons (make icons).
     catalog.petasus.io/area: ai
@@ -24,7 +24,7 @@ metadata:
     catalog.petasus.io/requires: shared-gateway,crd:clusters.postgresql.cnpg.io
 spec:
   name: ml-pipelines
-  version: 1.0.2
+  version: 1.0.3
   state: Released
   displayName: ML Pipelines (Argo Workflows, MLflow)
   description: >-
@@ -111,7 +111,7 @@ spec:
   - name: db
     helm:
       app: postgresql-cluster
-      version: 1.1.0
+      version: 1.1.1
       project: ml-pipelines
       releaseName: mlflow-db
       values: |

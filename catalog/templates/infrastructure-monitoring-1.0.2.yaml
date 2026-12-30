@@ -17,7 +17,7 @@
 apiVersion: stacks.petasus.io/v1alpha1
 kind: StackTemplate
 metadata:
-  name: infrastructure-monitoring-1.0.1
+  name: infrastructure-monitoring-1.0.2
   annotations:
     # The color of its frame in the App Store, and its drawing, from catalog/icons (make icons).
     catalog.petasus.io/area: platform
@@ -26,7 +26,7 @@ metadata:
     catalog.petasus.io/requires: shared-gateway,crd:clusters.postgresql.cnpg.io
 spec:
   name: infrastructure-monitoring
-  version: 1.0.1
+  version: 1.0.2
   state: Released
   displayName: Infrastructure Monitoring (NetBox, Zabbix)
   description: >-
@@ -137,7 +137,7 @@ spec:
   - name: registerdb
     helm:
       app: postgresql-cluster
-      version: 1.1.0
+      version: 1.1.1
       project: infrastructure-monitoring
       releaseName: netbox-db
       values: |
@@ -153,7 +153,7 @@ spec:
   - name: monitordb
     helm:
       app: postgresql-cluster
-      version: 1.1.0
+      version: 1.1.1
       project: infrastructure-monitoring
       releaseName: zabbix-db
       # The second user is Grafana's. He has no right to any table until Zabbix's app gives him some.

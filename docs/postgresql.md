@@ -65,7 +65,7 @@ With three, give the cluster three nodes or more: the servers go to different no
 You can change it later, in both directions, with a new value of the parameter. The data stays.
 
 **The other parts of the stack still have one replica each**, such as the S3 storage, the cache and the
-application itself. Three database servers protect the database, and do not make the whole stack one that
+application itself. (The LLM Gateway has more of some: see [its limits](llm-gateway.md#limits).) Three database servers protect the database, and do not make the whole stack one that
 never stops.
 
 ## See how it is

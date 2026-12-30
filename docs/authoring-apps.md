@@ -23,7 +23,8 @@ charts/<chart>/
 ```
 
 The folder has the chart's name. The name is the app's name in the App Store, by which stack templates find it,
-so it is plain and stays: `valkey`, `qdrant`, `milvus-operator`. For what an operator runs, `<thing>-cluster`.
+so it is plain and stays: `valkey`, `qdrant`, `milvus-operator`. For what an operator runs, and for the
+same thing on several servers, `<thing>-cluster`.
 
 The chart passes `helm lint` without a warning.
 
@@ -730,6 +731,7 @@ Other charts to look at, by what they show:
 | A thin chart around a published one | `charts/qdrant`, `charts/grafana` |
 | An operator, with patches | `charts/mariadb-operator`, `charts/cloudnative-pg` |
 | What an operator runs | `charts/postgresql-cluster` |
+| Several servers with failover, without an operator | `charts/valkey-cluster` |
 | A server with a GPU | `charts/vllm` |
 
 ## Try it

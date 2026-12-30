@@ -93,6 +93,7 @@ charts:
   trino: standard
   trivy-operator: standard
   uptime-kuma: standard
+  valkey-cluster: standard
   whisper: standard
   wikijs: standard
   zabbix: standard
