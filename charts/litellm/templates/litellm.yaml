@@ -6,7 +6,8 @@ registration key, which goes with the release, as a new one takes its place:
   <release>          master-key: the administrator's, for the admin page (/ui, user admin) and the
                      whole API. salt-key: what LiteLLM encrypts keys in its database with; with
                      another one it cannot read them.
-  <release>-api-key  api-key: the clients', which may call the models only. The Job makes it.
+  <release>-api-key  api-key: the clients', which may call the models only, by the paths of route.paths. The Job
+                     makes it.
   <release>-metrics-key
                      api-key: the monitoring's, which may read /metrics only (metrics.enabled). The
                      Job makes it.

@@ -74,6 +74,45 @@ func TestLiteLLMWithoutOptions(t *testing.T) {
 	}
 }
 
+// The clients' key may call what the public address opens and nothing else, whether there is one or not. With no
+// path at all, the key could call everything.
+func TestLiteLLMClientsPaths(t *testing.T) {
+	paths := func(text string) []string {
+		objs := renderLiteLLM(t, text)
+		var got, open []string
+		job := at(t, one(t, objs, "Job"), "spec", "template", "spec", "containers", 0)
+		if err := yaml.Unmarshal([]byte(env(t, job)["LITELLM_API_PATHS"].(string)), &got); err != nil {
+			t.Fatal(err)
+		}
+		if route := named(objs, "HTTPRoute", "gw"); route != nil {
+			for _, m := range at(t, route, "spec", "rules", 0, "matches").([]interface{}) {
+				open = append(open, strings.TrimPrefix(at(t, m, "path", "value").(string), "/litellm"))
+			}
+			if !reflect.DeepEqual(got, open) {
+				t.Errorf("the key may call %v, and the address opens %v", got, open)
+			}
+		}
+		return got
+	}
+	got := paths("{rootPath: /litellm, route: {hostname: gw.example.com}}")
+	if !reflect.DeepEqual(got, paths("")) {
+		t.Error("without an address, the key may call something else")
+	}
+	for _, p := range got {
+		// LiteLLM takes a path for all below it, and a name without a slash for a group of paths.
+		if !strings.HasPrefix(p, "/v1/") || len(p) < 8 {
+			t.Errorf("the key may call %s", p)
+		}
+	}
+	more := paths("{rootPath: /litellm, route: {hostname: gw.example.com, paths: [{type: PathPrefix, value: /v1/files}]}}")
+	if !reflect.DeepEqual(more, []string{"/v1/files"}) {
+		t.Errorf("with another list, the key may call %v", more)
+	}
+	if _, err := charts.Render(load(t).Charts["litellm"], "gw", "p", parse(t, "route: {paths: []}")); err == nil {
+		t.Error("the key may call everything where the list is empty")
+	}
+}
+
 // The metrics' callbacks stand beside those a site or a stack sets, and go with the metrics.
 func TestLiteLLMMetricsCallbacks(t *testing.T) {
 	settings := func(text string) interface{} {

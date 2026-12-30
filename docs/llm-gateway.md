@@ -74,7 +74,12 @@ hostname, and does not fill it in: enter `llm-gateway.<domain>` yourself.
 
 Programs in the cluster reach the APIs of both either way. You can change both parameters later.
 LiteLLM has more calls than these, such as for files, batches and realtime audio. For those, use the
-address inside the cluster, or copy the template and set `route.paths` of the task `litellm`.
+address inside the cluster with a key that you make under **Virtual Keys**, or copy the template and set
+`route.paths` of the task `litellm`. The key in the Secret `litellm-api-key` may call the public paths and
+nothing else, inside the cluster too.
+
+This LiteLLM has no pass-throughs, such as `/vllm/`, `/gigachat/` and `/bedrock/`, for any key: they
+send any path to a model's server, past the key's limits of calls and tokens. They answer `404`.
 
 ## Sign in
 
@@ -166,7 +171,7 @@ To allow one more address, copy the template and add it to `networkPolicy.egress
 |---|---|
 | `apiURL` | `http://litellm.llm-gateway.svc:4000/v1`, the address inside the cluster |
 | `publicApiURL` | `https://llm-gateway.<domain>/litellm/v1`, the address from outside, or `none` |
-| `apiKeySecret` | `llm-gateway/litellm-api-key`, the Secret with a key, under `api-key`. The key can use the models and nothing else. |
+| `apiKeySecret` | `llm-gateway/litellm-api-key`, the Secret with a key, under `api-key`. The key can use the models by [the public calls](#what-is-public) and nothing else. |
 
 Any program that lets you set OpenAI's address and key works with them. Give each program a key of
 its own under **Virtual Keys**, with its models, its budget and its limits: the traces and the
@@ -302,6 +307,16 @@ Nobody can sign up in Langfuse at first. To add people:
 
 In LiteLLM, the administrator adds users on its page.
 
+## Upgrade from 1.0.10 or older
+
+- **The key in the Secret `litellm-api-key` stays the same, and may call less**: [the public calls](#what-is-public) alone, also
+  inside the cluster. A program that uses it for files, batches, realtime audio or a path without `/v1` gets
+  `403`: give it a key of its own under **Virtual Keys** before the upgrade.
+- **LiteLLM's pass-throughs are gone**, for every key. A program that calls one, such as `/vllm/` or `/anthropic/`, gets `404`:
+  let it use the calls under `/v1`, which have the same models. For Anthropic's API, that is `/v1/messages`.
+
+Other keys, their models, limits and budgets stay as they are.
+
 ## Upgrade from 1.0.8 or older
 
 One Valkey server becomes three, with the same data, password and address. The parameter `valkeyReplicas` set to `1` in the
@@ -379,6 +394,7 @@ encrypted with.
 | Signing in to Langfuse leads to another address | Langfuse takes its address from `scheme` and `host`, and the browser uses another | Open the address in `url` exactly. |
 | LiteLLM's page does not open | `kubectl port-forward` does not run on this computer, or the address has no `/litellm/ui/` | Run it, and open `http://localhost:4000/litellm/ui/`. |
 | A call from outside gets Langfuse's page, or `404` | The path is not public | See [What is public](#what-is-public). |
+| A call answers `403` with `Virtual key is not allowed to call this route` | The key is that of `litellm-api-key`, and the call is none of the public ones | Use a key that you make under **Virtual Keys**. See [What is public](#what-is-public). |
 | A model answers with a connection error | `limitEgress` is on, or a NetworkPolicy of the model's project keeps LiteLLM out | See [Allow the cluster's models only](#allow-the-clusters-models-only) and [Add your models](#add-your-models). |
 | A model answers with `the server answered with a redirect`, or `Error code: 307` | The model's server sends LiteLLM to another address. LiteLLM does not go there, as it could be any in the cluster. | Enter the address that the server itself answers at as the API base. |
 | The playground says that the address is blocked | The connection has another address than `apiURL` | Enter `apiURL` exactly. Langfuse refuses other private addresses. |
