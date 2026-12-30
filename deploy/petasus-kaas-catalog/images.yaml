@@ -516,7 +516,7 @@ images:
   level: standard
 - image: quay.io/petasus-ai/catalog/zabbix/zabbix-web-nginx-pgsql:alpine-8.0.1
   level: standard
-- image: quay.io/petasus-ai/litellm:v1.115.1-oss.2
+- image: quay.io/petasus-ai/litellm:v1.115.1-oss.3
   level: minimal
 - image: quay.io/prometheus/mysqld-exporter:v0.21.0
   level: minimal

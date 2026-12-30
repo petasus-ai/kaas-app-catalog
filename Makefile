@@ -59,7 +59,7 @@ mirror:
 	go run ./hack/mirror
 
 # LiteLLM's image without its enterprise code, for this machine's platform, the check that nothing else
-# differs from the official one but our change, and the test of that change (images/litellm).
+# differs from the official one but our changes, and the tests of those (images/litellm).
 LITELLM_IMAGE = $(shell awk '/^  registry:/ {r=$$2} /^  repository:/ {n=$$2} /^  tag:/ {print r "/" n ":" $$2; exit}' charts/litellm/values.yaml)
 litellm-image-name:
 	@echo $(LITELLM_IMAGE)
@@ -67,6 +67,7 @@ litellm-image:
 	docker build -t $(LITELLM_IMAGE) images/litellm
 	images/litellm/compare.sh $(LITELLM_IMAGE)
 	docker run --rm -i --network none --entrypoint python $(LITELLM_IMAGE) - < images/litellm/redirects.py
+	docker run --rm -i --network none --entrypoint python $(LITELLM_IMAGE) - < images/litellm/passthroughs.py
 
 # The charts as the image carries them, into dist/charts.
 package:

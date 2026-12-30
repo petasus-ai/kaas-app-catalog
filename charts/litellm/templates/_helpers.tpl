@@ -146,6 +146,14 @@ LiteLLM> <whether it makes the keys of the clients and of the metrics too>).
       secretKeyRef:
         name: {{ $name }}-api-key
         key: api-key
+  {{- $paths := list }}
+  {{- range $root.Values.route.paths }}{{ $paths = append $paths .value }}{{ end }}
+  {{- if not $paths }}
+  {{- /* A key without a list may call everything. */}}
+  {{- fail "route.paths is empty: the clients' key may call these paths, with a hostname or without" }}
+  {{- end }}
+  - name: LITELLM_API_PATHS
+    value: {{ toJson $paths | quote }}
   {{- if $root.Values.metrics.enabled }}
   - name: LITELLM_METRICS_KEY
     valueFrom:

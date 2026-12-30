@@ -116,7 +116,7 @@ Notes:
 | App | Level | Charts | Version | Notes |
 |---|---|---|---|---|
 | vLLM | `minimal` | `vllm` | 1.3.0 | In the catalog. GPU |
-| LiteLLM gateway | `minimal` | `litellm` | 1.4.1 | In the catalog. The official image without its enterprise code, and it follows no redirects of models (`images/litellm`) |
+| LiteLLM gateway | `minimal` | `litellm` | 1.4.2 | In the catalog. The official image without its enterprise code, and it follows no redirects of models and has no pass-throughs (`images/litellm`) |
 | Open WebUI | `minimal` | `open-webui` | 1.0.0 | In the catalog. Its name and logo may not be changed |
 | Ollama | `standard` | `ollama` | 1.0.1 | In the catalog. GPU, but runs without one |
 | Ray | `standard` | `kuberay-operator`, `ray-cluster` | 1.0.0, 1.1.0 | In the catalog. Operator. GPU, but runs without one |

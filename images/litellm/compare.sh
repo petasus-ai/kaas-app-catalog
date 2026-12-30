@@ -1,7 +1,7 @@
 #!/bin/sh
 # compare.sh <image>: the image is LiteLLM's official one, of images/litellm/Dockerfile, but for the
-# enterprise code and the change of no_redirects.py: the same settings and one more, and the same files with
-# the same owners, modes and contents, once no_redirects.py has changed the official ones too. It compares
+# enterprise code and the changes of changes.py: the same settings and one more, and the same files with
+# the same owners, modes and contents, once changes.py has changed the official ones too. It compares
 # the images of this machine's platform.
 set -eu
 image=$1
@@ -22,7 +22,7 @@ docker image inspect "$official" >/dev/null 2>&1 || docker pull -q "$official" >
 docker image inspect --format "$settings" "$official" > "$tmp/official.settings"
 docker image inspect --format "$settings" "$image" > "$tmp/image.all"
 docker run --rm -i --network none --user 0 --entrypoint sh "$official" -c "python - && { $list; }" \
-  < "$here/no_redirects.py" > "$tmp/official.files" &
+  < "$here/changes.py" > "$tmp/official.files" &
 docker run --rm --network none --user 0 --entrypoint sh "$image" -c "$list" > "$tmp/image.files" &
 wait
 test -s "$tmp/official.files" && test -s "$tmp/image.files"
@@ -41,4 +41,4 @@ if grep -E "$enterprise" "$tmp/image.files"; then
 fi
 grep -vE "$enterprise" "$tmp/official.files" > "$tmp/want.files"
 diff "$tmp/want.files" "$tmp/image.files"
-echo "$image: the official image without $(($(wc -l < "$tmp/official.files") - $(wc -l < "$tmp/want.files"))) lines of enterprise files and with the change of no_redirects.py, and nothing else changed"
+echo "$image: the official image without $(($(wc -l < "$tmp/official.files") - $(wc -l < "$tmp/want.files"))) lines of enterprise files and with the changes of changes.py, and nothing else changed"

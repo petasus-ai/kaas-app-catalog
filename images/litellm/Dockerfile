@@ -1,19 +1,19 @@
-# LiteLLM's official image without its enterprise code, and with one change: it follows no redirect of a
-# model's server, but for the calls that no_redirects.py names. It is quay.io/petasus-ai/litellm, which the
-# chart charts/litellm runs.
+# LiteLLM's official image without its enterprise code, and with two changes: it follows no redirect of a
+# model's server, but for the calls that changes.py names, and it has no pass-throughs. It is
+# quay.io/petasus-ai/litellm, which the chart charts/litellm runs.
 #
 # LiteLLM is MIT, but the official image also holds the directory litellm/enterprise and the package
 # litellm_enterprise. Their license lets nobody run them in production without a subscription, or give
 # them to others, as a site's mirror of the catalog's images would. Nothing of theirs is on without a
 # license key, and LiteLLM's own code does without them where they are missing.
 #
-# The change is in no_redirects.py, with the reason, and in WEBSOCKETS_MAX_REDIRECTS below. All other files
-# are the official ones, unchanged (compare.sh), and redirects.py tests the change. The last stage starts
-# from nothing: a file removed in a layer would still be in the layer before it.
+# The changes are in changes.py, with the reasons, and in WEBSOCKETS_MAX_REDIRECTS below. All other files
+# are the official ones, unchanged (compare.sh), and redirects.py and passthroughs.py test the changes. The
+# last stage starts from nothing: a file removed in a layer would still be in the layer before it.
 #
 # A new version of LiteLLM: change the tag and the digest here, and the tag in charts/litellm/values.yaml.
 # A tag is published once (.github/workflows/litellm.yml), so any other change here needs a new number at
-# the tag's end, as in v1.115.1-oss.3.
+# the tag's end, as in v1.115.1-oss.4.
 ARG OFFICIAL=ghcr.io/berriai/litellm:v1.115.1@sha256:77a5829661ef3bcf03ba661ce9e59668ceaab6e1d1dc6dc52b14811209c43110
 
 FROM ${OFFICIAL} AS open
@@ -28,8 +28,8 @@ RUN set -eu; \
     left=$(find / -xdev \( -path '*/litellm/enterprise' -o -iname '*litellm[_-]enterprise*' \); \
       find / -xdev -type f -exec grep -l 'BerriAI Enterprise license' {} + || true); \
     if [ -n "$left" ]; then echo "still there: $left"; exit 1; fi
-COPY no_redirects.py /tmp/no_redirects.py
-RUN python /tmp/no_redirects.py && rm /tmp/no_redirects.py
+COPY changes.py /tmp/changes.py
+RUN python /tmp/changes.py && rm /tmp/changes.py
 
 FROM scratch
 COPY --from=open / /
@@ -56,7 +56,7 @@ WORKDIR /app
 EXPOSE 3000 4000 4001
 USER 65532:65532
 ENTRYPOINT ["/app/docker-entrypoint.sh"]
-LABEL org.opencontainers.image.title="LiteLLM without its enterprise code, which follows no redirects of models" \
-      org.opencontainers.image.description="The official image of LiteLLM (MIT) without litellm/enterprise and litellm_enterprise, changed to follow no redirect of a model's server, all else unchanged" \
+LABEL org.opencontainers.image.title="LiteLLM without its enterprise code and pass-throughs, which follows no redirects of models" \
+      org.opencontainers.image.description="The official image of LiteLLM (MIT) without litellm/enterprise and litellm_enterprise, changed to follow no redirect of a model's server and to have no pass-throughs, all else unchanged" \
       org.opencontainers.image.source="https://github.com/petasus-ai/kaas-app-catalog" \
       org.opencontainers.image.base.name="ghcr.io/berriai/litellm:v1.115.1"

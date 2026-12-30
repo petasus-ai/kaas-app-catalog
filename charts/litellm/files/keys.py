@@ -2,8 +2,9 @@
 # upgrade, and a CronJob for the registration key alone, as the keys are in LiteLLM's database,
 # which may be emptied or put back to an older state.
 #
-#   LITELLM_API_KEY           the clients': it may call the models and nothing else. One that works
-#                             is left as it is, with what the administrator has set.
+#   LITELLM_API_KEY           the clients': it may call the paths of LITELLM_API_PATHS, a JSON list, and
+#                             those below them, and nothing else. One that is there gets these paths, and
+#                             keeps what else the administrator has set, such as models and limits.
 #   LITELLM_METRICS_KEY       the monitoring's: it may read /metrics and nothing else.
 #   LITELLM_REGISTRATION_KEY  a program's that adds models. LiteLLM lets only an administrator add
 #                             one, so it belongs to a user of that role, and the key's own routes
@@ -81,21 +82,36 @@ def works(key, path="/v1/models"):
     raise NotYet(f"{path}: {status} {answer}")
 
 
-def clients_key(key):
-    if works(key):
+def info(key):
+    """What LiteLLM knows of a key. By its hash, as addresses are in logs. It tells of deleted keys too."""
+    have = admin("/key/info?key=" + digest(key), missing=True)
+    return have["info"] if have else {"status": "deleted"}
+
+
+def clients_key(key, paths):
+    # Not LiteLLM's own group of the calls to models (key_type llm_api), which the keys of charts before 1.4.2
+    # have: it holds more than the public address does, such as the pass-throughs, and grows with LiteLLM.
+    have = info(key)
+    if have["status"] == "deleted":
+        # Its alias has a part of the key's hash, as an alias is for one key, and the Secret may have
+        # been made again.
+        admin("/key/generate", {
+            "key": key,
+            "allowed_routes": paths,
+            "models": ["all-proxy-models"],
+            "key_alias": os.environ["KEY_ALIAS"] + "-" + digest(key)[:8],
+        })
+        print("made the clients' key")
+    elif have["allowed_routes"] != paths:
+        admin("/key/update", {"key": key, "allowed_routes": paths})
+        print("gave the clients' key its paths")
+    if have["status"] not in ("active", "deleted"):
+        # The administrator has blocked it, or let it expire.
+        print("the clients' key is there, and", have["status"])
+    elif "/v1/models" in paths:
+        if not works(key):
+            raise NotYet("LiteLLM does not take the clients' key")
         print("the clients' key works")
-        return
-    # Its alias has a part of the key's hash, as an alias is for one key, and the Secret may have
-    # been made again.
-    admin("/key/generate", {
-        "key": key,
-        "key_type": "llm_api",
-        "models": ["all-proxy-models"],
-        "key_alias": os.environ["KEY_ALIAS"] + "-" + digest(key)[:8],
-    })
-    print("made the clients' key")
-    if not works(key):
-        raise NotYet("LiteLLM does not take the clients' key it has made")
 
 
 def metrics_key(key):
@@ -123,9 +139,7 @@ def registration_key(key):
             admin("/user/update", role)
             print("made the user", USER, "an administrator again")
         want = {"key": key, "user_id": USER, "allowed_routes": ROUTES}
-        # By its hash, as addresses are in logs. LiteLLM tells of deleted keys too.
-        have = admin("/key/info?key=" + digest(key), missing=True)
-        have = have["info"] if have else {"status": "deleted"}
+        have = info(key)
         if have["status"] == "deleted":
             admin("/key/generate", {**want, "key_alias": USER + "-" + digest(key)[:8]})
             print("made the registration key")
@@ -152,7 +166,7 @@ end = time.monotonic() + wait
 while True:
     try:
         if "LITELLM_API_KEY" in os.environ:
-            clients_key(os.environ["LITELLM_API_KEY"])
+            clients_key(os.environ["LITELLM_API_KEY"], json.loads(os.environ["LITELLM_API_PATHS"]))
         if "LITELLM_METRICS_KEY" in os.environ:
             metrics_key(os.environ["LITELLM_METRICS_KEY"])
         registration_key(os.environ.get("LITELLM_REGISTRATION_KEY"))
