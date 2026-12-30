@@ -1,6 +1,7 @@
 package catalog
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -269,7 +270,7 @@ func TestVLLMConnection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	c := one(t, objs, "ConfigMap")
+	c := named(objs, "ConfigMap", "m-connection")
 	if got := at(t, c, "metadata", "labels", label); got != nil {
 		t.Errorf("a model is registered unasked: %v", got)
 	}
@@ -281,7 +282,7 @@ func TestVLLMConnection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	c = one(t, objs, "ConfigMap")
+	c = named(objs, "ConfigMap", "m-connection")
 	if got := at(t, c, "metadata", "labels", label); got != "true" {
 		t.Errorf("the label is %v", got)
 	}
@@ -346,5 +347,85 @@ func TestVLLMServiceMonitor(t *testing.T) {
 				t.Errorf("the Service has no port %v", port)
 			}
 		})
+	}
+}
+
+// A pod that has to go writes the answers it has begun, and Kubernetes waits for as long as vLLM does. An
+// engine that hangs has none to write, and is not waited for.
+func TestVLLMEndsItsAnswers(t *testing.T) {
+	for _, tc := range []struct {
+		values, arg string
+		grace       int
+	}{
+		{"", "--shutdown-timeout=600", 635},
+		{"drainSeconds: 60", "--shutdown-timeout=60", 95},
+		{"drainSeconds: 0", "--shutdown-timeout=0", 35},
+	} {
+		objs, err := renderVLLM(t, tc.values)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if args := serveArgs(t, objs); !strings.Contains(args, tc.arg+" ") {
+			t.Errorf("%q: vLLM gets %s, not %s", tc.values, args, tc.arg)
+		}
+		pod := at(t, one(t, objs, "Deployment"), "spec", "template", "spec")
+		if got := fmt.Sprint(at(t, pod, "terminationGracePeriodSeconds")); got != fmt.Sprint(tc.grace) {
+			t.Errorf("%q: the pod has %s seconds to go, not %d", tc.values, got, tc.grace)
+		}
+		// As the process 1 a program does not hear SIGTERM until it asks for it: the download never does.
+		if at(t, pod, "shareProcessNamespace") != true {
+			t.Errorf("%q: the containers' programs are the process 1", tc.values)
+		}
+		for _, probe := range []string{"startupProbe", "livenessProbe"} {
+			if got := fmt.Sprint(at(t, container(t, objs), probe, "terminationGracePeriodSeconds")); got != "30" {
+				t.Errorf("%q: %s gives a vLLM that hangs %s seconds", tc.values, probe, got)
+			}
+		}
+	}
+}
+
+func TestVLLMHealth(t *testing.T) {
+	for values, want := range map[string]string{"": "/health_generate", "healthPath: /health": "/health"} {
+		objs, err := renderVLLM(t, values)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, probe := range []string{"startupProbe", "readinessProbe", "livenessProbe"} {
+			if got := at(t, container(t, objs), probe, "httpGet", "path"); got != want {
+				t.Errorf("%q: %s asks %v", values, probe, got)
+			}
+		}
+	}
+	for _, values := range []string{"healthPath: /v1/models", "drainSeconds: -1"} {
+		if _, err := renderVLLM(t, values); err == nil {
+			t.Errorf("%s is taken", values)
+		}
+	}
+}
+
+// vLLM loads the class of --middleware from the file that the pod has at PYTHONPATH.
+func TestVLLMRefusesRequestsWhileItEnds(t *testing.T) {
+	objs, err := renderVLLM(t, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if args := serveArgs(t, objs); !strings.Contains(args, "--middleware=petasus_draining.Refuse ") {
+		t.Errorf("vLLM gets %s", args)
+	}
+	if code, _ := at(t, named(objs, "ConfigMap", "m-files"), "data", "petasus_draining.py").(string); !strings.Contains(code, "\nclass Refuse:\n") {
+		t.Errorf("the file has no class Refuse:\n%s", code)
+	}
+	path := ""
+	for _, m := range at(t, container(t, objs), "volumeMounts").([]interface{}) {
+		if at(t, m, "name") == "files" {
+			path = at(t, m, "mountPath").(string)
+		}
+	}
+	found := false
+	for _, e := range at(t, container(t, objs), "env").([]interface{}) {
+		found = found || at(t, e, "name") == "PYTHONPATH" && at(t, e, "value") == path
+	}
+	if !found || path == "" {
+		t.Errorf("Python does not look for modules at %q", path)
 	}
 }

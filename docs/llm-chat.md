@@ -116,6 +116,15 @@ kubectl port-forward -n llm-chat svc/litellm 4000
 The master key can do everything in LiteLLM. Do not give it to programs. Never delete the Secret
 `litellm`: its salt key reads what LiteLLM has encrypted in its database.
 
+## When vLLM restarts
+
+vLLM is one pod, and holds its GPUs. While it is replaced, the chat has no model until the new one has loaded it:
+
+- **An upgrade, or a node's maintenance:** vLLM ends the answers it has begun, for up to ten minutes, and refuses new
+  requests with the status 503. It goes as soon as the last answer is out.
+- **vLLM hangs:** Kubernetes asks it every few seconds whether it can run the model. When it cannot for about three
+  minutes, Kubernetes starts it again. The answers it had begun are lost.
+
 ## Use another model
 
 Change `model` in the stack's parameters. The chat is down while the new model is downloaded and
@@ -184,6 +193,7 @@ one the database was made with.
 | It fails with `No space left on device` | The model is larger than the volume | Raise `modelStorage`. |
 | The container `check` keeps failing | This vLLM does not support the model or its tokenizer, or not without the code the model brings. The message says which, and names the architecture and vLLM's version: `kubectl logs -n llm-chat deploy/vllm -c check` | Choose another model. For one that brings its own code, and only if you trust its publisher, add `--trust-remote-code` to `vllmArgs`. |
 | vLLM restarts with `CUDA out of memory`, or says there is no memory for the KV cache | The model does not fit the GPU | Raise `gpuCount`, or choose a smaller model. |
+| vLLM starts again and again, and its events say `Liveness probe failed` or `Startup probe failed` with the status 503 | vLLM does not get the model to run. Its log says why at `Forward probe failed`. | Correct what the log names. If the model answers all the same, set `healthPath` of the app `vllm` to `/health`. |
 | A chat fails with `ContextWindowExceededError` | The chat, with Open WebUI's tools, is longer than the model takes | Start a new chat. For a model with a short context, turn off **Builtin Tools** in the model's capabilities under **Admin Panel > Settings > Models**. |
 | A chat fails with `"auto" tool choice requires` | `vllmArgs` has no tool call parser | Add `--enable-auto-tool-choice --tool-call-parser <parser>`. |
 | The page opens, but no answer comes, after `scheme` changed | Open WebUI takes the page's address from `scheme` and `host`, and the browser uses another | Open the address in `url` exactly, and correct **WebUI URL** under **Admin Panel > Settings > General**: Open WebUI keeps the one of its first start. |

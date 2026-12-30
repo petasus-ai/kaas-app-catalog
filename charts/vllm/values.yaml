@@ -90,6 +90,15 @@ extraEnv: []
 
 # How long vLLM may take to load the model, after the download, before it is restarted.
 startupMinutes: 60
+# How long a pod that has to go, for an upgrade or a node's maintenance, may still write the answers
+# it has begun. It takes no new request meanwhile, and goes as soon as the last answer is out. A longer
+# one is cut off. The model is away until the new pod has loaded it.
+drainSeconds: 600
+# What Kubernetes asks vLLM to learn whether it works. /health_generate has the engine run the model
+# once, when it has no request to work on: an engine that hangs is found, and started again after
+# about three minutes. /health asks only whether the engine's process is there: take it for a model
+# that /health_generate finds ill though it answers, or that is put to sleep.
+healthPath: /health_generate
 # /dev/shm, in memory, which vLLM's processes talk through. It counts as the container's memory.
 shmSize: 8Gi
 
