@@ -36,6 +36,28 @@ database:
   passwordSecret:
     name: postgresql
     key: password
+  # The connections one pod of LiteLLM opens at most.
+  poolLimit: 10
+  # The connections the server takes (PostgreSQL's max_connections). It changes nothing there: with
+  # autoscaling, the chart checks that the most pods fit in.
+  maxConnections: 100
+
+# How many pods run. Off, one, and calls fail while it restarts. On, at least minReplicas run, and more
+# where the calls need them, up to maxReplicas; the same number twice is a fixed one. It needs a Valkey, in
+# which the pods count limits and spending together. An upgrade then replaces one pod after another, and a
+# pod that goes ends the answers it is sending first.
+autoscaling:
+  enabled: false
+  # On different nodes, where there are enough.
+  minReplicas: 2
+  # The database has to take them all twice, as each may be ending its answers beside its successor:
+  # (database.maxConnections - 10) / database.poolLimit / 2 at most.
+  maxReplicas: 4
+  # What a pod should use on average. It can use one CPU at most, and that is what it runs out of: about 20
+  # short answers a second need it all, or 1000 pieces of streamed text.
+  cpu: 700m
+  # How long a pod that goes may still send its answers. A longer one is cut off.
+  drainSeconds: 600
 
 # A Valkey (or Redis) for the counters of limits and spending, which it then keeps through a
 # restart. Without a host they are in the pod's memory. Answers are not cached.

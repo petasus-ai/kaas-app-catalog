@@ -18,7 +18,7 @@
 apiVersion: stacks.petasus.io/v1alpha1
 kind: StackTemplate
 metadata:
-  name: llm-gateway-1.0.7
+  name: llm-gateway-1.0.8
   annotations:
     # The color of its frame in the App Store, and its drawing, from catalog/icons (make icons).
     catalog.petasus.io/area: ai
@@ -26,7 +26,7 @@ metadata:
     catalog.petasus.io/requires: crd:clusters.postgresql.cnpg.io
 spec:
   name: llm-gateway
-  version: 1.0.7
+  version: 1.0.8
   state: Released
   displayName: LLM Gateway
   description: >-
@@ -204,6 +204,43 @@ spec:
         LiteLLMの日次、週次、月次の予算が午前0時にリセットされる基準のタイムゾーンです。UTCの場合、月次の予算は
         日本時間の毎月1日午前9時にリセットされます。変更しても、使用中の予算はもう一度だけ以前の時刻にリセット
         されます。
+  - name: gatewayMin
+    type: integer
+    default: 2
+    minimum: 1
+    maximum: 9
+    label: {en: Minimum gateway replicas, ko: 게이트웨이 최소 복제본, zh: 网关最小副本数, tc: 閘道最少複本數, ja: ゲートウェイの最小レプリカ数}
+    description:
+      en: >-
+        Number of LiteLLM pods that always run. With 2 or more, calls go on when a pod or a node fails.
+        It cannot be more than the maximum.
+      ko: >-
+        항상 실행되는 LiteLLM 파드의 수입니다. 2 이상이면 파드나 노드에 장애가 발생해도 호출이 계속 처리됩니다.
+        최대 복제본보다 클 수 없습니다.
+      zh: 始终运行的 LiteLLM 容器组数量。设为 2 或更多时，即使容器组或节点发生故障，调用也能继续处理。不能大于最大副本数。
+      tc: 一律執行的 LiteLLM 容器組數量。設為 2 或以上時，即使容器組或節點發生故障，呼叫仍可繼續處理。不能大於最多複本數。
+      ja: >-
+        常に実行するLiteLLMのPodの数です。2以上にすると、Podやノードに障害が発生しても呼び出しの処理が続きます。
+        最大レプリカ数より大きくできません。
+  - name: gatewayMax
+    type: integer
+    default: 4
+    minimum: 1
+    # What the 200 connections of gatewaydb are enough for, by the rule of the chart litellm.
+    maximum: 9
+    label: {en: Maximum gateway replicas, ko: 게이트웨이 최대 복제본, zh: 网关最大副本数, tc: 閘道最多複本數, ja: ゲートウェイの最大レプリカ数}
+    description:
+      en: >-
+        Number of LiteLLM pods it may grow to by itself when there are many calls. They become fewer again
+        after five minutes with less to do. The same number as the minimum keeps it fixed.
+      ko: >-
+        호출이 많을 때 자동으로 늘어날 수 있는 LiteLLM 파드의 최대 수입니다. 호출이 줄어든 상태가 5분 동안 이어지면 다시
+        줄어듭니다. 최소 복제본과 같은 값으로 설정하면 개수가 고정됩니다.
+      zh: 调用较多时，LiteLLM 容器组可自动增加到的最大数量。调用减少并持续五分钟后会再次减少。设为与最小副本数相同的值时，数量固定不变。
+      tc: 呼叫較多時，LiteLLM 容器組可自動增加到的最大數量。呼叫減少並持續五分鐘後會再次減少。設為與最少複本數相同的值時，數量固定不變。
+      ja: >-
+        呼び出しが多いときに自動で増やせるLiteLLMのPodの最大数です。呼び出しが減った状態が5分間続くと、再び減ります。
+        最小レプリカ数と同じ値にすると、数は固定されます。
   - name: signUp
     type: boolean
     default: false
@@ -266,9 +303,11 @@ spec:
       version: 1.1.0
       project: llm-gateway
       releaseName: litellm-db
+      # The connections are for gatewayMax pods of LiteLLM, twice while an upgrade replaces them.
       values: |
         auth: {database: litellm, username: litellm}
         instances: "{{ .Values.dbReplicas }}"
+        parameters: {max_connections: "200"}
     outputs:
     - {name: host, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: llm-gateway, name: litellm-db-connection, jsonPath: .data.host}}
     - {name: port, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: llm-gateway, name: litellm-db-connection, jsonPath: .data.port}}
@@ -383,7 +422,7 @@ spec:
     timeout: 30m
     helm:
       app: litellm
-      version: 1.3.1
+      version: 1.4.0
       project: llm-gateway
       releaseName: litellm
       # Its API is under /litellm, beside Langfuse on the one hostname that HTTPS serves. It is not
@@ -395,6 +434,10 @@ spec:
         rootPath: /litellm
         route: {hostname: "{{ if .Values.publishApi }}{{ .Values.host }}{{ end }}"}
         registration: {enabled: true}
+        autoscaling:
+          enabled: true
+          minReplicas: "{{ .Values.gatewayMin }}"
+          maxReplicas: "{{ .Values.gatewayMax }}"
         networkPolicy: {egress: {enabled: "{{ .Values.limitEgress }}"}}
         config:
           litellm_settings:
@@ -413,6 +456,7 @@ spec:
           name: "{{ .Outputs.gatewaydb.database }}"
           user: "{{ .Outputs.gatewaydb.username }}"
           passwordSecret: {name: "{{ .Outputs.gatewaydb.passwordSecret }}"}
+          maxConnections: 200
         valkey:
           host: "{{ .Outputs.valkey.host }}"
           port: "{{ .Outputs.valkey.port }}"

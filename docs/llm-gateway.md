@@ -19,7 +19,7 @@ This page is for the user who installs the stack.
 
 | What | How much |
 |---|---|
-| CPU and memory | 1.1 CPUs and 5.1 GiB requested; the memory limits add up to 18.5 GiB. |
+| CPU and memory | 1.2 CPUs and 6.1 GiB requested; the memory limits add up to 21.5 GiB. Each more pod of LiteLLM asks for 0.1 CPUs and 1 GiB, and may use 3 GiB and one CPU. |
 | Storage | 80 GiB by default, from the default storage class: 20 for the traces, 10 for the S3 storage, 8 for each of the three servers of the two databases, and 2 for Valkey. |
 | Internet | None for the stack itself. LiteLLM must reach the providers whose models you add. |
 | The shared gateway | Only for the addresses outside the cluster. Without it, both apps are for the cluster alone. |
@@ -47,6 +47,8 @@ stack's PostgreSQL: see [The database of a stack](postgresql.md#before-the-first
    | `hideMessages` | Leave out questions and answers | On by default. See [Record questions and answers](#record-questions-and-answers). |
    | `limitEgress` | Models of the cluster only | Off by default. See [Allow the cluster's models only](#allow-the-clusters-models-only). |
    | `budgetTimezone` | Time zone for budgets | `UTC` by default. See [Set budgets](#set-budgets). |
+   | `gatewayMin` | Minimum gateway replicas | `2` by default. See [More calls, more pods](#more-calls-more-pods). |
+   | `gatewayMax` | Maximum gateway replicas | `4` by default, and `9` at most. See [More calls, more pods](#more-calls-more-pods). |
    | `signUp` | Sign-up in Langfuse | Off by default. See [Add people](#add-people). |
    | `traceStorage` | Trace volume capacity | `20Gi` by default. It counts at the first install only: a later change does not resize the volume. |
    | `dbReplicas` | Database replicas | `3` by default, or `1`, for each of the two databases. You can change it later. See [One server or three](postgresql.md#one-server-or-three). |
@@ -184,6 +186,30 @@ of a team also share the team's.
   is spent. Set `max_output_tokens` in the model's info.
 - While Valkey is down, calls go on, and can go somewhat over a budget.
 
+## More calls, more pods
+
+LiteLLM runs in `gatewayMin` pods at least, on different nodes where it can: with two, calls go on while one of
+them or its node fails. With more to do, the cluster adds pods, up to `gatewayMax`, and takes them away
+again after five minutes with less. The same number for both keeps it fixed. You can change both later.
+
+A pod is added when the pods use more than 0.7 CPUs on average. One can use one CPU at most, which is
+enough for about 20 short calls a second, or for 1,000 pieces of streamed text a second.
+
+- **A new pod needs about a minute until it takes calls.** For a rush that comes at once, set `gatewayMin` higher.
+- **Where all pods are busy, calls wait, and some fail** to connect until there are more pods. Programs should try again
+  after a moment, as OpenAI's SDKs do by themselves.
+- **A pod that goes ends its answers first**, for ten minutes at most. An answer that takes longer is cut off.
+- **Limits and budgets count for all pods together**, in Valkey. A model you add, change or delete is known to all of them
+  after 30 seconds at most.
+- **More than 9 pods need more connections of the database.** Copy the template, and raise `max_connections` of the task
+  `gatewaydb` and `database.maxConnections` of the task `litellm` together.
+
+See the pods and what the cluster knows about them:
+
+```sh
+kubectl get hpa litellm -n llm-gateway
+```
+
 ## Record questions and answers
 
 LiteLLM leaves the questions and the answers out of the traces. To have them, such as to evaluate answers,
@@ -229,6 +255,16 @@ Nobody can sign up in Langfuse at first. To add people:
 
 In LiteLLM, the administrator adds users on its page.
 
+## Upgrade from 1.0.7 or older
+
+LiteLLM becomes two pods, and more when there is more to do: see [More calls, more pods](#more-calls-more-pods).
+
+- **The servers of the database `gatewaydb` restart, one after another**, for more connections. Calls go on, but for some
+  seconds in which the database changes to another server. With one server, LiteLLM's page and its API for keys do not
+  work until it is back.
+- **The old pod goes once the new ones take calls.** This one time, it has 30 seconds to end its answers, and longer ones
+  are cut off.
+
 ## Upgrade from 1.0.2 or older
 
 The traces, the models and the keys stay, and so does the address of the API. These change:
@@ -262,8 +298,8 @@ encrypted with.
 
 - **Traces stay until you delete them.** Nothing deletes old ones. Watch the volumes of ClickHouse
   and SeaweedFS.
-- **One replica of each part but PostgreSQL.** While LiteLLM restarts, requests fail. While Langfuse does, LiteLLM goes
-  on, and traces of that time may be lost.
+- **One replica of each part but PostgreSQL and LiteLLM.** While Langfuse restarts, LiteLLM goes on, and traces of
+  that time may be lost.
 - **No files in the browser.** Images and other files in traces are kept, but the browser cannot open
   them, and exports as files are off: the S3 storage has no route.
 - **Refused requests are traces too.** A request with a wrong key shows up as an error, without a model.
@@ -277,6 +313,8 @@ encrypted with.
 | The task `langfuse` takes long, and its pod shows `Init:Error` or `Init:CrashLoopBackOff` at first | A database was not ready yet | Wait: it tries again. If it goes on, read `kubectl logs -n llm-gateway deploy/langfuse -c migrations`. |
 | A request works, but there is no trace | Langfuse does not answer, or the time range does not hold it | See the pods of `langfuse` and `langfuse-worker`, and LiteLLM's log for export errors. |
 | LiteLLM answers `422` with `budget_exceeded` | The key's or the team's budget is spent, or calls that run at the same time hold the rest | See [Set budgets](#set-budgets). |
+| Calls take long to start, or cannot connect | All pods of LiteLLM are busy | See [More calls, more pods](#more-calls-more-pods). If `kubectl get hpa -n llm-gateway` shows as many pods as `gatewayMax`, raise it. |
+| `kubectl get hpa` shows `<unknown>` in the first minutes | The cluster has no numbers of LiteLLM yet | Wait two minutes. If it stays, the cluster has no metrics API: `kubectl top pods -n llm-gateway` fails too. |
 | LiteLLM answers `Invalid model name` | The model is not added, or the key may not use it | See **Model Management**, and the key's models. |
 | Signing in to Langfuse leads to another address | Langfuse takes its address from `scheme` and `host`, and the browser uses another | Open the address in `url` exactly. |
 | LiteLLM's page does not open | `kubectl port-forward` does not run on this computer, or the address has no `/litellm/ui/` | Run it, and open `http://localhost:4000/litellm/ui/`. |

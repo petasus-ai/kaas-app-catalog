@@ -37,7 +37,7 @@ values: MODEL_<n>_API_KEY is the key of the n-th model's server.
 {{- if ($m.apiKeySecret | default dict).name }}{{ $_ := set $params "api_key" (printf "os.environ/MODEL_%d_API_KEY" $i) }}{{ end }}
 {{- $models = append $models (dict "model_name" $m.name "litellm_params" $params) }}
 {{- end }}
-{{- $general := dict "master_key" "os.environ/LITELLM_MASTER_KEY" "store_model_in_db" true }}
+{{- $general := dict "master_key" "os.environ/LITELLM_MASTER_KEY" "store_model_in_db" true "database_connection_pool_limit" (int .Values.database.poolLimit) }}
 {{- with .Values.valkey }}
 {{- if .host }}
 {{- $redis := dict "host" .host "port" (int .port) }}
