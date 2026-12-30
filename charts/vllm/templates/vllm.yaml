@@ -17,12 +17,18 @@ model it has, without a download.
 {{- if and (ne $gpu.request "none") (lt (int $gpu.count) 1) }}
 {{- fail "gpu.count is 1 or more" }}
 {{- end }}
+{{- if lt (int .Values.drainSeconds) 0 }}
+{{- fail "drainSeconds is 0 or more" }}
+{{- end }}
+{{- if not (has .Values.healthPath (list "/health_generate" "/health")) }}
+{{- fail (printf "healthPath is /health_generate or /health, not %v" .Values.healthPath) }}
+{{- end }}
 {{- $dir := printf "/models/%s" .Values.model.id }}
 {{- if .Values.model.image }}
 {{- $dir = printf "/image/%s" (trimPrefix "/" .Values.model.imagePath) }}
 {{- end }}
 {{- /* What vllm serve is given, and the check before it. */ -}}
-{{- $serveArgs := list $dir (printf "--served-model-name=%s" (include "vllm.servedName" .)) "--host=0.0.0.0" "--port=8000" }}
+{{- $serveArgs := list $dir (printf "--served-model-name=%s" (include "vllm.servedName" .)) "--host=0.0.0.0" "--port=8000" (printf "--shutdown-timeout=%d" (int .Values.drainSeconds)) "--middleware=petasus_draining.Refuse" }}
 {{- if ne $gpu.request "none" }}
 {{- $serveArgs = append $serveArgs (printf "--tensor-parallel-size=%d" (int $gpu.count)) }}
 {{- end }}
@@ -63,6 +69,17 @@ data:
   model: {{ include "vllm.servedName" . | quote }}
   apiKeySecret: {{ $keySecret | quote }}
   kind: {{ .Values.model.kind | quote }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-files
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "vllm.labels" . | nindent 4 }}
+data:
+  petasus_draining.py: |
+    {{- .Files.Get "files/petasus_draining.py" | nindent 4 }}
 {{- if not (or .Values.model.image .Values.persistence.existingClaim) }}
 ---
 apiVersion: v1
@@ -192,7 +209,14 @@ spec:
     metadata:
       labels:
         {{- include "vllm.selectorLabels" . | nindent 8 }}
+      annotations:
+        checksum/files: {{ .Files.Get "files/petasus_draining.py" | sha256sum }}
     spec:
+      # For the answers, for the 5 seconds before vLLM hears of it, and for the engine to end.
+      terminationGracePeriodSeconds: {{ add (int .Values.drainSeconds) 35 }}
+      # The containers' programs are then not the process 1, which does not hear that it has to go
+      # while it downloads or starts, and would stay for all of that time.
+      shareProcessNamespace: true
       automountServiceAccountToken: false
       # Kubernetes' variables for a Service named vllm include VLLM_PORT, which vLLM reads as its
       # own setting.
@@ -323,30 +347,42 @@ spec:
             secretKeyRef:
               name: {{ $keySecret }}
               key: api-key
+        - name: PYTHONPATH
+          value: /petasus
         {{- include "vllm.engineEnv" . | nindent 8 }}
         ports:
         - name: http
           containerPort: 8000
+        # The Service sends requests here for a moment after the pod has to go.
+        lifecycle:
+          preStop:
+            sleep:
+              seconds: 5
+        # vLLM says after 20 seconds that its engine does not answer. A busy one answers between two
+        # steps, and does no work for it. An engine that hangs ends no answers: it has 30 seconds to
+        # go, and not those of drainSeconds.
         startupProbe:
           httpGet:
-            path: /health
+            path: {{ .Values.healthPath }}
             port: http
           periodSeconds: 10
-          timeoutSeconds: 5
+          timeoutSeconds: 25
           failureThreshold: {{ mul (int .Values.startupMinutes) 6 }}
+          terminationGracePeriodSeconds: 30
         readinessProbe:
           httpGet:
-            path: /health
+            path: {{ .Values.healthPath }}
             port: http
           periodSeconds: 10
-          timeoutSeconds: 5
+          timeoutSeconds: 25
         livenessProbe:
           httpGet:
-            path: /health
+            path: {{ .Values.healthPath }}
             port: http
           periodSeconds: 20
-          timeoutSeconds: 10
+          timeoutSeconds: 25
           failureThreshold: 6
+          terminationGracePeriodSeconds: 30
         {{- $resources := deepCopy .Values.resources }}
         {{- if eq $gpu.request "dra" }}
         {{- $_ := set $resources "claims" (list (dict "name" "gpu" "request" "vllm")) }}
@@ -365,6 +401,9 @@ spec:
           mountPath: /home/vllm
         - name: shm
           mountPath: /dev/shm
+        - name: files
+          mountPath: /petasus
+          readOnly: true
       volumes:
       - name: models
         {{- if .Values.model.image }}
@@ -378,6 +417,9 @@ spec:
       # Its caches, such as the compiled model's.
       - name: home
         emptyDir: {}
+      - name: files
+        configMap:
+          name: {{ $name }}-files
       - name: shm
         emptyDir:
           medium: Memory
