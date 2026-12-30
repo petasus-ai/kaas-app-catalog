@@ -380,6 +380,7 @@ encrypted with.
 | LiteLLM's page does not open | `kubectl port-forward` does not run on this computer, or the address has no `/litellm/ui/` | Run it, and open `http://localhost:4000/litellm/ui/`. |
 | A call from outside gets Langfuse's page, or `404` | The path is not public | See [What is public](#what-is-public). |
 | A model answers with a connection error | `limitEgress` is on, or a NetworkPolicy of the model's project keeps LiteLLM out | See [Allow the cluster's models only](#allow-the-clusters-models-only) and [Add your models](#add-your-models). |
+| A model answers with `the server answered with a redirect`, or `Error code: 307` | The model's server sends LiteLLM to another address. LiteLLM does not go there, as it could be any in the cluster. | Enter the address that the server itself answers at as the API base. |
 | The playground says that the address is blocked | The connection has another address than `apiURL` | Enter `apiURL` exactly. Langfuse refuses other private addresses. |
 
 For the hostname, DNS, HTTPS and a change of the cluster's domain, see

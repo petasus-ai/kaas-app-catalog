@@ -1,13 +1,14 @@
 # LiteLLM of the Petasus KaaS App Catalog.
 
 # The official image without its enterprise code (images/litellm), whose license lets nobody mirror it
-# or run it without a subscription. It has the proxy, its admin page and its database migrations, and
+# or run it without a subscription, and changed to follow no redirect of a model's server: a call to a model
+# whose server answers with one fails. It has the proxy, its admin page and its database migrations, and
 # runs as uid 65532. A site that mirrors the catalog's images has its mirror put before the registry when
 # the catalog puts the chart in the App Store.
 image:
   registry: quay.io
   repository: petasus-ai/litellm
-  tag: v1.115.1-oss.1
+  tag: v1.115.1-oss.2
   pullPolicy: IfNotPresent
 imagePullSecrets: []
 
