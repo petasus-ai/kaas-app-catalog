@@ -1,0 +1,32 @@
+# Made by make models from catalog/models/a.x-4.0-light.yaml; do not edit it.
+annotations:
+  catalog.petasus.io/license: model Apache-2.0; vLLM Apache-2.0; the image holds NVIDIA's
+    CUDA libraries, under NVIDIA's terms
+  catalog.petasus.io/model: chat
+  catalog.petasus.io/requires: gpu
+apiVersion: v2
+appVersion: 0.36.0
+dependencies:
+- name: vllm
+  version: 1.3.0
+description: 'A.X 4.0 Light, SK Telecom''s small language model for Korean. Not tested
+  on a GPU yet: what it needs of one is an estimate. The app runs A.X 4.0 Light with
+  vLLM, and offers it to the cluster''s model gateway. The model comes from Hugging
+  Face, once, to a volume that stays when the app is deleted.'
+home: https://huggingface.co/skt/A.X-4.0-Light
+keywords:
+- model
+- chat
+- vllm
+- gpu
+kubeVersion: '>=1.34.0-0'
+maintainers:
+- name: Petasus
+  url: https://github.com/petasus-ai/kaas-app-catalog
+name: a.x-4.0-light
+sources:
+- https://github.com/petasus-ai/kaas-app-catalog
+- https://github.com/vllm-project/vllm
+type: application
+version: 0.1.0
+icon: data:image/webp;base64,UklGRloFAABXRUJQVlA4IE4FAABwIQCdASqwALAAPpFEn0olpCMhp/XpqLASCWlu4XB5zWCiFev672zf6H9TOfBP0YmV4d/Rt2fABupaU2ad5OXuxRsmqrjHSNlSJGypEjZUiRsprQh0kCO6PUrsRzk7a87T7RNcJZ0pWKhdekqfgjsAi0+GK0HlE6/IfX4hb3B0WV62BDKyLhgCfQ4fKhXfeBPb1yfJ9Jp4jEWfjWs78qxVtjVNdqHLdlRS47y3DyAQtqA1bxqs6ltnM2FL0YWMJVzz/FM1RPtCdfizZBiNx6ObwDwvUnrw4dfc64zT9kQ9zf02/fvKOy5mH5bslSvr18l5rnaDF2qJwipo54PVeOzHyteShkxv4tSNlSJGypEjZUiRngAA/v7EWAA8ZI+Ytg7evnkMUPMzQ3NQGhkSFTWYFHKR2hDrMpYkp1ddlNplPNyDrR1dYg+S/x84vDb4WwVnQY9IR4a2l4e1jCkQ5kqgEqA+xgN//LcqTUj3ICaxdKakv64vP7Er3zYSG7Liu/lxvT5ILHnWSFFzQM+47payRExNVoWSeThD6PJZLpB+Spfe0/n5PLs26HLlbTiq+Lcz0P7nTiHqX+aXBz8/Ih4RrGenH4gz5sAQJjzMOSlLQkJKCRS7vkKgN5iYbieupij8O6LxzYUJQJPGnNzapaaDedKhis75/XDEShjzGHLGKols+QDSJlHYKYcTJhq5YGngADkY3jzt8JMLbwAH1gxQowPV1GPZUBYdQX5f6oSoPtp1VmBeUWct0zfmCdFNwsRFecrX5n/ZZZ7tb+93G8Qi1lUNisciaqsP15VQ0SSYPrZsmOsjPWxj+13QH3oDXIo/BBYcWNnEQ9+th5YvMHfUrirsWTFB44WkEe9HrQiE/lnX7WBAz9C2ZfEDblaOu4SFB4gaF+RODYt9TQYLWf4honEvkjqhJkHL8u+GsgZnr41PkGnhdgsxznpp0cqWLuiMNXx0r2fpB8WlerURzVEeJa4t6O7Fv1O/pUBFalXvey7ofJABmE+4TH12w5iWbg+7mfgF33FAJBBBubmGUmi6o4j7pKAUgnvDjjipdoXBRw1PQu4mEi5zXpn1BzLYZChDadJgh5c/pxAIldEB+TlA5cjUgBtkGPDj+Me3ZvnrFU57ps3+3/XIDQJnvSab8682JsR2R1jPVy3r8GJACRjJEIL0/f11iW66x1ggIzQad+wOZTRVZY8K0j6UpN7/gvOoMPC+Kool1zzAwyer08hYaxG773vLmGsI3DHgdYhbsBDnKEIXlHCy2FYCyseCBr8gjw87BWiZWWjgnefCms3hGv3EO9uw/rUuJAroRseAmJhTbnjOTqSQ/4PkeIKE4zfvZf8ybiJRFRbohPpyCgACQH8itzejPe+1i6gcNOI8s8/LInTUnVPBFhJpJjuibne/VEfl91R2n9GaIPWLH9bxK2/xH3XG5JXQPsBV+56hNX63TXc9YM6lidAVuNfnQXVor49ff07p0Sv8YWkoAt8VflqRD4/s8uQRHueHiCA1A5UhJxgTVPw6+kAUAips1hmd861bGU3QKtwpzuj0+jUi+lc54Gp/ab9FRFQuh7GMJNI0XdiJOYCuLtKN8uM6ojuJsbXiuNnpKi9Ne2Dfgs4Gf5TFKZpsLc/rK++cyi4AlyzGxqz2NTtlUxCRv6T14DSHaoI7vTfGjDZVxWCe0gQunUw102PgmkMkPG0hbNA/6mC1HB005lo671DXQ8xUm58vKRB+DimVtdaGRH0/rcXeF2Al3rF+BCisqGhrhSIPKz3wtKQ/h+3xjbZC49xx3uxxlLwM/7V/u4AAAAAAAA==

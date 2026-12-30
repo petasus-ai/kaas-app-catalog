@@ -1,6 +1,6 @@
 # Makes keys in LiteLLM, with the values their Secrets have. A Job runs it after every install and
-# upgrade, and a CronJob for the registration key alone, as the keys are in LiteLLM's database,
-# which may be emptied or put back to an older state.
+# upgrade, and a CronJob for the keys of the platform's programs alone, as the keys are in LiteLLM's
+# database, which may be emptied or put back to an older state.
 #
 #   LITELLM_API_KEY           the clients': it may call the paths of LITELLM_API_PATHS, a JSON list, and
 #                             those below them, and nothing else. One that is there gets these paths, and
@@ -10,6 +10,8 @@
 #                             one, so it belongs to a user of that role, and the key's own routes
 #                             hold it to models. Any other key of that user is an older one, and
 #                             goes; without LITELLM_REGISTRATION_KEY, all do.
+#   LITELLM_MANAGEMENT_KEY    a program's that keeps teams and their keys, in the same way: another
+#                             user, and the routes of teams, keys and their usage.
 #
 # The master key, which may do everything, stays with the administrator.
 import hashlib
@@ -24,17 +26,38 @@ url = os.environ["LITELLM_URL"]
 master = os.environ["LITELLM_MASTER_KEY"]
 wait = int(os.environ["WAIT_SECONDS"])
 
-USER = "petasus-registration"
-ROUTES = [
-    "/model/new",
-    "/model/update",
-    "/model/delete",
-    "/model/info",
-    # To try the model it has added.
-    "/v1/models",
-    "/v1/chat/completions",
-    "/v1/embeddings",
-]
+# The keys of the platform's programs: each one's user, what LiteLLM's admin page calls it, what the key may
+# call, and the path that tells whether LiteLLM takes it.
+PROGRAMS = {
+    "LITELLM_REGISTRATION_KEY": ("petasus-registration", "Registers models", [
+        "/model/new",
+        "/model/update",
+        "/model/delete",
+        "/model/info",
+        # To try the model it has added.
+        "/v1/models",
+        "/v1/chat/completions",
+        "/v1/embeddings",
+    ], "/v1/models"),
+    # LiteLLM lets only an administrator set what a key may call, and make teams. A key of an administrator can
+    # make another with more rights, so these routes keep the program to its work, and are no wall against
+    # someone who has read the Secret.
+    "LITELLM_MANAGEMENT_KEY": ("petasus-management", "Keeps teams and their keys", [
+        "/team/new",
+        "/team/update",
+        "/team/delete",
+        "/team/info",
+        "/team/list",
+        "/team/member_add",
+        "/team/member_update",
+        "/team/member_delete",
+        "/team/daily/activity",
+        "/key/generate",
+        "/key/update",
+        "/key/delete",
+        "/key/list",
+    ], "/key/list?size=1"),
+}
 
 
 class NotYet(Exception):
@@ -128,38 +151,38 @@ def metrics_key(key):
         raise NotYet("LiteLLM does not take the metrics' key it has made")
 
 
-def registration_key(key):
-    user = admin("/user/info?user_id=" + USER, missing=True)
+def program_key(key, user_id, alias, routes, path):
+    user = admin("/user/info?user_id=" + user_id, missing=True)
     if key:
-        role = {"user_id": USER, "user_role": "proxy_admin"}
+        role = {"user_id": user_id, "user_role": "proxy_admin"}
         if user is None:
-            admin("/user/new", {**role, "user_alias": "Registers models", "auto_create_key": False})
-            print("made the user", USER)
+            admin("/user/new", {**role, "user_alias": alias, "auto_create_key": False})
+            print("made the user", user_id)
         elif user["user_info"]["user_role"] != "proxy_admin":
             admin("/user/update", role)
-            print("made the user", USER, "an administrator again")
-        want = {"key": key, "user_id": USER, "allowed_routes": ROUTES}
+            print("made the user", user_id, "an administrator again")
+        want = {"key": key, "user_id": user_id, "allowed_routes": routes}
         have = info(key)
         if have["status"] == "deleted":
-            admin("/key/generate", {**want, "key_alias": USER + "-" + digest(key)[:8]})
-            print("made the registration key")
-        elif have["user_id"] != USER or have["allowed_routes"] != ROUTES:
+            admin("/key/generate", {**want, "key_alias": user_id + "-" + digest(key)[:8]})
+            print("made the key of", user_id)
+        elif have["user_id"] != user_id or have["allowed_routes"] != routes:
             admin("/key/update", want)
-            print("gave the registration key its routes again")
+            print("gave the key of", user_id, "its routes again")
         if have["status"] in ("active", "deleted"):
-            if not works(key):
-                raise NotYet("LiteLLM does not take the registration key")
-            print("the registration key works")
+            if not works(key, path):
+                raise NotYet(f"LiteLLM does not take the key of {user_id}")
+            print("the key of", user_id, "works")
         else:
             # The administrator has blocked it, or let it expire.
-            print("the registration key is there, and", have["status"])
+            print("the key of", user_id, "is there, and", have["status"])
     elif user is None:
         return
-    keys = admin(f"/key/list?user_id={USER}&size=100")["keys"]
+    keys = admin(f"/key/list?user_id={user_id}&size=100")["keys"]
     older = [k for k in keys if k != (digest(key) if key else "")]
     if older:
         admin("/key/delete", {"keys": older})
-        print("deleted older registration keys:", len(older))
+        print("deleted older keys of", user_id + ":", len(older))
 
 
 end = time.monotonic() + wait
@@ -169,7 +192,8 @@ while True:
             clients_key(os.environ["LITELLM_API_KEY"], json.loads(os.environ["LITELLM_API_PATHS"]))
         if "LITELLM_METRICS_KEY" in os.environ:
             metrics_key(os.environ["LITELLM_METRICS_KEY"])
-        registration_key(os.environ.get("LITELLM_REGISTRATION_KEY"))
+        for name, program in PROGRAMS.items():
+            program_key(os.environ.get(name), *program)
         sys.exit(0)
     except NotYet as e:
         if time.monotonic() > end:

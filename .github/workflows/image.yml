@@ -83,12 +83,26 @@ jobs:
     uses: ./.github/workflows/litellm.yml
     secrets: inherit
 
+  # A release goes out only while each image has the digest it was tested with.
+  digests:
+    name: Digests
+    needs: [mirror, litellm]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - run: make verify-digests
+
   image:
     name: Image (${{ matrix.platform }})
     runs-on: ${{ matrix.runner }}
-    needs: [plan, mirror, litellm]
+    needs: [plan, mirror, litellm, digests]
     # A fork's pull request skips the images and still builds.
-    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.mirror.result != 'failure' && needs.litellm.result != 'failure' }}
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.mirror.result != 'failure' && needs.litellm.result != 'failure' && needs.digests.result != 'failure' }}
     timeout-minutes: 30
     strategy:
       fail-fast: false

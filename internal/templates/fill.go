@@ -18,7 +18,7 @@ type Values struct {
 	// RouteDomain is ${ROUTE_DOMAIN}: the shared Gateway's first project domain.
 	RouteDomain string
 	// RouteScheme is ${ROUTE_SCHEME}: https when the shared Gateway serves HTTPS, http when it
-	// does not.
+	// does not or there is none.
 	RouteScheme string
 }
 

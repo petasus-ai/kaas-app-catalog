@@ -92,7 +92,7 @@ The stack shows what a program needs:
 | Output | What it is |
 |---|---|
 | `apiURL` | `http://litellm.llm-chat.svc:4000/v1`, the address inside the cluster |
-| `apiKeySecret` | `llm-chat/litellm-api-key`, the Secret with a key, under `api-key`. The key can use the models and nothing else. |
+| `apiKeySecret` | `llm-chat/litellm-api-key`, the Secret with a key, under `api-key`. The key can use the models by the calls below and nothing else. |
 | `model` | The model's name |
 
 From a pod, with the key in `$KEY`:
@@ -104,6 +104,12 @@ curl http://litellm.llm-chat.svc:4000/v1/chat/completions \
 ```
 
 The API has no route: it is for programs in the cluster.
+
+**The key in `litellm-api-key` may call only the paths under `/v1` that use the models**: chat, completions, responses, messages, embeddings,
+rerank, moderations, audio, images and the list of models. Another path answers `403` with `Virtual key is not allowed to call this route`:
+for files, batches or realtime audio, make a key on LiteLLM's page under **Virtual Keys**. LiteLLM's pass-throughs, such as `/vllm/` and
+`/anthropic/`, answer `404` for every key. This is so from version 1.0.12 of the template on. For more, see
+[What is public](llm-gateway.md#what-is-public).
 
 Give each program a key of its own, with its own limits, on LiteLLM's admin page. Run this, open
 `http://localhost:4000/ui/`, and sign in as `admin` with the master key as the password:

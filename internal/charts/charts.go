@@ -301,6 +301,22 @@ type ImageList struct {
 	Levels map[string]string `json:"levels"`
 }
 
+// All are the images of all charts, sorted, once each.
+func (l *ImageList) All() []string {
+	seen := map[string]bool{}
+	var out []string
+	for _, images := range l.Images {
+		for _, img := range images {
+			if !seen[img] {
+				seen[img] = true
+				out = append(out, img)
+			}
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
 // Marshal writes the list, with a header saying how it is made.
 func (l *ImageList) Marshal() ([]byte, error) {
 	data, err := yaml.Marshal(l)
@@ -331,7 +347,9 @@ type MirrorList struct {
 // needs it only with the GPU apps.
 type MirrorImage struct {
 	Image string `json:"image"`
-	Need  `json:",inline"`
+	// Digest is what the tag has to be (release/image-digests.yaml), to copy the image by.
+	Digest string `json:"digest,omitempty"`
+	Need   `json:",inline"`
 }
 
 // Need is the least a cluster takes: a level, and whether it is with the GPU apps alone.
@@ -364,6 +382,7 @@ func (l *MirrorList) Marshal() ([]byte, error) {
 		"# this chart (imageRegistry). Made by make images (hack/images); go test checks it.\n" +
 		"# A site needs an image when its level (the value level) is the image's or a later one, of\n" +
 		"# minimal, standard and full, and, with gpu, when gpu.enabled is on. Those of kept stay at their\n" +
-		"# registry, whatever the prefix: their licenses do not let a site be given a copy.\n"
+		"# registry, whatever the prefix: their licenses do not let a site be given a copy. digest is\n" +
+		"# what the tag has to be (release/image-digests.yaml): copy the image by it, under its tag.\n"
 	return append([]byte(header), data...), nil
 }

@@ -46,6 +46,9 @@ type Model struct {
 	Icon string `json:"icon"`
 	// Level is the least level of the catalog that has the app (catalog/levels.yaml).
 	Level string `json:"level"`
+	// OfferUntested puts the profiles that wait for their test into the app too, named as such: the app then
+	// has a version below 1.0.0, and 1.0.0 is the first whose profiles have all passed.
+	OfferUntested bool `json:"offerUntested,omitempty"`
 	// ContextLength is the most tokens the model takes, a request and its answer together.
 	ContextLength int          `json:"contextLength"`
 	Source        Source       `json:"source"`
@@ -264,8 +267,10 @@ func (m *Model) check() error {
 			no("%s is empty", key)
 		}
 	}
-	if _, err := semver.StrictNewVersion(m.ChartVersion); err != nil {
+	if v, err := semver.StrictNewVersion(m.ChartVersion); err != nil {
 		no("chartVersion %q: %v", m.ChartVersion, err)
+	} else if (v.Major() == 0) != m.OfferUntested {
+		no("chartVersion %s: it is below 1.0.0 with offerUntested, and from 1.0.0 on without", m.ChartVersion)
 	}
 	if m.Kind != "chat" && m.Kind != "embedding" {
 		no("kind is chat or embedding, not %q", m.Kind)
@@ -495,6 +500,11 @@ func (m *Model) Usable(p *Profile, c *Class, on On) string {
 			c.Test.Date, c.Test.EngineVersion, c.Test.Chart)
 	}
 	return ""
+}
+
+// waits says whether the profile has no test that counts for the class, and none that failed.
+func (m *Model) waits(p *Profile, c *Class, on On) bool {
+	return p.Unavailable == "" && c.Test.Status != Failed && m.Usable(p, c, on) != ""
 }
 
 // marshal writes YAML with two spaces and no line folded.

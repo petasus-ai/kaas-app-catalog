@@ -1,7 +1,7 @@
 {{- /*
 LiteLLM, one pod or several (autoscaling), its data in the PostgreSQL database. Its keys, in Secrets that stay when the
-release goes (keep, read back by every upgrade), as the database they belong to does; but for the
-registration key, which goes with the release, as a new one takes its place:
+release goes (keep, read back by every upgrade), as the database they belong to does; but for the registration
+key and the management key, which go with the release, as new ones take their place:
 
   <release>          master-key: the administrator's, for the admin page (/ui, user admin) and the
                      whole API. salt-key: what LiteLLM encrypts keys in its database with; with
@@ -14,6 +14,8 @@ registration key, which goes with the release, as a new one takes its place:
   <release>-registration-key
                      api-key: of the program that adds models. The Job makes it, and the CronJob
                      again.
+  <release>-management-key
+                     api-key: of the program that keeps teams and their keys, likewise.
 */ -}}
 {{- $name := .Release.Name }}
 {{- $scale := .Values.autoscaling }}
@@ -86,6 +88,19 @@ metadata:
 stringData:
   api-key: {{ include "litellm.keep" (list . (printf "%s-registration-key" $name) "api-key" (printf "sk-%s" (randAlphaNum 40))) | quote }}
 {{- end }}
+{{- if .Values.management.enabled }}
+---
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $name }}-management-key
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "litellm.labels" . | nindent 4 }}
+stringData:
+  api-key: {{ include "litellm.keep" (list . (printf "%s-management-key" $name) "api-key" (printf "sk-%s" (randAlphaNum 40))) | quote }}
+{{- end }}
 ---
 # How to connect, without the key: what a stack's next task reads as outputs (an output cannot
 # read a Secret), the clients' key's Secret by its name.
@@ -101,6 +116,11 @@ data:
   apiKeySecret: {{ printf "%s-api-key" $name | quote }}
   {{- if .Values.registration.enabled }}
   registrationKeySecret: {{ printf "%s-registration-key" $name | quote }}
+  {{- end }}
+  {{- if .Values.management.enabled }}
+  managementKeySecret: {{ printf "%s-management-key" $name | quote }}
+  # What the keys that the program makes are to call, and nothing else.
+  apiPaths: {{ include "litellm.apiPaths" . | quote }}
   {{- end }}
 ---
 apiVersion: v1
@@ -452,10 +472,10 @@ spec:
       {{- include "litellm.keysContainer" (list . "api-key" 1800 true) | nindent 6 }}
       volumes:
       {{- include "litellm.keysVolume" . | nindent 6 }}
-{{- if .Values.registration.enabled }}
+{{- if or .Values.registration.enabled .Values.management.enabled }}
 ---
-# The registration key again, where LiteLLM's database has lost it. The clients' key is not made
-# again here: the administrator may have deleted it.
+# The keys of the platform's programs again, where LiteLLM's database has lost them. The clients' key is
+# not made again here: the administrator may have deleted it.
 apiVersion: batch/v1
 kind: CronJob
 metadata:

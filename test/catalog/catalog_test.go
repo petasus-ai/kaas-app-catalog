@@ -26,6 +26,7 @@ import (
 	"github.com/petasus-ai/kaas-app-catalog/internal/catalog"
 	"github.com/petasus-ai/kaas-app-catalog/internal/charts"
 	"github.com/petasus-ai/kaas-app-catalog/internal/constants"
+	"github.com/petasus-ai/kaas-app-catalog/internal/digests"
 	"github.com/petasus-ai/kaas-app-catalog/internal/dockerhub"
 	"github.com/petasus-ai/kaas-app-catalog/internal/icons"
 	"github.com/petasus-ai/kaas-app-catalog/internal/level"
@@ -388,6 +389,34 @@ func TestTheImageListIsUpToDate(t *testing.T) {
 	}
 	if !bytes.Equal(got, want) {
 		t.Fatalf("release/catalog-images.yaml is not the charts' images: run make images\n%s", want)
+	}
+}
+
+// Each image has its digest in release/image-digests.yaml, and no other image is there. One of ours may
+// come later: its workflow publishes it once the branch is pushed. A release has none such
+// (make verify-digests, in the Image workflow).
+func TestEachImageHasItsDigest(t *testing.T) {
+	c := load(t)
+	list, err := c.ImageList("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	named := map[string]bool{}
+	for _, img := range list.All() {
+		named[img] = true
+		if c.Digests[img] != "" {
+			continue
+		}
+		if strings.HasPrefix(img, digests.Own) {
+			t.Logf("%s has no digest yet: run make images once it is published", img)
+		} else {
+			t.Errorf("%s has no digest in %s: run make images", img, digests.File)
+		}
+	}
+	for img := range c.Digests {
+		if !named[img] {
+			t.Errorf("%s has %s, which nothing names: run make images", digests.File, img)
+		}
 	}
 }
 

@@ -1,5 +1,6 @@
 // models makes the model apps from the model files, catalog/models/*.yaml (make models): the chart
-// charts/<model> of each model with a profile that has passed its test, with its list for hack/vendor and its
+// charts/<model> of each model with a profile that has passed its test, or that the file offers before it
+// (offerUntested), with its list for hack/vendor and its
 // lines in catalog/levels.yaml and catalog/import-config.yaml.
 //
 //	models                          makes them, and lists the profiles that are in no app, and why
@@ -94,7 +95,7 @@ func tryApps(dir string, names []string) error {
 		return err
 	}
 	if in == charts || strings.HasPrefix(in, charts+string(filepath.Separator)) {
-		return errors.New("charts/ is for tested apps")
+		return errors.New("charts/ is for the catalog's apps")
 	}
 	all, err := models.Load(".")
 	if err != nil {
@@ -115,8 +116,8 @@ func tryApps(dir string, names []string) error {
 		delete(left, m.Name)
 		options := m.Options(on)
 		for i := range options {
-			if options[i].Profile.Unavailable == "" {
-				options[i].Why = ""
+			if options[i].Why != "" && options[i].Profile.Unavailable == "" {
+				options[i].Offer()
 			}
 		}
 		icon, err := icons.URI(".", "models", m.Icon)

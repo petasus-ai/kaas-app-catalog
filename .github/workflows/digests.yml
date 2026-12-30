@@ -1,0 +1,24 @@
+name: Digests
+
+# Asks the registries each day whether the tag of each of the catalog's images still has the digest of
+# release/image-digests.yaml. It fails for a tag that was moved to another image, or that is gone (README,
+# "Where the images come from"). It needs no login, as a cluster needs none.
+on:
+  schedule:
+    - cron: "17 21 * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Verify the images' digests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - run: make verify-digests

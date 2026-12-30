@@ -86,6 +86,8 @@ func TestWhatAFileMayNotSay(t *testing.T) {
 		"another key":                {"kind: chat", "kind: chat\ncolour: red", "colour"},
 		"a branch":                   {"0123456789abcdef0123456789abcdef01234567", "main", "is not a commit"},
 		"no commercial use":          {"commercialUse: true", "commercialUse: false", "commercialUse is false"},
+		"a tested app below 1.0.0":   {"chartVersion: 1.0.0", "chartVersion: 0.1.0", "below 1.0.0 with offerUntested"},
+		"an untested app as 1.0.0":   {"chartVersion: 1.0.0", "chartVersion: 1.0.0\nofferUntested: true", "below 1.0.0 with offerUntested"},
 		"any GPU":                    {"h100-80gb.gpu.nvidia.com", "gpu.nvidia.com", "is any GPU"},
 		"a GPU without its size":     {"h100-80gb.gpu.nvidia.com", "mig.nvidia.com", "needs a name, memoryGB and selectors"},
 		"a GPU that is too small":    {"h100-80gb.gpu.nvidia.com", "a10-24gb.gpu.nvidia.com", "a10-24gb has 24 GB, and the profile needs 40"},
@@ -134,6 +136,57 @@ func TestAPassHasEveryCheck(t *testing.T) {
 			test.Checks[c.check] = c.result
 			if err := test.check("chat"); (err == nil) != c.ok {
 				t.Fatalf("got %v", err)
+			}
+		})
+	}
+}
+
+// untestedFile is file with its profiles offered before their tests.
+var untestedFile = strings.Replace(file, "chartVersion: 1.0.0", "chartVersion: 0.1.0\nofferUntested: true", 1)
+
+func TestAnUntestedProfileIsOfferedAsSuch(t *testing.T) {
+	both := []string{"standard-h100-80gb", "standard-b200-180gb"}
+	for name, c := range map[string]struct {
+		change func(*Model)
+		want   []string
+		marked int
+	}{
+		"both wait":             {func(*Model) {}, both, 2},
+		"one has passed":        {func(m *Model) { pass(m, 0, 0) }, both, 1},
+		"both have passed":      {func(m *Model) { pass(m, 0, 0); pass(m, 0, 1) }, both, 0},
+		"one was simulated":     {func(m *Model) { m.Profiles[0].GPU.Classes[0].Test.Status = Simulated }, both, 2},
+		"one was of another":    {func(m *Model) { pass(m, 0, 0); m.Profiles[0].GPU.Classes[0].Test.Of = "x" }, both, 2},
+		"one has failed":        {func(m *Model) { m.Profiles[0].GPU.Classes[0].Test.Status = Failed }, both[1:], 1},
+		"it is not to be had":   {func(m *Model) { m.Profiles[0].Unavailable = "Later." }, nil, 0},
+		"without offerUntested": {func(m *Model) { m.OfferUntested = false; pass(m, 0, 1) }, both[1:], 0},
+	} {
+		t.Run(name, func(t *testing.T) {
+			m := parse(t, untestedFile)
+			c.change(m)
+			if got := usable(m, on); !reflect.DeepEqual(got, c.want) {
+				t.Fatalf("got %v, not %v", got, c.want)
+			}
+			if c.want == nil {
+				return
+			}
+			files, err := m.Files(on, m.Options(on), "data:image/svg+xml;base64,AA==")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := strings.Count(files["values.schema.json"], "(not tested yet)"); got != c.marked {
+				t.Errorf("the form marks %d, not %d", got, c.marked)
+			}
+			if got := strings.Count(files["README.md"], "| not yet |"); got != c.marked {
+				t.Errorf("the README marks %d, not %d", got, c.marked)
+			}
+			for name, words := range map[string]string{"Chart.yaml": "Not tested on a GPU yet", "values.yaml": "One that is not tested yet"} {
+				if strings.Contains(files[name], words) != (c.marked > 0) {
+					t.Errorf("%s with %d untested profiles is\n%s", name, c.marked, files[name])
+				}
+			}
+			// The page never gives the result of a test that does not count.
+			if got := strings.Count(files["model.yaml"], "status: passed"); got != len(c.want)-c.marked {
+				t.Errorf("model.yaml has %d passed tests", got)
 			}
 		})
 	}
@@ -367,5 +420,14 @@ func TestMakeKeepsOffOtherCharts(t *testing.T) {
 	}
 	if _, err := Make(dir); err == nil || !strings.Contains(err.Error(), "that no model file made") {
 		t.Fatalf("got %v", err)
+	}
+}
+
+// The App Store's page of a model rounds the same size: they must not differ by a tenth.
+func TestASizeRoundsAHalfUp(t *testing.T) {
+	for size, want := range map[float64]string{65.25: "65.3", 14.49: "14.5", 1.2: "1.2", 30: "30.0"} {
+		if got := gb(size); got != want {
+			t.Errorf("gb(%v) = %s, want %s", size, got, want)
+		}
 	}
 }

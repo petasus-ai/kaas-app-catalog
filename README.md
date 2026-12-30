@@ -15,15 +15,15 @@ cluster when the site turns it on.
 |---|---|---|
 | `git-server-1.0.2` | `postgresql` 1.1.0, `gitea` 1.0.0 | Tasks in order, one task's outputs as the next one's values, a manifest task (a route). A Git server inside the cluster for Git-based apps and the Git tasks of stacks. |
 | `three-tier-web-app-1.0.3` | `postgresql` 1.1.0, `valkey` 1.1.0, `web-app` 1.0.2 | Two tasks side by side, and a third that takes the outputs of both. The one to copy for your own application: it runs a small sample until the copy sets an image. |
-| `llm-chat-1.0.12` | `postgresql` (twice) 1.1.0, `valkey` 1.1.0, `vllm` 1.3.0, `litellm` 1.4.2, `open-webui` 1.0.0 | A longer chain with a GPU: a model served by vLLM, LiteLLM as the gateway in front of it, and Open WebUI to chat with it. |
+| `llm-chat-1.0.13` | `postgresql` (twice) 1.1.0, `valkey` 1.1.0, `vllm` 1.3.0, `litellm` 1.4.3, `open-webui` 1.0.0 | A longer chain with a GPU: a model served by vLLM, LiteLLM as the gateway in front of it, and Open WebUI to chat with it. |
 | `wordpress-1.0.4` | `mariadb` 1.2.0, `wordpress` 1.0.1 | The one that needs nothing of the cluster but storage, and so the one to try a new cluster with. A WordPress site on nginx and PHP-FPM, at an IP address of its own where a Service Hub gives one, else at a port of the nodes. |
 | `cicd-suite-1.0.4` | `postgresql-cluster` (twice) 1.1.1, `sonarqube` 1.1.0, `gitea` 1.0.0, `gitea-actions` 1.0.0 | A Secret that two apps share and nobody makes by hand, one hostname for two apps, and one app's token handed to another's jobs. A Git server that runs workflows and checks code. |
-| `distributed-inference-1.0.11` | `kai-scheduler` 1.2.0, `grove` 1.0.0, `dynamo` 1.0.1, `dynamo-model` 1.1.0, `postgresql-cluster` 1.1.1, `litellm` 1.4.2 | Three operators for the whole cluster that work together, and a model on several GPUs: Dynamo splits it into prefill and decode workers, Grove runs them as one unit, KAI Scheduler gives them their GPUs together, and LiteLLM is the gateway in front. |
+| `distributed-inference-1.0.12` | `kai-scheduler` 1.2.0, `grove` 1.0.0, `dynamo` 1.0.1, `dynamo-model` 1.1.0, `postgresql-cluster` 1.1.1, `litellm` 1.4.3 | Three operators for the whole cluster that work together, and a model on several GPUs: Dynamo splits it into prefill and decode workers, Grove runs them as one unit, KAI Scheduler gives them their GPUs together, and LiteLLM is the gateway in front. |
 | `distributed-inference-base-1.0.0` | `kai-scheduler` 1.2.0, `grove` 1.0.0, `dynamo` 1.0.1 | A stack for the administrator, with nothing in it but operators: those three without a model. Each project then installs its models with the app `dynamo-model`. A cluster takes this one or `distributed-inference`. |
 | `distributed-tracing-1.0.2` | `seaweedfs` 1.1.0, `tempo` 1.0.1, `opentelemetry-collector` 1.0.0, `grafana` 1.0.1 | S3 storage made for one app: Tempo keeps traces in SeaweedFS, the OpenTelemetry Collector takes them from applications over OTLP, and Grafana shows them, with Tempo as its data source from the start. |
 | `file-sharing-1.0.4` | `postgresql-cluster` 1.1.1, `valkey` 1.1.0, `seaweedfs` 1.1.0, `collabora-online` 1.0.1, `nextcloud` 1.1.0 | Two web apps on one hostname, split by path, that call each other inside the cluster. Nextcloud for a team's files, kept in an S3 bucket, with office documents edited in the browser. |
 | `lakehouse-1.0.4` | `postgresql-cluster` (twice) 1.1.1, `seaweedfs` 1.1.0, `polaris` 1.1.0, `trino` 1.0.1, `metabase` 1.1.0 | Data in open files: Iceberg tables on an S3 store, a catalog of them that other engines can share, SQL over them with Trino, and Metabase for questions and charts. |
-| `llm-gateway-1.0.11` | `postgresql-cluster` (twice) 1.1.1, `valkey-cluster` 1.0.0, `seaweedfs` 1.1.0, `clickhouse` 1.1.0, `langfuse` 1.2.0, `litellm` 1.4.2 | Two apps that work together, on one hostname by path: LiteLLM in front of the models of any provider, and Langfuse with a trace of each request. What is public is a choice, and LiteLLM's admin page never is. Five databases and stores, side by side. |
+| `llm-gateway-1.0.12` | `postgresql-cluster` (twice) 1.1.1, `valkey-cluster` 1.0.0, `seaweedfs` 1.1.0, `clickhouse` 1.1.0, `langfuse` 1.2.0, `litellm` 1.4.3 | Two apps that work together, on one hostname by path: LiteLLM in front of the models of any provider, and Langfuse with a trace of each request. What is public is a choice, and LiteLLM's admin page never is. Five databases and stores, side by side. |
 | `ml-workbench-1.0.4` | `postgresql-cluster` 1.1.1, `seaweedfs` 1.1.0, `mlflow` 1.0.0, `jupyterhub` 1.0.1 | An app that gets another's address and its administrator's Secret by name. A JupyterLab for each person, whose notebooks log to MLflow without any setup. |
 | `rag-platform-1.0.4` | `postgresql-cluster` 1.1.1, `valkey` 1.1.0, `qdrant` 1.0.1, `seaweedfs` 1.1.0, `dify` 1.1.0 | Four stores side by side, and an application that takes the outputs of all. Dify builds chatbots, agents and workflows that answer from your documents; the models come from elsewhere, such as `llm-chat`. |
 | `secret-management-1.0.1` | `openbao` 1.0.1, `external-secrets` 1.0.0 | An operator and a custom resource of it in one stack: the store is healthy only once External Secrets has signed in to OpenBao. Secrets kept in one place and copied into the projects you allow. |
@@ -41,8 +41,8 @@ cluster when the site turns it on.
 | `model-serving-1.0.2` | `postgresql-cluster` 1.1.1, `seaweedfs` 1.1.0, `mlflow` 1.0.0 | An operator that the cluster has once, taught to work with an app of the stack: KServe fetches a version of a model from MLflow's registry and serves it. A small gateway in a manifest task asks for keys that the user keeps in a Secret, and MLflow and the models share one hostname. |
 | `team-collaboration-1.0.2` | `postgresql-cluster` (twice) 1.1.1, `mattermost` 1.1.0, `openproject` 1.1.0, `jitsi-meet` 1.0.1 | Three web apps on one hostname, two under paths and one that has the rest, and a small program between them that has no route. In Mattermost, `/task` makes a task in OpenProject and `/meet` opens a room in Jitsi Meet with a signed pass; OpenProject's webhooks tell a channel the news. |
 | `vision-training-1.0.2` | `postgresql-cluster` 1.1.1, `mongodb-cluster` 1.1.0, `seaweedfs` 1.1.0, `label-studio` 1.1.0, `clearml` 1.1.0; the operators `cloudnative-pg` and `mongodb-operator` have to be there first | People, a store and programs that pass the same files on. Label Studio shows the images of an S3 bucket and writes the labels back, a program makes a ClearML dataset of them, and the training runs name the version they used. The browser gets each image by an address signed for it alone, through the app's own hostname. |
-| `voice-assistant-1.0.6` | `postgresql-cluster` (twice) 1.1.1, `valkey` 1.1.0, `whisper` 1.0.1, `litellm` 1.4.2, `open-webui` 1.0.0 | One gateway for models of two kinds. Whisper writes down speech on processors, LiteLLM puts it behind the same address and key as the language models, and Open WebUI takes the microphone and recordings and sends them there. No GPU, and no language model included. |
-| `agent-builder-1.0.10` | `postgresql-cluster` (twice) 1.1.1, `valkey` 1.1.0, `qdrant` 1.0.1, `litellm` 1.4.2, `langflow-ide` 1.1.0 | An app that finds the models and the vector store of its neighbors without any setup. People draw agents in Langflow; the keys of the models' providers stay in LiteLLM. |
+| `voice-assistant-1.0.7` | `postgresql-cluster` (twice) 1.1.1, `valkey` 1.1.0, `whisper` 1.0.1, `litellm` 1.4.3, `open-webui` 1.0.0 | One gateway for models of two kinds. Whisper writes down speech on processors, LiteLLM puts it behind the same address and key as the language models, and Open WebUI takes the microphone and recordings and sends them there. No GPU, and no language model included. |
+| `agent-builder-1.0.11` | `postgresql-cluster` (twice) 1.1.1, `valkey` 1.1.0, `qdrant` 1.0.1, `litellm` 1.4.3, `langflow-ide` 1.1.0 | An app that finds the models and the vector store of its neighbors without any setup. People draw agents in Langflow; the keys of the models' providers stay in LiteLLM. |
 | `change-data-capture-1.0.3` | `clickhouse` 1.1.0; the operators `cloudnative-pg`, `strimzi-kafka-operator` and `debezium-operator` have to be there first | A sample source that the parameters replace with your own database. Each change of a PostgreSQL goes through Debezium and Kafka into ClickHouse. |
 | `data-catalog-1.0.3` | `postgresql-cluster` 1.1.1, `datahub` 1.1.0 | An app with stores of its own, whose one precious store is outside it, on three servers. DataHub shows which data there is, and where it comes from. |
 | `data-pipelines-1.0.3` | `postgresql-cluster` (twice) 1.1.1, `seaweedfs` 1.1.0, `polaris` 1.1.0, `airflow` 1.1.0; the operator `spark-operator` has to be there first | An operator that another app's work starts: Airflow runs each large step as a Spark job, which writes Iceberg tables. Its DAGs come from the example, or from your Git repository. |
@@ -178,6 +178,17 @@ pass-throughs, such as `/vllm/`, which let every key send any path to a model's 
 `images/litellm/redirects.py` and `images/litellm/passthroughs.py` test the changes, and the workflow
 `litellm.yml` publishes it when the chart names a tag that is not there yet.
 
+**Digests.** A tag can be moved to another image, so `release/image-digests.yaml` holds the digest of each image,
+and `images.yaml` gives it to the sites (`digest`). `make images` looks up the digest of an image that is new and
+never changes one it has; CI fails for an image without one. The workflow `digests.yml` asks the registries
+each day, and `image.yml` before a release, whether each tag still has its digest (`make verify-digests`). When one was
+moved, find out why, test the new image, delete its line and run `make images`. An image that a push of
+this repository publishes, at `quay.io/petasus-ai`, gets its digest from a second `make images` after that push.
+
+The charts name the tag alone, on purpose. A mirror may take fewer platforms of an image than it has, and
+the index in the mirror then has another digest: a pod that asked for the first one would find no image. So a cluster
+that pulls from the images' own registries takes what the tag is that day, and the daily check is what tells.
+
 The images of `vllm` and of Dynamo's workers are over 10 GB each: only a site with `gpu.enabled`
 needs to mirror them. PyTorch's, over 3 GB, comes with `kubeflow-trainer`, which every `standard`
 cluster has in its App Store, with or without GPUs.
@@ -266,8 +277,8 @@ How to make an app or a stack template, step by step and with an example to copy
 - **An app a cluster takes once**, such as an operator with its custom resource definitions, has
   `catalog.petasus.io/single-instance: "true"` in its `Chart.yaml`. The App Store then refuses a second
   release, and says where the first one is. Its managers can change that for each app.
-- Then `make images` (`release/catalog-images.yaml`, and the add-on chart's `images.yaml`, which a
-  site mirrors), `make apps`
+- Then `make images` (`release/catalog-images.yaml`, `release/image-digests.yaml`, and the add-on chart's
+  `images.yaml`, which a site mirrors), `make apps`
   (`docs/apps.md`) and `make check`.
 
 To try a template on a test cluster:
@@ -278,7 +289,8 @@ To try a template on a test cluster:
 ```sh
 make test              # unit tests and the catalog's checks
 make test-integration  # the commands against a real API server (envtest)
-make images            # release/catalog-images.yaml and the add-on chart's images.yaml
+make images            # release/catalog-images.yaml, the images' digests, and the add-on chart's images.yaml
+make verify-digests    # whether each image's tag still has its digest
 make mirror            # the copies of Docker Hub's images that are missing at quay.io
 make apps              # docs/apps.md
 make icons             # catalog/icons, into the charts and templates
@@ -288,7 +300,7 @@ make build             # bin/kaas-catalog
 
 `test/catalog` lints and packages each chart, refuses Bitnami's, installs each template on
 paper (each Helm task's chart rendered with the values the task passes, each output read from
-the object the task makes, each route's Service), checks the levels and the image list, and
+the object the task makes, each route's Service), checks the levels, the image list and the digests, and
 checks that the import's prefix reaches every image and that each image of Docker Hub is named where
 `release/docker-hub-images.yaml` says. `test/integration` runs the hook job's and
 the CronJob's commands against kube-apiserver with the console's CRDs and the chart's RBAC, as the

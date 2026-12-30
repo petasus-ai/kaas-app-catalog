@@ -1,0 +1,427 @@
+{{- /*
+vLLM, one pod, one model. The model's files are on the claim <release>-models, or in an image
+volume. The claim stays when the release goes, and so does the API key's Secret (keep, read back
+by every upgrade): installed again under the same name in the same project, vLLM starts from the
+model it has, without a download.
+*/ -}}
+{{- /* From here on .Values has the profile's in it (vllm.values). */ -}}
+{{- with dict "Values" (include "vllm.values" . | fromJson) "Release" .Release "Chart" .Chart "Files" .Files "Capabilities" .Capabilities }}
+{{- $name := .Release.Name }}
+{{- $gpu := .Values.gpu }}
+{{- if not (has .Values.model.kind (list "chat" "embedding")) }}
+{{- fail (printf "model.kind is chat or embedding, not %v" .Values.model.kind) }}
+{{- end }}
+{{- if not (has $gpu.request (list "dra" "extended" "none")) }}
+{{- fail (printf "gpu.request is dra, extended or none, not %s" $gpu.request) }}
+{{- end }}
+{{- if and (ne $gpu.request "none") (lt (int $gpu.count) 1) }}
+{{- fail "gpu.count is 1 or more" }}
+{{- end }}
+{{- if lt (int .Values.drainSeconds) 0 }}
+{{- fail "drainSeconds is 0 or more" }}
+{{- end }}
+{{- if not (has .Values.healthPath (list "/health_generate" "/health")) }}
+{{- fail (printf "healthPath is /health_generate or /health, not %v" .Values.healthPath) }}
+{{- end }}
+{{- $dir := printf "/models/%s" .Values.model.id }}
+{{- if .Values.model.image }}
+{{- $dir = printf "/image/%s" (trimPrefix "/" .Values.model.imagePath) }}
+{{- end }}
+{{- /* What vllm serve is given, and the check before it. */ -}}
+{{- $serveArgs := list $dir (printf "--served-model-name=%s" (include "vllm.servedName" .)) "--host=0.0.0.0" "--port=8000" (printf "--shutdown-timeout=%d" (int .Values.drainSeconds)) "--middleware=petasus_draining.Refuse" }}
+{{- if ne $gpu.request "none" }}
+{{- $serveArgs = append $serveArgs (printf "--tensor-parallel-size=%d" (int $gpu.count)) }}
+{{- end }}
+{{- $serveArgs = append $serveArgs (printf "--max-model-len=%s" (include "vllm.arg" .Values.maxModelLen)) }}
+{{- $serveArgs = concat $serveArgs (include "vllm.argList" .Values.extraArgs | fromJsonArray) }}
+{{- $download := and .Values.model.download (not .Values.model.image) }}
+{{- $keySecret := include "vllm.keySecret" . }}
+{{- if include "vllm.makesKeySecret" . }}
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $keySecret }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "vllm.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  api-key: {{ include "vllm.apiKey" . | quote }}
+{{- end }}
+---
+# How to connect, without the key: what a stack's next task reads as outputs (an output cannot
+# read a Secret), the key's Secret by its name.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-connection
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "vllm.labels" . | nindent 4 }}
+    {{- if .Values.gateway.register }}
+    # By this label the platform finds the model, to add it to the cluster's gateway.
+    models.petasus.io/register: "true"
+    {{- end }}
+data:
+  baseURL: {{ printf "http://%s.%s.svc:8000/v1" $name .Release.Namespace | quote }}
+  model: {{ include "vllm.servedName" . | quote }}
+  apiKeySecret: {{ $keySecret | quote }}
+  kind: {{ .Values.model.kind | quote }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-files
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "vllm.labels" . | nindent 4 }}
+data:
+  petasus_draining.py: |
+    {{- .Files.Get "files/petasus_draining.py" | nindent 4 }}
+{{- if not (or .Values.model.image .Values.persistence.existingClaim) }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "vllm.claimName" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "vllm.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  accessModes: [ReadWriteOnce]
+  {{- with .Values.persistence.storageClass }}
+  storageClassName: {{ . }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ include "vllm.volumeSize" . }}
+{{- end }}
+{{- if eq $gpu.request "dra" }}
+---
+apiVersion: resource.k8s.io/v1
+kind: ResourceClaimTemplate
+metadata:
+  name: {{ include "vllm.claimTemplateName" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "vllm.labels" . | nindent 4 }}
+spec:
+  metadata:
+    labels:
+      {{- include "vllm.selectorLabels" . | nindent 6 }}
+  spec:
+    {{- include "vllm.claimSpec" . | nindent 4 }}
+{{- end }}
+{{- if .Values.networkPolicy.enabled }}
+{{- $from := list }}
+{{- if .Values.networkPolicy.sameProject }}
+{{- $from = append $from (dict "podSelector" dict) }}
+{{- end }}
+{{- if .Values.metrics.enabled }}
+{{- $from = append $from (include "vllm.peer" (list .Values.metrics.prometheusProject "prometheus") | fromYaml) }}
+{{- end }}
+{{- if .Values.gateway.register }}
+{{- $from = append $from (include "vllm.peer" (list .Values.gateway.project "litellm") | fromYaml) }}
+{{- /* Only the platform runs pods there: the one that registers models is among them. */}}
+{{- $from = append $from (include "vllm.peer" (list "petasus-system" "") | fromYaml) }}
+{{- end }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "vllm.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "vllm.selectorLabels" . | nindent 6 }}
+  policyTypes: [Ingress]
+  {{- /* A rule without peers would let everyone in: with nobody to let in, there is no rule. */}}
+  {{- if $from }}
+  ingress:
+  - from:
+      {{- toYaml $from | nindent 6 }}
+    ports:
+    - port: http
+  {{- else }}
+  ingress: []
+  {{- end }}
+{{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "vllm.labels" . | nindent 4 }}
+spec:
+  selector:
+    {{- include "vllm.selectorLabels" . | nindent 4 }}
+  ports:
+  - name: http
+    port: 8000
+    targetPort: http
+{{- if and .Values.metrics.enabled (.Capabilities.APIVersions.Has "monitoring.coreos.com/v1/ServiceMonitor") }}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ $name }}-metrics
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "vllm.labels" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "vllm.selectorLabels" . | nindent 6 }}
+  endpoints:
+  - port: http
+    path: /metrics
+    interval: 30s
+{{- end }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "vllm.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  # The old pod goes first: a new one beside it would wait for GPUs the old one holds.
+  strategy:
+    type: Recreate
+  # A first start pulls the image, downloads the model and loads it. After the default 10 minutes
+  # Kubernetes would call that a failure.
+  progressDeadlineSeconds: 14400
+  selector:
+    matchLabels:
+      {{- include "vllm.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "vllm.selectorLabels" . | nindent 8 }}
+      annotations:
+        checksum/files: {{ .Files.Get "files/petasus_draining.py" | sha256sum }}
+    spec:
+      # For the answers, for the 5 seconds before vLLM hears of it, and for the engine to end.
+      terminationGracePeriodSeconds: {{ add (int .Values.drainSeconds) 35 }}
+      # The containers' programs are then not the process 1, which does not hear that it has to go
+      # while it downloads or starts, and would stay for all of that time.
+      shareProcessNamespace: true
+      automountServiceAccountToken: false
+      # Kubernetes' variables for a Service named vllm include VLLM_PORT, which vLLM reads as its
+      # own setting.
+      enableServiceLinks: false
+      # The image's user vllm, in group 0 as the image has it.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 2000
+        runAsGroup: 0
+        fsGroup: 2000
+        # A model has large files: change their group only when the volume's top has another.
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- if eq $gpu.request "dra" }}
+      resourceClaims:
+      - name: gpu
+        resourceClaimTemplateName: {{ include "vllm.claimTemplateName" . }}
+      {{- end }}
+      {{- if or $download .Values.model.check }}
+      initContainers:
+      {{- end }}
+      {{- if $download }}
+      # The file .downloaded says which model and revision the directory holds, whole: with it the
+      # pod starts without Hugging Face. A download cut short goes on where it stopped.
+      - name: download
+        image: {{ .Values.image.registry }}/{{ .Values.image.repository }}:{{ .Values.image.tag }}
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        command: [sh, -euc]
+        args:
+        - |
+          dir="/models/$MODEL_ID"
+          want="$MODEL_ID@$MODEL_REVISION"
+          if [ "$(cat "$dir/.downloaded" 2>/dev/null)" = "$want" ]; then
+            echo "$want is on the volume"
+            exit 0
+          fi
+          rm -f "$dir/.downloaded"
+          hf download "$MODEL_ID" --revision "$MODEL_REVISION" --local-dir "$dir" "$@"
+          echo "$want" > "$dir/.downloaded"
+        - download
+        {{- range .Values.model.exclude }}
+        - {{ printf "--exclude=%s" . | quote }}
+        {{- end }}
+        env:
+        - name: MODEL_ID
+          value: {{ .Values.model.id | quote }}
+        - name: MODEL_REVISION
+          value: {{ .Values.model.revision | default "main" | quote }}
+        - name: HOME
+          value: /home/vllm
+        - name: HF_HUB_DISABLE_TELEMETRY
+          value: "1"
+        {{- with .Values.model.endpoint }}
+        - name: HF_ENDPOINT
+          value: {{ . | quote }}
+        {{- end }}
+        {{- with .Values.model.tokenSecret }}
+        {{- if .name }}
+        - name: HF_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: {{ .name }}
+              key: {{ .key }}
+        {{- end }}
+        {{- end }}
+        resources:
+          {{- toYaml .Values.resources | nindent 10 }}
+        securityContext:
+          {{- include "vllm.containerSecurityContext" . | nindent 10 }}
+        volumeMounts:
+        - name: models
+          mountPath: /models
+        - name: home
+          mountPath: /home/vllm
+      {{- end }}
+      {{- if .Values.model.check }}
+      # A model that this vLLM cannot run stops here, with the reason as the container's termination
+      # message, and not in vLLM's restarts. It has no GPU, and none of its memory is taken yet.
+      - name: check
+        image: {{ .Values.image.registry }}/{{ .Values.image.repository }}:{{ .Values.image.tag }}
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        # -P: no module comes from the working directory.
+        command: [python3, -P, -c]
+        args:
+        - |
+          {{- .Files.Get "files/check-model.py" | nindent 10 }}
+        {{- range $serveArgs }}
+        - {{ . | quote }}
+        {{- end }}
+        env:
+        {{- include "vllm.engineEnv" . | nindent 8 }}
+        resources:
+          {{- toYaml .Values.resources | nindent 10 }}
+        securityContext:
+          {{- include "vllm.containerSecurityContext" . | nindent 10 }}
+        volumeMounts:
+        - name: models
+          mountPath: {{ empty .Values.model.image | ternary "/models" "/image" }}
+          readOnly: true
+        - name: home
+          mountPath: /home/vllm
+      {{- end }}
+      containers:
+      - name: vllm
+        image: {{ .Values.image.registry }}/{{ .Values.image.repository }}:{{ .Values.image.tag }}
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        command: [vllm, serve]
+        args:
+        {{- range $serveArgs }}
+        - {{ . | quote }}
+        {{- end }}
+        env:
+        - name: VLLM_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: {{ $keySecret }}
+              key: api-key
+        - name: PYTHONPATH
+          value: /petasus
+        {{- include "vllm.engineEnv" . | nindent 8 }}
+        ports:
+        - name: http
+          containerPort: 8000
+        # The Service sends requests here for a moment after the pod has to go.
+        lifecycle:
+          preStop:
+            sleep:
+              seconds: 5
+        # vLLM says after 20 seconds that its engine does not answer. A busy one answers between two
+        # steps, and does no work for it. An engine that hangs ends no answers: it has 30 seconds to
+        # go, and not those of drainSeconds.
+        startupProbe:
+          httpGet:
+            path: {{ .Values.healthPath }}
+            port: http
+          periodSeconds: 10
+          timeoutSeconds: 25
+          failureThreshold: {{ mul (int .Values.startupMinutes) 6 }}
+          terminationGracePeriodSeconds: 30
+        readinessProbe:
+          httpGet:
+            path: {{ .Values.healthPath }}
+            port: http
+          periodSeconds: 10
+          timeoutSeconds: 25
+        livenessProbe:
+          httpGet:
+            path: {{ .Values.healthPath }}
+            port: http
+          periodSeconds: 20
+          timeoutSeconds: 25
+          failureThreshold: 6
+          terminationGracePeriodSeconds: 30
+        {{- $resources := deepCopy .Values.resources }}
+        {{- if eq $gpu.request "dra" }}
+        {{- $_ := set $resources "claims" (list (dict "name" "gpu" "request" "vllm")) }}
+        {{- else if eq $gpu.request "extended" }}
+        {{- $_ := set $resources "limits" (merge (dict $gpu.resourceName (int $gpu.count)) ($resources.limits | default dict)) }}
+        {{- end }}
+        resources:
+          {{- toYaml $resources | nindent 10 }}
+        securityContext:
+          {{- include "vllm.containerSecurityContext" . | nindent 10 }}
+        volumeMounts:
+        - name: models
+          mountPath: {{ empty .Values.model.image | ternary "/models" "/image" }}
+          readOnly: true
+        - name: home
+          mountPath: /home/vllm
+        - name: shm
+          mountPath: /dev/shm
+        - name: files
+          mountPath: /petasus
+          readOnly: true
+      volumes:
+      - name: models
+        {{- if .Values.model.image }}
+        image:
+          reference: {{ .Values.model.image | quote }}
+          pullPolicy: IfNotPresent
+        {{- else }}
+        persistentVolumeClaim:
+          claimName: {{ include "vllm.claimName" . }}
+        {{- end }}
+      # Its caches, such as the compiled model's.
+      - name: home
+        emptyDir: {}
+      - name: files
+        configMap:
+          name: {{ $name }}-files
+      - name: shm
+        emptyDir:
+          medium: Memory
+          sizeLimit: {{ .Values.shmSize }}
+{{- end }}

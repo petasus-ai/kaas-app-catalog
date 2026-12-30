@@ -1,0 +1,51 @@
+# Made by make models from catalog/models/a.x-4.0-light.yaml; do not edit it.
+# A.X 4.0 Light, with vLLM. The values are those of the app vllm, under vllm.
+vllm:
+  # The way to run the model, and the GPU. One that is not tested yet has settings that are worked out, not
+  # measured: it may not fit on the GPU, or be slow.
+  #   standard-h100-80gb: Standard: 1 × H100 80GB, up to 16,384 tokens (not tested yet)
+  profile: standard-h100-80gb
+  # Your own changes to the profile, such as maxModelLen: 32768. What you change is not what is tested.
+  overrides: {}
+
+  # The model, at a fixed commit.
+  # tokenSecret: a Secret of the project with a Hugging Face token. This model needs none.
+  model:
+    id: skt/A.X-4.0-Light
+    revision: ba21c20ea1b31ded1ec3e2fb432335077dc4be98
+    kind: chat
+
+  # The model's volume, which stays when the app is deleted. The weights have 14.5 GB.
+  persistence:
+    size: 20Gi
+    # Empty: the cluster's default storage class.
+    storageClass: ""
+
+  # The cluster's model gateway offers the model, once an administrator has approved the project.
+  gateway:
+    register: true
+  # The gateway is the only way to the model, with its keys and limits: a pod of the project reaches it
+  # no other way.
+  networkPolicy:
+    sameProject: false
+  # The key of the project's models. The first model app of the project makes the Secret.
+  apiKeySecret:
+    name: petasus-model-key
+
+  # The image of the app vllm, again: a site that mirrors the catalog's images has its mirror put before
+  # the registry here.
+  image:
+    registry: quay.io
+    repository: petasus-ai/catalog/vllm/vllm-openai
+    tag: v0.36.0
+
+  # What the profiles have in common, and the profiles. Change neither: use overrides.
+  modelDefaults:
+    extraArgs:
+    - --enable-auto-tool-choice
+    - --tool-call-parser=hermes
+  profiles:
+    standard-h100-80gb:
+      gpu:
+        deviceClass: h100-80gb.gpu.nvidia.com
+      maxModelLen: 16384

@@ -111,7 +111,7 @@ The stack shows what a program needs:
 |---|---|
 | `url` | The API's address, for programs outside the cluster |
 | `apiURL` | `http://litellm.distributed-inference.svc:4000/v1`, the address inside the cluster |
-| `apiKeySecret` | `distributed-inference/litellm-api-key`, the Secret with a key, under `api-key`. The key can use the model and nothing else. |
+| `apiKeySecret` | `distributed-inference/litellm-api-key`, the Secret with a key, under `api-key`. The key can use the model by the calls below and nothing else. |
 | `adminSecret` | `distributed-inference/litellm`, the Secret with the password of LiteLLM's admin page, under `master-key` |
 | `model` | The model's name |
 
@@ -125,6 +125,12 @@ curl $URL/chat/completions \
 ```
 
 Without a key the answer is 401.
+
+**The key in `litellm-api-key` may call only the paths under `/v1` that use the models**: chat, completions, responses, messages, embeddings,
+rerank, moderations, audio, images and the list of models. Another path answers `403` with `Virtual key is not allowed to call this route`:
+for files, batches or realtime audio, make a key on LiteLLM's page under **Virtual Keys**. LiteLLM's pass-throughs, such as `/vllm/` and
+`/anthropic/`, answer `404` for every key. This is so from version 1.0.11 of the template on. For more, see
+[What is public](llm-gateway.md#what-is-public).
 
 Give each program a key of its own, with its own limits, on LiteLLM's admin page, which has no route.
 Run this, open `http://localhost:4000/ui/`, and sign in as `admin` with the master key as the password:

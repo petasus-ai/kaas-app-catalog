@@ -41,6 +41,8 @@ How to use the stack templates of the App Catalog.
 | [ML Pipelines](ml-pipelines.md) | `ml-pipelines` |
 | [Supply Chain Security](supply-chain-security.md) | `supply-chain-security` |
 
+To install the model service of a cluster and to run it, with its models, keys and limits: [Model Service for Administrators](model-service-admin.md).
+
 What twenty-three of them share: [the database of a stack](postgresql.md), PostgreSQL on three servers.
 
 The Helm apps, with their versions and licenses: [Helm apps](apps.md).

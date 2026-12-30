@@ -55,7 +55,7 @@ func secretEnv(t *testing.T, c interface{}) map[string]string {
 func TestLiteLLMWithoutOptions(t *testing.T) {
 	objs := renderLiteLLM(t, "")
 	for _, o := range objs {
-		if o.Kind() == "CronJob" || o.Kind() == "NetworkPolicy" || o.Name() == "gw-registration-key" {
+		if o.Kind() == "CronJob" || o.Kind() == "NetworkPolicy" || o.Name() == "gw-registration-key" || o.Name() == "gw-management-key" {
 			t.Errorf("%s %s, though nothing asks for it", o.Kind(), o.Name())
 		}
 	}
@@ -172,7 +172,12 @@ func TestLiteLLMRegistrationKey(t *testing.T) {
 	if got := secretEnv(t, cron); !reflect.DeepEqual(got, want) {
 		t.Errorf("the CronJob reads %v, want %v", got, want)
 	}
-	// The Service must not send requests to the pods of the Job and the CronJob.
+	noServiceTo(t, objs)
+}
+
+// noServiceTo checks that the Service sends no requests to the pods of the Job and the CronJob.
+func noServiceTo(t *testing.T, objs []charts.Object) {
+	t.Helper()
 	selector := at(t, one(t, objs, "Service"), "spec", "selector", "app.kubernetes.io/name")
 	for _, labels := range []interface{}{
 		at(t, one(t, objs, "Job"), "spec", "template", "metadata", "labels"),
@@ -181,6 +186,48 @@ func TestLiteLLMRegistrationKey(t *testing.T) {
 		if at(t, labels, "app.kubernetes.io/name") == selector {
 			t.Errorf("the Service selects the pods with %v", labels)
 		}
+	}
+}
+
+// The program that keeps teams and their keys has a key of its own, and learns what its keys are to call.
+func TestLiteLLMManagementKey(t *testing.T) {
+	for text, more := range map[string]map[string]string{
+		"management: {enabled: true}":                                {},
+		"registration: {enabled: true}\nmanagement: {enabled: true}": {"LITELLM_REGISTRATION_KEY": "gw-registration-key/api-key"},
+	} {
+		objs := renderLiteLLM(t, text)
+		secret := named(objs, "Secret", "gw-management-key")
+		if secret == nil {
+			t.Fatal("no Secret for the management key")
+		}
+		key, _ := at(t, secret, "stringData", "api-key").(string)
+		if !strings.HasPrefix(key, "sk-") || len(key) != 43 {
+			t.Errorf("the key has %d characters, or not the start LiteLLM asks for", len(key))
+		}
+		if at(t, secret, "metadata", "annotations") != nil {
+			t.Error("the management key stays when the release goes")
+		}
+		data := at(t, named(objs, "ConfigMap", "gw-connection"), "data")
+		if got := at(t, data, "managementKeySecret"); got != "gw-management-key" {
+			t.Errorf("the connection names %v", got)
+		}
+		job := at(t, one(t, objs, "Job"), "spec", "template", "spec", "containers", 0)
+		if got := at(t, data, "apiPaths"); got == nil || got != env(t, job)["LITELLM_API_PATHS"] {
+			t.Errorf("the program's keys are to call %v, and the clients' key may call %v", got, env(t, job)["LITELLM_API_PATHS"])
+		}
+		want := map[string]string{"LITELLM_MASTER_KEY": "gw/master-key", "LITELLM_MANAGEMENT_KEY": "gw-management-key/api-key"}
+		for k, v := range more {
+			want[k] = v
+		}
+		cron := at(t, one(t, objs, "CronJob"), "spec", "jobTemplate", "spec", "template", "spec", "containers", 0)
+		if got := secretEnv(t, cron); !reflect.DeepEqual(got, want) {
+			t.Errorf("the CronJob reads %v, want %v", got, want)
+		}
+		want["LITELLM_API_KEY"], want["LITELLM_METRICS_KEY"] = "gw-api-key/api-key", "gw-metrics-key/api-key"
+		if got := secretEnv(t, job); !reflect.DeepEqual(got, want) {
+			t.Errorf("the Job reads %v, want %v", got, want)
+		}
+		noServiceTo(t, objs)
 	}
 }
 
