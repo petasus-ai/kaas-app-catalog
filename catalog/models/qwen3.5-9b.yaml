@@ -1,0 +1,42 @@
+# Qwen3.5 9B, for light use.
+name: qwen3.5-9b
+displayName: Qwen3.5 9B
+description: Qwen3.5 9B, a small language model for everyday chats, tools and reasoning.
+chartVersion: 1.0.0
+kind: chat
+icon: qwen
+level: minimal
+contextLength: 262144
+source:
+  id: Qwen/Qwen3.5-9B
+  revision: c202236235762e1c871ad0ccb60c8ee5ba337b9a
+  architecture: Qwen3_5ForConditionalGeneration
+  weightsGB: 19.31
+license:
+  name: Apache-2.0
+  url: https://huggingface.co/Qwen/Qwen3.5-9B/blob/c202236235762e1c871ad0ccb60c8ee5ba337b9a/LICENSE
+  commercialUse: true
+requirements: {kubernetes: ">=1.34.0", nvidiaDriver: ">=580"}
+engines:
+  vllm:
+    minVersion: 0.35.0
+    extraArgs:
+    - --enable-auto-tool-choice
+    - --tool-call-parser=qwen3_coder
+    - --reasoning-parser=qwen3
+    # It takes no pictures: vLLM would fetch the address in a request, any inside the cluster too.
+    - --language-model-only
+profiles:
+- intent: standard
+  engine: vllm
+  values: {maxModelLen: 65536}
+  gpu:
+    podGroups: [{pods: 1, gpusPerPod: 1}]
+    # Estimated: 19.3 GB of weights and 2.1 GB for one request of 65,536 tokens.
+    minMemoryGB: 26
+    classes:
+    - deviceClass: h100-80gb.gpu.nvidia.com
+      test: {status: pending}
+- intent: long-context
+  engine: vllm
+  unavailable: It comes with the offload of the KV cache to the node's memory.

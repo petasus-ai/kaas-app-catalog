@@ -1,0 +1,152 @@
+// models makes the model apps from the model files, catalog/models/*.yaml (make models): the chart
+// charts/<model> of each model with a profile that has passed its test, with its list for hack/vendor and its
+// lines in catalog/levels.yaml and catalog/import-config.yaml.
+//
+//	models                          makes them, and lists the profiles that are in no app, and why
+//	models -try <dir> [model]...    makes the apps with the profiles that wait for a test too, into a
+//	                                directory of its own, to test them; the catalog never has these
+//	models -requests                prints what the engine is to be asked, for check-engine.py
+//
+// It removes no chart: one that has lost its last tested profile, as after a change of charts/vllm, is an
+// error, to be tested again or to be deleted by hand.
+package main
+
+import (
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/petasus-ai/kaas-app-catalog/internal/icons"
+	"github.com/petasus-ai/kaas-app-catalog/internal/models"
+)
+
+func main() {
+	try := flag.String("try", "", "a directory for the apps with untested profiles")
+	requests := flag.Bool("requests", false, "print what the engine is to be asked")
+	flag.Parse()
+	var err error
+	switch {
+	case *requests:
+		err = printRequests()
+	case *try != "":
+		err = tryApps(*try, flag.Args())
+	default:
+		err = makeApps()
+	}
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+}
+
+func printRequests() error {
+	all, err := models.Load(".")
+	if err != nil {
+		return err
+	}
+	on, err := models.EngineChart(".")
+	if err != nil {
+		return err
+	}
+	return json.NewEncoder(os.Stdout).Encode(map[string]interface{}{
+		"engine": models.Engine, "version": on.EngineVersion, "requests": models.EngineRequests(all)})
+}
+
+func makeApps() error {
+	made, err := models.Make(".")
+	if err != nil {
+		return err
+	}
+	lost, err := made.Lost(".")
+	if err != nil {
+		return err
+	}
+	for _, l := range made.Left {
+		fmt.Println("not in an app:", l)
+	}
+	if len(lost) > 0 {
+		return fmt.Errorf("no profile of %s has a test that counts now: test it again, or delete charts/<model>", strings.Join(lost, ", "))
+	}
+	// A file that charts/vllm has no more must not stay in a copy.
+	for _, name := range made.Charts {
+		if err := os.RemoveAll(filepath.Join("charts", name)); err != nil {
+			return err
+		}
+	}
+	if err := write(".", made.Files); err != nil {
+		return err
+	}
+	fmt.Printf("%d model apps: %s\n", len(made.Charts), strings.Join(made.Charts, ", "))
+	return nil
+}
+
+func tryApps(dir string, names []string) error {
+	in, err := filepath.Abs(dir)
+	if err != nil {
+		return err
+	}
+	charts, err := filepath.Abs("charts")
+	if err != nil {
+		return err
+	}
+	if in == charts || strings.HasPrefix(in, charts+string(filepath.Separator)) {
+		return errors.New("charts/ is for tested apps")
+	}
+	all, err := models.Load(".")
+	if err != nil {
+		return err
+	}
+	on, err := models.EngineChart(".")
+	if err != nil {
+		return err
+	}
+	left := map[string]bool{}
+	for _, n := range names {
+		left[n] = true
+	}
+	for _, m := range all {
+		if len(names) > 0 && !left[m.Name] {
+			continue
+		}
+		delete(left, m.Name)
+		options := m.Options(on)
+		for i := range options {
+			if options[i].Profile.Unavailable == "" {
+				options[i].Why = ""
+			}
+		}
+		icon, err := icons.URI(".", "models", m.Icon)
+		if err != nil {
+			return err
+		}
+		files, err := m.App(".", on, options, icon)
+		if err != nil {
+			return err
+		}
+		if err := write(filepath.Join(dir, m.Name), files); err != nil {
+			return err
+		}
+		fmt.Println(filepath.Join(dir, m.Name))
+	}
+	for n := range left {
+		return fmt.Errorf("there is no %s/%s.yaml", models.Dir, n)
+	}
+	return nil
+}
+
+func write(root string, files map[string]string) error {
+	for _, name := range models.Paths(files) {
+		file := filepath.Join(root, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+			return err
+		}
+		if err := os.WriteFile(file, []byte(files[name]), 0o644); err != nil {
+			return err
+		}
+	}
+	return nil
+}

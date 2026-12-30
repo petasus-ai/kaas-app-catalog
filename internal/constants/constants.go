@@ -54,6 +54,12 @@ const (
 	// SingleInstanceLabelKey, "true" on an app of the App Store, makes the platform refuse a second
 	// release of the app, in words that say where the first one is.
 	SingleInstanceLabelKey = "application.kubesphere.io/single-instance"
+	// ModelAnnotationKey, on the chart of a model (catalog/models), is the model's kind, chat or
+	// embedding.
+	ModelAnnotationKey = "catalog.petasus.io/model"
+	// ModelLabelKey is the same on the model's app of the App Store. The console tells models from
+	// other apps by it.
+	ModelLabelKey = "catalog.petasus.io/model"
 	// LicenseAnnotationKey, on a chart, names the licenses of what it installs (docs/apps.md).
 	LicenseAnnotationKey = "catalog.petasus.io/license"
 )

@@ -1,0 +1,507 @@
+// Package models reads the model files (catalog/models), each a model with the ways to run it, and
+// makes an app of each: the chart charts/<model>, which wraps charts/vllm. A way to run a model is a
+// profile, and one that has not passed the test on its GPU is not in the app; a model without one that
+// has is no app at all (hack/models, make models).
+package models
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"reflect"
+	"regexp"
+	"sort"
+	"strconv"
+	"strings"
+
+	"github.com/Masterminds/semver/v3"
+	"sigs.k8s.io/yaml"
+)
+
+const (
+	// Dir is where the model files are, under the repository's top.
+	Dir = "catalog/models"
+	// Engine is the one engine the apps run, the chart charts/vllm. Another's profiles may be in a
+	// model file, with the reason why they cannot be had.
+	Engine = "vllm"
+)
+
+// Model is a model file.
+type Model struct {
+	// Name is the app's and the chart's, and the file's.
+	Name        string `json:"name"`
+	DisplayName string `json:"displayName"`
+	// Description says what the model is for, in one sentence.
+	Description string `json:"description"`
+	// ChartVersion is the app's. A change of this file is a new one.
+	ChartVersion string `json:"chartVersion"`
+	// Kind is chat or embedding.
+	Kind string `json:"kind"`
+	// Icon names a file of catalog/icons/models, without its extension: the maker's logo.
+	Icon string `json:"icon"`
+	// Level is the least level of the catalog that has the app (catalog/levels.yaml).
+	Level string `json:"level"`
+	// ContextLength is the most tokens the model takes, a request and its answer together.
+	ContextLength int          `json:"contextLength"`
+	Source        Source       `json:"source"`
+	License       License      `json:"license"`
+	Requirements  Requirements `json:"requirements"`
+	// Engines are the engines that run the model, by name.
+	Engines  map[string]EngineSettings `json:"engines"`
+	Profiles []Profile                 `json:"profiles"`
+}
+
+// Source is where the model comes from.
+type Source struct {
+	// ID is <owner>/<name> on Hugging Face, and Revision a commit: a branch may change under a test.
+	ID       string `json:"id"`
+	Revision string `json:"revision"`
+	// Architecture is the first of that commit's config.json.
+	Architecture string `json:"architecture"`
+	// WeightsGB is the size of the weights, in 10^9 bytes.
+	WeightsGB float64 `json:"weightsGB"`
+	// TokenRequired says that Hugging Face gives the model to an account that has agreed to its terms alone.
+	TokenRequired bool `json:"tokenRequired,omitempty"`
+}
+
+// License is the model's.
+type License struct {
+	Name string `json:"name"`
+	URL  string `json:"url"`
+	// CommercialUse: a model that forbids it is no app of the catalog.
+	CommercialUse bool `json:"commercialUse"`
+}
+
+// Requirements are what the cluster needs, for the app's description.
+type Requirements struct {
+	Kubernetes   string `json:"kubernetes"`
+	NvidiaDriver string `json:"nvidiaDriver"`
+}
+
+// EngineSettings are an engine's for this model, whatever the profile.
+type EngineSettings struct {
+	// MinVersion is the lowest version known to run the model.
+	MinVersion string `json:"minVersion"`
+	// Settings go into modelDefaults of charts/vllm.
+	Settings `json:",inline"`
+}
+
+// Settings are those of a profile of charts/vllm, but for its GPUs. extraArgs is a list here: one
+// string split at its spaces breaks a value that has one.
+type Settings struct {
+	MaxModelLen    int                      `json:"maxModelLen,omitempty"`
+	ExtraArgs      []string                 `json:"extraArgs,omitempty"`
+	ExtraEnv       []map[string]interface{} `json:"extraEnv,omitempty"`
+	StartupMinutes int                      `json:"startupMinutes,omitempty"`
+	ShmSize        string                   `json:"shmSize,omitempty"`
+	Resources      map[string]interface{}   `json:"resources,omitempty"`
+}
+
+// Profile is a way to run the model, by what it is for.
+type Profile struct {
+	Intent string `json:"intent"`
+	Engine string `json:"engine"`
+	// Unavailable is why nobody can have the profile yet. The console shows it with the reason, and
+	// no app offers it.
+	Unavailable string   `json:"unavailable,omitempty"`
+	Values      Settings `json:"values,omitempty"`
+	GPU         GPU      `json:"gpu,omitempty"`
+}
+
+// GPU is what a profile runs on.
+type GPU struct {
+	// PodGroups are the pods. charts/vllm has one.
+	PodGroups []PodGroup `json:"podGroups,omitempty"`
+	// MinMemoryGB is what the profile needs of each GPU, an estimate until a test has measured it.
+	MinMemoryGB int `json:"minMemoryGB,omitempty"`
+	// Classes are the kinds of GPU to run it on, each with a test of its own.
+	Classes []Class `json:"classes,omitempty"`
+}
+
+// PodGroup is a number of like pods.
+type PodGroup struct {
+	Pods       int `json:"pods"`
+	GPUsPerPod int `json:"gpusPerPod"`
+}
+
+// Class is one kind of GPU.
+type Class struct {
+	// DeviceClass is the kind's own: a quota that counts GPUs by their kind refuses gpu.nvidia.com.
+	DeviceClass string `json:"deviceClass"`
+	// Selectors narrow it, such as to the profile of a MIG device. Name and MemoryGB are for one
+	// whose name does not have them, as h100-80gb.gpu.nvidia.com does.
+	Selectors []string `json:"selectors,omitempty"`
+	Name      string   `json:"name,omitempty"`
+	MemoryGB  int      `json:"memoryGB,omitempty"`
+	Test      Test     `json:"test"`
+}
+
+// The results of a test. Only Passed puts a profile into an app.
+const (
+	Pending = "pending"
+	// Simulated: everything but the model on its GPU was tried, on a cluster that only claims to have
+	// one. It says nothing of memory, speed or answers.
+	Simulated = "simulated"
+	Failed    = "failed"
+	Passed    = "passed"
+)
+
+// Test is the result of a profile's test on one kind of GPU.
+type Test struct {
+	Status string `json:"status"`
+	// Of is the digest of what was tested (Digest). Another one than the file's of now, and the test
+	// is of something else: the model, its settings, the chart or the engine has changed since.
+	Of   string `json:"of,omitempty"`
+	Date string `json:"date,omitempty"`
+	// Reason is why it failed.
+	Reason string `json:"reason,omitempty"`
+	// Chart and EngineVersion are charts/vllm's and vLLM's; GPU and Driver the node's.
+	Chart         string `json:"chart,omitempty"`
+	EngineVersion string `json:"engineVersion,omitempty"`
+	GPU           string `json:"gpu,omitempty"`
+	Driver        string `json:"driver,omitempty"`
+	// StartSeconds is from the model on the volume to the first answer, and MemoryGB what the GPU held.
+	StartSeconds int     `json:"startSeconds,omitempty"`
+	MemoryGB     float64 `json:"memoryGB,omitempty"`
+	// Checks are what was tried, each passed, failed, or not for this model.
+	Checks map[string]string `json:"checks,omitempty"`
+}
+
+// ChecksOf are the checks a passed test of a model of the kind has.
+func ChecksOf(kind string) []string {
+	if kind == "embedding" {
+		return []string{"embedding", "gateway", "max-length"}
+	}
+	return []string{"chat", "gateway", "max-length", "reasoning", "tools"}
+}
+
+// The answers a check may have.
+const (
+	CheckPassed        = "passed"
+	CheckFailed        = "failed"
+	CheckNotApplicable = "not-applicable"
+)
+
+// Load reads every model file under root, in the order of their names.
+func Load(root string) ([]*Model, error) {
+	files, err := filepath.Glob(filepath.Join(root, filepath.FromSlash(Dir), "*.yaml"))
+	if err != nil {
+		return nil, err
+	}
+	sort.Strings(files)
+	var out []*Model
+	var bad []error
+	for _, file := range files {
+		data, err := os.ReadFile(file)
+		if err != nil {
+			return nil, err
+		}
+		m, err := Parse(data)
+		if err == nil && m.Name != strings.TrimSuffix(filepath.Base(file), ".yaml") {
+			err = fmt.Errorf("name is %q: it is the file's", m.Name)
+		}
+		if err != nil {
+			bad = append(bad, fmt.Errorf("%s: %w", file, err))
+			continue
+		}
+		out = append(out, m)
+	}
+	return out, errors.Join(bad...)
+}
+
+// Parse reads a model file, and refuses a key it does not know and a file that says something wrong.
+func Parse(data []byte) (*Model, error) {
+	m := &Model{}
+	if err := yaml.UnmarshalStrict(data, m); err != nil {
+		return nil, err
+	}
+	return m, m.check()
+}
+
+var (
+	// A chart's name; charts/vllm adds to a release's, so it has room to spare.
+	namePattern   = regexp.MustCompile(`^[a-z0-9]([-a-z0-9.]{0,38}[a-z0-9])?$`)
+	idPattern     = regexp.MustCompile(`^[A-Za-z0-9][-A-Za-z0-9._]*/[A-Za-z0-9][-A-Za-z0-9._]*$`)
+	commitPattern = regexp.MustCompile(`^[0-9a-f]{40}$`)
+	intentPattern = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
+	// h100-80gb.gpu.nvidia.com: the GPU's name and its memory.
+	wholeGPU    = regexp.MustCompile(`^([a-z0-9]+(?:-[a-z0-9]+)*-([0-9]+)gb)\.gpu\.nvidia\.com$`)
+	datePattern = regexp.MustCompile(`^20[0-9]{2}-[01][0-9]-[0-3][0-9]$`)
+)
+
+// intents are the names people see for the profiles, in the order of the install form.
+var intents = []struct{ key, title string }{
+	{"standard", "Standard"},
+	{"long-context", "Long documents and chats"},
+	{"many-users", "Many users at once"},
+}
+
+func intentTitle(key string) string {
+	for _, i := range intents {
+		if i.key == key {
+			return i.title
+		}
+	}
+	return ""
+}
+
+// check says all that is wrong with the file.
+func (m *Model) check() error {
+	var bad []error
+	no := func(format string, args ...interface{}) { bad = append(bad, fmt.Errorf(format, args...)) }
+	if !namePattern.MatchString(m.Name) {
+		no("name %q is not up to 40 small letters, digits, - and .", m.Name)
+	}
+	for key, v := range map[string]string{"displayName": m.DisplayName, "description": m.Description, "icon": m.Icon, "level": m.Level,
+		"source.architecture": m.Source.Architecture, "license.name": m.License.Name, "license.url": m.License.URL,
+		"requirements.kubernetes": m.Requirements.Kubernetes, "requirements.nvidiaDriver": m.Requirements.NvidiaDriver} {
+		if strings.TrimSpace(v) == "" {
+			no("%s is empty", key)
+		}
+	}
+	if _, err := semver.StrictNewVersion(m.ChartVersion); err != nil {
+		no("chartVersion %q: %v", m.ChartVersion, err)
+	}
+	if m.Kind != "chat" && m.Kind != "embedding" {
+		no("kind is chat or embedding, not %q", m.Kind)
+	}
+	if !idPattern.MatchString(m.Source.ID) {
+		no("source.id %q is not <owner>/<name>", m.Source.ID)
+	}
+	if !commitPattern.MatchString(m.Source.Revision) {
+		no("source.revision %q is not a commit: a branch or a tag may change under a test", m.Source.Revision)
+	}
+	if m.Source.WeightsGB <= 0 {
+		no("source.weightsGB is the weights' size")
+	}
+	if m.ContextLength <= 0 {
+		no("contextLength is the model's")
+	}
+	if !m.License.CommercialUse {
+		no("license.commercialUse is false: customers of the catalog are companies, so the model is no app of it")
+	}
+	for name, e := range m.Engines {
+		if _, err := semver.StrictNewVersion(e.MinVersion); err != nil {
+			no("engines.%s.minVersion %q: %v", name, e.MinVersion, err)
+		}
+		if e.MaxModelLen != 0 {
+			no("engines.%s.maxModelLen: it is a profile's", name)
+		}
+		bad = append(bad, e.check("engines."+name)...)
+	}
+	if len(m.Profiles) == 0 {
+		no("it has no profiles")
+	}
+	seen := map[string]bool{}
+	for i := range m.Profiles {
+		p := &m.Profiles[i]
+		where := "profiles." + p.Intent
+		if seen[p.Intent] {
+			no("%s is there twice", where)
+		}
+		seen[p.Intent] = true
+		if intentTitle(p.Intent) == "" {
+			no("%s: an intent is one of standard, long-context and many-users", where)
+		}
+		if p.Unavailable != "" {
+			for _, c := range p.GPU.Classes {
+				if c.Test.Status == Passed {
+					no("%s is unavailable, and has a test that passed", where)
+				}
+			}
+			continue
+		}
+		bad = append(bad, m.checkProfile(p, where)...)
+	}
+	sort.Slice(bad, func(i, j int) bool { return bad[i].Error() < bad[j].Error() })
+	return errors.Join(bad...)
+}
+
+func (m *Model) checkProfile(p *Profile, where string) []error {
+	var bad []error
+	no := func(format string, args ...interface{}) {
+		bad = append(bad, fmt.Errorf(where+": "+format, args...))
+	}
+	if p.Engine != Engine {
+		no("the engine is %q, and the apps run %s alone: say in unavailable why it cannot be had", p.Engine, Engine)
+	} else if _, ok := m.Engines[p.Engine]; !ok {
+		no("engines has no %s", p.Engine)
+	}
+	bad = append(bad, p.Values.check(where+".values")...)
+	switch {
+	case p.Values.MaxModelLen <= 0:
+		no("values.maxModelLen is missing: left to vLLM, it depends on the GPU's free memory")
+	case p.Values.MaxModelLen > m.ContextLength:
+		no("values.maxModelLen %d is over the model's %d", p.Values.MaxModelLen, m.ContextLength)
+	}
+	if len(p.GPU.PodGroups) != 1 || p.GPU.PodGroups[0].Pods != 1 || p.GPU.PodGroups[0].GPUsPerPod < 1 {
+		no("gpu.podGroups is one group of one pod, which is what the chart %s makes", Engine)
+		return bad
+	}
+	if p.GPU.MinMemoryGB <= 0 {
+		no("gpu.minMemoryGB is missing")
+	}
+	if len(p.GPU.Classes) == 0 {
+		no("gpu.classes is empty")
+	}
+	names := map[string]bool{}
+	for i := range p.GPU.Classes {
+		c := &p.GPU.Classes[i]
+		name, memory, err := c.is()
+		if err != nil {
+			no("%v", err)
+			continue
+		}
+		if names[name] {
+			no("the class %s is there twice", name)
+		}
+		names[name] = true
+		if memory < p.GPU.MinMemoryGB {
+			no("%s has %d GB, and the profile needs %d", name, memory, p.GPU.MinMemoryGB)
+		}
+		if strings.HasPrefix(c.DeviceClass, "mig.") && p.GPU.PodGroups[0].GPUsPerPod > 1 {
+			no("%s: vLLM cannot split a model over MIG devices", name)
+		}
+		if err := c.Test.check(m.Kind); err != nil {
+			no("%s: %v", name, err)
+		}
+	}
+	return bad
+}
+
+// is returns the class's name and its memory in GB.
+func (c *Class) is() (string, int, error) {
+	if w := wholeGPU.FindStringSubmatch(c.DeviceClass); w != nil {
+		if c.Name != "" || c.MemoryGB != 0 {
+			return "", 0, fmt.Errorf("%s has its name and memory in itself: leave out name and memoryGB", c.DeviceClass)
+		}
+		memory, err := strconv.Atoi(w[2])
+		return w[1], memory, err
+	}
+	if c.DeviceClass == "gpu.nvidia.com" {
+		return "", 0, fmt.Errorf("the class gpu.nvidia.com is any GPU: name the kind that is tested, such as h100-80gb.gpu.nvidia.com")
+	}
+	if c.DeviceClass == "" || !intentPattern.MatchString(c.Name) || c.MemoryGB <= 0 || len(c.Selectors) == 0 {
+		return "", 0, fmt.Errorf("the class %q needs a name, memoryGB and selectors, as it does not say which GPU it is", c.DeviceClass)
+	}
+	return c.Name, c.MemoryGB, nil
+}
+
+func (s *Settings) check(where string) []error {
+	var bad []error
+	for _, a := range s.ExtraArgs {
+		// The chart gives these itself, from other values.
+		for _, own := range []string{"--max-model-len", "--tensor-parallel-size", "--served-model-name", "--host", "--port", "--api-key"} {
+			if a == own || strings.HasPrefix(a, own+"=") {
+				bad = append(bad, fmt.Errorf("%s.extraArgs: %s comes from the chart", where, own))
+			}
+		}
+		if a == "--trust-remote-code" || strings.HasPrefix(a, "--trust-remote-code=") {
+			bad = append(bad, fmt.Errorf("%s.extraArgs: --trust-remote-code runs the model's own code, which the catalog does not vouch for", where))
+		}
+		if !strings.HasPrefix(a, "-") {
+			bad = append(bad, fmt.Errorf("%s.extraArgs: %q is no argument: write --name=value", where, a))
+		}
+	}
+	return bad
+}
+
+func (t *Test) check(kind string) error {
+	switch t.Status {
+	case Pending:
+		if !reflect.DeepEqual(*t, Test{Status: Pending}) {
+			return fmt.Errorf("the test is pending, and has a result")
+		}
+		return nil
+	case Simulated, Failed, Passed:
+	default:
+		return fmt.Errorf("the test's status is one of pending, simulated, failed and passed, not %q", t.Status)
+	}
+	if t.Of == "" || !datePattern.MatchString(t.Date) || t.Chart == "" || t.EngineVersion == "" {
+		return fmt.Errorf("the test that %s needs of, date, chart and engineVersion: hack/models writes them", t.Status)
+	}
+	if t.Status == Failed && t.Reason == "" {
+		return fmt.Errorf("the test failed, and does not say why")
+	}
+	if t.Status != Passed {
+		return nil
+	}
+	if t.GPU == "" || t.Driver == "" || t.StartSeconds <= 0 || t.MemoryGB <= 0 {
+		return fmt.Errorf("a test that passed names the gpu and its driver, and has startSeconds and memoryGB as measured on it")
+	}
+	for _, name := range ChecksOf(kind) {
+		switch t.Checks[name] {
+		case CheckPassed:
+		case CheckNotApplicable:
+			if name != "reasoning" && name != "tools" {
+				return fmt.Errorf("the check %s is for every model", name)
+			}
+		default:
+			return fmt.Errorf("the test passed without the check %s", name)
+		}
+	}
+	return nil
+}
+
+// Args are the arguments of vllm serve the model file decides, as charts/vllm puts them.
+func (m *Model) Args(p *Profile) []string {
+	out := []string{"--max-model-len=" + strconv.Itoa(p.Values.MaxModelLen)}
+	out = append(out, m.Engines[p.Engine].ExtraArgs...)
+	return append(out, p.Values.ExtraArgs...)
+}
+
+// Digest is of all that decides how the profile runs on the class: a test of one says nothing of another.
+func (m *Model) Digest(p *Profile, c *Class, on On) string {
+	data, err := json.Marshal([]interface{}{
+		m.Kind, m.Source.ID, m.Source.Revision, m.Engines[p.Engine].Settings, p.Engine, p.Values, p.GPU.PodGroups,
+		c.DeviceClass, c.Selectors, on.Chart, on.EngineVersion,
+	})
+	if err != nil {
+		panic(err)
+	}
+	sum := sha256.Sum256(data)
+	return hex.EncodeToString(sum[:])[:16]
+}
+
+// On is what the apps are made on: the version of charts/vllm, that of the vLLM in it, and its image.
+type On struct {
+	Chart, EngineVersion string
+	Image                Image
+}
+
+// Image is an image as the catalog's charts give one.
+type Image struct {
+	Registry   string `json:"registry"`
+	Repository string `json:"repository"`
+	Tag        string `json:"tag"`
+}
+
+// Usable says why the profile cannot be in an app for the class, "" when it can.
+func (m *Model) Usable(p *Profile, c *Class, on On) string {
+	switch {
+	case p.Unavailable != "":
+		return p.Unavailable
+	case c.Test.Status == Failed:
+		return "the test failed: " + c.Test.Reason
+	case c.Test.Status != Passed:
+		return "the test is " + c.Test.Status
+	case c.Test.Of != m.Digest(p, c, on):
+		return fmt.Sprintf("the test of %s was of other settings, or of another vLLM or chart (vLLM %s, chart %s): test it again",
+			c.Test.Date, c.Test.EngineVersion, c.Test.Chart)
+	}
+	return ""
+}
+
+// marshal writes YAML with two spaces and no line folded.
+func marshal(v interface{}) string {
+	data, err := yaml.Marshal(v)
+	if err != nil {
+		panic(err)
+	}
+	return string(bytes.TrimSpace(data)) + "\n"
+}

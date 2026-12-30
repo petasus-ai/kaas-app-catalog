@@ -17,7 +17,8 @@ import (
 	"github.com/petasus-ai/kaas-app-catalog/internal/constants"
 )
 
-// Dir is where the files are: apps/<chart>.webp, .png or .svg, and templates/<spec.name>.svg.
+// Dir is where the files are: apps/<chart>.webp, .png or .svg, templates/<spec.name>.svg, and
+// models/<name>, which the model files name (internal/models).
 const Dir = "catalog/icons"
 
 // MaxSize is the most an icon's file may have: every app's icon is in the App Store's list.
@@ -29,12 +30,13 @@ var Areas = map[string]bool{"ai": true, "database": true, "data": true, "devops"
 var types = map[string]string{".webp": "image/webp", ".png": "image/png", ".svg": "image/svg+xml"}
 
 var (
+	modelLine    = regexp.MustCompile(`(?m)^  ` + regexp.QuoteMeta(constants.ModelAnnotationKey) + `:`)
 	chartLine    = regexp.MustCompile(`(?m)^icon:.*$`)
 	templateLine = regexp.MustCompile(`(?m)^(\s+)` + regexp.QuoteMeta(constants.IconAnnotationKey) + `:.*$`)
 	specName     = regexp.MustCompile(`(?m)^  name: ([a-z0-9-]+)$`)
 )
 
-// URI is the icon of the name as a data URI; kind is apps or templates.
+// URI is the icon of the name as a data URI; kind is apps, templates or models.
 func URI(root, kind, name string) (string, error) {
 	files, err := filepath.Glob(filepath.Join(root, Dir, kind, name+".*"))
 	if err != nil {
@@ -65,6 +67,14 @@ func Files(root string) (map[string]string, error) {
 		return nil, err
 	}
 	for _, file := range charts {
+		data, err := os.ReadFile(file)
+		if err != nil {
+			return nil, err
+		}
+		// The chart of a model has its icon from make models, as models share the logo of their maker.
+		if modelLine.Match(data) {
+			continue
+		}
 		if err := put(out, root, file, "apps", filepath.Base(filepath.Dir(file)), chartLine, "icon: "); err != nil {
 			return nil, err
 		}

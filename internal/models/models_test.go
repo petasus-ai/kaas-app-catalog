@@ -1,0 +1,371 @@
+package models
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+
+	"sigs.k8s.io/yaml"
+)
+
+const root = "../.."
+
+// file is a model file that says nothing wrong.
+const file = `
+name: m-1b
+displayName: M 1B
+description: M 1B, a model.
+chartVersion: 1.0.0
+kind: chat
+icon: qwen
+level: minimal
+contextLength: 65536
+source: {id: o/M-1B, revision: 0123456789abcdef0123456789abcdef01234567, architecture: A, weightsGB: 30.87}
+license: {name: Apache-2.0, url: https://example.com, commercialUse: true}
+requirements: {kubernetes: ">=1.34.0", nvidiaDriver: ">=580"}
+engines:
+  vllm: {minVersion: 0.35.0, extraArgs: [--tool-call-parser=hermes]}
+profiles:
+- intent: standard
+  engine: vllm
+  values: {maxModelLen: 32768, extraArgs: [--max-num-seqs=64]}
+  gpu:
+    podGroups: [{pods: 1, gpusPerPod: 2}]
+    minMemoryGB: 40
+    classes:
+    - {deviceClass: h100-80gb.gpu.nvidia.com, test: {status: pending}}
+    - {deviceClass: b200-180gb.gpu.nvidia.com, test: {status: pending}}
+- {intent: many-users, engine: dynamo, unavailable: Later.}
+`
+
+var on = On{Chart: "1.2.0", EngineVersion: "0.36.0", Image: Image{Registry: "quay.io", Repository: "a/vllm", Tag: "v0.36.0"}}
+
+func parse(t *testing.T, text string) *Model {
+	t.Helper()
+	m, err := Parse([]byte(text))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return m
+}
+
+// pass gives the class a test that passed, of what the file says now.
+func pass(m *Model, p, c int) {
+	class := &m.Profiles[p].GPU.Classes[c]
+	class.Test = Test{Status: Passed, Of: m.Digest(&m.Profiles[p], class, on), Date: "2026-12-31", Chart: on.Chart, EngineVersion: on.EngineVersion,
+		GPU: "NVIDIA H100 80GB", Driver: "580.95.05", StartSeconds: 90, MemoryGB: 36.5,
+		Checks: map[string]string{"chat": CheckPassed, "gateway": CheckPassed, "max-length": CheckPassed, "tools": CheckPassed, "reasoning": CheckNotApplicable}}
+}
+
+func usable(m *Model, on On) []string {
+	var out []string
+	for _, o := range m.Options(on) {
+		if o.Why == "" {
+			out = append(out, o.Name)
+		}
+	}
+	return out
+}
+
+func TestTheFilesOfTheCatalog(t *testing.T) {
+	all, err := Load(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(all) == 0 {
+		t.Fatal("no model files")
+	}
+}
+
+func TestWhatAFileMayNotSay(t *testing.T) {
+	for name, c := range map[string]struct{ old, new, message string }{
+		"another key":                {"kind: chat", "kind: chat\ncolour: red", "colour"},
+		"a branch":                   {"0123456789abcdef0123456789abcdef01234567", "main", "is not a commit"},
+		"no commercial use":          {"commercialUse: true", "commercialUse: false", "commercialUse is false"},
+		"any GPU":                    {"h100-80gb.gpu.nvidia.com", "gpu.nvidia.com", "is any GPU"},
+		"a GPU without its size":     {"h100-80gb.gpu.nvidia.com", "mig.nvidia.com", "needs a name, memoryGB and selectors"},
+		"a GPU that is too small":    {"h100-80gb.gpu.nvidia.com", "a10-24gb.gpu.nvidia.com", "a10-24gb has 24 GB, and the profile needs 40"},
+		"a GPU twice":                {"b200-180gb", "h100-80gb", "is there twice"},
+		"more tokens than there are": {"maxModelLen: 32768", "maxModelLen: 131072", "over the model's 65536"},
+		"no length":                  {"maxModelLen: 32768, ", "", "maxModelLen is missing"},
+		"an engine without a chart":  {"engine: vllm", "engine: sglang", "the apps run vllm alone"},
+		"another intent":             {"intent: standard", "intent: fast", "an intent is one of"},
+		"two pods":                   {"pods: 1", "pods: 2", "one group of one pod"},
+		"the chart's own argument":   {"--max-num-seqs=64", "--port=80", "--port comes from the chart"},
+		"the model's own code":       {"--max-num-seqs=64", "--trust-remote-code", "runs the model's own code"},
+		"two words in an argument":   {"[--max-num-seqs=64]", "[--max-num-seqs, 64]", `"64" is no argument`},
+		"a value without its name":   {"[--max-num-seqs=64]", `[--max-num-seqs, "64"]`, `"64" is no argument`},
+		"a result while it waits":    {"{status: pending}}\n    - {dev", "{status: pending, driver: x}}\n    - {dev", "is pending, and has a result"},
+		"a test without results":     {"{status: pending}}\n    - {dev", "{status: passed}}\n    - {dev", "needs of, date"},
+		"a failure without a reason": {"{status: pending}}\n    - {dev", "{status: failed, of: x, date: 2026-12-31, chart: 1.2.0, engineVersion: 0.36.0}}\n    - {dev", "does not say why"},
+		"an unmeasured pass":         {"{status: pending}}\n    - {dev", "{status: passed, of: x, date: \"2026-12-31\", chart: 1.2.0, engineVersion: 0.36.0}}\n    - {dev", "as measured on it"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if !strings.Contains(file, c.old) {
+				t.Fatalf("the file has no %q", c.old)
+			}
+			_, err := Parse([]byte(strings.Replace(file, c.old, c.new, 1)))
+			if err == nil || !strings.Contains(err.Error(), c.message) {
+				t.Fatalf("got %v, not %q", err, c.message)
+			}
+		})
+	}
+}
+
+func TestAPassHasEveryCheck(t *testing.T) {
+	m := parse(t, file)
+	for name, c := range map[string]struct {
+		check, result string
+		ok            bool
+	}{
+		"all":                    {"chat", CheckPassed, true},
+		"a model without tools":  {"tools", CheckNotApplicable, true},
+		"tools that failed":      {"tools", CheckFailed, false},
+		"no chat":                {"chat", "", false},
+		"a chat model's no chat": {"chat", CheckNotApplicable, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			pass(m, 0, 0)
+			test := m.Profiles[0].GPU.Classes[0].Test
+			test.Checks[c.check] = c.result
+			if err := test.check("chat"); (err == nil) != c.ok {
+				t.Fatalf("got %v", err)
+			}
+		})
+	}
+}
+
+// Only what passed the test, as it is now, is in an app.
+func TestOnlyATestedProfileIsInTheApp(t *testing.T) {
+	m := parse(t, file)
+	if got := usable(m, on); got != nil {
+		t.Fatalf("without a test there is %v", got)
+	}
+	if _, err := m.Files(on, m.Options(on), ""); err == nil {
+		t.Fatal("a model without a tested profile has a chart")
+	}
+	pass(m, 0, 0)
+	want := []string{"standard-h100-80gb"}
+	if got := usable(m, on); !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %v, not %v", got, want)
+	}
+	for _, status := range []string{Simulated, Failed} {
+		m.Profiles[0].GPU.Classes[0].Test.Status = status
+		if got := usable(m, on); got != nil {
+			t.Errorf("with a test that %s there is %v", status, got)
+		}
+	}
+	m.Profiles[0].GPU.Classes[0].Test.Status = Passed
+	for name, change := range map[string]func(*Model, *On){
+		"another commit":           func(m *Model, _ *On) { m.Source.Revision = strings.Repeat("a", 40) },
+		"another argument":         func(m *Model, _ *On) { m.Engines["vllm"] = EngineSettings{MinVersion: "0.35.0"} },
+		"another length":           func(m *Model, _ *On) { m.Profiles[0].Values.MaxModelLen = 65536 },
+		"another number of GPUs":   func(m *Model, _ *On) { m.Profiles[0].GPU.PodGroups[0].GPUsPerPod = 1 },
+		"another chart":            func(_ *Model, on *On) { on.Chart = "1.3.0" },
+		"another version of vLLM":  func(_ *Model, on *On) { on.EngineVersion = "0.37.0" },
+		"the profile is withdrawn": func(m *Model, _ *On) { m.Profiles[0].Unavailable = "Not now." },
+	} {
+		t.Run(name, func(t *testing.T) {
+			m, on := parse(t, file), on
+			pass(m, 0, 0)
+			change(m, &on)
+			if got := usable(m, on); got != nil {
+				t.Errorf("the test of before counts: %v", got)
+			}
+		})
+	}
+	// What people read is no part of a test.
+	m.Description, m.ChartVersion, m.Icon = "Another.", "1.0.1", "openai"
+	if got := usable(m, on); !reflect.DeepEqual(got, want) {
+		t.Errorf("another description takes %v away", want)
+	}
+}
+
+func TestTheChart(t *testing.T) {
+	m := parse(t, file)
+	pass(m, 0, 1)
+	files, err := m.Files(on, m.Options(on), "data:image/svg+xml;base64,AA==")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var values struct {
+		VLLM struct {
+			Profile     string                            `json:"profile"`
+			Profiles    map[string]map[string]interface{} `json:"profiles"`
+			Image       Image                             `json:"image"`
+			Persistence struct{ Size string }             `json:"persistence"`
+		} `json:"vllm"`
+	}
+	if err := yaml.Unmarshal([]byte(files["values.yaml"]), &values); err != nil {
+		t.Fatal(err)
+	}
+	v := values.VLLM
+	if want := map[string]map[string]interface{}{"standard-b200-180gb": {
+		"maxModelLen": 32768.0, "extraArgs": []interface{}{"--max-num-seqs=64"},
+		"gpu": map[string]interface{}{"count": 2.0, "deviceClass": "b200-180gb.gpu.nvidia.com"},
+	}}; v.Profile != "standard-b200-180gb" || !reflect.DeepEqual(v.Profiles, want) {
+		t.Errorf("the profile is %s of %v", v.Profile, v.Profiles)
+	}
+	// A site's mirror goes before an image in the app's own values alone.
+	if v.Image != on.Image {
+		t.Errorf("the image is %v", v.Image)
+	}
+	if v.Persistence.Size != "40Gi" {
+		t.Errorf("the volume has %s", v.Persistence.Size)
+	}
+	var schema map[string]interface{}
+	if err := json.Unmarshal([]byte(files["values.schema.json"]), &schema); err != nil {
+		t.Fatal(err)
+	}
+	profile := schema["properties"].(map[string]interface{})["vllm"].(map[string]interface{})["properties"].(map[string]interface{})["profile"].(map[string]interface{})
+	if got := fmt.Sprint(profile["options"]); got != "[map[label:Standard: 2 × B200 180GB, up to 32,768 tokens value:standard-b200-180gb]]" {
+		t.Errorf("the form offers %v", got)
+	}
+	if !strings.Contains(files["README.md"], "- Many users at once: Later.") || strings.Contains(files["README.md"], "H100 80GB |") == strings.Contains(files["README.md"], "standard-h100") {
+		t.Errorf("the README is\n%s", files["README.md"])
+	}
+	// A profile that waits for its test is the catalog's matter. One that is unavailable is shown.
+	if card := files["model.yaml"]; strings.Contains(card, "h100") || !strings.Contains(card, "unavailable: Later.") {
+		t.Errorf("model.yaml is\n%s", card)
+	}
+}
+
+func TestTheEngineAnswersForEachProfile(t *testing.T) {
+	m := parse(t, file)
+	requests := EngineRequests([]*Model{m})
+	if want := []EngineRequest{{ID: "o/M-1B", Revision: m.Source.Revision, Args: []string{"--max-model-len=32768", "--tool-call-parser=hermes", "--max-num-seqs=64"}}}; !reflect.DeepEqual(requests, want) {
+		t.Fatalf("it asks %v", requests)
+	}
+	good := EngineCheck{EngineRequest: requests[0], ConfigArchitecture: "A", Architecture: "B", Supported: true}
+	for name, c := range map[string]struct {
+		version string
+		change  func(*EngineCheck)
+		message string
+	}{
+		"supported":            {"0.36.0", func(*EngineCheck) {}, ""},
+		"not supported":        {"0.36.0", func(e *EngineCheck) { e.Supported, e.Reason = false, "no such architecture" }, "does not run it: no such architecture"},
+		"not asked":            {"0.36.0", func(e *EngineCheck) { e.Args = e.Args[1:] }, "was not asked about"},
+		"another commit":       {"0.36.0", func(e *EngineCheck) { e.Revision = strings.Repeat("a", 40) }, "was not asked about"},
+		"another architecture": {"0.36.0", func(e *EngineCheck) { e.ConfigArchitecture = "C" }, "config.json of that commit has C"},
+		"too old a vLLM":       {"0.34.2", func(*EngineCheck) {}, "it needs vllm 0.35.0"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			e := good
+			c.change(&e)
+			err := (&EngineChecks{Engine: "vllm", Version: c.version, Checks: []EngineCheck{e}}).Refuses(m)
+			if c.message == "" && err != nil || c.message != "" && (err == nil || !strings.Contains(err.Error(), c.message)) {
+				t.Fatalf("got %v, not %q", err, c.message)
+			}
+		})
+	}
+}
+
+// site is a catalog with the model file and the engine's answer.
+func site(t *testing.T, change func(*Model)) string {
+	t.Helper()
+	dir := t.TempDir()
+	put := func(name, text string) {
+		file := filepath.Join(dir, name)
+		if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(file, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	m := parse(t, file)
+	change(m)
+	put("catalog/models/m-1b.yaml", marshal(m))
+	r, _ := json.Marshal([]EngineCheck{{EngineRequest: EngineRequests([]*Model{m})[0], ConfigArchitecture: "A", Supported: true}})
+	put("catalog/engines/vllm-0.36.0.yaml", "engine: vllm\nversion: 0.36.0\nchecks: "+string(r)+"\n")
+	put("catalog/levels.yaml", "charts:\n  vllm: minimal\n"+blockStart+"  gone: full\n"+blockEnd)
+	put("catalog/import-config.yaml", "appCategory:\n"+blockStart+blockEnd)
+	put("catalog/icons/models/qwen.svg", "<svg/>")
+	put("charts/vllm/Chart.yaml", "name: vllm\nversion: 1.2.0\nappVersion: \"0.36.0\"\n")
+	put("charts/vllm/values.yaml", "image: {registry: quay.io, repository: a/vllm, tag: v0.36.0}\n")
+	put("charts/vllm/templates/a.yaml", "a: b\n")
+	return dir
+}
+
+func TestMake(t *testing.T) {
+	dir := site(t, func(m *Model) { pass(m, 0, 0) })
+	made, err := Make(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(made.Charts, []string{"m-1b"}) || len(made.Left) != 2 {
+		t.Fatalf("it makes %v, and leaves %v", made.Charts, made.Left)
+	}
+	for name, want := range map[string]string{
+		"catalog/levels.yaml":                      "charts:\n  vllm: minimal\n" + blockStart + "  m-1b: minimal\n" + blockEnd,
+		"catalog/import-config.yaml":               "appCategory:\n" + blockStart + "  m-1b: \"AI/ML\"\n" + blockEnd,
+		"charts/m-1b/charts/vllm/templates/a.yaml": "a: b\n",
+		"hack/vendor/charts/m-1b.yaml":             "# Made by make models from catalog/models/m-1b.yaml; do not edit it.\n- local: vllm\n",
+	} {
+		if made.Files[name] != want {
+			t.Errorf("%s is %q, not %q", name, made.Files[name], want)
+		}
+	}
+	for name, text := range made.Files {
+		file := filepath.Join(dir, name)
+		if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(file, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	stale := func() []string {
+		t.Helper()
+		made, err := Make(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out, err := made.Stale(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	if got := stale(); got != nil {
+		t.Errorf("just made, and stale: %v", got)
+	}
+	extra := filepath.Join(dir, "charts/m-1b/templates/more.yaml")
+	if err := os.WriteFile(extra, []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := stale(); !reflect.DeepEqual(got, []string{"charts/m-1b/templates/more.yaml"}) {
+		t.Errorf("a file by hand is not seen: %v", got)
+	}
+	if err := os.Remove(extra); err != nil {
+		t.Fatal(err)
+	}
+	// Another version of the chart takes the test away, and the released app must not go unseen.
+	if err := os.WriteFile(filepath.Join(dir, "charts/vllm/Chart.yaml"), []byte("name: vllm\nversion: 1.3.0\nappVersion: \"0.36.0\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	made, err = Make(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if lost, err := made.Lost(dir); err != nil || !reflect.DeepEqual(lost, []string{"m-1b"}) {
+		t.Errorf("lost are %v (%v)", lost, err)
+	}
+}
+
+func TestMakeKeepsOffOtherCharts(t *testing.T) {
+	dir := site(t, func(m *Model) { pass(m, 0, 0) })
+	if err := os.MkdirAll(filepath.Join(dir, "charts/m-1b"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "charts/m-1b/Chart.yaml"), []byte("name: m-1b\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Make(dir); err == nil || !strings.Contains(err.Error(), "that no model file made") {
+		t.Fatalf("got %v", err)
+	}
+}

@@ -5,7 +5,7 @@ ENVTEST_VERSION ?= v0.25.3
 CONTROLLER_GEN_VERSION ?= v0.20.1
 IMAGE ?= quay.io/edgestack/kaas-app-catalog:dev
 
-.PHONY: all build fmt vet generate vendor icons apps test test-integration images check-images mirror litellm-image litellm-image-name package image check
+.PHONY: all build fmt vet generate vendor models check-engine icons apps test test-integration images check-images mirror litellm-image litellm-image-name package image check
 
 all: check
 
@@ -37,6 +37,21 @@ test-integration:
 # The subcharts of hack/vendor/charts, into charts/<chart>/charts.
 vendor:
 	go run ./hack/vendor
+
+# The model apps, from the model files catalog/models (docs/authoring-models.md). make apps images after it.
+models:
+	go run ./hack/models
+
+# What the vLLM of charts/vllm says of the models of catalog/models, into catalog/engines. It needs Docker, 15 GB of
+# disk for the image, and Hugging Face; not a GPU. A new model, commit or argument, or another vLLM, needs it.
+VLLM_IMAGE = $(shell awk '/^  registry:/ {r=$$2} /^  repository:/ {n=$$2} /^  tag:/ {print r "/" n ":" $$2; exit}' charts/vllm/values.yaml)
+VLLM_VERSION = $(shell awk -F'"' '/^appVersion:/ {print $$2}' charts/vllm/Chart.yaml)
+check-engine:
+	go run ./hack/models -requests > /tmp/requests.json
+	docker run --rm -i --entrypoint python3 -v $(CURDIR)/hack/models/check-engine.py:/check-engine.py:ro \
+		-v $(CURDIR)/charts/vllm/files/check-model.py:/check-model.py:ro \
+		$(VLLM_IMAGE) -P /check-engine.py < /tmp/requests.json > /tmp/checks.yaml
+	mv /tmp/checks.yaml catalog/engines/vllm-$(VLLM_VERSION).yaml
 
 # The icons of catalog/icons, into the charts and the stack templates.
 icons:

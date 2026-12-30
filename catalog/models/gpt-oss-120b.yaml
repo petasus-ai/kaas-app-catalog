@@ -1,0 +1,42 @@
+# gpt-oss-120b, for work that needs reasoning. A GPU of 80 GB is tight for it.
+name: gpt-oss-120b
+displayName: gpt-oss-120b
+description: gpt-oss-120b, OpenAI's open language model for work that needs reasoning and tools.
+chartVersion: 1.0.0
+kind: chat
+icon: openai
+level: minimal
+contextLength: 131072
+source:
+  id: openai/gpt-oss-120b
+  revision: b5c939de8f754692c1647ca79fbf85e8c1e70f8a
+  architecture: GptOssForCausalLM
+  weightsGB: 65.25
+license:
+  name: Apache-2.0
+  url: https://huggingface.co/openai/gpt-oss-120b/blob/b5c939de8f754692c1647ca79fbf85e8c1e70f8a/LICENSE
+  commercialUse: true
+requirements: {kubernetes: ">=1.34.0", nvidiaDriver: ">=580"}
+engines:
+  vllm:
+    minVersion: 0.35.0
+    extraArgs:
+    - --enable-auto-tool-choice
+    - --tool-call-parser=openai
+    - --reasoning-parser=openai_gptoss
+profiles:
+- intent: standard
+  engine: vllm
+  values: {maxModelLen: 65536}
+  gpu:
+    podGroups: [{pods: 1, gpusPerPod: 1}]
+    # Estimated: 65.3 GB of weights and 4.8 GB for one request of 65,536 tokens.
+    minMemoryGB: 78
+    classes:
+    - deviceClass: h100-80gb.gpu.nvidia.com
+      test: {status: pending}
+    - deviceClass: b200-180gb.gpu.nvidia.com
+      test: {status: pending}
+- intent: many-users
+  engine: dynamo
+  unavailable: It comes with prefill and decode on GPUs of their own, once that is tested over RDMA.

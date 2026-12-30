@@ -1,0 +1,358 @@
+package models
+
+import (
+	"encoding/json"
+	"fmt"
+	"math"
+	"path"
+	"sort"
+	"strings"
+
+	"github.com/petasus-ai/kaas-app-catalog/internal/constants"
+	"github.com/petasus-ai/kaas-app-catalog/internal/requires"
+)
+
+// KeySecret is the Secret with the key of a project's models: its model apps share one, which the
+// first of them makes.
+const KeySecret = "petasus-model-key"
+
+// Option is a profile on one kind of GPU, as the app offers it.
+type Option struct {
+	Profile *Profile
+	Class   *Class
+	// Name is <intent>-<GPU>, the profile's in the app's values.
+	Name string
+	// Title is what the install form shows.
+	Title string
+	// Why is the reason the option is not in the app, "" for one that is.
+	Why string
+}
+
+// Options are the profiles of the model on each of their GPUs, in the file's order. An unavailable
+// profile without a GPU is one option, named by its intent.
+func (m *Model) Options(on On) []Option {
+	var out []Option
+	for i := range m.Profiles {
+		p := &m.Profiles[i]
+		if len(p.GPU.Classes) == 0 {
+			out = append(out, Option{Profile: p, Name: p.Intent, Title: intentTitle(p.Intent), Why: p.Unavailable})
+			continue
+		}
+		for j := range p.GPU.Classes {
+			c := &p.GPU.Classes[j]
+			name, _, err := c.is()
+			if err != nil {
+				// Parse has refused such a file.
+				panic(err)
+			}
+			n := 1
+			if len(p.GPU.PodGroups) > 0 {
+				n = p.GPU.PodGroups[0].GPUsPerPod
+			}
+			out = append(out, Option{Profile: p, Class: c, Name: p.Intent + "-" + name,
+				Title: fmt.Sprintf("%s: %d × %s, up to %s tokens", intentTitle(p.Intent), n, gpuTitle(name), thousands(p.Values.MaxModelLen)),
+				Why:   m.Usable(p, c, on)})
+		}
+	}
+	return out
+}
+
+// gpuTitle writes h100-80gb as H100 80GB, and mig-1g-10gb as MIG 1g.10gb.
+func gpuTitle(name string) string {
+	if mig, ok := strings.CutPrefix(name, "mig-"); ok {
+		return "MIG " + strings.ReplaceAll(mig, "-", ".")
+	}
+	return strings.ToUpper(strings.ReplaceAll(name, "-", " "))
+}
+
+func thousands(n int) string {
+	s := fmt.Sprint(n)
+	for i := len(s) - 3; i > 0; i -= 3 {
+		s = s[:i] + "," + s[i:]
+	}
+	return s
+}
+
+// volumeSize is the model's volume: the weights and a tenth more, in tens of Gi.
+func (m *Model) volumeSize() string {
+	gi := m.Source.WeightsGB * 1e9 / (1 << 30) * 1.1
+	return fmt.Sprintf("%dGi", int(math.Ceil((gi+1)/10))*10)
+}
+
+// Files are the chart's own, without the copy of charts/vllm: Chart.yaml, values.yaml,
+// values.schema.json, README.md, model.yaml and templates/NOTES.txt. icon is the logo as a data URI.
+// options are those of the app; without one there is no chart to make.
+func (m *Model) Files(on On, options []Option, icon string) (map[string]string, error) {
+	var use []Option
+	for _, o := range options {
+		if o.Why == "" {
+			use = append(use, o)
+		}
+	}
+	if len(use) == 0 {
+		return nil, fmt.Errorf("%s has no profile that has passed its test", m.Name)
+	}
+	schema, err := m.schema(use)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]string{
+		"Chart.yaml":          m.chartYAML(on, icon),
+		"values.yaml":         m.valuesYAML(on, use),
+		"values.schema.json":  schema,
+		"README.md":           m.readme(options),
+		"model.yaml":          m.card(on, options),
+		"templates/NOTES.txt": notes,
+	}, nil
+}
+
+const generated = "# Made by make models from catalog/models/%s.yaml; do not edit it.\n"
+
+const notes = `The model is downloaded and loaded first, which takes some minutes, or an hour for a large one.
+The ConfigMap {{ .Release.Name }}-connection holds its name and address. The cluster's model gateway
+offers it once it answers, if an administrator has approved the project.
+`
+
+func (m *Model) chartYAML(on On, icon string) string {
+	keywords := []string{"model", m.Kind, "vllm", "gpu"}
+	desc := fmt.Sprintf("%s The app runs %s with vLLM on the GPUs of a tested profile, and offers it to the cluster's model gateway. "+
+		"The model comes from Hugging Face, once, to a volume that stays when the app is deleted.",
+		sentence(m.Description), m.DisplayName)
+	head := map[string]interface{}{
+		"apiVersion": "v2", "name": m.Name, "description": desc, "type": "application", "version": m.ChartVersion,
+		"appVersion": on.EngineVersion, "kubeVersion": m.Requirements.Kubernetes + "-0",
+		"home":     "https://huggingface.co/" + m.Source.ID,
+		"sources":  []string{"https://github.com/petasus-ai/kaas-app-catalog", "https://github.com/vllm-project/vllm"},
+		"keywords": keywords,
+		"dependencies": []map[string]string{
+			{"name": Engine, "version": on.Chart},
+		},
+		"annotations": map[string]string{
+			constants.ModelAnnotationKey:   m.Kind,
+			constants.LicenseAnnotationKey: fmt.Sprintf("model %s; vLLM Apache-2.0; the image holds NVIDIA's CUDA libraries, under NVIDIA's terms", m.License.Name),
+			requires.Annotation:            requires.GPU,
+		},
+		"maintainers": []map[string]string{{"name": "Petasus", "url": "https://github.com/petasus-ai/kaas-app-catalog"}},
+	}
+	return fmt.Sprintf(generated, m.Name) + marshal(head) + "icon: " + icon + "\n"
+}
+
+func sentence(s string) string {
+	s = strings.Join(strings.Fields(s), " ")
+	if !strings.HasSuffix(s, ".") {
+		s += "."
+	}
+	return s
+}
+
+// profile is the option as charts/vllm has it.
+func (o Option) profile() map[string]interface{} {
+	gpu := map[string]interface{}{"deviceClass": o.Class.DeviceClass}
+	if n := o.Profile.GPU.PodGroups[0].GPUsPerPod; n != 1 {
+		gpu["count"] = n
+	}
+	if len(o.Class.Selectors) > 0 {
+		gpu["selectors"] = o.Class.Selectors
+	}
+	out := o.Profile.Values.toMap()
+	out["gpu"] = gpu
+	return out
+}
+
+func (s Settings) toMap() map[string]interface{} {
+	data, err := json.Marshal(s)
+	if err != nil {
+		panic(err)
+	}
+	out := map[string]interface{}{}
+	if err := json.Unmarshal(data, &out); err != nil {
+		panic(err)
+	}
+	return out
+}
+
+func (m *Model) valuesYAML(on On, use []Option) string {
+	profiles := map[string]interface{}{}
+	var list strings.Builder
+	for _, o := range use {
+		profiles[o.Name] = o.profile()
+		fmt.Fprintf(&list, "  #   %s: %s\n", o.Name, o.Title)
+	}
+	token := "  # tokenSecret: a Secret of the project with a Hugging Face token. This model needs none.\n"
+	secret := ""
+	if m.Source.TokenRequired {
+		token = "  # tokenSecret: a Secret of the project with a token of Hugging Face, of an account that has agreed\n" +
+			"  # to the model's terms.\n"
+		secret = "    tokenSecret:\n      name: \"\"\n      key: token\n"
+	}
+	return fmt.Sprintf(generated, m.Name) + fmt.Sprintf(`# %[1]s, with vLLM. The values are those of the app vllm, under vllm.
+vllm:
+  # The way to run the model, each tested on the GPU it names:
+%[2]s  profile: %[3]s
+  # Your own changes to the profile, such as maxModelLen: 32768. What you change is not tested.
+  overrides: {}
+
+  # The model, at the commit that was tested.
+%[4]s  model:
+    id: %[5]s
+    revision: %[6]s
+    kind: %[7]s
+%[8]s
+  # The model's volume, which stays when the app is deleted. The weights have %[9]s GB.
+  persistence:
+    size: %[10]s
+    # Empty: the cluster's default storage class.
+    storageClass: ""
+
+  # The cluster's model gateway offers the model, once an administrator has approved the project.
+  gateway:
+    register: true
+  # The gateway is the only way to the model, with its keys and limits: a pod of the project reaches it
+  # no other way.
+  networkPolicy:
+    sameProject: false
+  # The key of the project's models. The first model app of the project makes the Secret.
+  apiKeySecret:
+    name: %[11]s
+
+  # The image of the app vllm, again: a site that mirrors the catalog's images has its mirror put before
+  # the registry here.
+  image:
+    registry: %[12]s
+    repository: %[13]s
+    tag: %[14]s
+
+  # What the profiles have in common, and the profiles. Change neither: use overrides.
+`, m.DisplayName, list.String(), use[0].Name, token, m.Source.ID, m.Source.Revision, m.Kind, secret,
+		strings.TrimSuffix(fmt.Sprintf("%.1f", m.Source.WeightsGB), ".0"), m.volumeSize(), KeySecret,
+		on.Image.Registry, on.Image.Repository, on.Image.Tag) +
+		indent(marshal(map[string]interface{}{
+			"modelDefaults": m.Engines[Engine].Settings.toMap(),
+			"profiles":      profiles,
+		}), "  ")
+}
+
+func indent(s, by string) string {
+	lines := strings.Split(strings.TrimSuffix(s, "\n"), "\n")
+	return by + strings.Join(lines, "\n"+by) + "\n"
+}
+
+type object = map[string]interface{}
+
+// schema is values.schema.json. The console makes its short form of the values marked form.
+func (m *Model) schema(use []Option) (string, error) {
+	var names []string
+	var options []object
+	for _, o := range use {
+		names = append(names, o.Name)
+		options = append(options, object{"label": o.Title, "value": o.Name})
+	}
+	vllm := object{
+		"profile": object{
+			"type": "string", "form": true, "render": "select", "title": "Profile",
+			"description": "How the model runs, and on which GPU. Each has passed its test on that GPU.",
+			"enum":        names, "options": options, "defaultValue": names[0],
+		},
+		"persistence": object{"type": "object", "properties": object{
+			"size": object{"type": "string", "form": true, "title": "Volume Size",
+				"description": fmt.Sprintf("The model takes %.1f GB. The volume stays when the app is deleted.", m.Source.WeightsGB)},
+			"storageClass": object{"type": "string", "form": true, "title": "Storage Class",
+				"description": "Leave it empty for the cluster's default."},
+		}},
+	}
+	if m.Source.TokenRequired {
+		vllm["model"] = object{"type": "object", "properties": object{"tokenSecret": object{"type": "object", "properties": object{
+			"name": object{"type": "string", "form": true, "title": "Hugging Face Token",
+				"description": "The Secret of this project whose key token holds the token of an account that has agreed to the model's terms."},
+		}}}}
+	}
+	data, err := json.MarshalIndent(object{
+		"$schema": "http://json-schema.org/draft-07/schema#",
+		"title":   m.DisplayName, "type": "object",
+		"properties": object{Engine: object{"type": "object", "properties": vllm}},
+	}, "", "  ")
+	return string(data) + "\n", err
+}
+
+// readme is the app's page in the console.
+func (m *Model) readme(options []Option) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "# %s\n\n%s\n\n", m.DisplayName, sentence(m.Description))
+	fmt.Fprintf(&b, "| | |\n|---|---|\n| Model | [%[1]s](https://huggingface.co/%[1]s/tree/%[2]s), commit `%[3]s` |\n", m.Source.ID, m.Source.Revision, m.Source.Revision[:12])
+	fmt.Fprintf(&b, "| License | [%s](%s) |\n| Weights | %.1f GB |\n| Most tokens | %s |\n| Needs | Kubernetes %s, NVIDIA driver %s |\n",
+		m.License.Name, m.License.URL, m.Source.WeightsGB, thousands(m.ContextLength), m.Requirements.Kubernetes, m.Requirements.NvidiaDriver)
+	b.WriteString("\n## Profiles\n\nA profile has been tested on the GPU it names, with these results.\n\n" +
+		"| Profile | GPU | Tokens | Memory used | First start | Tested |\n|---|---|---|---|---|---|\n")
+	var not []Option
+	for _, o := range options {
+		if o.Why != "" {
+			not = append(not, o)
+			continue
+		}
+		t := o.Class.Test
+		start := "-"
+		if t.StartSeconds > 0 {
+			start = fmt.Sprintf("%d s", t.StartSeconds)
+		}
+		memory := "-"
+		if t.MemoryGB > 0 {
+			memory = fmt.Sprintf("%.1f GB", t.MemoryGB)
+		}
+		fmt.Fprintf(&b, "| `%s` | %s | %s | %s | %s | %s, vLLM %s |\n", o.Name, t.GPU, thousands(o.Profile.Values.MaxModelLen), memory, start, t.Date, t.EngineVersion)
+	}
+	if text := unavailable(not); text != "" {
+		b.WriteString("\nNot offered yet:\n\n" + text)
+	}
+	b.WriteString("\n## Use it\n\nInstall the app in a project that an administrator has approved for models. " +
+		"Once the model answers, the model gateway offers it, and a key of the gateway calls it. " +
+		"The app's ConfigMap `<release>-connection` holds its name and its address inside the cluster.\n\n" +
+		"To change a setting, put it under `vllm.overrides`, as in `maxModelLen: 32768`. That is no longer what was tested.\n")
+	return b.String()
+}
+
+// unavailable lists the profiles the model file marks so. Those that wait for a test are not for users.
+func unavailable(options []Option) string {
+	var b strings.Builder
+	for _, o := range options {
+		if o.Profile.Unavailable != "" {
+			fmt.Fprintf(&b, "- %s: %s\n", intentTitle(o.Profile.Intent), o.Profile.Unavailable)
+		}
+	}
+	return b.String()
+}
+
+// card is model.yaml of the chart: what the console and the platform know of the model without a
+// look into its values.
+func (m *Model) card(on On, options []Option) string {
+	var profiles []object
+	for _, o := range options {
+		if o.Why != "" && o.Profile.Unavailable == "" {
+			continue
+		}
+		p := object{"name": o.Name, "intent": o.Profile.Intent, "title": o.Title, "engine": o.Profile.Engine}
+		if o.Why != "" {
+			p["unavailable"] = o.Why
+			profiles = append(profiles, p)
+			continue
+		}
+		p["maxModelLen"] = o.Profile.Values.MaxModelLen
+		p["gpu"] = object{"deviceClass": o.Class.DeviceClass, "podGroups": o.Profile.GPU.PodGroups, "minMemoryGB": o.Profile.GPU.MinMemoryGB}
+		p["test"] = o.Class.Test
+		profiles = append(profiles, p)
+	}
+	return fmt.Sprintf(generated, m.Name) + marshal(object{
+		"name": m.Name, "displayName": m.DisplayName, "kind": m.Kind, "contextLength": m.ContextLength, "source": m.Source,
+		"license": m.License, "requirements": m.Requirements,
+		"engine": object{"name": Engine, "version": on.EngineVersion, "chart": on.Chart}, "profiles": profiles,
+	})
+}
+
+// Paths lists the files in order, for whoever writes or compares them.
+func Paths(files map[string]string) []string {
+	out := make([]string, 0, len(files))
+	for name := range files {
+		out = append(out, path.Clean(name))
+	}
+	sort.Strings(out)
+	return out
+}

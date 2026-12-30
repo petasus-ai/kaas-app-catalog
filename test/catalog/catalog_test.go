@@ -29,6 +29,7 @@ import (
 	"github.com/petasus-ai/kaas-app-catalog/internal/dockerhub"
 	"github.com/petasus-ai/kaas-app-catalog/internal/icons"
 	"github.com/petasus-ai/kaas-app-catalog/internal/level"
+	"github.com/petasus-ai/kaas-app-catalog/internal/models"
 	"github.com/petasus-ai/kaas-app-catalog/internal/registry"
 	"github.com/petasus-ai/kaas-app-catalog/internal/requires"
 	"github.com/petasus-ai/kaas-app-catalog/internal/templates"
@@ -804,5 +805,21 @@ func TestTheImportMayReachTheAppStore(t *testing.T) {
 	}
 	if port := rule["ports"].([]interface{})[0].(map[string]interface{})["port"]; port != float64(8333) {
 		t.Errorf("the policy opens port %v, not the S3 port 8333", port)
+	}
+}
+
+// The model apps are what the model files make, and vLLM runs every model that a file offers: a test
+// of another vLLM or chart, a model it does not know, or a file changed by hand shows here.
+func TestTheModelAppsAreTheModelFiles(t *testing.T) {
+	made, err := models.Make(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stale, err := made.Stale(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(stale) > 0 {
+		t.Errorf("not as catalog/models makes them, run make models: %s", strings.Join(stale, ", "))
 	}
 }
