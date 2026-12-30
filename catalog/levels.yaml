@@ -155,6 +155,7 @@ templates:
   data-analytics: standard
   developer-portal: standard
   distributed-inference: standard
+  distributed-inference-base: standard
   distributed-tracing: standard
   document-qa: standard
   erp-analytics: standard

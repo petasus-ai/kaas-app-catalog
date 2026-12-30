@@ -354,6 +354,9 @@ template is offered once the operator is there, and the guide says which app to 
 An operator that belongs to this template alone may be a task of it, as in `slurm-cluster`. Then everything it runs is in tasks that depend
 on it, so that it goes last.
 
+Operators that only work together may be a template of their own, with nothing that uses them, for the administrator who prepares a
+cluster: `distributed-inference-base`.
+
 ## GPUs and long starts
 
 - `catalog.petasus.io/requires: gpu` is required when an app of the template has it.
