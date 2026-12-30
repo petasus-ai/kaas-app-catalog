@@ -10,6 +10,7 @@ How to use the stack templates of the App Catalog.
 | [WordPress](wordpress.md) | `wordpress` |
 | [CI/CD Suite (Gitea, SonarQube)](cicd-suite.md) | `cicd-suite` |
 | [Distributed Inference](distributed-inference.md) | `distributed-inference` |
+| [Distributed Inference Base](distributed-inference-base.md) | `distributed-inference-base` |
 | [Distributed Tracing](distributed-tracing.md) | `distributed-tracing` |
 | [File Sharing and Office](file-sharing.md) | `file-sharing` |
 | [Lakehouse](lakehouse.md) | `lakehouse` |

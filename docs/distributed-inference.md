@@ -15,7 +15,9 @@ Dynamo, and gives programs an API with keys for it:
 - A **PostgreSQL** database serves LiteLLM.
 
 A cluster takes one, in the project `distributed-inference`. Dynamo, Grove and KAI Scheduler serve the
-whole cluster from there.
+whole cluster from there. For a cluster with several models, take
+[Distributed Inference Base](distributed-inference-base.md) instead: the same three without a model, and each
+model is an app of its own. **A cluster takes one of the two.**
 
 This page is for the user who installs the stack and for the cluster administrator who prepares
 the cluster.
@@ -40,7 +42,7 @@ workers RDMA devices in a deployment of your own: see
 | GPU | Two NVIDIA GPUs or more, given out by the NVIDIA DRA driver: one for each worker by default, each with 24 GB of memory or more for the default model, Qwen3-8B. Without a shared storage class, all on one node. |
 | GPU mode | Static: whole GPUs, or MIG devices that the administrator cut beforehand. KAI Scheduler gives out no GPU of a cluster with **dynamic MIG**, and likely none with GPU sharing. Do not turn either on while the stack is there. |
 | No KAI Scheduler yet | A cluster whose add-ons include KAI Scheduler has one already, and cannot take this stack: two would work against each other. |
-| None of its apps yet | The apps `kai-scheduler`, `grove` and `dynamo` are one for a cluster. If one is installed already, the stack stops at it. |
+| None of its apps yet | The apps `kai-scheduler`, `grove` and `dynamo` are one for a cluster. If one is installed already, by itself or by the stack Distributed Inference Base, the stack stops at it, with only its database installed. |
 | GPU driver | 580 or later: Dynamo's vLLM image is built with CUDA 13.2. |
 | Kubernetes | 1.34 or later. 1.35 or later for a [model from an image](#a-cluster-without-the-internet). |
 | CPU and memory | About 5 CPUs and 21 GiB requested with one worker of each kind. Each more takes 2 CPUs and 8 GiB, and may use 48 GiB. |
@@ -193,7 +195,7 @@ API is down until the new one has loaded the model.
 Dynamo, Grove and KAI Scheduler serve every project. Write a `DynamoGraphDeployment` in a project of
 yours, with what this stack leaves out: RDMA devices, one worker over several nodes, or a planner that
 changes the number of workers. For another model like the stack's, without these, install the app
-`dynamo-model`. To write your own, begin with the stack's:
+`dynamo-model`: see [Install a model](distributed-inference-base.md#install-a-model). To write your own, begin with the stack's:
 
 ```sh
 kubectl get dynamographdeployment model -n distributed-inference -o yaml
@@ -250,7 +252,7 @@ In the cluster, the CustomResourceDefinitions stay, and the queues `default-pare
 | What you see | Cause | What to do |
 |---|---|---|
 | The template is not in the App Store | The catalog's GPU switch is off, or the cluster has no shared gateway yet | Ask the operator of the Service Hub about the switch. For the gateway, see [the Git server's guide](git-server.md#troubleshooting). |
-| The task `kai`, `grove` or `dynamo` is **Blocked** or **Failed**, and names another release | The cluster has that app already | Delete the app, if nobody needs it, or write [your own deployment](#run-your-own-deployment) with the apps there are. |
+| The task `kai`, `grove` or `dynamo` is **Blocked** or **Failed**, and names another release | The cluster has that app already, by itself or from the stack Distributed Inference Base | Delete this stack and [its database](postgresql.md#after-you-delete-the-stack), and install the app `dynamo-model` on the operators there are: see [Install a model](distributed-inference-base.md#install-a-model). |
 | All pods of the model stay `Pending`: `no nodes with enough resources were found` | No node has enough free GPUs of the class. Without a shared storage class, one node needs them for all workers. | Free GPUs, lower `gpuCount`, or install with a shared storage class. |
 | The task `model` is **Failed**: `were not ready 15m0s after Helm installed them` | The image, the download or the loading takes longer than the platform waits for an app | Nothing, while the pods make progress: see [Install](#install). |
 | They stay `Pending` though GPUs are free | The cluster uses dynamic MIG or GPU sharing | Ask the cluster administrator to set the GPU mode back to static. |

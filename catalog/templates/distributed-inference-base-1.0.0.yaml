@@ -1,0 +1,71 @@
+# The base of distributed inference: the three operators that run a language model on many GPUs, and no
+# model. Dynamo splits a model's work over workers, Grove runs them as one unit, and KAI Scheduler gives
+# them their GPUs together. An administrator installs it once for a cluster, and each project then
+# installs its models with the app dynamo-model. sync-templates (internal/templates) makes it once the
+# catalog's GPU switch is on, released and labelled built-in. A released version never changes: a fix is
+# a new file, the next version.
+#
+# The tasks kai, grove and dynamo are those of the template distributed-inference, which adds a model, a
+# gateway and its database to them: keep the versions and the values of the two the same (test/catalog
+# checks it). A cluster takes one of the two, as each of the three apps is one per cluster.
+#
+# A template is not to install an operator that others want too (docs/authoring-stacks.md). This one
+# is there for the others: it installs nothing that uses the operators.
+#
+# It has no parameters and no outputs: a model app finds the operators by their resources.
+apiVersion: stacks.petasus.io/v1alpha1
+kind: StackTemplate
+metadata:
+  name: distributed-inference-base-1.0.0
+  annotations:
+    # The color of its frame in the App Store, and its drawing, from catalog/icons (make icons).
+    catalog.petasus.io/area: ai
+    catalog.petasus.io/icon: data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMDAwIiBzdHJva2Utd2lkdGg9IjEuOSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cmVjdCB4PSIyLjQiIHk9IjMuNSIgd2lkdGg9IjUiIGhlaWdodD0iNSIgcng9IjAuOSIvPjxjaXJjbGUgY3g9IjQuOSIgY3k9IjYiIHI9IjEiIGZpbGw9IiMwMDAiIHN0cm9rZT0ibm9uZSIvPjxyZWN0IHg9IjkuNSIgeT0iMy41IiB3aWR0aD0iNSIgaGVpZ2h0PSI1IiByeD0iMC45Ii8+PGNpcmNsZSBjeD0iMTIiIGN5PSI2IiByPSIxIiBmaWxsPSIjMDAwIiBzdHJva2U9Im5vbmUiLz48cmVjdCB4PSIxNi42IiB5PSIzLjUiIHdpZHRoPSI1IiBoZWlnaHQ9IjUiIHJ4PSIwLjkiLz48Y2lyY2xlIGN4PSIxOS4xIiBjeT0iNiIgcj0iMSIgZmlsbD0iIzAwMCIgc3Ryb2tlPSJub25lIi8+PHBhdGggZD0iTTQuOSA4LjVWMTJoMTQuMlY4LjVNMTIgOC41djYiLz48cmVjdCB4PSIyLjQiIHk9IjE0LjUiIHdpZHRoPSIxOS4yIiBoZWlnaHQ9IjYiIHJ4PSIxLjIiLz48cGF0aCBkPSJNNiAxNy41aDUiLz48L3N2Zz4K
+    # The three apps are for clusters with GPUs.
+    catalog.petasus.io/requires: gpu
+spec:
+  name: distributed-inference-base
+  version: 1.0.0
+  state: Released
+  displayName: Distributed Inference Base
+  description: >-
+    Prepares a cluster for language models that run on two GPUs or more with NVIDIA Dynamo. Installs
+    Dynamo, Grove and KAI Scheduler for the whole cluster, and no model: each project then installs its
+    models with the app dynamo-model. It needs NVIDIA GPUs given out whole or as fixed MIG devices, and
+    a cluster without these three apps. The stack Distributed Inference brings the same three and a
+    model of its own, so a cluster takes one of the two. One per cluster, in the project
+    distributed-inference-base. Delete the models first: deleting the stack leaves their pods running,
+    but nothing restores them. The resource definitions and the scheduler's queues stay in the cluster.
+  tasks:
+  # Each finds the one before it.
+  - name: kai
+    helm:
+      app: kai-scheduler
+      version: 1.2.0
+      project: distributed-inference-base
+      releaseName: kai-scheduler
+      # Grove restores a group that lost pods; without this KAI Scheduler evicts the rest of it
+      # after a minute.
+      values: |
+        kai-scheduler:
+          scheduler:
+            args: {default-staleness-grace-period: "-1s"}
+  - name: grove
+    dependsOn: [kai]
+    helm:
+      app: grove
+      version: 1.0.0
+      project: distributed-inference-base
+      releaseName: grove
+  - name: dynamo
+    dependsOn: [kai, grove]
+    helm:
+      app: dynamo
+      version: 1.0.1
+      project: distributed-inference-base
+      releaseName: dynamo
+      values: |
+        dynamo-platform:
+          global:
+            grove: {enabled: true}
+            kai-scheduler: {enabled: true}

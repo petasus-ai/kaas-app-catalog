@@ -19,6 +19,7 @@ cluster when the site turns it on.
 | `wordpress-1.0.4` | `mariadb` 1.2.0, `wordpress` 1.0.1 | The one that needs nothing of the cluster but storage, and so the one to try a new cluster with. A WordPress site on nginx and PHP-FPM, at an IP address of its own where a Service Hub gives one, else at a port of the nodes. |
 | `cicd-suite-1.0.4` | `postgresql-cluster` (twice) 1.1.1, `sonarqube` 1.1.0, `gitea` 1.0.0, `gitea-actions` 1.0.0 | A Secret that two apps share and nobody makes by hand, one hostname for two apps, and one app's token handed to another's jobs. A Git server that runs workflows and checks code. |
 | `distributed-inference-1.0.10` | `kai-scheduler` 1.2.0, `grove` 1.0.0, `dynamo` 1.0.1, `dynamo-model` 1.1.0, `postgresql-cluster` 1.1.1, `litellm` 1.4.1 | Three operators for the whole cluster that work together, and a model on several GPUs: Dynamo splits it into prefill and decode workers, Grove runs them as one unit, KAI Scheduler gives them their GPUs together, and LiteLLM is the gateway in front. |
+| `distributed-inference-base-1.0.0` | `kai-scheduler` 1.2.0, `grove` 1.0.0, `dynamo` 1.0.1 | A stack for the administrator, with nothing in it but operators: those three without a model. Each project then installs its models with the app `dynamo-model`. A cluster takes this one or `distributed-inference`. |
 | `distributed-tracing-1.0.2` | `seaweedfs` 1.1.0, `tempo` 1.0.1, `opentelemetry-collector` 1.0.0, `grafana` 1.0.1 | S3 storage made for one app: Tempo keeps traces in SeaweedFS, the OpenTelemetry Collector takes them from applications over OTLP, and Grafana shows them, with Tempo as its data source from the start. |
 | `file-sharing-1.0.4` | `postgresql-cluster` 1.1.1, `valkey` 1.1.0, `seaweedfs` 1.1.0, `collabora-online` 1.0.1, `nextcloud` 1.1.0 | Two web apps on one hostname, split by path, that call each other inside the cluster. Nextcloud for a team's files, kept in an S3 bucket, with office documents edited in the browser. |
 | `lakehouse-1.0.4` | `postgresql-cluster` (twice) 1.1.1, `seaweedfs` 1.1.0, `polaris` 1.1.0, `trino` 1.0.1, `metabase` 1.1.0 | Data in open files: Iceberg tables on an S3 store, a catalog of them that other engines can share, SQL over them with Trino, and Metabase for questions and charts. |
@@ -52,8 +53,8 @@ cluster when the site turns it on.
 How to use each template: [docs](docs/README.md). All the Helm apps: [docs/apps.md](docs/apps.md).
 
 The first four are the `minimal` ones, the last seven are `full`, and those between `standard`. All but `wordpress`,
-`slurm-cluster` and `change-data-capture` put a route on the cluster's shared gateway, and a cluster without one does not get
-them, but for `llm-gateway`, which then installs without a route. `llm-chat`, `training-platform`, `distributed-inference` and `document-qa` need a GPU. The templates with
+`slurm-cluster`, `change-data-capture` and `distributed-inference-base` put a route on the cluster's shared gateway, and a cluster without one does not get
+them, but for `llm-gateway`, which then installs without a route. `llm-chat`, `training-platform`, `distributed-inference`, `distributed-inference-base` and `document-qa` need a GPU. The templates with
 `postgresql-cluster` need the operator CloudNativePG, the app `cloudnative-pg`, in the cluster first
 ([The database of a stack](docs/postgresql.md)). `experiment-tracking` and
 `vision-training` need `mongodb-operator` in the same way, and `model-serving` needs `kserve-crd` and `kserve-resources`.
