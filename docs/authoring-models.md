@@ -3,11 +3,11 @@
 A model of the catalog is one file, `catalog/models/<name>.yaml`. It says which model it is, at which commit, and how it runs
 on which GPU. `make models` makes an app of it, `charts/<name>`, a chart around `charts/vllm`. Nobody edits that chart.
 
-A way to run a model on a GPU is a **profile**. It gets into the app only once it has passed its test on that very GPU. A
-model without such a profile is in no App Store.
+A way to run a model on a GPU is a **profile**. It gets into the app once it has passed its test on that very GPU, or before
+that if the file has `offerUntested: true`. The App Store then says that it is not tested yet, and the app has a version below 1.0.0.
 
 [The steps](#the-steps) · [the file](#the-file) · [the engine's check](#the-engines-check) · [the test](#the-test) ·
-[a cluster without the GPU](#a-cluster-without-the-gpu) · [when a test counts no more](#when-a-test-counts-no-more)
+[before the test](#before-the-test) · [a cluster without the GPU](#a-cluster-without-the-gpu) · [when a test counts no more](#when-a-test-counts-no-more)
 
 ## The steps
 
@@ -17,7 +17,8 @@ model without such a profile is in no App Store.
 4. Test each profile on its GPU with `go run ./hack/try-model`. It writes the result into the file.
 5. `make models apps images`, then `make test`.
 
-Steps 1 to 3 can go in alone. CI then checks that vLLM knows the model, and the app comes later, with the test.
+Steps 1 to 3 can go in alone, and CI then checks that vLLM knows the model. The app comes later, with the test, or at once with
+`offerUntested`.
 
 ## The file
 
@@ -26,7 +27,8 @@ Steps 1 to 3 can go in alone. CI then checks that vLLM knows the model, and the 
 | Key | |
 |---|---|
 | `name` | The app's name, and the file's |
-| `chartVersion` | The app's version. Each change of the file that is released is a new one |
+| `chartVersion` | The app's version. Each change of the file that is released is a new one. Below 1.0.0 with `offerUntested`, and from 1.0.0 on without |
+| `offerUntested` | `true` offers the profiles that wait for their test too, [named as such](#before-the-test) |
 | `source.revision` | A commit. A branch may change after the test |
 | `source.architecture` | The first of `architectures` in the `config.json` of that commit |
 | `source.weightsGB` | The size of the weights in 10^9 bytes. The volume's size comes from it |
@@ -77,11 +79,20 @@ It also notes the GPU, its driver, the memory in use and the time of the start.
 What is not the profile's is no result, and leaves the file as it is: a cluster or a gateway that does not answer, an app that
 Helm does not install, a pod that gets no GPU, an image or a download that does not come. It says what it was.
 
+## Before the test
+
+With `offerUntested: true`, a profile that waits for its test is in the app, and so is one whose test counts no more. The form of the
+App Store, the app's description and its page say that it is not tested yet, and give the memory it needs as an estimate. It may not
+fit on the GPU, or be slow. A profile whose test has failed is never offered.
+
+Once every profile has passed, take `offerUntested` out and make the version 1.0.0. A cluster that has the app then sees an update.
+An App Store never changes a version it has, so a test that passes for one profile of several needs a new version too, such as 0.2.0.
+
 ## A cluster without the GPU
 
 `-simulate` is for a cluster that only claims to have the GPU. With `-values` the app gets another image and a small model.
 That tries the chart, the claim of the GPU, the arguments, the registration and the gateway. The result is `simulated`: it says
-nothing of memory, speed or answers, and puts no profile into an app. It never takes the place of a test that has passed.
+nothing of memory, speed or answers, and makes no profile a tested one. It never takes the place of a test that has passed.
 
 ## When a test counts no more
 
@@ -89,5 +100,5 @@ nothing of memory, speed or answers, and puts no profile into an app. It never t
 vLLM. When one of them changes, the test was of something else, and the profile needs another. So put changes of `charts/vllm`
 together.
 
-`make models` does not delete an app that has lost its last tested profile, as clusters may have it. It stops and says so: test
+`make models` does not delete an app that has lost its last profile, as clusters may have it. It stops and says so: test
 it again, or delete `charts/<name>` by hand.

@@ -13,6 +13,7 @@ import (
 	"helm.sh/helm/v3/pkg/chart"
 
 	"github.com/petasus-ai/kaas-app-catalog/internal/charts"
+	"github.com/petasus-ai/kaas-app-catalog/internal/digests"
 	"github.com/petasus-ai/kaas-app-catalog/internal/importer"
 	"github.com/petasus-ai/kaas-app-catalog/internal/level"
 	"github.com/petasus-ai/kaas-app-catalog/internal/registry"
@@ -33,6 +34,8 @@ type Catalog struct {
 	Templates []*templates.Template
 	Config    *importer.Config
 	Levels    *level.Levels
+	// Digests are those of the images the charts and templates name.
+	Digests digests.List
 }
 
 // Load reads the catalog under root, the repository's top.
@@ -53,7 +56,11 @@ func Load(root string) (*Catalog, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Catalog{Charts: cs, Templates: ts, Config: cfg, Levels: ls}, nil
+	ds, err := digests.Load(root)
+	if err != nil {
+		return nil, err
+	}
+	return &Catalog{Charts: cs, Templates: ts, Config: cfg, Levels: ls, Digests: ds}, nil
 }
 
 // ChartFor is the chart the App Store has as the app of the name, at the version.
@@ -229,7 +236,7 @@ func (c *Catalog) MirrorList() (*charts.MirrorList, error) {
 			if covered {
 				continue
 			}
-			m := charts.MirrorImage{Image: img, Need: n}
+			m := charts.MirrorImage{Image: img, Digest: c.Digests[img], Need: n}
 			if registry.Kept(img) {
 				list.Kept = append(list.Kept, m)
 			} else {

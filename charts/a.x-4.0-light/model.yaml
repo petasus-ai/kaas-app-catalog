@@ -1,0 +1,35 @@
+# Made by make models from catalog/models/a.x-4.0-light.yaml; do not edit it.
+contextLength: 16384
+displayName: A.X 4.0 Light
+engine:
+  chart: 1.3.0
+  name: vllm
+  version: 0.36.0
+kind: chat
+license:
+  commercialUse: true
+  name: Apache-2.0
+  url: https://huggingface.co/skt/A.X-4.0-Light/blob/ba21c20ea1b31ded1ec3e2fb432335077dc4be98/LICENSE
+name: a.x-4.0-light
+profiles:
+- engine: vllm
+  gpu:
+    deviceClass: h100-80gb.gpu.nvidia.com
+    minMemoryGB: 20
+    podGroups:
+    - gpusPerPod: 1
+      pods: 1
+  intent: standard
+  maxModelLen: 16384
+  name: standard-h100-80gb
+  test:
+    status: pending
+  title: 'Standard: 1 × H100 80GB, up to 16,384 tokens (not tested yet)'
+requirements:
+  kubernetes: '>=1.34.0'
+  nvidiaDriver: '>=580'
+source:
+  architecture: Qwen2ForCausalLM
+  id: skt/A.X-4.0-Light
+  revision: ba21c20ea1b31ded1ec3e2fb432335077dc4be98
+  weightsGB: 14.52

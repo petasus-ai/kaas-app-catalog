@@ -195,7 +195,7 @@ Then let the tools write the rest, in this order, and commit what they write:
 
 ```sh
 make icons     # the icons, into the charts and templates
-make images    # release/catalog-images.yaml, the images a site mirrors
+make images    # release/catalog-images.yaml and image-digests.yaml, and the images a site mirrors
 make apps      # docs/apps.md
 make check     # every check
 ```
@@ -233,7 +233,7 @@ compares the image list. The messages you are most likely to see:
 | `has N custom resource definitions, and no annotation` | Add `catalog.petasus.io/single-instance: "true"`. |
 | `over a Secret's 1024` | Helm keeps a release in one Secret of 1 MiB. Take files out with `remove`, or descriptions with `trim`. |
 | `has no level`, `has no category` | Add the line to `catalog/levels.yaml` or `catalog/import-config.yaml`. |
-| `does not have its icon`, `docs/apps.md is not the charts'`, `is not the charts' images` | Run `make icons`, `make apps` or `make images`. |
+| `does not have its icon`, `docs/apps.md is not the charts'`, `is not the charts' images`, `has no digest` | Run `make icons`, `make apps` or `make images`. |
 | `the task makes no ConfigMap ...` | An output names an object the task's chart does not make under that release name. |
 | `the route ... sends to ..., which no task makes` | The Service's name or port in the `HTTPRoute` is wrong. See the chart's objects with `helm template`. |
 | `is at version ... in charts/, not ...` | The template names another version than the chart has now. A new chart version needs a new template version. |

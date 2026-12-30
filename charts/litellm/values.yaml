@@ -81,6 +81,17 @@ valkey:
 registration:
   enabled: false
 
+# A key for a program that keeps teams and the keys of their members, such as the platform's for the API
+# keys of its workspaces: the Secret <release>-management-key, under api-key, which <release>-connection
+# names as managementKeySecret, with the paths its keys are to call as apiPaths. It may add, change, list
+# and delete teams, their members and keys, and read their usage. It may not add or call models, or change
+# settings. The CronJob makes it again too, and a new one is made in the same way.
+#
+# Guard it as you do the master key. LiteLLM lets only an administrator do this work, and whoever has an
+# administrator's key can make another that may do everything.
+management:
+  enabled: false
+
 # LiteLLM's metrics, for the cluster's monitoring and its dashboards: requests, tokens, spending and
 # response times, by model, team and key. The chart makes a ServiceMonitor where the cluster knows that
 # kind; where monitoring comes later, the next upgrade does. /metrics asks for a key, as the metrics

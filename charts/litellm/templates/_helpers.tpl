@@ -117,6 +117,17 @@ capabilities:
   drop: [ALL]
 {{- end }}
 
+{{- /* The paths of the calls to models, as JSON: what the keys of people and apps may call. */ -}}
+{{- define "litellm.apiPaths" -}}
+{{- $paths := list }}
+{{- range .Values.route.paths }}{{ $paths = append $paths .value }}{{ end }}
+{{- if not $paths }}
+{{- /* A key without a list may call everything. */}}
+{{- fail "route.paths is empty: the clients' key may call these paths, with a hostname or without" }}
+{{- end }}
+{{- toJson $paths }}
+{{- end }}
+
 {{- /*
 The container that makes keys (files/keys.py), called with (list $ <name> <seconds to wait for
 LiteLLM> <whether it makes the keys of the clients and of the metrics too>).
@@ -146,14 +157,8 @@ LiteLLM> <whether it makes the keys of the clients and of the metrics too>).
       secretKeyRef:
         name: {{ $name }}-api-key
         key: api-key
-  {{- $paths := list }}
-  {{- range $root.Values.route.paths }}{{ $paths = append $paths .value }}{{ end }}
-  {{- if not $paths }}
-  {{- /* A key without a list may call everything. */}}
-  {{- fail "route.paths is empty: the clients' key may call these paths, with a hostname or without" }}
-  {{- end }}
   - name: LITELLM_API_PATHS
-    value: {{ toJson $paths | quote }}
+    value: {{ include "litellm.apiPaths" $root | quote }}
   {{- if $root.Values.metrics.enabled }}
   - name: LITELLM_METRICS_KEY
     valueFrom:
@@ -167,6 +172,13 @@ LiteLLM> <whether it makes the keys of the clients and of the metrics too>).
     valueFrom:
       secretKeyRef:
         name: {{ $name }}-registration-key
+        key: api-key
+  {{- end }}
+  {{- if $root.Values.management.enabled }}
+  - name: LITELLM_MANAGEMENT_KEY
+    valueFrom:
+      secretKeyRef:
+        name: {{ $name }}-management-key
         key: api-key
   {{- end }}
   resources:

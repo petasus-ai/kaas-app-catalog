@@ -137,6 +137,9 @@ func TestLLMGatewayOptions(t *testing.T) {
 			if named(objs["litellm"], "Secret", "litellm-registration-key") == nil {
 				t.Error("no key for registering models")
 			}
+			if named(objs["litellm"], "Secret", "litellm-management-key") == nil {
+				t.Error("no key for the workspaces' API keys")
+			}
 		})
 	}
 }

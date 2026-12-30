@@ -153,6 +153,11 @@ do nothing else. It is for a program that adds the cluster's models by itself. D
 or to programs that only use the models: whoever may add a model can make LiteLLM send its own
 secrets to an address of theirs.
 
+The Secret `litellm-management-key` holds a key for a program that keeps teams and their API keys, such as the
+platform for its workspaces. It cannot add or call models, or change settings. Guard it as you do the master key:
+it belongs to an administrator of LiteLLM, who may make a key with more rights. Both keys are made again within
+five minutes where LiteLLM's database has lost them.
+
 LiteLLM knows the prices of many models, and the cost in the traces comes from them. For a model it
 does not know, set the prices with the model, or the cost is 0.
 

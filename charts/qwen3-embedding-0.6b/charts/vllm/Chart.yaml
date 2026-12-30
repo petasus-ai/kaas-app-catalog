@@ -1,0 +1,34 @@
+apiVersion: v2
+name: vllm
+description: >-
+  vLLM serving one language model on GPUs, behind an OpenAI-compatible API inside the cluster.
+  The model comes from Hugging Face, once, to a volume that stays when the app is deleted, or
+  from an OCI image on a closed site. The ConfigMap <release>-connection holds how to connect,
+  for the next task of a stack. The app's own project reaches it, and the cluster's Prometheus,
+  which reads its metrics; the cluster's model gateway does with gateway.register.
+type: application
+# The catalog's own version of the chart; vLLM's is appVersion. A change, of the chart or the
+# image, is a new version: a released stack template names this one for good.
+version: 1.3.0
+appVersion: "0.36.0"
+# The GPUs are asked for with resource.k8s.io/v1, which Kubernetes serves from 1.34.
+kubeVersion: ">=1.34.0-0"
+home: https://docs.vllm.ai
+sources:
+- https://github.com/petasus-ai/kaas-app-catalog
+- https://github.com/vllm-project/vllm
+keywords:
+- vllm
+- llm
+- inference
+- gpu
+annotations:
+  # The licenses of what it installs, for docs/apps.md.
+  catalog.petasus.io/license: "Apache-2.0; the image holds NVIDIA's CUDA libraries, under NVIDIA's terms"
+  # The image is over 10 GB, and nothing here runs without a GPU: only a site with GPUs has it.
+  catalog.petasus.io/requires: gpu
+maintainers:
+- name: Petasus
+  url: https://github.com/petasus-ai/kaas-app-catalog
+# vLLM's logo, from catalog/icons (make icons).
+icon: data:image/webp;base64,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

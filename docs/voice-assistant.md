@@ -59,7 +59,7 @@ The outputs:
 | `adminSecret` | The Secret with the `email` and `password` of its administrator |
 | `gatewaySecret` | The Secret with the password of LiteLLM's page, under `master-key`. The user is `admin`. |
 | `apiURL`, `publicApiURL` | The address of the API, inside the cluster and from outside |
-| `apiKeySecret` | The Secret with a key for it, under `api-key` |
+| `apiKeySecret` | The Secret with a key for it, under `api-key`. It may use the models by [the calls below](#from-programs) and nothing else. |
 
 ## Sign in, and speak
 
@@ -142,6 +142,10 @@ jq -r '.choices[0].message.content'
 ```
 
 - From outside, only the calls to models are open, and each needs a key.
+- The key in `litellm-api-key` may call only these paths under `/v1`, inside the cluster too: chat, completions, responses, messages, embeddings,
+  rerank, moderations, audio, images and the list of models. Another path answers `403` with `Virtual key is not allowed to call this route`:
+  use a key that you make under **Virtual Keys**. LiteLLM's pass-throughs, such as `/vllm/`, answer `404` for every key. This is so from
+  version 1.0.6 of the template on. See [What is public](llm-gateway.md#what-is-public).
 - `response_format=srt` or `vtt` gives subtitles, and `verbose_json` the time of each sentence.
 - `-F language=ko` says which language it is. Without it Whisper finds out by itself, from the first half minute.
 - Inside the cluster, take `apiURL`, `http://litellm.voice-assistant.svc:4000/v1`.

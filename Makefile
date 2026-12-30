@@ -5,7 +5,7 @@ ENVTEST_VERSION ?= v0.25.3
 CONTROLLER_GEN_VERSION ?= v0.20.1
 IMAGE ?= quay.io/edgestack/kaas-app-catalog:dev
 
-.PHONY: all build fmt vet generate vendor models check-engine icons apps test test-integration images check-images mirror litellm-image litellm-image-name package image check
+.PHONY: all build fmt vet generate vendor models check-engine icons apps test test-integration images check-images mirror litellm-image litellm-image-name package image verify-digests check
 
 all: check
 
@@ -61,12 +61,17 @@ icons:
 apps:
 	go run ./hack/apps
 
-# release/catalog-images.yaml and the add-on chart's images.yaml, from the charts' renders.
+# release/catalog-images.yaml and the add-on chart's images.yaml, from the charts' renders, and
+# release/image-digests.yaml. It asks a registry only for the digest of an image that is new.
 images:
 	go run ./hack/images
 
 check-images: images
-	git diff --exit-code release/catalog-images.yaml deploy/petasus-kaas-catalog/images.yaml
+	git diff --exit-code release/catalog-images.yaml release/image-digests.yaml deploy/petasus-kaas-catalog/images.yaml
+
+# Asks the registries whether each image's tag still has the digest of release/image-digests.yaml.
+verify-digests:
+	go run ./hack/images -verify
 
 # The copies of Docker Hub's images at quay.io/petasus-ai/catalog (release/docker-hub-images.yaml), those
 # that are missing. It needs quay.io's docker login, and QUAY_API_TOKEN for a new repository.

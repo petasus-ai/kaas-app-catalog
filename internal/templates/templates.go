@@ -263,10 +263,11 @@ func (s *Syncer) Sync(ctx context.Context, templates []*Template) (*Result, erro
 	if err != nil {
 		return nil, err
 	}
-	values := Values{ImageRegistry: s.ImageRegistry}
+	// Without a Gateway the scheme is http too: a template that does not require the Gateway is made
+	// all the same, and its required parameter scheme needs a default.
+	values := Values{ImageRegistry: s.ImageRegistry, RouteScheme: "http"}
 	if gw.Present {
 		values.RouteDomain = gw.Domain
-		values.RouteScheme = "http"
 		if gw.HTTPS {
 			values.RouteScheme = "https"
 		}

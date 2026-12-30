@@ -77,6 +77,13 @@ LiteLLM's page is not on the hostname, as one key opens all of it. You reach it 
 
 LiteLLM keeps the providers' keys. Those who build flows do not see them.
 
+The stack has a key for the models, in the Secret `litellm-api-key`. **It may call only the paths under `/v1` that use the models**:
+chat, completions, responses, messages, embeddings, rerank, moderations, audio, images and the list of models. Another path answers
+`403` with `Virtual key is not allowed to call this route`:
+for files, batches or realtime audio, make a key on LiteLLM's page under **Virtual Keys**. LiteLLM's pass-throughs, such as `/vllm/` and
+`/anthropic/`, answer `404` for every key. This is so from version 1.0.10 of the template on. For more, see
+[What is public](llm-gateway.md#what-is-public).
+
 ## A first flow
 
 1. Get the password, and sign in at `url` as `admin`:

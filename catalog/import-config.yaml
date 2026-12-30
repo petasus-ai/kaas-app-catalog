@@ -172,6 +172,11 @@ appCategory:
   jitsi-meet: "Collaboration"
 
   # The model apps, by make models; do not edit these lines.
+  a.x-4.0-light: "AI/ML"
+  gpt-oss-120b: "AI/ML"
+  qwen3-embedding-0.6b: "AI/ML"
+  qwen3.5-9b: "AI/ML"
+  qwen3.8-27b: "AI/ML"
   # The end of the model apps.
 
 # A chart name to another app name. Empty: a template names apps by their chart names.

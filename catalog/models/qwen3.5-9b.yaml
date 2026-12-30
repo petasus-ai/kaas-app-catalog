@@ -2,7 +2,10 @@
 name: qwen3.5-9b
 displayName: Qwen3.5 9B
 description: Qwen3.5 9B, a small language model for everyday chats, tools and reasoning.
-chartVersion: 1.0.0
+# Offered before its tests on a GPU, and named so in the App Store. 1.0.0, without offerUntested, comes
+# once every profile here has passed.
+chartVersion: 0.1.0
+offerUntested: true
 kind: chat
 icon: qwen
 level: minimal

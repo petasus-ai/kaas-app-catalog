@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -249,6 +250,21 @@ func TestSyncWithAGatewayWithoutDomainLeavesTheHostToTheUser(t *testing.T) {
 	}
 	if enum := parameterEnum(obj, "host"); enum != nil {
 		t.Fatalf("the host's enum %v", enum)
+	}
+}
+
+// A template that does not require the Gateway is made without one: the host is the user's, and the
+// scheme has its default.
+func TestSyncWithoutAGatewayGivesTheSchemeItsDefault(t *testing.T) {
+	d := dynamicClient()
+	s := &Syncer{Apps: appsClient(t, bothApps...), Dynamic: d}
+	doc := regexp.MustCompile(`(?m)^.*catalog\.petasus\.io/requires:.*\n`).ReplaceAllString(gitServer, "")
+	if _, err := s.Sync(context.Background(), writeTemplates(t, doc)); err != nil {
+		t.Fatal(err)
+	}
+	defaults := parameterDefaults(getTemplate(t, d, "git-server-1.0.0"))
+	if _, ok := defaults["host"]; ok || defaults["scheme"] != "http" {
+		t.Fatalf("defaults %v", defaults)
 	}
 }
 

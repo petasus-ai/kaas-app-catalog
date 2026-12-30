@@ -3,622 +3,920 @@
 # this chart (imageRegistry). Made by make images (hack/images); go test checks it.
 # A site needs an image when its level (the value level) is the image's or a later one, of
 # minimal, standard and full, and, with gpu, when gpu.enabled is on. Those of kept stay at their
-# registry, whatever the prefix: their licenses do not let a site be given a copy.
+# registry, whatever the prefix: their licenses do not let a site be given a copy. digest is
+# what the tag has to be (release/image-digests.yaml): copy the image by it, under its tag.
 images:
-- image: container-registry.oracle.com/mysql/community-operator:26.10.0-2.3.2
+- digest: sha256:f1716ecf5fcbd97485228569e530fb05cf1842163ff93f6ba76523f4f6618584
+  image: container-registry.oracle.com/mysql/community-operator:26.10.0-2.3.2
   level: standard
-- image: container-registry.oracle.com/mysql/community-router:26.10.0
+- digest: sha256:3de30bd493403d2cc87f0a1070686911ded03e473161c4c235bddfe03dfc0d3b
+  image: container-registry.oracle.com/mysql/community-router:26.10.0
   level: standard
-- image: container-registry.oracle.com/mysql/community-router:26.10.0.1
+- digest: sha256:3bd537c87ea0c4169434aca18e6885cc653f5a19c55a52405758ed8ff4ee9d62
+  image: container-registry.oracle.com/mysql/community-router:26.10.0.1
   level: standard
-- image: container-registry.oracle.com/mysql/community-server:26.10.0
+- digest: sha256:e9e627a7fdb39267b1aff19d44c94e3cca58aee69b2813154b6a70ab6923a636
+  image: container-registry.oracle.com/mysql/community-server:26.10.0
   level: standard
-- image: container-registry.oracle.com/mysql/community-server:9.7.4.1
+- digest: sha256:315396ae6c53022484a91d0633478fc1c99a4c5a513b2a79bb606462f8e0aec2
+  image: container-registry.oracle.com/mysql/community-server:9.7.4.1
   level: standard
-- image: cr.flyte.org/flyteorg/flyte-binary-v2:v2.0.60
+- digest: sha256:af484cbe1f778ea1ca91f4eb1d1e15ac7429b433fe6c33cf4e014cff892f4d82
+  image: cr.flyte.org/flyteorg/flyte-binary-v2:v2.0.60
   level: full
-- image: docker.gitea.com/gitea:1.27.0-rootless
+- digest: sha256:414ba5b2b1163480e9ed4213a989cd798579cfa88582a2359303273009b2b852
+  image: docker.gitea.com/gitea:1.27.0-rootless
   level: minimal
-- image: docker.gitea.com/runner-images:ubuntu-24.04-v26.12.28
+- digest: sha256:ad8c3a6b640493fd725c3f6b86818be8c9770939a2592011702cd0bc00cac61a
+  image: docker.gitea.com/runner-images:ubuntu-24.04-v26.12.28
   level: standard
-- image: docker.gitea.com/runner:6.2.1
+- digest: sha256:cb9bf40fc1909f1443920a6970ebfa084a1285f2df0cbef884018a373ef0bbf0
+  image: docker.gitea.com/runner:6.2.1
   level: standard
-- image: gcr.io/knative-releases/knative.dev/net-kourier/cmd/kourier:v1.24.1
+- digest: sha256:d1d80326bb9d51b6036c00193dcc3b6465e259eb570adb76fbad24e2f9a07df5
+  image: gcr.io/knative-releases/knative.dev/net-kourier/cmd/kourier:v1.24.1
   level: full
-- image: gcr.io/knative-releases/knative.dev/operator/cmd/operator:v1.24.2
+- digest: sha256:1469ba5027d5a070ce1f346dd733728fd9e889186d5e8a1f1bc1ad8b46c8d83b
+  image: gcr.io/knative-releases/knative.dev/operator/cmd/operator:v1.24.2
   level: full
-- image: gcr.io/knative-releases/knative.dev/operator/cmd/webhook:v1.24.2
+- digest: sha256:75aca957def3d58dcebb7b903a4b7f306022be2fac2adc5a560a77c40fa07ecd
+  image: gcr.io/knative-releases/knative.dev/operator/cmd/webhook:v1.24.2
   level: full
-- image: gcr.io/knative-releases/knative.dev/pkg/apiextensions/storageversion/cmd/migrate:v1.24.0
+- digest: sha256:39be37caf129735b77e54125d921ed137057e2c3a076f1df81311ad7281881a3
+  image: gcr.io/knative-releases/knative.dev/pkg/apiextensions/storageversion/cmd/migrate:v1.24.0
   level: full
-- image: gcr.io/knative-releases/knative.dev/serving/cmd/activator:v1.24.0
+- digest: sha256:986b7623548a759d9736e59512f1fceee7beb3cd5c39093b95d17d77f818308a
+  image: gcr.io/knative-releases/knative.dev/serving/cmd/activator:v1.24.0
   level: full
-- image: gcr.io/knative-releases/knative.dev/serving/cmd/autoscaler-hpa:v1.24.0
+- digest: sha256:4489bb8ce48435ceb98ec7a495afaebbc493bb9760d35c508eeac2d1514dfda2
+  image: gcr.io/knative-releases/knative.dev/serving/cmd/autoscaler-hpa:v1.24.0
   level: full
-- image: gcr.io/knative-releases/knative.dev/serving/cmd/autoscaler:v1.24.0
+- digest: sha256:0fcd0d222ea7a8c6628136cd516e7ff1f4cab5a736445abdfd6a9ebc004b8dff
+  image: gcr.io/knative-releases/knative.dev/serving/cmd/autoscaler:v1.24.0
   level: full
-- image: gcr.io/knative-releases/knative.dev/serving/cmd/controller:v1.24.0
+- digest: sha256:9bf7db638f617e2d8086919cece028bb6b7598449039bc8eb4018cc599c324c4
+  image: gcr.io/knative-releases/knative.dev/serving/cmd/controller:v1.24.0
   level: full
-- image: gcr.io/knative-releases/knative.dev/serving/cmd/queue:v1.24.0
+- digest: sha256:acbd28666cc7eef7f9a3ed2495fb6d9e8fac1180b35a9f22246e3bb69c87a891
+  image: gcr.io/knative-releases/knative.dev/serving/cmd/queue:v1.24.0
   level: full
-- image: gcr.io/knative-releases/knative.dev/serving/cmd/webhook:v1.24.0
+- digest: sha256:7cc4b7bc704086497cf2b5733e20856f6e2d8c95822212d1e06f1fb8697c9a08
+  image: gcr.io/knative-releases/knative.dev/serving/cmd/webhook:v1.24.0
   level: full
-- image: gcr.io/knative-releases/knative.dev/serving/pkg/cleanup/cmd/cleanup:v1.24.0
+- digest: sha256:12a1fa0ec6548fb4e9bd2087c765bf371d68be00133238417f6811f9ae892f70
+  image: gcr.io/knative-releases/knative.dev/serving/pkg/cleanup/cmd/cleanup:v1.24.0
   level: full
-- image: ghcr.io/actions/actions-runner:2.339.1
+- digest: sha256:c42d2486c3e48af611257202bf1616cceaa916d5b56d5a1c84a5a138d206e84f
+  image: ghcr.io/actions/actions-runner:2.339.1
   level: full
-- image: ghcr.io/actions/gha-runner-scale-set-controller:0.15.1
+- digest: sha256:4b51a20db717b194e2f3fa96cfe2ddcb21602811f79053c75fd1a383517b9f90
+  image: ghcr.io/actions/gha-runner-scale-set-controller:0.15.1
   level: full
-- gpu: true
+- digest: sha256:bae036ff2be7a425ed006d91e115ac0d19c35bfff99eb897de0612fae9287e79
+  gpu: true
   image: ghcr.io/ai-dynamo/grove/grove-initc:v0.2.1-beta1
   level: standard
-- gpu: true
+- digest: sha256:e407b49f94187dbf1552e450c7de5b65f5f5182cb86bef8f8e05066f43a5579e
+  gpu: true
   image: ghcr.io/ai-dynamo/grove/grove-install-crds:v0.2.1-beta1
   level: standard
-- gpu: true
+- digest: sha256:768411f551db0ec48e83f16e2b347a3f308cd71833266d793da817c5c7d15620
+  gpu: true
   image: ghcr.io/ai-dynamo/grove/grove-operator:v0.2.1-beta1
   level: standard
-- image: ghcr.io/apache/flink-kubernetes-operator:1.16.1
+- digest: sha256:ccdd39d45fc4ffa97de08075302973aa2016bc2f4c9e65ad0b764a12555a4dfe
+  image: ghcr.io/apache/flink-kubernetes-operator:1.16.1
   level: standard
-- image: ghcr.io/aquasecurity/node-collector:0.3.1
+- digest: sha256:f4702ce4667388f0219d6248d623a7e816231c2d4561d6af01c3ae053e524025
+  image: ghcr.io/aquasecurity/node-collector:0.3.1
   level: standard
-- image: ghcr.io/backstage/backstage:1.55.2
+- digest: sha256:68f2025a3f2774e04d58a65a948ccd04a93ddab7b7977be850e9df6d3beae6e3
+  image: ghcr.io/backstage/backstage:1.55.2
   level: standard
-- image: ghcr.io/chaos-mesh/chaos-coredns:v0.2.8
+- digest: sha256:38bfdf5e37749a097873d226351013c34ba74174a8ddcfbe2871ec952af2d7b3
+  image: ghcr.io/chaos-mesh/chaos-coredns:v0.2.8
   level: full
-- image: ghcr.io/chaos-mesh/chaos-daemon:v2.8.10
+- digest: sha256:b1811ec6d08776391962fff1169c399e41cfdea26fa1782cd45645af0253ec1a
+  image: ghcr.io/chaos-mesh/chaos-daemon:v2.8.10
   level: full
-- image: ghcr.io/chaos-mesh/chaos-dashboard:v2.8.10
+- digest: sha256:669c76f823154ce37f0bd12f2049735e9ec710af1cbcacc5a2a5a19944f454e7
+  image: ghcr.io/chaos-mesh/chaos-dashboard:v2.8.10
   level: full
-- image: ghcr.io/chaos-mesh/chaos-mesh:v2.8.10
+- digest: sha256:1aacc737658ad6155038d4d67f8f869fde6187065034020f1da908c0f3edad10
+  image: ghcr.io/chaos-mesh/chaos-mesh:v2.8.10
   level: full
-- image: ghcr.io/chroma-core/chroma:1.5.9
+- digest: sha256:1e0b73a187a28757c572acba508c46f48c9e8b0acaf5c20e6d95cdedce1acdf6
+  image: ghcr.io/chroma-core/chroma:1.5.9
   level: full
-- image: ghcr.io/cloudnative-pg/cloudnative-pg:1.31.0
+- digest: sha256:6ed63fb1eabc68487e1abdc5ca70973ccb8caced885f887a8953f0260ca9293e
+  image: ghcr.io/cloudnative-pg/cloudnative-pg:1.31.0
   level: standard
-- image: ghcr.io/cloudnative-pg/pgbouncer:1.26.2-202612211230-trixie
+- digest: sha256:8de393efefa500815547af9008474a8af5ae7b1d50ef2197a027443c345d7b28
+  image: ghcr.io/cloudnative-pg/pgbouncer:1.26.2-202612211230-trixie
   level: standard
-- image: ghcr.io/cloudnative-pg/plugin-barman-cloud-sidecar:v0.16.0
+- digest: sha256:c669259e20ed1e11fad821f735c396c19d929985aa05b9544b13ecc8b5a386d0
+  image: ghcr.io/cloudnative-pg/plugin-barman-cloud-sidecar:v0.16.0
   level: standard
-- image: ghcr.io/cloudnative-pg/plugin-barman-cloud:v0.16.0
+- digest: sha256:6404a416718bd7aad943c67a25a7bb20d0558b43edfeab0bf167f013ca435882
+  image: ghcr.io/cloudnative-pg/plugin-barman-cloud:v0.16.0
   level: standard
-- image: ghcr.io/cloudnative-pg/postgresql:18.7-202612280809-standard-trixie
+- digest: sha256:2c01920338218c98ca3187ab7a7af35e2398dce8cfda934c37defffbb602843c
+  image: ghcr.io/cloudnative-pg/postgresql:18.7-202612280809-standard-trixie
   level: standard
-- image: ghcr.io/coder/coder:v2.40.4
+- digest: sha256:bdd675af05931a02698ee47ece089b22b5d90a0d8738df2925e4d64c952be869
+  image: ghcr.io/coder/coder:v2.40.4
   level: standard
-- image: ghcr.io/datastax/cass-config-builder:1.0-ubi
+- digest: sha256:45b280e17beae6137793ff2dd14b6d202f0c7a131e9044b1ae642afaa829bec3
+  image: ghcr.io/datastax/cass-config-builder:1.0-ubi
   level: full
-- image: ghcr.io/dependencytrack/apiserver:5.2.3
+- digest: sha256:d676e488cd25b4d4fc20c0354521ae0a647778da2c8bb81482b8959c32474535
+  image: ghcr.io/dependencytrack/apiserver:5.2.3
   level: full
-- image: ghcr.io/dependencytrack/frontend:5.2.3
+- digest: sha256:14520c3742eecb1cb20d76824468264db56c40ead217445ac57a558c68b2d2a3
+  image: ghcr.io/dependencytrack/frontend:5.2.3
   level: full
-- image: ghcr.io/external-secrets/external-secrets:v3.0.0
+- digest: sha256:2400b8eb28f4e58ddfba772facbe46bb8cffd0dae3c8d66a75bfe8744d1c2069
+  image: ghcr.io/external-secrets/external-secrets:v3.0.0
   level: standard
-- gpu: true
+- digest: sha256:db057ec90de0a423255a218b9612420993237ff33db68b3155dc3bba9b994a20
+  gpu: true
   image: ghcr.io/ggml-org/llama.cpp:server-b10680
   level: full
-- gpu: true
+- digest: sha256:952424b09abc18668a9891041b275bf8c96afb6107d65d33ba104da9b18490c7
+  gpu: true
   image: ghcr.io/ggml-org/llama.cpp:server-cuda-b10680
   level: full
-- image: ghcr.io/grafana/k6-operator:controller-v1.8.0
+- digest: sha256:30b9b710b48c60d5e89a8da6168eb66c79f4f32604c81e1b0b2e6352c5c28be6
+  image: ghcr.io/grafana/k6-operator:controller-v1.8.0
   level: full
-- image: ghcr.io/grafana/k6-operator:runner-v1.8.0
+- digest: sha256:e72986c647b92ffa2ce0015f9bb29e90130f567f0c691b5305d88a844b97dbdb
+  image: ghcr.io/grafana/k6-operator:runner-v1.8.0
   level: full
-- image: ghcr.io/grafana/k6-operator:starter-v1.8.0
+- digest: sha256:9282f99c246ff850b40c1c25976aeae3e10101dac5b5037e6bd0e7f5843d9104
+  image: ghcr.io/grafana/k6-operator:starter-v1.8.0
   level: full
-- image: ghcr.io/huggingface/text-embeddings-inference:cpu-1.10.1
+- digest: sha256:65757d88b73e0a897d63716e4069116e90789b3dd7524dab420133f175e3718f
+  image: ghcr.io/huggingface/text-embeddings-inference:cpu-1.10.1
   level: standard
-- image: ghcr.io/huggingface/text-embeddings-inference:cuda-1.10.1
+- digest: sha256:e61b9db3c92578a7a87b2938fd2bef731bc342c7cdff2f21b31e74fc10155c44
+  image: ghcr.io/huggingface/text-embeddings-inference:cuda-1.10.1
   level: standard
-- image: ghcr.io/jitsi/jicofo:stable-11653
+- digest: sha256:dbdf26dcc453542f13ff3a846f1713226c89f4968ad76d10ba15453437509eba
+  image: ghcr.io/jitsi/jicofo:stable-11653
   level: standard
-- image: ghcr.io/jitsi/jvb:stable-11653
+- digest: sha256:93b03c49ac10b26b4260c9eb925d1b8aad240c816460d9822eeb9b3a5d77ebdd
+  image: ghcr.io/jitsi/jvb:stable-11653
   level: standard
-- image: ghcr.io/jitsi/prosody:stable-11653
+- digest: sha256:21479b5e66e270b2598cde2eca4d2db549e877f3cccfcdcdab304137bd8f092e
+  image: ghcr.io/jitsi/prosody:stable-11653
   level: standard
-- image: ghcr.io/jitsi/web:stable-11653
+- digest: sha256:ee5220e9a1ea780624963c8f885da80701a9144163510921f7dba9bce94daf3f
+  image: ghcr.io/jitsi/web:stable-11653
   level: standard
-- image: ghcr.io/k8ssandra/cass-management-api:5.0.9-ubi
+- digest: sha256:ce97434a104fe3d746e23ffeaafaad780c23b52af545c855ccd75d7fec5f2537
+  image: ghcr.io/k8ssandra/cass-management-api:5.0.9-ubi
   level: full
-- image: ghcr.io/k8ssandra/cass-operator:v1.33.2
+- digest: sha256:4bd0a4feef9f1ce408af00aca2ac22660d1f1565571319c6dc1f3c79f663369c
+  image: ghcr.io/k8ssandra/cass-operator:v1.33.2
   level: full
-- image: ghcr.io/k8ssandra/k8ssandra-client:v0.9.5
+- digest: sha256:9f0e6e7847213694822ce6e649dc39051e8d4ed2108ecaa385672e9ff516dc60
+  image: ghcr.io/k8ssandra/k8ssandra-client:v0.9.5
   level: full
-- image: ghcr.io/k8ssandra/system-logger:v1.33.2
+- digest: sha256:517a20985dfba965fa780f7bed89de157d3f47e8577152b8daf7f70a8864b9cf
+  image: ghcr.io/k8ssandra/system-logger:v1.33.2
   level: full
-- image: ghcr.io/kafbat/kafka-ui:v1.5.1
+- digest: sha256:c0585fdfed6a9b8adedc3b0965113d4a84f292d61e58a2c7dcc603394defb7d1
+  image: ghcr.io/kafbat/kafka-ui:v1.5.1
   level: standard
-- image: ghcr.io/kagent-dev/kagent/app:0.10.7
+- digest: sha256:1c5a14124f2f0234291ea85a27188159001c1bf1687f4a5a8e1db85c3fae1713
+  image: ghcr.io/kagent-dev/kagent/app:0.10.7
   level: full
-- image: ghcr.io/kagent-dev/kagent/controller:0.10.7
+- digest: sha256:5a96e98c4a86baa34490378b5feee5f22d22ac20ad615678711b2a30eb240860
+  image: ghcr.io/kagent-dev/kagent/controller:0.10.7
   level: full
-- image: ghcr.io/kagent-dev/kagent/golang-adk:0.10.7
+- digest: sha256:d33881e750c75026e11b04cf84a4f172a16eacd9304ff871142c9d99fb026965
+  image: ghcr.io/kagent-dev/kagent/golang-adk:0.10.7
   level: full
-- image: ghcr.io/kagent-dev/kagent/skills-init:0.10.7
+- digest: sha256:17b226ad13eb9a829d0092483e7f0aae0a7d817bc7ef7a133deea75a70600a24
+  image: ghcr.io/kagent-dev/kagent/skills-init:0.10.7
   level: full
-- image: ghcr.io/kagent-dev/kagent/tools:0.3.2
+- digest: sha256:93d24e2686abdffb5acf5bf5767e421637bb9b0e81779d1524d473bf89005a91
+  image: ghcr.io/kagent-dev/kagent/tools:0.3.2
   level: full
-- image: ghcr.io/kagent-dev/kagent/ui:0.10.7
+- digest: sha256:34f2119254a25a92b4e9431d6579443155ad595acf678bd1a58955f3084d93a6
+  image: ghcr.io/kagent-dev/kagent/ui:0.10.7
   level: full
-- image: ghcr.io/kagent-dev/kmcp/controller:0.3.0
+- digest: sha256:86ab878da25a639358aad18933c6b99e06a7ac34a801dc17fd657db0f28cee28
+  image: ghcr.io/kagent-dev/kmcp/controller:0.3.0
   level: full
-- gpu: true
+- digest: sha256:347a464129fbec2082d0e9c01d97ea62e3eb4a0a3603164d01d74ca19c241f61
+  gpu: true
   image: ghcr.io/kai-scheduler/kai-scheduler/admission:v0.22.0
   level: standard
-- gpu: true
+- digest: sha256:476dfaf51075a2867ba06d4dbd578d1108baa2664a248888859d6ef8375415e8
+  gpu: true
   image: ghcr.io/kai-scheduler/kai-scheduler/binder:v0.22.0
   level: standard
-- gpu: true
+- digest: sha256:bcb74978cc2b034f79189f1a1fe5e64a9b4ea3f9f3e2739c8f3f27c38bd4a0f9
+  gpu: true
   image: ghcr.io/kai-scheduler/kai-scheduler/helm-hooks:v0.22.0
   level: standard
-- gpu: true
+- digest: sha256:6ff577c8de3e04c71eabf5f31597c4f58e83df587a1cc7bbc1ce1a9da0480e76
+  gpu: true
   image: ghcr.io/kai-scheduler/kai-scheduler/operator:v0.22.0
   level: standard
-- gpu: true
+- digest: sha256:83801bd4fa2822d716681c8f49028804b3c57edcd530e52723ec99587c6d34c3
+  gpu: true
   image: ghcr.io/kai-scheduler/kai-scheduler/podgroupcontroller:v0.22.0
   level: standard
-- gpu: true
+- digest: sha256:d4176140734f5ec3d3b35356747f0103c7e44d1c355801e70f62532f1364e6d3
+  gpu: true
   image: ghcr.io/kai-scheduler/kai-scheduler/podgrouper:v0.22.0
   level: standard
-- gpu: true
+- digest: sha256:af709735f2587db77f13b846c4c5a42cf88280f14329b120f03d6dae24e9b266
+  gpu: true
   image: ghcr.io/kai-scheduler/kai-scheduler/queuecontroller:v0.22.0
   level: standard
-- gpu: true
+- digest: sha256:f6028e552702335ba44abc51598ac0a8545dcf2f771b4f2beaf4589cf544ac5b
+  gpu: true
   image: ghcr.io/kai-scheduler/kai-scheduler/scheduler:v0.22.0
   level: standard
-- image: ghcr.io/kedacore/keda-admission-webhooks:2.21.2
+- digest: sha256:6cdf87de6a64d0822bc575d6a630d77256ebc5ec64a8e4de3b3d021192ab8804
+  image: ghcr.io/kedacore/keda-admission-webhooks:2.21.2
   level: standard
-- image: ghcr.io/kedacore/keda-metrics-apiserver:2.21.2
+- digest: sha256:312450410c89ef0e0aa0d3f93457f6ffa474d34931da2050d45e4ff63fe7c3ca
+  image: ghcr.io/kedacore/keda-metrics-apiserver:2.21.2
   level: standard
-- image: ghcr.io/kedacore/keda:2.21.2
+- digest: sha256:23a924c8e5af169e337d6dd2615428b568e7512aeafb09cf292805ddd623a9f0
+  image: ghcr.io/kedacore/keda:2.21.2
   level: standard
-- gpu: true
+- digest: sha256:b81d03482892010c45597477e35b47e4c27cd08efcffad76add664eacd0ea81d
+  gpu: true
   image: ghcr.io/kubeai-project/kubeai-model-loader:v0.25.1
   level: full
-- gpu: true
+- digest: sha256:30d4a699844fec78690f25490020925e76d345c33fccef8d8d7bd2bffb098e95
+  gpu: true
   image: ghcr.io/kubeai-project/kubeai:v0.25.1
   level: full
-- image: ghcr.io/kubeflow/spark-operator/controller:2.6.1
+- digest: sha256:4dfd98f04dab54d166432d78dd7ca8c30b83cce1ee5e846540c8d122b8fd22fb
+  image: ghcr.io/kubeflow/spark-operator/controller:2.6.1
   level: standard
-- image: ghcr.io/kubeflow/spark-operator/kubectl:2.6.1
+- digest: sha256:618daddb25e42c2429191c0a2026a789822dfc3905828a0a7c93f610ec667b7a
+  image: ghcr.io/kubeflow/spark-operator/kubectl:2.6.1
   level: standard
-- image: ghcr.io/kubeflow/trainer/trainer-controller-manager:v2.4.0
+- digest: sha256:2bb1f9675207119ae59850db40325b7078a5edeb19db1d90d1cb8eba20522bc7
+  image: ghcr.io/kubeflow/trainer/trainer-controller-manager:v2.4.0
   level: standard
-- image: ghcr.io/kyverno/readiness-checker:v1.20.0
+- digest: sha256:6079a30d75fe7ba868a5a7e5dfa71ee92a3a8bae97adcea1c8cfb1009280ee6c
+  image: ghcr.io/kyverno/readiness-checker:v1.20.0
   level: standard
-- image: ghcr.io/librechat-ai/librechat-api:v0.8.9
+- digest: sha256:10cffffb4925a28b7554240558da571382cd1f8922b8d7346aab5b5f5acf9739
+  image: ghcr.io/librechat-ai/librechat-api:v0.8.9
   level: full
-- gpu: true
+- digest: sha256:66cac0fba6de24a582e3cc8b1bd5d4b803da8dbfcb78aec08fb1192faff60940
+  gpu: true
   image: ghcr.io/llm-d/llm-d-router-endpoint-picker:v1.1.0
   level: full
-- image: ghcr.io/mariadb-operator/mariadb-operator:26.10.2
+- digest: sha256:f4b1f260a85f52ba54e537eb18ec9f7502aaa5d3234ce84f07cc43481d6a3076
+  image: ghcr.io/mariadb-operator/mariadb-operator:26.10.2
   level: standard
-- image: ghcr.io/mlflow/mlflow:v3.19.0-full
+- digest: sha256:12f5b73739987707dd1aad93c2d8b7d6cac0a12afd3562d183ecfc38ac4b216b
+  image: ghcr.io/mlflow/mlflow:v3.19.0-full
   level: standard
-- image: ghcr.io/netbox-community/netbox:v4.7.8-5.1.2
+- digest: sha256:47211a3e66519a48262ad8260457cc9b873d1d64bbf841922c5d77296c75e716
+  image: ghcr.io/netbox-community/netbox:v4.7.8-5.1.2
   level: standard
-- image: ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-k8s:0.167.0
+- digest: sha256:53f16a8cca602d54c74f5f54da68911ee3a18c04a7ad3be7ef8ec5877c50fa51
+  image: ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-k8s:0.167.0
   level: standard
-- image: ghcr.io/open-webui/open-webui:v0.14.3
+- digest: sha256:49abb55aed2a250949a39c37078a997b8ab3df6a4dee1affc3e52f706349d076
+  image: ghcr.io/open-webui/open-webui:v0.14.3
   level: minimal
-- image: ghcr.io/opencost/opencost-ui:1.122.0
+- digest: sha256:18a87fb496cd854f35d0d20ae0d0aec11645759afcc712747a4fcdbe2bb26efc
+  image: ghcr.io/opencost/opencost-ui:1.122.0
   level: full
-- image: ghcr.io/opencost/opencost:1.122.0
+- digest: sha256:8e8f5ef74550f15878689de8ed57bafa3205e1a11e2f8c8b71f8f14b17ee65a1
+  image: ghcr.io/opencost/opencost:1.122.0
   level: full
-- image: ghcr.io/percona/mongodb_exporter:0.56.0
+- digest: sha256:2c74ea4e64550c152146f5c8abee2abe911ad4321b65a921e423c6716371675a
+  image: ghcr.io/percona/mongodb_exporter:0.56.0
   level: standard
-- image: ghcr.io/rabbitmq/cluster-operator:2.23.3
+- digest: sha256:487c7566e5341f00d17e5c2fd079b76a49869dd6d51081371c396f32dbbf5c6a
+  image: ghcr.io/rabbitmq/cluster-operator:2.23.3
   level: standard
-- image: ghcr.io/rabbitmq/default-user-credential-updater:1.0.14
+- digest: sha256:63a27da44f8eee81778444d02259734937aa2123b858f4f3edf4482516112d9f
+  image: ghcr.io/rabbitmq/default-user-credential-updater:1.0.14
   level: standard
-- image: ghcr.io/requarks/wiki:3.13.0
+- digest: sha256:6932e9cb0fb56efb8cbcfa108ff4fb624eff4affaf245073ca26dabb0a85b1a7
+  image: ghcr.io/requarks/wiki:3.13.0
   level: standard
-- image: ghcr.io/slinkyproject/login:26.05.6-ubuntu26.04
+- digest: sha256:6c3bd3ce9efb57b350b9a31e1b5637e7d576beaa5554d8dbe9bf8ca10b4148a6
+  image: ghcr.io/slinkyproject/login:26.05.6-ubuntu26.04
   level: standard
-- image: ghcr.io/slinkyproject/slurm-operator-webhook:1.3.1
+- digest: sha256:fb6854e03d26bd4b95120916af4f9d540ec3d9d5c9905dd1d1d9a576205528e5
+  image: ghcr.io/slinkyproject/slurm-operator-webhook:1.3.1
   level: standard
-- image: ghcr.io/slinkyproject/slurm-operator:1.3.1
+- digest: sha256:2565e8ee4a569e938098a40118463e6b70b1f6246b84a8a744f382f95baae2c5
+  image: ghcr.io/slinkyproject/slurm-operator:1.3.1
   level: standard
-- image: ghcr.io/slinkyproject/slurmctld:26.05.6-ubuntu26.04
+- digest: sha256:733ec37eff951401021174a48a4cb9c20620144daa40135a75518fccd9ba7f19
+  image: ghcr.io/slinkyproject/slurmctld:26.05.6-ubuntu26.04
   level: standard
-- image: ghcr.io/slinkyproject/slurmd:26.05.6-ubuntu26.04
+- digest: sha256:9895a49dcd321cb17d68647a41fba9f8d2d22471742b78195386e6b4cc62b222
+  image: ghcr.io/slinkyproject/slurmd:26.05.6-ubuntu26.04
   level: standard
-- image: ghcr.io/slinkyproject/slurmdbd:26.05.6-ubuntu26.04
+- digest: sha256:35f070256ba9b012c3cee40b01b53d3aecf95922132cf33fd055812d2e51d45b
+  image: ghcr.io/slinkyproject/slurmdbd:26.05.6-ubuntu26.04
   level: standard
-- image: ghcr.io/slinkyproject/slurmrestd:26.05.6-ubuntu26.04
+- digest: sha256:41d6ceab8dc3470b71b291e09063f35083642154a37f2a2488d4bebb31131a75
+  image: ghcr.io/slinkyproject/slurmrestd:26.05.6-ubuntu26.04
   level: standard
-- image: ghcr.io/speaches-ai/speaches:0.8.3-cpu
+- digest: sha256:21e3df06d842fb7802ab470dd77c25f0e8c0d22950e8d8c6ae886e851af53ef8
+  image: ghcr.io/speaches-ai/speaches:0.8.3-cpu
   level: standard
-- image: ghcr.io/speaches-ai/speaches:0.8.3-cuda-12.6.3
+- digest: sha256:c0da392c37e76a01ba479239b43124c67baf8913ae0f491071d6ac544641dad7
+  image: ghcr.io/speaches-ai/speaches:0.8.3-cuda-12.6.3
   level: standard
-- image: ghcr.io/zammad/zammad:7.3.1-0066
+- digest: sha256:97b461b3c3a2de0662779108276f77a89f4eb42c998e0f8889131e72f4883d7a
+  image: ghcr.io/zammad/zammad:7.3.1-0066
   level: standard
-- image: mirror.gcr.io/aquasec/trivy-operator:0.37.0
+- digest: sha256:4dfe61ed257069e865b695f4bf9b7a03c858507aa14a281358902c7716048a46
+  image: mirror.gcr.io/aquasec/trivy-operator:0.37.0
   level: standard
-- image: mirror.gcr.io/aquasec/trivy:0.77.0
+- digest: sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+  image: mirror.gcr.io/aquasec/trivy:0.77.0
   level: standard
-- gpu: true
+- digest: sha256:1f6c827021567426d73c8ce2a78d9dff2b5facd85d110222df20ff159e8015e3
+  gpu: true
   image: nvcr.io/nvidia/ai-dynamo/dynamo-planner:1.8.0
   level: standard
-- gpu: true
+- digest: sha256:804cd7c6aef9332abc32be29d542054c65702b9e0980415d5e616f5e2c36062c
+  gpu: true
   image: nvcr.io/nvidia/ai-dynamo/kubernetes-operator:1.8.0
   level: standard
-- gpu: true
+- digest: sha256:1f14c8c30c9d67b1d34ffd9df2b56749280c3387614360c5a83105b56788f315
+  gpu: true
   image: nvcr.io/nvidia/ai-dynamo/vllm-runtime:1.8.0
   level: standard
-- image: public.ecr.aws/falcosecurity/falco:0.45.2
+- digest: sha256:1562a643953f938e02f47319b5214d93a235f11f646d60e9b8a516fd5a64698e
+  image: public.ecr.aws/falcosecurity/falco:0.45.2
   level: full
-- image: quay.io/argoproj/argo-events:v1.9.14
+- digest: sha256:99df82daf0bce5428184144b8a5a06949c3f0fcb94433671fb0163379afaa6d8
+  image: quay.io/argoproj/argo-events:v1.9.14
   level: standard
-- image: quay.io/argoproj/argo-rollouts:v1.11.0
+- digest: sha256:33929dffd2f74bb328e16b0575c821a5afcee0c032465145b6ffd2ba491212fb
+  image: quay.io/argoproj/argo-rollouts:v1.11.0
   level: full
-- image: quay.io/argoproj/argocli:v4.1.8
+- digest: sha256:320a471e7f87519e45f62e0627da1dcd33cf108def7effacbc816a3ff2ee40e8
+  image: quay.io/argoproj/argocli:v4.1.8
   level: standard
-- image: quay.io/argoproj/argoexec:v4.1.8-nonroot
+- digest: sha256:8a8843ee3d49b8ccec9f8d51310ad131c85e5d2d3652a5fe22810c0745a7acbe
+  image: quay.io/argoproj/argoexec:v4.1.8-nonroot
   level: standard
-- image: quay.io/argoproj/workflow-controller:v4.1.8
+- digest: sha256:87c01c73eb277bc16cf84ce24e3acbbbbaa16aa32be614ecad4bc2f8de803e51
+  image: quay.io/argoproj/workflow-controller:v4.1.8
   level: standard
-- image: quay.io/brancz/kube-rbac-proxy:v0.18.0
+- digest: sha256:754ab2a723c8fc7ea8e09ae1224f8af5be91849b8b2f2a3735c6237f1c534187
+  image: quay.io/brancz/kube-rbac-proxy:v0.18.0
   level: standard
-- image: quay.io/coreos/etcd:v3.5.37
+- digest: sha256:ae63382fddf0714ca8a4918ff35af97f7aeb1506f2539b858d681b382e02588d
+  image: quay.io/coreos/etcd:v3.5.37
   level: standard
-- image: quay.io/curl/curl:8.24.0
+- digest: sha256:7e4453d5b75226300a567e6b7b865d8c0da503d1550bbf5cd57849d69c8d9d4c
+  image: quay.io/curl/curl:8.24.0
   level: full
-- image: quay.io/debezium/operator:3.8.0.Final
+- digest: sha256:ba6757f67fbc4eb62763bc72e23fdabe8054e41a47a72b35ccbad77f48c0a867
+  image: quay.io/debezium/operator:3.8.0.Final
   level: full
-- image: quay.io/debezium/server:3.8.0.Final
+- digest: sha256:4c5248bee4e840d6a16b5b23a9f87e68e655f589dac726839897c26b8c42199a
+  image: quay.io/debezium/server:3.8.0.Final
   level: full
-- image: quay.io/edgestack/postgres:18-alpine
+- digest: sha256:cc6092fb2bf2a8f267f5a44c202610bb76ba10e891599ccdae23b73ae610dd9e
+  image: quay.io/edgestack/postgres:18-alpine
   level: minimal
-- image: quay.io/feastdev/feature-server:0.69.0
+- digest: sha256:5e8df23c30c22124945e4a2b8aecd9deba2114ee88f692b21975a25b493cfd21
+  image: quay.io/feastdev/feature-server:0.69.0
   level: full
-- image: quay.io/jupyter/scipy-notebook:2026-09-01
+- digest: sha256:41e9176dc64072976c43c037f853ae9a95ca34aeb0170c58a1b304d62fbde486
+  image: quay.io/jupyter/scipy-notebook:2026-09-01
   level: standard
-- image: quay.io/jupyterhub/configurable-http-proxy:5.4.0
+- digest: sha256:7977d796d372642aa9eb962ff36590b3019f8f24493fcf9f1d07d2c81e8e6080
+  image: quay.io/jupyterhub/configurable-http-proxy:5.4.0
   level: standard
-- image: quay.io/jupyterhub/k8s-hub:4.5.0
+- digest: sha256:91ea918ba4d69f371289dd6875512fe1b576116ab94c0f6df80f1221cce2c1e9
+  image: quay.io/jupyterhub/k8s-hub:4.5.0
   level: standard
-- image: quay.io/kuberay/collector:v1.8.0
+- digest: sha256:3a428dcf3af4c85ec766c53ec50884c6678022a7bce0d18aa78c7e97f3c4e714
+  image: quay.io/kuberay/collector:v1.8.0
   level: standard
-- image: quay.io/kuberay/operator:v1.8.0
+- digest: sha256:3c3fa129852bdf8801e885189c0561d8848e73be5745f2204a49760216d42a58
+  image: quay.io/kuberay/operator:v1.8.0
   level: standard
-- image: quay.io/oliver006/redis_exporter:v1.100.0
+- digest: sha256:726d1dfe7f19aba7118541081a4991e367f6e6fda012756ab3cea3a3a9852ea9
+  image: quay.io/oliver006/redis_exporter:v1.100.0
   level: minimal
-- image: quay.io/openbao/openbao:2.7.4
+- digest: sha256:6e7c059d654591ae0bc342e9d86d7f8e8c63ecc3353d1b7ea9087da302969908
+  image: quay.io/openbao/openbao:2.7.4
   level: standard
-- image: quay.io/petasus-ai/catalog/acryldata/datahub-actions:v1.10.0-slim
+- digest: sha256:bd264b021665fd618c9e33bb551691cb4d43d5e90b33d0d910ca907d2dfe1f56
+  image: quay.io/petasus-ai/catalog/acryldata/datahub-actions:v1.10.0-slim
   level: full
-- image: quay.io/petasus-ai/catalog/acryldata/datahub-frontend-react:v1.10.0
+- digest: sha256:03128637bb5bc964c23dde704d1f281f305b4b5d901a5ac2a4fbbe6fa0e1609e
+  image: quay.io/petasus-ai/catalog/acryldata/datahub-frontend-react:v1.10.0
   level: full
-- image: quay.io/petasus-ai/catalog/acryldata/datahub-gms:v1.10.0
+- digest: sha256:b9dcefd102daac477e41e610c8ecec1a3f5ebb6590136590ac939c403188e513
+  image: quay.io/petasus-ai/catalog/acryldata/datahub-gms:v1.10.0
   level: full
-- image: quay.io/petasus-ai/catalog/acryldata/datahub-upgrade:v1.10.0
+- digest: sha256:0d34a70017b1c2907ddaa0b7fc7d5f2b31b34304949a5627f75367a2fd64bfb0
+  image: quay.io/petasus-ai/catalog/acryldata/datahub-upgrade:v1.10.0
   level: full
-- image: quay.io/petasus-ai/catalog/alpine/kubectl:1.37.4
+- digest: sha256:ee69afa1e6c4f5b43b3125317bedc6b45ba669b655c8a86cb1bff0550e1f03c5
+  image: quay.io/petasus-ai/catalog/alpine/kubectl:1.37.4
   level: full
-- gpu: true
+- digest: sha256:ee69afa1e6c4f5b43b3125317bedc6b45ba669b655c8a86cb1bff0550e1f03c5
+  gpu: true
   image: quay.io/petasus-ai/catalog/alpine/kubectl:1.37.4
   level: standard
-- image: quay.io/petasus-ai/catalog/altinity/clickhouse-operator:0.28.1
+- digest: sha256:1f5635625edb3092c985bec687d80f24e9d3b42d1111d6b9e9f964fac31d0e33
+  image: quay.io/petasus-ai/catalog/altinity/clickhouse-operator:0.28.1
   level: standard
-- image: quay.io/petasus-ai/catalog/altinity/metrics-exporter:0.28.1
+- digest: sha256:38147bcab953acb265913091e2c1e72676351ed6a235faf018bf8542fa5dad5d
+  image: quay.io/petasus-ai/catalog/altinity/metrics-exporter:0.28.1
   level: standard
-- image: quay.io/petasus-ai/catalog/apache/kafka:4.2.2
+- digest: sha256:a094bd79a2dbcab6905e24935783cb029b0017f5f602ea919d3edcb7fc42eab1
+  image: quay.io/petasus-ai/catalog/apache/kafka:4.2.2
   level: full
-- image: quay.io/petasus-ai/catalog/apache/polaris-admin-tool:1.10.0
+- digest: sha256:539acc2cf88d213a4459ce06b335f03212248bf1c2a3693620ef777274bb20e7
+  image: quay.io/petasus-ai/catalog/apache/polaris-admin-tool:1.10.0
   level: standard
-- image: quay.io/petasus-ai/catalog/apache/polaris:1.10.0
+- digest: sha256:81ae033dfd573116efa14e7d22c8590e5c78b9e8ad919f34c2cefba1207a6551
+  image: quay.io/petasus-ai/catalog/apache/polaris:1.10.0
   level: standard
-- image: quay.io/petasus-ai/catalog/apache/spark:4.1.3-python3
+- digest: sha256:ffa497d74ebe6cf78dff00eb1f654349c880449b5995285fa4a2843e38b82dab
+  image: quay.io/petasus-ai/catalog/apache/spark:4.1.3-python3
   level: full
-- image: quay.io/petasus-ai/catalog/apache/superset:6.1.0-dev
+- digest: sha256:5135b6127d419758c3a83cd57eafce38804a114a47ccf4306575cc7f8ebf8042
+  image: quay.io/petasus-ai/catalog/apache/superset:6.1.0-dev
   level: standard
-- image: quay.io/petasus-ai/catalog/apachepulsar/pulsar:5.0.2
+- digest: sha256:d99c4c46af20cdf16a3c052a7f9c0d45d958bebe6caa65271a72627601f14c2d
+  image: quay.io/petasus-ai/catalog/apachepulsar/pulsar:5.0.2
   level: full
-- image: quay.io/petasus-ai/catalog/chrislusf/seaweedfs:4.59
+- digest: sha256:d6a1e65e7970ac533f35881333e53a62a3e026abf20a72ef6f1c9d00e361f012
+  image: quay.io/petasus-ai/catalog/chrislusf/seaweedfs:4.59
   level: standard
-- image: quay.io/petasus-ai/catalog/clearml/server:2.6.0
+- digest: sha256:d7fe3b2991fb70b47c0d75835b7177d59bfe430c86a17f9743eb87bc42edd2b1
+  image: quay.io/petasus-ai/catalog/clearml/server:2.6.0
   level: standard
-- image: quay.io/petasus-ai/catalog/clickhouse/clickhouse-server:26.8.79.8-alpine
+- digest: sha256:3c09a857e17380f0b781b9ef53102da63963c8e710dfd5fe6615c10c472cac83
+  image: quay.io/petasus-ai/catalog/clickhouse/clickhouse-server:26.8.79.8-alpine
   level: standard
-- image: quay.io/petasus-ai/catalog/collabora/code:26.04.7.1.1
+- digest: sha256:1c1c4dbc6086821be67d357fb9562c90b5a0e0d09c5edf8999dc9730572fdc2d
+  image: quay.io/petasus-ai/catalog/collabora/code:26.04.7.1.1
   level: standard
-- image: quay.io/petasus-ai/catalog/curlimages/curl:8.24.0
+- digest: sha256:7fd3f6accca8c8f285274a38fbf0500e02aa8fd18665cc67e5207a129ccba613
+  image: quay.io/petasus-ai/catalog/curlimages/curl:8.24.0
   level: standard
-- image: quay.io/petasus-ai/catalog/dagster/dagster-k8s:1.13.35
+- digest: sha256:47019b79d7bcbe3ecf46f0331cc631958af0e3624f46763720c5184a5fed59f9
+  image: quay.io/petasus-ai/catalog/dagster/dagster-k8s:1.13.35
   level: standard
-- image: quay.io/petasus-ai/catalog/dpage/pgadmin4:9.20
+- digest: sha256:2b978e2b8bf582d232788aad83bc95cce17a396a0941cd560fe805fb4aa7ec53
+  image: quay.io/petasus-ai/catalog/dpage/pgadmin4:9.20
   level: standard
-- image: quay.io/petasus-ai/catalog/envoyproxy/envoy:distroless-v1.40.2
+- digest: sha256:4bdd4ac68f4d22173a767284eb0003cef6ad4ad4e9a13b8a9b4180b10f77ca69
+  image: quay.io/petasus-ai/catalog/envoyproxy/envoy:distroless-v1.40.2
   level: standard
-- image: quay.io/petasus-ai/catalog/envoyproxy/envoy:v1.37.11
+- digest: sha256:829c00fcf0961565784a98deeb15c82ca09e16fca4b29dd3d386a4298532bdb1
+  image: quay.io/petasus-ai/catalog/envoyproxy/envoy:v1.37.11
   level: full
-- image: quay.io/petasus-ai/catalog/frappe/erpnext:v16.64.1
+- digest: sha256:2bda9e2d8084d34a6335c0efb2c51e1839efb837ab8444d4b1d0adb3d6f29f1e
+  image: quay.io/petasus-ai/catalog/frappe/erpnext:v16.64.1
   level: standard
-- image: quay.io/petasus-ai/catalog/getmeili/meilisearch:v1.60.2
+- digest: sha256:63ac8621fbe82a01f7c4623937109d0a2b6bd99e013dfdcb03f61492e36d3b78
+  image: quay.io/petasus-ai/catalog/getmeili/meilisearch:v1.60.2
   level: full
-- image: quay.io/petasus-ai/catalog/grafana/grafana:13.4.1-distroless
+- digest: sha256:ad776e69cc7afce9f3454a3bae69257f3ce8169249bae7df5aa112c4a024f193
+  image: quay.io/petasus-ai/catalog/grafana/grafana:13.4.1-distroless
   level: standard
-- image: quay.io/petasus-ai/catalog/grafana/tempo:3.1.2
+- digest: sha256:c1d8babaab5704695fd254e44e6a3459507bb69b566fc1868ebfea9e31ac3cfb
+  image: quay.io/petasus-ai/catalog/grafana/tempo:3.1.2
   level: standard
-- image: quay.io/petasus-ai/catalog/heartexlabs/label-studio:1.23.2
+- digest: sha256:606b777a19210dace95c0175a729daf925bdcd91bbc0fcb3a2392df0f3ecfacd
+  image: quay.io/petasus-ai/catalog/heartexlabs/label-studio:1.23.2
   level: standard
-- image: quay.io/petasus-ai/catalog/infiniflow/ragflow:v1.1.0
+- digest: sha256:4a4b3a23d4de606dc03d718f92d69ba08bee88e305741e4ce4a7421fdd355b1d
+  image: quay.io/petasus-ai/catalog/infiniflow/ragflow:v1.1.0
   level: standard
-- image: quay.io/petasus-ai/catalog/jenkins/inbound-agent:3398.v6017b_7079644-2-jdk25
+- digest: sha256:92638f24dfad2d023accefe64b26c44d7fa94cb08f1dfa7c83673694a2a547e0
+  image: quay.io/petasus-ai/catalog/jenkins/inbound-agent:3398.v6017b_7079644-2-jdk25
   level: standard
-- image: quay.io/petasus-ai/catalog/jenkins/jenkins:2.580.3-jdk25
+- digest: sha256:09142dbc85e825839d97f5fad2f4b5d71a191a312cf52d2662d8061cf7e0f324
+  image: quay.io/petasus-ai/catalog/jenkins/jenkins:2.580.3-jdk25
   level: standard
-- image: quay.io/petasus-ai/catalog/juicedata/csi-dashboard:v0.34.0
+- digest: sha256:5f77a207238917c1dab480458a1d7e56caa6f338079cdcbf3624ba50b530c08b
+  image: quay.io/petasus-ai/catalog/juicedata/csi-dashboard:v0.34.0
   level: full
-- image: quay.io/petasus-ai/catalog/juicedata/mount:ce-v1.4.2
+- digest: sha256:a71877b96f25ac03605d84e488ab17d60681e0920663260ab6f0ad1d10b4c323
+  image: quay.io/petasus-ai/catalog/juicedata/mount:ce-v1.4.2
   level: full
-- image: quay.io/petasus-ai/catalog/k8ssandra/k8ssandra-operator:v1.35.0
+- digest: sha256:739232e482c3f2bfdd6b8905112a4cb112d14ddc6f961541c87fb352f9841184
+  image: quay.io/petasus-ai/catalog/k8ssandra/k8ssandra-operator:v1.35.0
   level: full
-- image: quay.io/petasus-ai/catalog/k8ssandra/medusa:0.32.0
+- digest: sha256:104c85aa3b5b65f909f17715314981a375a5eb891d53d2e6004d36cae3c3063c
+  image: quay.io/petasus-ai/catalog/k8ssandra/medusa:0.32.0
   level: full
-- image: quay.io/petasus-ai/catalog/kestra/kestra:v2.1.2-no-plugins
+- digest: sha256:5a5ac3910658cd14dd6d2bc8e7eb44bd460743c5a6b1930189bec97e46a8e5c4
+  image: quay.io/petasus-ai/catalog/kestra/kestra:v2.1.2-no-plugins
   level: full
-- image: quay.io/petasus-ai/catalog/kong/kubernetes-ingress-controller:3.5.16
+- digest: sha256:2441b91427465f2afa04a7e73c4000fc017bd95a84636612e7c491b76de3224c
+  image: quay.io/petasus-ai/catalog/kong/kubernetes-ingress-controller:3.5.16
   level: full
-- image: quay.io/petasus-ai/catalog/kserve/agent:v0.21.0
+- digest: sha256:1e2a0c8d8e1b83df5c733a45bca83bbc6956915adac10e45c80b42955807f659
+  image: quay.io/petasus-ai/catalog/kserve/agent:v0.21.0
   level: standard
-- image: quay.io/petasus-ai/catalog/kserve/kserve-controller:v0.21.0
+- digest: sha256:aaf6f6acafc066d34622ee13a0ce2e7f2b56215133506869079bd7ea516414f2
+  image: quay.io/petasus-ai/catalog/kserve/kserve-controller:v0.21.0
   level: standard
-- image: quay.io/petasus-ai/catalog/kserve/lgbserver:v0.21.0
+- digest: sha256:ef1721279b0074b38e479079388295ae26b56b5202a1987f8ab037c945344a2c
+  image: quay.io/petasus-ai/catalog/kserve/lgbserver:v0.21.0
   level: standard
-- image: quay.io/petasus-ai/catalog/kserve/router:v0.21.0
+- digest: sha256:5c3c6e8530adc9cf092b621e78892553067445d40787bb9611ef01dab06ac832
+  image: quay.io/petasus-ai/catalog/kserve/router:v0.21.0
   level: standard
-- image: quay.io/petasus-ai/catalog/kserve/sklearnserver:v0.21.0
+- digest: sha256:3778d7cd47bb819625c77d83b0a0ca70dc9c8825db73a8b2a908377c50ad0958
+  image: quay.io/petasus-ai/catalog/kserve/sklearnserver:v0.21.0
   level: standard
-- image: quay.io/petasus-ai/catalog/kserve/storage-initializer:v0.21.0
+- digest: sha256:5788d84f3af78fd01cc53b80b88437d581bbaf7f66dd47456b0f3e68649884d3
+  image: quay.io/petasus-ai/catalog/kserve/storage-initializer:v0.21.0
   level: standard
-- image: quay.io/petasus-ai/catalog/kserve/xgbserver:v0.21.0
+- digest: sha256:4d4289cd811b1936344cef4add4e461a6b3f039dbccbe0a2fdae1a798e967f91
+  image: quay.io/petasus-ai/catalog/kserve/xgbserver:v0.21.0
   level: standard
-- image: quay.io/petasus-ai/catalog/langflowai/langflow-all:1.14.1
+- digest: sha256:a4152394ae9c192b2dbbc8f495106712fb48cb01401db5c5735aae54c6cdbcc2
+  image: quay.io/petasus-ai/catalog/langflowai/langflow-all:1.14.1
   level: full
-- image: quay.io/petasus-ai/catalog/langgenius/dify-api:1.21.1
+- digest: sha256:17ea48dec79d04c94dc50a533911ee80d2ba91a157abe65e87d001fdbf69bc6a
+  image: quay.io/petasus-ai/catalog/langgenius/dify-api:1.21.1
   level: standard
-- image: quay.io/petasus-ai/catalog/langgenius/dify-plugin-daemon:0.6.17-local
+- digest: sha256:73665b24bb87e792938a3a6dfe0ee66e4aba5ab29b105f75fa990a75275a4c75
+  image: quay.io/petasus-ai/catalog/langgenius/dify-plugin-daemon:0.6.17-local
   level: standard
-- image: quay.io/petasus-ai/catalog/langgenius/dify-sandbox:0.2.15
+- digest: sha256:e4de9c8651a775c1da4b2e8c0577930429f3d9deafdad35822f2b4b734c9fa50
+  image: quay.io/petasus-ai/catalog/langgenius/dify-sandbox:0.2.15
   level: standard
-- image: quay.io/petasus-ai/catalog/langgenius/dify-web:1.21.1
+- digest: sha256:e91d3473143c550cbd6b91656a18106a07d0aac6b1f250cecbae96df2c763895
+  image: quay.io/petasus-ai/catalog/langgenius/dify-web:1.21.1
   level: standard
-- image: quay.io/petasus-ai/catalog/library/alpine:3.25.1
+- digest: sha256:e9c63fa86c312d5438df16bbc207f250a8a11cf859d1f9364dc0bf0f2573f8d6
+  image: quay.io/petasus-ai/catalog/library/alpine:3.25.1
   level: full
-- image: quay.io/petasus-ai/catalog/library/busybox:1.38.0
+- digest: sha256:d9e625aa4a4a7a59489357d5e6c70727ea036b1b717ab3c42783dfa0f8cdea7d
+  image: quay.io/petasus-ai/catalog/library/busybox:1.38.0
   level: standard
-- image: quay.io/petasus-ai/catalog/library/flink:2.1.3-java17
+- digest: sha256:ac821d4fc2cc09134694194488e712b8eda189fe50172e4c45e38810e04f0f20
+  image: quay.io/petasus-ai/catalog/library/flink:2.1.3-java17
   level: standard
-- image: quay.io/petasus-ai/catalog/library/haproxy:3.4.11-alpine
+- digest: sha256:d26ec31d9a4de30c200ce1b446d368652b0cab90a6aa88050008c40429ec8afd
+  image: quay.io/petasus-ai/catalog/library/haproxy:3.4.11-alpine
   level: standard
-- image: quay.io/petasus-ai/catalog/library/influxdb:3.12.4-core
+- digest: sha256:7674967598f2f3aede0e1532e2306fed7e31bc83fe1f99b070d79178f8b36a04
+  image: quay.io/petasus-ai/catalog/library/influxdb:3.12.4-core
   level: standard
-- image: quay.io/petasus-ai/catalog/library/kong:3.9.5
+- digest: sha256:7b0914082479acc59785b3fcedbd8b1233ace4a2a48200b02a7cdcff5e045321
+  image: quay.io/petasus-ai/catalog/library/kong:3.9.5
   level: full
-- image: quay.io/petasus-ai/catalog/library/mariadb:11.8.10
+- digest: sha256:6c64bb4ca550a4a2d243a9b4979357b8f12853410c51b2785b5de345d1ca1f27
+  image: quay.io/petasus-ai/catalog/library/mariadb:11.8.10
   level: minimal
-- image: quay.io/petasus-ai/catalog/library/memcached:1.6.47-alpine
+- digest: sha256:9ef1e2708542b5b827efecac608340d0072900bf3a7a9e3e51df87e22ec7a642
+  image: quay.io/petasus-ai/catalog/library/memcached:1.6.47-alpine
   level: standard
-- image: quay.io/petasus-ai/catalog/library/nats:2.14.4
+- digest: sha256:6648a558f9647a005dd01cdebf0ae0a3e5c0a30f0a96b820fe5499e456d5360b
+  image: quay.io/petasus-ai/catalog/library/nats:2.14.4
   level: standard
-- image: quay.io/petasus-ai/catalog/library/nats:2.15.4-alpine
+- digest: sha256:c78eb546f430e7bb42c9589dc679ef03c16e234a9f7ce5d6bd35500701e504da
+  image: quay.io/petasus-ai/catalog/library/nats:2.15.4-alpine
   level: standard
-- image: quay.io/petasus-ai/catalog/library/nextcloud:35.0.4-fpm
+- digest: sha256:22a4560cab50d54c14ec8443ebddc273817a26a060a3df170b1a3fbf9baf2e2f
+  image: quay.io/petasus-ai/catalog/library/nextcloud:35.0.4-fpm
   level: standard
-- image: quay.io/petasus-ai/catalog/library/nginx:1.30.9-alpine
+- digest: sha256:037d2304df271357bd79dd3a8ca86d7ff508353fa33e6927493a02b0a7866bb8
+  image: quay.io/petasus-ai/catalog/library/nginx:1.30.9-alpine
   level: minimal
-- image: quay.io/petasus-ai/catalog/library/python:3.12.16-slim
+- digest: sha256:5f3e86565ddc6e55c7b49e20caa8103a08941834603b41c517f07a51d1d08cc1
+  image: quay.io/petasus-ai/catalog/library/python:3.12.16-slim
   level: standard
-- image: quay.io/petasus-ai/catalog/library/rabbitmq:4.4.2-management
+- digest: sha256:a5b1c334f19b92443cabe0807becfc077bec77b2795ce5cbd4deb89ea10cd5d8
+  image: quay.io/petasus-ai/catalog/library/rabbitmq:4.4.2-management
   level: standard
-- image: quay.io/petasus-ai/catalog/library/wordpress:7.2.0-php8.5-fpm
+- digest: sha256:4c444253185333560bf7724acfa3d089e846a1ce64cf148d08b126ef5f9a659e
+  image: quay.io/petasus-ai/catalog/library/wordpress:7.2.0-php8.5-fpm
   level: minimal
-- image: quay.io/petasus-ai/catalog/louislam/uptime-kuma:2.5.13-slim-rootless
+- digest: sha256:e33cb9a416258f67e9b5879316d13a9fa5674819fcb020e5860991ba7dcf2108
+  image: quay.io/petasus-ai/catalog/louislam/uptime-kuma:2.5.13-slim-rootless
   level: standard
-- image: quay.io/petasus-ai/catalog/metabase/metabase:v0.66.3
+- digest: sha256:885385e8dbf7fd3660f7ae9ae742043e3c6029e6bb7b20240626431d260cba37
+  image: quay.io/petasus-ai/catalog/metabase/metabase:v0.66.3
   level: standard
-- image: quay.io/petasus-ai/catalog/milvusdb/milvus-operator:v1.3.15
+- digest: sha256:6312e7fc0a4c6ba1b272dbc76feb6f409b85748a48c23585ad50198ad95d6f9d
+  image: quay.io/petasus-ai/catalog/milvusdb/milvus-operator:v1.3.15
   level: standard
-- image: quay.io/petasus-ai/catalog/milvusdb/milvus:v2.6.27
+- digest: sha256:0337d935a106027ba6316dc31223aee94c3a2f5423c626c767de4c37d888aff4
+  image: quay.io/petasus-ai/catalog/milvusdb/milvus:v2.6.27
   level: standard
-- image: quay.io/petasus-ai/catalog/natsio/nats-server-config-reloader:0.23.0
+- digest: sha256:f87eb37fac9c24994800d89d370987ba3e65372c0b1c0708b15848e758869256
+  image: quay.io/petasus-ai/catalog/natsio/nats-server-config-reloader:0.23.0
   level: standard
-- image: quay.io/petasus-ai/catalog/natsio/nats-server-config-reloader:0.25.0
+- digest: sha256:1c593b2e8ec6e0319681e07505ba56752b0bc272b30365292e2f9279a8d52499
+  image: quay.io/petasus-ai/catalog/natsio/nats-server-config-reloader:0.25.0
   level: standard
-- image: quay.io/petasus-ai/catalog/natsio/prometheus-nats-exporter:0.20.1
+- digest: sha256:d39f80d668f769183c3af4824dad10bb605940434d080ca62be0f2b4ef1cf7a9
+  image: quay.io/petasus-ai/catalog/natsio/prometheus-nats-exporter:0.20.1
   level: standard
-- image: quay.io/petasus-ai/catalog/ollama/ollama:0.40.26
+- digest: sha256:e24b71807eaa2f5e301195eaf8fa4a60ffda5bf9fea78572f780187d2f4b496f
+  image: quay.io/petasus-ai/catalog/ollama/ollama:0.40.26
   level: standard
-- image: quay.io/petasus-ai/catalog/onyxdotapp/onyx-model-server:v6.0.3
+- digest: sha256:40ca7fc9a12d08b54dce410478b8a22c2cbcf06998f0144ad8b6f836fe415627
+  image: quay.io/petasus-ai/catalog/onyxdotapp/onyx-model-server:v6.0.3
   level: full
-- image: quay.io/petasus-ai/catalog/openproject/openproject:18.0.3-slim
+- digest: sha256:f45cacf979f4b18512807a47b1cc7071a8b8c7272df50c31ce6087625454231f
+  image: quay.io/petasus-ai/catalog/openproject/openproject:18.0.3-slim
   level: standard
-- image: quay.io/petasus-ai/catalog/opensearchproject/opensearch-dashboards:3.10.0
+- digest: sha256:47c13dec95c04e5741797a8f63109940e58047cd50acb0f90ec5bf7b419f15a3
+  image: quay.io/petasus-ai/catalog/opensearchproject/opensearch-dashboards:3.10.0
   level: standard
-- image: quay.io/petasus-ai/catalog/opensearchproject/opensearch-operator:3.0.0
+- digest: sha256:a7f45b1f1f74e064dbc01ff55eba25114c51810ddc3090dc3990e906ff85ac46
+  image: quay.io/petasus-ai/catalog/opensearchproject/opensearch-operator:3.0.0
   level: standard
-- image: quay.io/petasus-ai/catalog/opensearchproject/opensearch:3.10.1
+- digest: sha256:cafbad621e7ca8a5c4d331878e63cfaf40fd219539d981796abf941fc6a7d491
+  image: quay.io/petasus-ai/catalog/opensearchproject/opensearch:3.10.1
   level: standard
-- image: quay.io/petasus-ai/catalog/oven/bun:1.5.0-alpine
+- digest: sha256:aa2d349297831fe49c2be338d7956908585e5e0e823cb94b7606305acc47914a
+  image: quay.io/petasus-ai/catalog/oven/bun:1.5.0-alpine
   level: minimal
-- image: quay.io/petasus-ai/catalog/percona/percona-backup-mongodb:2.17.1
+- digest: sha256:278f1af95d350edc60a2fa672e31d98e1cd89aa9b0417689541d212ec02ee681
+  image: quay.io/petasus-ai/catalog/percona/percona-backup-mongodb:2.17.1
   level: standard
-- image: quay.io/petasus-ai/catalog/percona/percona-server-mongodb-operator:1.24.0
+- digest: sha256:e6c5eaa7fc127b562a3a4adf85c07c675f0ed5629c739c26ea40f98133e136c8
+  image: quay.io/petasus-ai/catalog/percona/percona-server-mongodb-operator:1.24.0
   level: standard
-- image: quay.io/petasus-ai/catalog/percona/percona-server-mongodb:8.3.17-5
+- digest: sha256:5be161ca9765819d0edcd593acd6409bb100b7e71aa13cf381be1bd0d45a4f0e
+  image: quay.io/petasus-ai/catalog/percona/percona-server-mongodb:8.3.17-5
   level: standard
-- image: quay.io/petasus-ai/catalog/prefecthq/prefect:3.9.9-python3.11
+- digest: sha256:1d676a25b600b24afc0ac5ffaf37453f7b893ac2d63a6e706b564b277f5be6b3
+  image: quay.io/petasus-ai/catalog/prefecthq/prefect:3.9.9-python3.11
   level: full
-- image: quay.io/petasus-ai/catalog/prefecthq/prefect:3.9.9-python3.11-kubernetes
+- digest: sha256:7e3414b5939ec7ab209a3ce5bf1e20e99e3fdb383936676addd6c25705f275ad
+  image: quay.io/petasus-ai/catalog/prefecthq/prefect:3.9.9-python3.11-kubernetes
   level: full
-- image: quay.io/petasus-ai/catalog/prom/mysqld-exporter:v0.15.1
+- digest: sha256:c4b97105b542c3caf1f351798163f960742bb7908ff546145950f6c70ec664ca
+  image: quay.io/petasus-ai/catalog/prom/mysqld-exporter:v0.15.1
   level: standard
-- image: quay.io/petasus-ai/catalog/pytorch/pytorch:2.15.0-cuda13.4-cudnn9-runtime
+- digest: sha256:5f6c9c16762d03d5ca9ea48395a7a46e5ce318e0d6cc4c980d3a336e400c4a05
+  image: quay.io/petasus-ai/catalog/pytorch/pytorch:2.15.0-cuda13.4-cudnn9-runtime
   level: standard
-- image: quay.io/petasus-ai/catalog/qdrant/qdrant:v1.21.0-unprivileged
+- digest: sha256:04fa9f2df9851ba9a4f0a224bf7e2b390b83295cf2109fc1d5bdb0f65be4f3a1
+  image: quay.io/petasus-ai/catalog/qdrant/qdrant:v1.21.0-unprivileged
   level: standard
-- image: quay.io/petasus-ai/catalog/questdb/questdb:10.4.0
+- digest: sha256:48e1905315799ed3fcdd971d82bcbd0abe4359f4c96f7c69036cc1c620ea9e0b
+  image: quay.io/petasus-ai/catalog/questdb/questdb:10.4.0
   level: full
-- image: quay.io/petasus-ai/catalog/rayproject/ray:2.61.0-py312
+- digest: sha256:2d7576fad6cb1db61300f523ea0aed4c4027530e24d9ca5982cc3e78b18bbd4b
+  image: quay.io/petasus-ai/catalog/rayproject/ray:2.61.0-py312
   level: standard
-- image: quay.io/petasus-ai/catalog/selenium/hub:4.55.0-20261212
+- digest: sha256:5c01144bec5034d46f6b213edc3d1aadc60143f795f2b0cf9edb719962448d53
+  image: quay.io/petasus-ai/catalog/selenium/hub:4.55.0-20261212
   level: full
-- image: quay.io/petasus-ai/catalog/selenium/node-chromium:4.55.0-20261212
+- digest: sha256:5fa913985ccc38a2f020e0db25bad5ff99bad5ed66dfa7380336d2d5104777ce
+  image: quay.io/petasus-ai/catalog/selenium/node-chromium:4.55.0-20261212
   level: full
-- image: quay.io/petasus-ai/catalog/selenium/node-firefox:4.55.0-20261212
+- digest: sha256:4a12fe972bc30bd0a8c1c536255ddbf10592e0a8e71087ea05754901479f8c3e
+  image: quay.io/petasus-ai/catalog/selenium/node-firefox:4.55.0-20261212
   level: full
-- image: quay.io/petasus-ai/catalog/signoz/signoz-community:v0.157.2
+- digest: sha256:545ac8c17c478da7b94e7ceda3a705e7157d52ebee6b4dc6cf22e5f78d481bda
+  image: quay.io/petasus-ai/catalog/signoz/signoz-community:v0.157.2
   level: full
-- image: quay.io/petasus-ai/catalog/signoz/signoz-otel-collector:v0.166.1
+- digest: sha256:8a4fff67feabb323c1e4d408037c4f1d0e3f56d9dea631b101f619c6a3f48fea
+  image: quay.io/petasus-ai/catalog/signoz/signoz-otel-collector:v0.166.1
   level: full
-- image: quay.io/petasus-ai/catalog/sonarsource/sonar-scanner-cli:12.5.0.4351_8.5.0
+- digest: sha256:8bb84373f00346f9a579adb7ccb2999f8cd050ab7167fa9ae08a16069de03c84
+  image: quay.io/petasus-ai/catalog/sonarsource/sonar-scanner-cli:12.5.0.4351_8.5.0
   level: standard
-- image: quay.io/petasus-ai/catalog/starrocks/be-ubuntu:4.2.1
+- digest: sha256:16269c2e5a88df561414ae57e418d2b6dbda062b1b368b4f5553971fb1b96207
+  image: quay.io/petasus-ai/catalog/starrocks/be-ubuntu:4.2.1
   level: full
-- image: quay.io/petasus-ai/catalog/starrocks/fe-ubuntu:4.2.1
+- digest: sha256:75142e1625fd057c2916a4c786653801ddbe64506edae237c3c3cd0f4d10bf99
+  image: quay.io/petasus-ai/catalog/starrocks/fe-ubuntu:4.2.1
   level: full
-- image: quay.io/petasus-ai/catalog/starrocks/operator:v1.11.8
+- digest: sha256:0ff648ac4fee43c1ff92d5ba6661766f7238a24161ca8f8787dd42730be1531e
+  image: quay.io/petasus-ai/catalog/starrocks/operator:v1.11.8
   level: full
-- image: quay.io/petasus-ai/catalog/temporalio/admin-tools:1.33.0
+- digest: sha256:2a2eafde444e681393ec5059cb5810f0a268621eca08415fa981c338a6711995
+  image: quay.io/petasus-ai/catalog/temporalio/admin-tools:1.33.0
   level: standard
-- image: quay.io/petasus-ai/catalog/temporalio/server:1.33.0
+- digest: sha256:32a510ddba9ebe96ee51a025c64e72f65ca3843b610d2bf787f1d5545af68b2f
+  image: quay.io/petasus-ai/catalog/temporalio/server:1.33.0
   level: standard
-- image: quay.io/petasus-ai/catalog/temporalio/ui:2.61.0
+- digest: sha256:6a7489a13848919bbbc1a656c17d72f0e88e9ed4be3484d3d840ad68993cc4bc
+  image: quay.io/petasus-ai/catalog/temporalio/ui:2.61.0
   level: standard
-- image: quay.io/petasus-ai/catalog/thelastpickle/cassandra-reaper:5.1.0
+- digest: sha256:aae23bef330c1b8a4d1d337533544030a829db41d486d95f4575595edaead1da
+  image: quay.io/petasus-ai/catalog/thelastpickle/cassandra-reaper:5.1.0
   level: full
-- image: quay.io/petasus-ai/catalog/trinodb/trino:484
+- digest: sha256:129675c59c1adcc5f68ed2e546f06b5838ea08f723819840dd6da030ffa397f5
+  image: quay.io/petasus-ai/catalog/trinodb/trino:484
   level: standard
-- image: quay.io/petasus-ai/catalog/ubuntu/squid:7.2-26.04_stable
+- digest: sha256:db0b9cc4eafccf9e0cc0e08ffc278a21c64f514a0381b399434597cf281e94db
+  image: quay.io/petasus-ai/catalog/ubuntu/squid:7.2-26.04_stable
   level: standard
-- image: quay.io/petasus-ai/catalog/valkey/valkey:9.2.2-alpine
+- digest: sha256:710b04004523bd714bcde3166d05c9ef77b6586c9969758fd86a8506fca80eb9
+  image: quay.io/petasus-ai/catalog/valkey/valkey:9.2.2-alpine
   level: minimal
-- image: quay.io/petasus-ai/catalog/velero/velero-plugin-for-aws:v1.14.5
+- digest: sha256:5e0b1de40791a7a2bd119af227c3c2315b05a99b7eeb20a4677d77aa3731300f
+  image: quay.io/petasus-ai/catalog/velero/velero-plugin-for-aws:v1.14.5
   level: full
-- image: quay.io/petasus-ai/catalog/velero/velero:v1.18.2
+- digest: sha256:1eb07f2700777724a6f70498425f821e1ca0ad1a1321fd68c49cede5d739415e
+  image: quay.io/petasus-ai/catalog/velero/velero:v1.18.2
   level: full
-- gpu: true
+- digest: sha256:dc55bc493cfca98619e251b35d836d18cb8e118035dae746c8917b3ba8f4ae50
+  gpu: true
   image: quay.io/petasus-ai/catalog/vllm/vllm-openai:v0.36.0
   level: minimal
-- image: quay.io/petasus-ai/catalog/volcanosh/vc-controller-manager:v1.16.1
+- digest: sha256:513d05bcb3e037c59e1b38ebb61a59c54b94fd7e5dd63ac49e5ff258568730d7
+  image: quay.io/petasus-ai/catalog/volcanosh/vc-controller-manager:v1.16.1
   level: full
-- image: quay.io/petasus-ai/catalog/volcanosh/vc-scheduler:v1.16.1
+- digest: sha256:5f6f2bd98ed8db8394cb3aff6a80f3801fb6a4fed42b618a8b72e8055a6d986d
+  image: quay.io/petasus-ai/catalog/volcanosh/vc-scheduler:v1.16.1
   level: full
-- image: quay.io/petasus-ai/catalog/volcanosh/vc-webhook-manager:v1.16.1
+- digest: sha256:82eae6bccbf4f8dbcb2e8ca94e49095df0bc2adad63470ec22a784b3ce3e12e3
+  image: quay.io/petasus-ai/catalog/volcanosh/vc-webhook-manager:v1.16.1
   level: full
-- image: quay.io/petasus-ai/catalog/yugabytedb/yugabyte:2026.1.3.3-b3
+- digest: sha256:349923102b70e60582bd1b19159213db254fb33bd88e3e8973109e6a0f88fc00
+  image: quay.io/petasus-ai/catalog/yugabytedb/yugabyte:2026.1.3.3-b3
   level: full
-- image: quay.io/petasus-ai/catalog/zabbix/zabbix-agent2:alpine-8.0.1
+- digest: sha256:b0f9ea31a005dc814b45cb227e2ba0a25adfc499a68b17564eeb952fee2432cf
+  image: quay.io/petasus-ai/catalog/zabbix/zabbix-agent2:alpine-8.0.1
   level: standard
-- image: quay.io/petasus-ai/catalog/zabbix/zabbix-server-pgsql:alpine-8.0.1
+- digest: sha256:3578adf160fc481fe25f05d792ee96f350a504808661cc1ad971d44b37485bb9
+  image: quay.io/petasus-ai/catalog/zabbix/zabbix-server-pgsql:alpine-8.0.1
   level: standard
-- image: quay.io/petasus-ai/catalog/zabbix/zabbix-web-nginx-pgsql:alpine-8.0.1
+- digest: sha256:993e0a5b45be1e7450c7a77947326154e8a05c69c47612f1208fa64e5b5690aa
+  image: quay.io/petasus-ai/catalog/zabbix/zabbix-web-nginx-pgsql:alpine-8.0.1
   level: standard
-- image: quay.io/petasus-ai/litellm:v1.115.1-oss.3
+- digest: sha256:677f9e4b355d0d0120cc9f2304648f1f4372a74c6dec67dcc17844d5fc095486
+  image: quay.io/petasus-ai/litellm:v1.115.1-oss.3
   level: minimal
-- image: quay.io/prometheus/mysqld-exporter:v0.21.0
+- digest: sha256:afad0c59a154fea24ca5ea0e6f95f2b0b168601b111266963dc8a347715b5318
+  image: quay.io/prometheus/mysqld-exporter:v0.21.0
   level: minimal
-- image: quay.io/prometheuscommunity/postgres-exporter:v0.21.1
+- digest: sha256:a88794758ad461c75f3825b51cde4bde730bdff04b3b24d00efe14217e41f615
+  image: quay.io/prometheuscommunity/postgres-exporter:v0.21.1
   level: minimal
-- image: quay.io/streamshub/flink-sql-runner:0.4.0
+- digest: sha256:dc23ad6ca26a2dc6203e86472eb28d50e605698d9eba33fe7c54ff854716a923
+  image: quay.io/streamshub/flink-sql-runner:0.4.0
   level: standard
-- image: quay.io/strimzi/buildah:1.4.0
+- digest: sha256:02cfe474523f1de6626a5667051c1029e75cd22a1cd2c409792438016ea7b8fb
+  image: quay.io/strimzi/buildah:1.4.0
   level: standard
-- image: quay.io/strimzi/kafka-bridge:1.3.0
+- digest: sha256:2376b622ff8300944a00ce1b4470810edb0534f42d7f34680f280dc9f08ea332
+  image: quay.io/strimzi/kafka-bridge:1.3.0
   level: standard
-- image: quay.io/strimzi/kafka:1.4.0-kafka-4.3.0
+- digest: sha256:574917236cc55e47962777d3a1914b968e05601810f79b48f40ecfe2eac923a8
+  image: quay.io/strimzi/kafka:1.4.0-kafka-4.3.0
   level: standard
-- image: quay.io/strimzi/kafka:1.4.0-kafka-4.3.1
+- digest: sha256:93441c9f6fd03e989490b19f3b2e1857d2155f442e89939df961a9f0dad55490
+  image: quay.io/strimzi/kafka:1.4.0-kafka-4.3.1
   level: standard
-- image: quay.io/strimzi/kafka:1.4.0-kafka-4.3.2
+- digest: sha256:a6510260e8b84b20c240a6bf5c3f0c16649b1234623aa7b7b7d14a1e0b3f97c3
+  image: quay.io/strimzi/kafka:1.4.0-kafka-4.3.2
   level: standard
-- image: quay.io/strimzi/kafka:1.4.0-kafka-4.4.0
+- digest: sha256:701c73e93a5f3b0036b1007332eaa7a333aa164be9e623297062f9b3fda010a0
+  image: quay.io/strimzi/kafka:1.4.0-kafka-4.4.0
   level: standard
-- image: quay.io/strimzi/maven-builder:1.4.0
+- digest: sha256:d5200a170016b50a8a6ff282f96a19ec9c152bbc6bd5db909bea8a834af61a77
+  image: quay.io/strimzi/maven-builder:1.4.0
   level: standard
-- image: quay.io/strimzi/operator:1.4.0
+- digest: sha256:e06a6319f408b919d357e3dda90c1d675171b984afae485c9c6688295c05e0d9
+  image: quay.io/strimzi/operator:1.4.0
   level: standard
-- image: reg.kyverno.io/kyverno/background-controller:v1.20.0
+- digest: sha256:c72df38320a48fc9de10f9d23d087a117853bb08207b7f60f6d1e8457fb3ddb7
+  image: reg.kyverno.io/kyverno/background-controller:v1.20.0
   level: standard
-- image: reg.kyverno.io/kyverno/cleanup-controller:v1.20.0
+- digest: sha256:0f9ce0c203561c52499e871a987ff987371f57385fcafe7af1a01dfd6db1feee
+  image: reg.kyverno.io/kyverno/cleanup-controller:v1.20.0
   level: standard
-- image: reg.kyverno.io/kyverno/kyverno-cli:v1.20.0
+- digest: sha256:bd2b8b7c9d550ecf04e0bacaf351adce2f82ce67fd3f291075edcee7f8ab4ab4
+  image: reg.kyverno.io/kyverno/kyverno-cli:v1.20.0
   level: standard
-- image: reg.kyverno.io/kyverno/kyverno:v1.20.0
+- digest: sha256:9de49c5416ea536f00a205527197ac048abdf32c5a75d633cd9afff8928f359d
+  image: reg.kyverno.io/kyverno/kyverno:v1.20.0
   level: standard
-- image: reg.kyverno.io/kyverno/kyvernopre:v1.20.0
+- digest: sha256:339067e083430e0c97007541bef9cfdbac89bee13f7228772c77ae8aead14b8b
+  image: reg.kyverno.io/kyverno/kyvernopre:v1.20.0
   level: standard
-- image: reg.kyverno.io/kyverno/reports-controller:v1.20.0
+- digest: sha256:f54e3cc106fadb1a615d0ec11c42f741f51d3580a5f70dfbe7bd7ec58864ef03
+  image: reg.kyverno.io/kyverno/reports-controller:v1.20.0
   level: standard
-- image: registry.gitlab.com/gitlab-org/build/cng/certificates:v19.7.0
+- digest: sha256:142ed567ff383c8abb9eb91a657aea952d3d8bad9943d5b750fd58042f582213
+  image: registry.gitlab.com/gitlab-org/build/cng/certificates:v19.7.0
   level: full
-- image: registry.gitlab.com/gitlab-org/build/cng/gitaly:v19.7.0
+- digest: sha256:0be7e8ae0e4cc26b4906b5863961848f4b3da3394b6f37059bb8765cac7e5d7f
+  image: registry.gitlab.com/gitlab-org/build/cng/gitaly:v19.7.0
   level: full
-- image: registry.gitlab.com/gitlab-org/build/cng/gitlab-base:v19.7.0
+- digest: sha256:898ed9f8be2fd7e1067a72f85530e938aed6238f5d92c72281b4986e759ccc5e
+  image: registry.gitlab.com/gitlab-org/build/cng/gitlab-base:v19.7.0
   level: full
-- image: registry.gitlab.com/gitlab-org/build/cng/gitlab-container-registry:v4.43.0-gitlab
+- digest: sha256:1eb135f96c125c8a8e1231a047a4d6513df008eec294596d1da8693ce0498d5d
+  image: registry.gitlab.com/gitlab-org/build/cng/gitlab-container-registry:v4.43.0-gitlab
   level: full
-- image: registry.gitlab.com/gitlab-org/build/cng/gitlab-pages:v19.7.0
+- digest: sha256:8121f66262be16fee2e5ec7d40a5c13cc6c3bd9b1c09f8ed5669c1fd78be1204
+  image: registry.gitlab.com/gitlab-org/build/cng/gitlab-pages:v19.7.0
   level: full
-- image: registry.gitlab.com/gitlab-org/build/cng/gitlab-shell:v14.63.0
+- digest: sha256:269374a3f5c1b571d7520fdb6cb79281d38a14af39e367aa27f9edd9e37f0583
+  image: registry.gitlab.com/gitlab-org/build/cng/gitlab-shell:v14.63.0
   level: full
-- image: registry.gitlab.com/gitlab-org/build/cng/gitlab-sidekiq-ce:v19.7.0
+- digest: sha256:e6a9af603123ca23028c529f719986c1842a891f99b2ae472fed83c401a6d517
+  image: registry.gitlab.com/gitlab-org/build/cng/gitlab-sidekiq-ce:v19.7.0
   level: full
-- image: registry.gitlab.com/gitlab-org/build/cng/gitlab-toolbox-ce:v19.7.0
+- digest: sha256:6dcdcabf5b10f7e1436f94b6caa5824d1594690c1dafae26ef44fabe026cd4fb
+  image: registry.gitlab.com/gitlab-org/build/cng/gitlab-toolbox-ce:v19.7.0
   level: full
-- image: registry.gitlab.com/gitlab-org/build/cng/gitlab-webservice-ce:v19.7.0
+- digest: sha256:78356f8a6ca4e2e521d0cc967afbca926f98bca6a92faa42da691e73f48daab9
+  image: registry.gitlab.com/gitlab-org/build/cng/gitlab-webservice-ce:v19.7.0
   level: full
-- image: registry.gitlab.com/gitlab-org/build/cng/gitlab-workhorse-ce:v19.7.0
+- digest: sha256:fe2536023bf302bd6358a5e999cfc59ac87a7f9d652d2a2113f34bd18d529852
+  image: registry.gitlab.com/gitlab-org/build/cng/gitlab-workhorse-ce:v19.7.0
   level: full
-- image: registry.gitlab.com/gitlab-org/build/cng/kubectl:v19.7.0
+- digest: sha256:06f8ebd57d3c948f23fa83ef36b3a74b1fda664cce0b12633df3f007a507abba
+  image: registry.gitlab.com/gitlab-org/build/cng/kubectl:v19.7.0
   level: full
-- image: registry.gitlab.com/gitlab-org/gitlab-runner/gitlab-runner-helper:v19.7.0
+- digest: sha256:0f8429bd2a2f50ba3dc5f8802664efd962f83745bfaaff7a32537975750d3060
+  image: registry.gitlab.com/gitlab-org/gitlab-runner/gitlab-runner-helper:v19.7.0
   level: full
-- image: registry.gitlab.com/gitlab-org/gitlab-runner:alpine-v19.7.0
+- digest: sha256:d98406bb9822398c685e22861fb70a0305f9bb6cd6c36138f862de91a4d7ead3
+  image: registry.gitlab.com/gitlab-org/gitlab-runner:alpine-v19.7.0
   level: full
-- image: registry.k8s.io/jobset/jobset:v0.13.0
+- digest: sha256:c9bc37f8e09515078e0ed270a3fffb9a1ae434d7fd325092769072732b2116bd
+  image: registry.k8s.io/jobset/jobset:v0.13.0
   level: standard
-- image: registry.k8s.io/kubectl:v1.36.3
+- digest: sha256:6e4fce3c83651edb91b74bc67701c5cd263dd8aa3cd4254b1798d6425a5ab789
+  image: registry.k8s.io/kubectl:v1.36.3
   level: standard
-- image: registry.k8s.io/kubectl:v1.37.0
+- digest: sha256:5ed410ebac5dc976cc717098994dcdb29bbbd38f6bd65f582311f5be4ba719cf
+  image: registry.k8s.io/kubectl:v1.37.0
   level: standard
-- gpu: true
+- digest: sha256:ffa73f706fa1bd37dee6b5300670334b0275a8754ac263f7623b1ff51e219c21
+  gpu: true
   image: registry.k8s.io/kubectl:v1.37.4
   level: standard
-- image: registry.k8s.io/kueue/kueue:v0.21.2
+- digest: sha256:7df5b566a921c7ce1be9cc8813c424ea829f0cd9504d3a01d3e07d9cc7ee0d3d
+  image: registry.k8s.io/kueue/kueue:v0.21.2
   level: standard
-- image: registry.k8s.io/pause:3.10.1
+- digest: sha256:278fb9dbcca9518083ad1e11276933a2e96f23de604a3a08cc3c80002767d24c
+  image: registry.k8s.io/pause:3.10.1
   level: full
-- image: registry.k8s.io/sig-storage/csi-node-driver-registrar:v2.9.0
+- digest: sha256:cd21e19cd8bbd5bc56f1b4f1398a436e7897da2995d6d036c9729be3f4e456e6
+  image: registry.k8s.io/sig-storage/csi-node-driver-registrar:v2.9.0
   level: full
-- image: registry.k8s.io/sig-storage/csi-resizer:v1.9.0
+- digest: sha256:f1f352df97874442624fcef23eab04aa038f66cb0e361212f6ec09e92998184d
+  image: registry.k8s.io/sig-storage/csi-resizer:v1.9.0
   level: full
-- image: registry.k8s.io/sig-storage/livenessprobe:v2.12.0
+- digest: sha256:5baeb4a6d7d517434292758928bb33efc6397368cbb48c8a4cf29496abf4e987
+  image: registry.k8s.io/sig-storage/livenessprobe:v2.12.0
   level: full
 kept:
-- image: docker.io/apache/airflow:3.4.1
+- digest: sha256:027275fd9c9e4a646b4a91e1b2a0cf4cf3bf04b3c6a7f22e7894f1d04ede55f7
+  image: docker.io/apache/airflow:3.4.1
   level: standard
-- image: docker.io/berkeleyskypilot/skypilot:0.15.0
+- digest: sha256:a03788ce2cd5ec26c156d4a0157442dc7afa162f24a5af62979db4d8c6cc2340
+  image: docker.io/berkeleyskypilot/skypilot:0.15.0
   level: full
-- image: docker.io/juicedata/juicefs-csi-driver:v0.34.0
+- digest: sha256:1b5e366728a081448b6d03f73ae88e4ee2fde0f343c6f46c1fe98470f6ae9976
+  image: docker.io/juicedata/juicefs-csi-driver:v0.34.0
   level: full
-- image: docker.io/langfuse/langfuse-worker:4.106.0
+- digest: sha256:af46f20f5961e8c56c77e2bf937f7f9134e39dbe65ac74a123e59bbe2b29c576
+  image: docker.io/langfuse/langfuse-worker:4.106.0
   level: standard
-- image: docker.io/langfuse/langfuse:4.106.0
+- digest: sha256:f5d2dcdb0aed496dd70d8fc38838e14742507de3ad3b8c0b9e136a91048e8a39
+  image: docker.io/langfuse/langfuse:4.106.0
   level: standard
-- image: docker.io/library/neo4j:2026.11.0-community
+- digest: sha256:cc4a557fe6ca37e102b27f2955cacc761d5eb7429d1c7d44da85f3cf28f80fea
+  image: docker.io/library/neo4j:2026.11.0-community
   level: full
-- image: docker.io/library/sonarqube:26.12.0.136340-community
+- digest: sha256:823d10b1fb7b1524c9abd339f13caefbe52a5d1e26f5b3d436099b0aa7e941dc
+  image: docker.io/library/sonarqube:26.12.0.136340-community
   level: standard
-- image: docker.io/mattermost/mattermost-team-edition:12.2.1
+- digest: sha256:a622768eb335d90f323f1be9358f62eaa642b0483daf25012bf9a9c1e0c7d956
+  image: docker.io/mattermost/mattermost-team-edition:12.2.1
   level: standard
-- image: docker.io/onyxdotapp/onyx-backend:v6.0.3
+- digest: sha256:9d4b6156074391c5af387eee33bd2cbe508c87bf8c8c1874c0e52004a7dd1793
+  image: docker.io/onyxdotapp/onyx-backend:v6.0.3
   level: full
-- image: docker.io/onyxdotapp/onyx-web-server:v6.0.3
+- digest: sha256:5a51179e391199af042894505bb898db36070264caa3b58d032905ffb1c99a64
+  image: docker.io/onyxdotapp/onyx-web-server:v6.0.3
   level: full
-- image: docker.io/redash/redash:26.9.0
+- digest: sha256:fced015dbdb8bf171cbffe73e7841c9331c088b0fbf9542427cf4e72daa7f3c3
+  image: docker.io/redash/redash:26.9.0
   level: full
-- image: docker.io/semitechnologies/weaviate:1.41.3
+- digest: sha256:e300d41faf1cff599b567b3120c658a5bb7edc7eef8334951316cafb2ae814c2
+  image: docker.io/semitechnologies/weaviate:1.41.3
   level: full

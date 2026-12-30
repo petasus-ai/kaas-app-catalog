@@ -26,6 +26,8 @@ type Option struct {
 	Title string
 	// Why is the reason the option is not in the app, "" for one that is.
 	Why string
+	// Untested is an option that is in the app before its test (OfferUntested).
+	Untested bool
 }
 
 // Options are the profiles of the model on each of their GPUs, in the file's order. An unavailable
@@ -49,12 +51,32 @@ func (m *Model) Options(on On) []Option {
 			if len(p.GPU.PodGroups) > 0 {
 				n = p.GPU.PodGroups[0].GPUsPerPod
 			}
-			out = append(out, Option{Profile: p, Class: c, Name: p.Intent + "-" + name,
+			o := Option{Profile: p, Class: c, Name: p.Intent + "-" + name,
 				Title: fmt.Sprintf("%s: %d × %s, up to %s tokens", intentTitle(p.Intent), n, gpuTitle(name), thousands(p.Values.MaxModelLen)),
-				Why:   m.Usable(p, c, on)})
+				Why:   m.Usable(p, c, on)}
+			if m.OfferUntested && m.waits(p, c, on) {
+				o.Offer()
+			}
+			out = append(out, o)
 		}
 	}
 	return out
+}
+
+// Offer puts an option without a test that counts into the app, and says so in its title.
+func (o *Option) Offer() {
+	o.Why, o.Untested = "", true
+	o.Title += " (not tested yet)"
+}
+
+// untested says whether one of the options is in the app without a test.
+func untested(options []Option) bool {
+	for _, o := range options {
+		if o.Untested {
+			return true
+		}
+	}
+	return false
 }
 
 // gpuTitle writes h100-80gb as H100 80GB, and mig-1g-10gb as MIG 1g.10gb.
@@ -71,6 +93,12 @@ func thousands(n int) string {
 		s = s[:i] + "," + s[i:]
 	}
 	return s
+}
+
+// gb writes a size as the App Store's page of the model does: one decimal, a half rounded up. %.1f alone
+// rounds a half to the even digit, so 65.25 would be 65.2 here and 65.3 there.
+func gb(size float64) string {
+	return fmt.Sprintf("%.1f", math.Round(size*10)/10)
 }
 
 // volumeSize is the model's volume: the weights and a tenth more, in tens of Gi.
@@ -97,7 +125,7 @@ func (m *Model) Files(on On, options []Option, icon string) (map[string]string, 
 		return nil, err
 	}
 	return map[string]string{
-		"Chart.yaml":          m.chartYAML(on, icon),
+		"Chart.yaml":          m.chartYAML(on, use, icon),
 		"values.yaml":         m.valuesYAML(on, use),
 		"values.schema.json":  schema,
 		"README.md":           m.readme(options),
@@ -113,11 +141,15 @@ The ConfigMap {{ .Release.Name }}-connection holds its name and address. The clu
 offers it once it answers, if an administrator has approved the project.
 `
 
-func (m *Model) chartYAML(on On, icon string) string {
+func (m *Model) chartYAML(on On, use []Option, icon string) string {
 	keywords := []string{"model", m.Kind, "vllm", "gpu"}
-	desc := fmt.Sprintf("%s The app runs %s with vLLM on the GPUs of a tested profile, and offers it to the cluster's model gateway. "+
-		"The model comes from Hugging Face, once, to a volume that stays when the app is deleted.",
-		sentence(m.Description), m.DisplayName)
+	how := fmt.Sprintf("The app runs %s with vLLM on the GPUs of a tested profile, and offers it to the cluster's model gateway.", m.DisplayName)
+	if untested(use) {
+		how = fmt.Sprintf("Not tested on a GPU yet: what it needs of one is an estimate. "+
+			"The app runs %s with vLLM, and offers it to the cluster's model gateway.", m.DisplayName)
+	}
+	desc := fmt.Sprintf("%s %s The model comes from Hugging Face, once, to a volume that stays when the app is deleted.",
+		sentence(m.Description), how)
 	head := map[string]interface{}{
 		"apiVersion": "v2", "name": m.Name, "description": desc, "type": "application", "version": m.ChartVersion,
 		"appVersion": on.EngineVersion, "kubeVersion": m.Requirements.Kubernetes + "-0",
@@ -185,14 +217,20 @@ func (m *Model) valuesYAML(on On, use []Option) string {
 			"  # to the model's terms.\n"
 		secret = "    tokenSecret:\n      name: \"\"\n      key: token\n"
 	}
+	way, commit, change := "The way to run the model, each tested on the GPU it names:", "at the commit that was tested",
+		"What you change is not tested."
+	if untested(use) {
+		way, commit, change = "The way to run the model, and the GPU. One that is not tested yet has settings that are worked out, not\n"+
+			"  # measured: it may not fit on the GPU, or be slow.", "at a fixed commit", "What you change is not what is tested."
+	}
 	return fmt.Sprintf(generated, m.Name) + fmt.Sprintf(`# %[1]s, with vLLM. The values are those of the app vllm, under vllm.
 vllm:
-  # The way to run the model, each tested on the GPU it names:
+  # %[15]s
 %[2]s  profile: %[3]s
-  # Your own changes to the profile, such as maxModelLen: 32768. What you change is not tested.
+  # Your own changes to the profile, such as maxModelLen: 32768. %[17]s
   overrides: {}
 
-  # The model, at the commit that was tested.
+  # The model, %[16]s.
 %[4]s  model:
     id: %[5]s
     revision: %[6]s
@@ -224,8 +262,8 @@ vllm:
 
   # What the profiles have in common, and the profiles. Change neither: use overrides.
 `, m.DisplayName, list.String(), use[0].Name, token, m.Source.ID, m.Source.Revision, m.Kind, secret,
-		strings.TrimSuffix(fmt.Sprintf("%.1f", m.Source.WeightsGB), ".0"), m.volumeSize(), KeySecret,
-		on.Image.Registry, on.Image.Repository, on.Image.Tag) +
+		strings.TrimSuffix(gb(m.Source.WeightsGB), ".0"), m.volumeSize(), KeySecret,
+		on.Image.Registry, on.Image.Repository, on.Image.Tag, way, commit, change) +
 		indent(marshal(map[string]interface{}{
 			"modelDefaults": m.Engines[Engine].Settings.toMap(),
 			"profiles":      profiles,
@@ -247,15 +285,19 @@ func (m *Model) schema(use []Option) (string, error) {
 		names = append(names, o.Name)
 		options = append(options, object{"label": o.Title, "value": o.Name})
 	}
+	about := "How the model runs, and on which GPU. Each has passed its test on that GPU."
+	if untested(use) {
+		about = "How the model runs, and on which GPU. One that is not tested yet may not fit on it, or be slow."
+	}
 	vllm := object{
 		"profile": object{
 			"type": "string", "form": true, "render": "select", "title": "Profile",
-			"description": "How the model runs, and on which GPU. Each has passed its test on that GPU.",
+			"description": about,
 			"enum":        names, "options": options, "defaultValue": names[0],
 		},
 		"persistence": object{"type": "object", "properties": object{
 			"size": object{"type": "string", "form": true, "title": "Volume Size",
-				"description": fmt.Sprintf("The model takes %.1f GB. The volume stays when the app is deleted.", m.Source.WeightsGB)},
+				"description": fmt.Sprintf("The model takes %s GB. The volume stays when the app is deleted.", gb(m.Source.WeightsGB))},
 			"storageClass": object{"type": "string", "form": true, "title": "Storage Class",
 				"description": "Leave it empty for the cluster's default."},
 		}},
@@ -279,14 +321,24 @@ func (m *Model) readme(options []Option) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "# %s\n\n%s\n\n", m.DisplayName, sentence(m.Description))
 	fmt.Fprintf(&b, "| | |\n|---|---|\n| Model | [%[1]s](https://huggingface.co/%[1]s/tree/%[2]s), commit `%[3]s` |\n", m.Source.ID, m.Source.Revision, m.Source.Revision[:12])
-	fmt.Fprintf(&b, "| License | [%s](%s) |\n| Weights | %.1f GB |\n| Most tokens | %s |\n| Needs | Kubernetes %s, NVIDIA driver %s |\n",
-		m.License.Name, m.License.URL, m.Source.WeightsGB, thousands(m.ContextLength), m.Requirements.Kubernetes, m.Requirements.NvidiaDriver)
-	b.WriteString("\n## Profiles\n\nA profile has been tested on the GPU it names, with these results.\n\n" +
+	fmt.Fprintf(&b, "| License | [%s](%s) |\n| Weights | %s GB |\n| Most tokens | %s |\n| Needs | Kubernetes %s, NVIDIA driver %s |\n",
+		m.License.Name, m.License.URL, gb(m.Source.WeightsGB), thousands(m.ContextLength), m.Requirements.Kubernetes, m.Requirements.NvidiaDriver)
+	intro := "A profile has been tested on the GPU it names, with these results."
+	if untested(options) {
+		intro = "A profile that says \"not yet\" has not been tested on its GPU: its settings and the memory it needs are worked out, not\n" +
+			"measured. It may not fit, or be slow. From version 1.0.0 on, every profile of the app has been tested."
+	}
+	b.WriteString("\n## Profiles\n\n" + intro + "\n\n" +
 		"| Profile | GPU | Tokens | Memory used | First start | Tested |\n|---|---|---|---|---|---|\n")
 	var not []Option
 	for _, o := range options {
 		if o.Why != "" {
 			not = append(not, o)
+			continue
+		}
+		if o.Untested {
+			name := strings.TrimPrefix(o.Name, o.Profile.Intent+"-")
+			fmt.Fprintf(&b, "| `%s` | %s | %s | about %d GB | - | not yet |\n", o.Name, gpuTitle(name), thousands(o.Profile.Values.MaxModelLen), o.Profile.GPU.MinMemoryGB)
 			continue
 		}
 		t := o.Class.Test
@@ -296,7 +348,7 @@ func (m *Model) readme(options []Option) string {
 		}
 		memory := "-"
 		if t.MemoryGB > 0 {
-			memory = fmt.Sprintf("%.1f GB", t.MemoryGB)
+			memory = gb(t.MemoryGB) + " GB"
 		}
 		fmt.Fprintf(&b, "| `%s` | %s | %s | %s | %s | %s, vLLM %s |\n", o.Name, t.GPU, thousands(o.Profile.Values.MaxModelLen), memory, start, t.Date, t.EngineVersion)
 	}
@@ -306,7 +358,11 @@ func (m *Model) readme(options []Option) string {
 	b.WriteString("\n## Use it\n\nInstall the app in a project that an administrator has approved for models. " +
 		"Once the model answers, the model gateway offers it, and a key of the gateway calls it. " +
 		"The app's ConfigMap `<release>-connection` holds its name and its address inside the cluster.\n\n" +
-		"To change a setting, put it under `vllm.overrides`, as in `maxModelLen: 32768`. That is no longer what was tested.\n")
+		"To change a setting, put it under `vllm.overrides`, as in `maxModelLen: 32768`.")
+	if !untested(options) {
+		b.WriteString(" That is no longer what was tested.")
+	}
+	b.WriteString("\n")
 	return b.String()
 }
 
@@ -338,6 +394,10 @@ func (m *Model) card(on On, options []Option) string {
 		p["maxModelLen"] = o.Profile.Values.MaxModelLen
 		p["gpu"] = object{"deviceClass": o.Class.DeviceClass, "podGroups": o.Profile.GPU.PodGroups, "minMemoryGB": o.Profile.GPU.MinMemoryGB}
 		p["test"] = o.Class.Test
+		if o.Untested {
+			// What another test found, of other settings, is not of this app.
+			p["test"] = Test{Status: Pending}
+		}
 		profiles = append(profiles, p)
 	}
 	return fmt.Sprintf(generated, m.Name) + marshal(object{
