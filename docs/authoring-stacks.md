@@ -121,6 +121,7 @@ Use the same names and texts as the other templates. Copy these from one of them
 | `host` | string, required | `<name>.${ROUTE_DOMAIN}`, and the same as the only `enum` | The route's hostname |
 | `scheme` | string, required | `${ROUTE_SCHEME}`, `enum: [http, https]` | The protocol in addresses the apps give out |
 | `dbReplicas` | integer | `3`, `enum: [1, 3]` | The servers of a `postgresql-cluster` |
+| `valkeyReplicas` | integer | `3`, `enum: [1, 3]` | The servers of a `valkey-cluster` |
 | `dbStorage`, `fileStorage`, ... | string | such as `10Gi` | The capacity of a volume |
 | `adminEmail` | string | `admin@example.com` | The first administrator |
 | `gpuCount`, `deviceClass` | integer, string | `1`, `gpu.nvidia.com` | GPUs |
@@ -341,6 +342,7 @@ manifest:
 | `postgresql-cluster`, with `dbReplicas` | The usual one. Three servers and automatic failover. Needs the operator, so the template has `crd:clusters.postgresql.cnpg.io` in `requires`, and its guide points to [The database of a stack](postgresql.md) |
 | `postgresql` | A small example that should work on any cluster |
 | `valkey` | A cache: `maxmemoryPolicy: allkeys-lru`. A queue: `noeviction`, with `persistence.enabled: true`, or work gets lost |
+| `valkey-cluster`, with a parameter such as `valkeyReplicas` | The same with three servers and automatic failover, where a server or a node that fails should not stop the work. A stack may change its `valkey` to it under the same `releaseName`: the data, the password and the address stay |
 | `seaweedfs` | An S3 store for the stack. `buckets: [...]` makes the buckets |
 
 ## Operators

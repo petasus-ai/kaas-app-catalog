@@ -60,7 +60,7 @@ site's. Each level holds the ones before it.
 | Three-tier web app | `minimal` | Web | `postgresql`, `valkey`, `web-app` |  | Database and cache addresses, Secret names → web app | In the catalog. The example to copy for your own apps |
 | Private LLM chat | `minimal` | AI | `vllm`, `postgresql`, `valkey`, `litellm`, `open-webui` |  | vLLM URL → LiteLLM; LiteLLM URL and key Secret → Open WebUI; database and cache → both | In the catalog. GPU |
 | WordPress | `minimal` | Web | `mariadb`, `wordpress` |  | Database address and Secret name → WordPress | In the catalog. nginx and PHP-FPM. Needs no GPU, shared gateway or domain, so it is the one to try a new cluster with |
-| LLM gateway with tracing | `standard` | AI | `postgresql-cluster` (twice), `valkey`, `seaweedfs`, `clickhouse`, `langfuse`, `litellm` | PostgreSQL HA | Database, cache, S3 and ClickHouse addresses → Langfuse; Langfuse URL and key Secret → LiteLLM | In the catalog. `clickhouse` is one server and needs no operator |
+| LLM gateway with tracing | `standard` | AI | `postgresql-cluster` (twice), `valkey-cluster`, `seaweedfs`, `clickhouse`, `langfuse`, `litellm` | PostgreSQL HA | Database, cache, S3 and ClickHouse addresses → Langfuse; Langfuse URL and key Secret → LiteLLM | In the catalog. `clickhouse` is one server and needs no operator |
 | RAG app platform | `standard` | AI | `postgresql-cluster`, `valkey`, `qdrant`, `seaweedfs`, `dify` | PostgreSQL HA | Database, cache, vector store and S3 addresses → Dify | In the catalog. License |
 | ML workbench | `standard` | AI | `postgresql-cluster`, `seaweedfs`, `mlflow`, `jupyterhub` | PostgreSQL HA | Database and S3 → MLflow; MLflow URL → every notebook | In the catalog |
 | Training platform | `standard` | AI | `kueue`, `kubeflow-trainer`, `postgresql-cluster`, `seaweedfs`, `mlflow` | PostgreSQL HA | Queue name → training runtimes; MLflow URL and S3 → training jobs | In the catalog. GPU |
@@ -169,7 +169,8 @@ Notes:
 |---|---|---|---|---|
 | PostgreSQL | `minimal` | `postgresql` | 1.1.0 | In the catalog |
 | Valkey (Redis-compatible) | `minimal` | `valkey` | 1.1.0 | In the catalog |
-| PostgreSQL HA | `standard` | `cloudnative-pg`, `postgresql-cluster` | 1.0.0, 1.1.0 | In the catalog. Operator |
+| Valkey HA | `standard` | `valkey-cluster` | 1.0.0 | In the catalog. Chart of our own, with Valkey's Sentinel and HAProxy. Without an operator |
+| PostgreSQL HA | `standard` | `cloudnative-pg`, `postgresql-cluster` | 1.0.0, 1.1.1 | In the catalog. Operator |
 | MySQL HA | `standard` | `mysql-operator`, `mysql-cluster` | 1.0.0, 1.1.0 | In the catalog. Operator |
 | MariaDB | `minimal` | `mariadb` | 1.2.0 | In the catalog |
 | MariaDB HA | `standard` | `mariadb-operator`, `mariadb-cluster` | 1.0.1, 1.1.0 | In the catalog. Operator |

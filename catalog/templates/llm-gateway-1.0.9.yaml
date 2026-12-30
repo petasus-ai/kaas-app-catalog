@@ -18,7 +18,7 @@
 apiVersion: stacks.petasus.io/v1alpha1
 kind: StackTemplate
 metadata:
-  name: llm-gateway-1.0.8
+  name: llm-gateway-1.0.9
   annotations:
     # The color of its frame in the App Store, and its drawing, from catalog/icons (make icons).
     catalog.petasus.io/area: ai
@@ -26,7 +26,7 @@ metadata:
     catalog.petasus.io/requires: crd:clusters.postgresql.cnpg.io
 spec:
   name: llm-gateway
-  version: 1.0.8
+  version: 1.0.9
   state: Released
   displayName: LLM Gateway
   description: >-
@@ -295,18 +295,61 @@ spec:
       ja: >-
         2つのデータベースそれぞれのPostgreSQLサーバーの数です（1または3）。3の場合、すべてのデータが各サーバーに保存され、メインのサーバーに障害が
         発生すると、別のサーバーが自動的に引き継ぎます。後から変更できます。
+  - name: gatewayDbStorage
+    type: string
+    default: 8Gi
+    pattern: '^[1-9][0-9]*Gi$'
+    label: {en: Gateway database volume capacity, ko: 게이트웨이 데이터베이스 볼륨 용량, zh: 网关数据库卷容量, tc: 閘道資料庫磁碟區容量, ja: ゲートウェイのデータベースのボリューム容量}
+    description:
+      en: >-
+        Capacity of the volume of each PostgreSQL server of LiteLLM, which holds the keys, the budgets and
+        the usage, such as 8Gi. You can make it larger later, if the storage class can expand volumes, but
+        never smaller.
+      ko: >-
+        키, 예산, 사용량을 저장하는 LiteLLM의 PostgreSQL 서버마다 사용할 볼륨의 용량입니다(예: 8Gi). 스토리지 클래스가 볼륨 확장을
+        지원하면 나중에 늘릴 수 있지만, 줄일 수는 없습니다.
+      zh: >-
+        存放密钥、预算和用量的 LiteLLM 的每台 PostgreSQL 服务器的卷容量，例如 8Gi。如果存储类支持扩展卷，之后可以增大，但不能减小。
+      tc: >-
+        存放金鑰、預算和用量的 LiteLLM 的每台 PostgreSQL 伺服器的磁碟區容量，例如 8Gi。如果儲存類別支援擴充磁碟區，之後可以增大，但不能縮小。
+      ja: >-
+        キー、予算、使用量を保存するLiteLLMのPostgreSQLサーバーごとのボリュームの容量です（例: 8Gi）。ストレージクラスが
+        ボリュームの拡張に対応していれば後から増やせますが、減らすことはできません。
+  - name: valkeyReplicas
+    type: integer
+    default: 3
+    enum: [1, 3]
+    label: {en: Valkey replicas, ko: Valkey 복제본, zh: Valkey 副本, tc: Valkey 複本, ja: Valkeyのレプリカ}
+    description:
+      en: >-
+        Number of Valkey servers, 1 or 3. Valkey counts the limits and the budgets, and holds the traces not
+        written yet. With 3, another server takes over by itself when the main one fails. You can change it
+        later: writes to Valkey then fail for some seconds.
+      ko: >-
+        Valkey 서버의 수입니다(1 또는 3). Valkey는 한도와 예산을 집계하고, 아직 저장하지 않은 트레이스를 보관합니다. 3이면 주 서버에 장애가
+        발생했을 때 다른 서버가 자동으로 이어받습니다. 나중에 변경할 수 있으며, 변경할 때 몇 초 동안 Valkey에 쓸 수 없습니다.
+      zh: >-
+        Valkey 服务器的数量，1 或 3。Valkey 统计限额和预算，并保存尚未写入的追踪数据。设为 3 时，主服务器发生故障时，另一台会自动接管。
+        之后可以更改，更改时有几秒钟无法写入 Valkey。
+      tc: >-
+        Valkey 伺服器的數量，1 或 3。Valkey 統計限額和預算，並保存尚未寫入的追蹤資料。設為 3 時，主伺服器發生故障時，另一台會自動接管。
+        之後可以變更，變更時有幾秒鐘無法寫入 Valkey。
+      ja: >-
+        Valkeyサーバーの数です（1または3）。Valkeyは上限と予算を集計し、まだ書き込まれていないトレースを保持します。3の場合、メインの
+        サーバーに障害が発生すると、別のサーバーが自動的に引き継ぎます。後から変更できますが、変更時に数秒間Valkeyに書き込めません。
   tasks:
   # Each has a database of its own: the migrations of both take a schema for themselves.
   - name: gatewaydb
     helm:
       app: postgresql-cluster
-      version: 1.1.0
+      version: 1.1.1
       project: llm-gateway
       releaseName: litellm-db
       # The connections are for gatewayMax pods of LiteLLM, twice while an upgrade replaces them.
       values: |
         auth: {database: litellm, username: litellm}
         instances: "{{ .Values.dbReplicas }}"
+        persistence: {size: "{{ .Values.gatewayDbStorage }}"}
         parameters: {max_connections: "200"}
     outputs:
     - {name: host, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: llm-gateway, name: litellm-db-connection, jsonPath: .data.host}}
@@ -317,7 +360,7 @@ spec:
   - name: tracedb
     helm:
       app: postgresql-cluster
-      version: 1.1.0
+      version: 1.1.1
       project: llm-gateway
       releaseName: langfuse-db
       values: |
@@ -331,13 +374,16 @@ spec:
     - {name: passwordSecret, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: llm-gateway, name: langfuse-db-connection, jsonPath: .data.passwordSecret}}
   - name: valkey
     helm:
-      app: valkey
-      version: 1.1.0
+      # Up to 1.0.8 this release was of the app valkey, one server. valkey-cluster takes over its
+      # volume, password and address, so an upgrade keeps what is in it.
+      app: valkey-cluster
+      version: 1.0.0
       project: llm-gateway
       releaseName: valkey
       # Langfuse's queue of traces not written yet, which must survive a restart, and LiteLLM's
       # counters. Nothing may be thrown out early.
       values: |
+        replicas: "{{ .Values.valkeyReplicas }}"
         maxmemoryPolicy: noeviction
     outputs:
     - {name: host, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: llm-gateway, name: valkey-connection, jsonPath: .data.host}}

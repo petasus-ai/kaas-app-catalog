@@ -8,6 +8,25 @@ project, the release takes it back as it is.
 */ -}}
 {{- $name := .Release.Name }}
 {{- $reader := printf "%s-reader" $name }}
+{{- /*
+Another size reaches the volumes only where their storage class can expand them. Elsewhere the operator would
+take the size and fail at each volume from then on, and replace no node that is lost, while the Cluster still says
+that it is healthy. It takes no smaller size either, so there would be no way back. So the upgrade fails first.
+*/ -}}
+{{- range (lookup "v1" "PersistentVolumeClaim" .Release.Namespace "").items }}
+{{- $has := .spec.resources.requests.storage }}
+{{- $class := .spec.storageClassName | default "" }}
+{{- if and (eq (dig "metadata" "labels" "cnpg.io/cluster" "" .) $name) (ne $has (toString $.Values.persistence.size)) }}
+{{- if not (dig "allowVolumeExpansion" false (lookup "storage.k8s.io/v1" "StorageClass" "" $class)) }}
+{{- /* 8192Mi in the values is 8Gi in a claim: no change where the Cluster has the same text. */}}
+{{- with lookup "postgresql.cnpg.io/v1" "Cluster" $.Release.Namespace $name }}
+{{- if ne (toString .spec.storage.size) (toString $.Values.persistence.size) }}
+{{- fail (printf "persistence.size cannot change to %v: the volumes have %s, and their storage class %q cannot expand volumes. Leave it at %v" $.Values.persistence.size $has $class .spec.storage.size) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
 {{- /* Turned off later, the user stays, as it may own rights on tables, and cannot sign in. */}}
 {{- $hadReader := lookup "v1" "Secret" .Release.Namespace $reader }}
 {{- if and .Values.readOnlyUser.enabled (has .Values.readOnlyUser.username (list .Values.auth.username "postgres" "streaming_replica" "")) }}

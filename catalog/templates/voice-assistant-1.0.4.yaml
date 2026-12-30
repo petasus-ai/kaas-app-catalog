@@ -13,7 +13,7 @@
 apiVersion: stacks.petasus.io/v1alpha1
 kind: StackTemplate
 metadata:
-  name: voice-assistant-1.0.3
+  name: voice-assistant-1.0.4
   annotations:
     # The color of its frame in the App Store, and its drawing, from catalog/icons (make icons).
     catalog.petasus.io/area: ai
@@ -22,7 +22,7 @@ metadata:
     catalog.petasus.io/requires: shared-gateway,crd:clusters.postgresql.cnpg.io
 spec:
   name: voice-assistant
-  version: 1.0.3
+  version: 1.0.4
   state: Released
   displayName: Voice Assistant (Whisper, Open WebUI)
   description: >-
@@ -133,7 +133,7 @@ spec:
   - name: gatewaydb
     helm:
       app: postgresql-cluster
-      version: 1.1.0
+      version: 1.1.1
       project: voice-assistant
       releaseName: litellm-db
       values: |
@@ -148,7 +148,7 @@ spec:
   - name: chatdb
     helm:
       app: postgresql-cluster
-      version: 1.1.0
+      version: 1.1.1
       project: voice-assistant
       releaseName: open-webui-db
       values: |

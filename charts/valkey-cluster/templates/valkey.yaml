@@ -1,0 +1,330 @@
+{{- /*
+Valkey, three servers or one. The data of each is on the StatefulSet's claim data-<release>-<n>, which
+stays when the release goes, and so does the password Secret (keep, read back by every upgrade), as
+the catalog's valkey and postgresql do.
+
+The StatefulSet is the one of the app valkey, down to the claims, so that a release of that app moves
+to this one in place, with its data. A StatefulSet's claim template cannot change, so an upgrade keeps
+the size the StatefulSet has, whatever persistence.size says: larger volumes are the claims' to grow,
+where their storage class allows it.
+*/ -}}
+{{- $name := .Release.Name }}
+{{- $replicas := int .Values.replicas }}
+{{- if not (has $replicas (list 1 3)) }}
+{{- fail (printf "replicas is %v: it can be 1 or 3, as two of the three have to agree that the main server is down" .Values.replicas) }}
+{{- end }}
+{{- $ha := eq $replicas 3 }}
+{{- $size := .Values.persistence.size }}
+{{- $had := 0 }}
+{{- with lookup "apps/v1" "StatefulSet" .Release.Namespace $name }}
+{{- $had = int .spec.replicas }}
+{{- range .spec.volumeClaimTemplates }}
+{{- if eq .metadata.name "data" }}
+{{- $size = .spec.resources.requests.storage }}
+{{- end }}
+{{- end }}
+{{- end }}
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "valkey-cluster.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  password: {{ include "valkey-cluster.password" . | quote }}
+---
+# How to connect, without the password: what a stack's next task reads as outputs (an output
+# cannot read a Secret), the password Secret by its name.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-connection
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "valkey-cluster.labels" . | nindent 4 }}
+data:
+  host: {{ printf "%s.%s.svc" $name .Release.Namespace | quote }}
+  port: "6379"
+  passwordSecret: {{ $name | quote }}
+---
+# The address for programs: the proxies, which lead to the main server. With one server, that server.
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "valkey-cluster.labels" . | nindent 4 }}
+spec:
+  selector:
+    {{- if $ha }}
+    {{- include "valkey-cluster.proxyLabels" . | nindent 4 }}
+    {{- else }}
+    {{- include "valkey-cluster.serverLabels" . | nindent 4 }}
+    statefulset.kubernetes.io/pod-name: {{ $name }}-0
+    {{- end }}
+  ports:
+  - name: valkey
+    port: 6379
+    targetPort: valkey
+{{- /* On the way from 3 servers to 1, those that go still need their names and scripts, to hand over. */}}
+{{- if or $ha (gt $had 1) }}
+{{- range $i := until 3 }}
+---
+# The name of one server, for the others, the proxies and Sentinel. It leads to the pod before it is ready
+# too: a server gets ready by copying from another.
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}-{{ $i }}
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    {{- include "valkey-cluster.labels" $ | nindent 4 }}
+spec:
+  publishNotReadyAddresses: true
+  selector:
+    {{- include "valkey-cluster.serverLabels" $ | nindent 4 }}
+    statefulset.kubernetes.io/pod-name: {{ $name }}-{{ $i }}
+  ports:
+  - name: valkey
+    port: 6379
+    targetPort: valkey
+  - name: sentinel
+    port: 26379
+    targetPort: 26379
+{{- end }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-scripts
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "valkey-cluster.labels" . | nindent 4 }}
+data:
+  {{- (.Files.Glob "scripts/*.sh").AsConfig | nindent 2 }}
+{{- end }}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "valkey-cluster.labels" . | nindent 4 }}
+spec:
+  serviceName: {{ $name }}
+  replicas: {{ $replicas }}
+  {{- if $ha }}
+  # Time for Sentinel to see a server back before the next one restarts.
+  minReadySeconds: 10
+  {{- end }}
+  selector:
+    matchLabels:
+      {{- include "valkey-cluster.serverLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "valkey-cluster.serverLabels" . | nindent 8 }}
+      {{- if $ha }}
+      annotations:
+        checksum/scripts: {{ (.Files.Glob "scripts/*.sh").AsConfig | sha256sum }}
+      {{- end }}
+    spec:
+      {{- include "valkey-cluster.podCommon" . | nindent 6 }}
+      # The image's valkey user.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      {{- if $ha }}
+      terminationGracePeriodSeconds: 60
+      affinity:
+        {{- include "valkey-cluster.spread" (include "valkey-cluster.serverLabels" .) | nindent 8 }}
+      {{- end }}
+      containers:
+      - name: valkey
+        image: {{ .Values.image.registry }}/{{ .Values.image.repository }}:{{ .Values.image.tag }}
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        {{- if $ha }}
+        command: [sh, /scripts/server.sh]
+        lifecycle:
+          preStop:
+            exec:
+              command: [sh, /scripts/stop.sh]
+        {{- else }}
+        # What Sentinel left is of three servers that are no more.
+        command: [sh, -c]
+        args:
+        - >-
+          rm -f /data/sentinel.conf;
+          exec valkey-server --dir /data --save "" --appendonly yes
+          --maxmemory "$VALKEY_MAXMEMORY" --maxmemory-policy "$VALKEY_MAXMEMORY_POLICY"
+          --requirepass "$VALKEYCLI_AUTH"
+        {{- end }}
+        env:
+        - name: VALKEY_NAME
+          value: {{ $name }}
+        - name: VALKEY_MAXMEMORY
+          value: {{ .Values.maxmemory | quote }}
+        - name: VALKEY_MAXMEMORY_POLICY
+          value: {{ .Values.maxmemoryPolicy | quote }}
+        # The name valkey-cli reads the password from.
+        - name: VALKEYCLI_AUTH
+          valueFrom:
+            secretKeyRef:
+              name: {{ $name }}
+              key: password
+        ports:
+        - name: valkey
+          containerPort: 6379
+        startupProbe:
+          exec:
+            command: [sh, -c, 'valkey-cli ping | grep -q PONG']
+          periodSeconds: 2
+          failureThreshold: 150
+        readinessProbe:
+          exec:
+            {{- if $ha }}
+            command: [sh, /scripts/ready.sh]
+            {{- else }}
+            command: [sh, -c, 'valkey-cli ping | grep -q PONG']
+            {{- end }}
+          periodSeconds: 5
+          timeoutSeconds: 5
+        livenessProbe:
+          exec:
+            command: [sh, -c, 'valkey-cli ping | grep -q PONG']
+          periodSeconds: 20
+          timeoutSeconds: 5
+          failureThreshold: 6
+        resources:
+          {{- toYaml .Values.resources | nindent 10 }}
+        securityContext:
+          {{- include "valkey-cluster.containerSecurityContext" . | nindent 10 }}
+        volumeMounts:
+        - name: data
+          mountPath: /data
+        {{- if $ha }}
+        - name: scripts
+          mountPath: /scripts
+          readOnly: true
+      # Watches the main server, and with the other two chooses the next when it fails.
+      - name: sentinel
+        image: {{ .Values.image.registry }}/{{ .Values.image.repository }}:{{ .Values.image.tag }}
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        command: [sh, /scripts/sentinel.sh]
+        env:
+        - name: VALKEY_NAME
+          value: {{ $name }}
+        - name: DOWN_AFTER
+          value: {{ int .Values.failover.downAfter | quote }}
+        - name: FAILOVER_TIMEOUT
+          value: {{ int .Values.failover.timeout | quote }}
+        - name: VALKEYCLI_AUTH
+          valueFrom:
+            secretKeyRef:
+              name: {{ $name }}
+              key: password
+        ports:
+        - name: sentinel
+          containerPort: 26379
+        readinessProbe:
+          exec:
+            command: [sh, -c, 'valkey-cli -p 26379 ping | grep -q PONG']
+          periodSeconds: 5
+          timeoutSeconds: 3
+        livenessProbe:
+          exec:
+            command: [sh, -c, 'valkey-cli -p 26379 ping | grep -q PONG']
+          initialDelaySeconds: 60
+          periodSeconds: 20
+          timeoutSeconds: 5
+          failureThreshold: 15
+        resources:
+          requests:
+            cpu: 10m
+            memory: 16Mi
+          limits:
+            memory: 64Mi
+        securityContext:
+          {{- include "valkey-cluster.containerSecurityContext" . | nindent 10 }}
+        volumeMounts:
+        - name: data
+          mountPath: /data
+        - name: scripts
+          mountPath: /scripts
+          readOnly: true
+        {{- end }}
+      {{- with .Values.metrics }}
+      {{- if .enabled }}
+      # No readiness probe: the server is ready without it.
+      - name: metrics
+        image: {{ .image.registry }}/{{ .image.repository }}:{{ .image.tag }}
+        imagePullPolicy: {{ .image.pullPolicy }}
+        env:
+        - name: REDIS_ADDR
+          value: redis://127.0.0.1:6379
+        - name: REDIS_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ $name }}
+              key: password
+        ports:
+        - name: metrics
+          containerPort: 9121
+        livenessProbe:
+          httpGet:
+            path: /
+            port: metrics
+          periodSeconds: 20
+          timeoutSeconds: 5
+          failureThreshold: 6
+        resources:
+          {{- toYaml .resources | nindent 10 }}
+        securityContext:
+          {{- include "valkey-cluster.containerSecurityContext" $ | nindent 10 }}
+      {{- end }}
+      {{- end }}
+      {{- if $ha }}
+      volumes:
+      - name: scripts
+        configMap:
+          name: {{ $name }}-scripts
+      {{- end }}
+  volumeClaimTemplates:
+  - metadata:
+      name: data
+      labels:
+        {{- include "valkey-cluster.serverLabels" . | nindent 8 }}
+    spec:
+      accessModes: [ReadWriteOnce]
+      {{- with .Values.persistence.storageClass }}
+      storageClassName: {{ . }}
+      {{- end }}
+      resources:
+        requests:
+          storage: {{ $size }}
+{{- if $ha }}
+---
+# A node that is emptied takes one server at a time.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "valkey-cluster.labels" . | nindent 4 }}
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      {{- include "valkey-cluster.serverLabels" . | nindent 6 }}
+{{- end }}

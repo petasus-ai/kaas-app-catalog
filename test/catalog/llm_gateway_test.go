@@ -184,6 +184,55 @@ func TestLLMGatewayPods(t *testing.T) {
 	}
 }
 
+// How many servers of Valkey there are, and how much space LiteLLM's database has, are the user's choice.
+// Langfuse and LiteLLM ask the same Valkey either way.
+func TestLLMGatewayStores(t *testing.T) {
+	c := load(t)
+	var tpl *templates.Template
+	for _, v := range c.Templates {
+		if strings.HasPrefix(v.Name(), "llm-gateway-") {
+			tpl = v
+		}
+	}
+	if tpl == nil {
+		t.Fatal("no template llm-gateway")
+	}
+	for _, tc := range []struct {
+		samples values
+		valkey  string
+		space   string
+	}{
+		{nil, "3", "8Gi"},
+		{values{"valkeyReplicas": 1}, "1", "8Gi"},
+		{values{"gatewayDbStorage": "50Gi"}, "3", "50Gi"},
+	} {
+		rendered, err := c.RenderTemplate(tpl, catalog.SampleValues, tc.samples)
+		if err != nil {
+			t.Errorf("%v: %v", tc.samples, err)
+			continue
+		}
+		var servers, gateway, traces string
+		for _, r := range rendered {
+			for _, o := range r.Objects {
+				switch {
+				case r.Task.Name == "valkey" && o.Kind() == "StatefulSet":
+					servers = fmt.Sprint(at(t, o, "spec", "replicas"))
+					if o.Name() != "valkey" {
+						t.Errorf("Valkey is %s: an upgrade would leave the volume behind", o.Name())
+					}
+				case r.Task.Name == "gatewaydb" && o.Kind() == "Cluster":
+					gateway = fmt.Sprint(at(t, o, "spec", "storage", "size"))
+				case r.Task.Name == "tracedb" && o.Kind() == "Cluster":
+					traces = fmt.Sprint(at(t, o, "spec", "storage", "size"))
+				}
+			}
+		}
+		if servers != tc.valkey || gateway != tc.space || traces != "8Gi" {
+			t.Errorf("%v: %s servers of Valkey, want %s; LiteLLM's database has %s, want %s; Langfuse's %s", tc.samples, servers, tc.valkey, gateway, tc.space, traces)
+		}
+	}
+}
+
 // LiteLLM's admin page has no public address in the agent builder either: its one route is Langflow's.
 func TestAgentBuilderRoute(t *testing.T) {
 	c := load(t)

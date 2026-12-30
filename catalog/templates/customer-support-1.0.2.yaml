@@ -11,7 +11,7 @@
 apiVersion: stacks.petasus.io/v1alpha1
 kind: StackTemplate
 metadata:
-  name: customer-support-1.0.1
+  name: customer-support-1.0.2
   annotations:
     # The color of its frame in the App Store, and its drawing, from catalog/icons (make icons).
     catalog.petasus.io/area: web
@@ -20,7 +20,7 @@ metadata:
     catalog.petasus.io/requires: shared-gateway,crd:clusters.postgresql.cnpg.io
 spec:
   name: customer-support
-  version: 1.0.1
+  version: 1.0.2
   state: Released
   displayName: Customer Support (Zammad, Metabase)
   description: >-
@@ -129,7 +129,7 @@ spec:
   - name: ticketdb
     helm:
       app: postgresql-cluster
-      version: 1.1.0
+      version: 1.1.1
       project: customer-support
       releaseName: zammad-db
       # The reader may read nothing until the task rights says what: Zammad keeps the keys of its API and of its mail
@@ -150,7 +150,7 @@ spec:
   - name: metabasedb
     helm:
       app: postgresql-cluster
-      version: 1.1.0
+      version: 1.1.1
       project: customer-support
       releaseName: metabase-db
       values: |
