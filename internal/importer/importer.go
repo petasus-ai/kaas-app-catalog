@@ -238,6 +238,9 @@ func (im *Importer) ensureApp(ctx context.Context, chrt *chart.Chart) (*v1alpha1
 	if chrt.Metadata.Annotations[constants.SingleInstanceAnnotationKey] == "true" {
 		labels[constants.SingleInstanceLabelKey] = "true"
 	}
+	if kind := chrt.Metadata.Annotations[constants.ModelAnnotationKey]; kind != "" {
+		labels[constants.ModelLabelKey] = kind
+	}
 	annotations := map[string]string{constants.CreatorAnnotationKey: creator}
 	if look.badge != "" {
 		annotations[constants.BadgeAnnotationKey] = look.badge

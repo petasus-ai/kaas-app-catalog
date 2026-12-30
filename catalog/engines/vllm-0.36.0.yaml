@@ -1,0 +1,35 @@
+# What vLLM itself said of the models of catalog/models, without their weights: make check-engine.
+# Do not edit it.
+engine: vllm
+version: 0.36.0
+checks:
+- id: "skt/A.X-4.0-Light"
+  revision: "ba21c20ea1b31ded1ec3e2fb432335077dc4be98"
+  args: ["--max-model-len=16384", "--enable-auto-tool-choice", "--tool-call-parser=hermes"]
+  configArchitecture: "Qwen2ForCausalLM"
+  architecture: "Qwen2ForCausalLM"
+  supported: true
+- id: "openai/gpt-oss-120b"
+  revision: "b5c939de8f754692c1647ca79fbf85e8c1e70f8a"
+  args: ["--max-model-len=65536", "--enable-auto-tool-choice", "--tool-call-parser=openai", "--reasoning-parser=openai_gptoss"]
+  configArchitecture: "GptOssForCausalLM"
+  architecture: "GptOssForCausalLM"
+  supported: true
+- id: "Qwen/Qwen3-Embedding-0.6B"
+  revision: "97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3"
+  args: ["--max-model-len=32768", "--runner=pooling"]
+  configArchitecture: "Qwen3ForCausalLM"
+  architecture: "Qwen3ForCausalLM"
+  supported: true
+- id: "Qwen/Qwen3.5-9B"
+  revision: "c202236235762e1c871ad0ccb60c8ee5ba337b9a"
+  args: ["--max-model-len=65536", "--enable-auto-tool-choice", "--tool-call-parser=qwen3_coder", "--reasoning-parser=qwen3", "--language-model-only"]
+  configArchitecture: "Qwen3_5ForConditionalGeneration"
+  architecture: "Qwen3_5ForConditionalGeneration"
+  supported: true
+- id: "Qwen/Qwen3.8-27B-FP8"
+  revision: "c3a462cc3d38cf351f3b26cbd763469eeb74ef81"
+  args: ["--max-model-len=65536", "--enable-auto-tool-choice", "--tool-call-parser=qwen3_coder", "--reasoning-parser=qwen3", "--language-model-only"]
+  configArchitecture: "Qwen3_5ForConditionalGeneration"
+  architecture: "Qwen3_5ForConditionalGeneration"
+  supported: true

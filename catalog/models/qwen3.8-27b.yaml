@@ -1,0 +1,45 @@
+# Qwen3.8 27B, the model to begin with: chats, tools and reasoning, on one GPU of 80 GB.
+name: qwen3.8-27b
+displayName: Qwen3.8 27B
+description: Qwen3.8 27B, a language model for chats, tools and reasoning in many languages.
+chartVersion: 1.0.0
+kind: chat
+icon: qwen
+level: minimal
+contextLength: 262144
+source:
+  id: Qwen/Qwen3.8-27B-FP8
+  revision: c3a462cc3d38cf351f3b26cbd763469eeb74ef81
+  architecture: Qwen3_5ForConditionalGeneration
+  weightsGB: 30.87
+license:
+  name: Apache-2.0
+  url: https://huggingface.co/Qwen/Qwen3.8-27B-FP8/blob/c3a462cc3d38cf351f3b26cbd763469eeb74ef81/LICENSE
+  commercialUse: true
+requirements: {kubernetes: ">=1.34.0", nvidiaDriver: ">=580"}
+engines:
+  vllm:
+    minVersion: 0.35.0
+    extraArgs:
+    - --enable-auto-tool-choice
+    - --tool-call-parser=qwen3_coder
+    - --reasoning-parser=qwen3
+    # It takes no pictures: vLLM would fetch the address in a request, any inside the cluster too.
+    - --language-model-only
+profiles:
+- intent: standard
+  engine: vllm
+  values: {maxModelLen: 65536}
+  gpu:
+    podGroups: [{pods: 1, gpusPerPod: 1}]
+    # Estimated: 30.9 GB of weights and 4.3 GB for one request of 65,536 tokens.
+    minMemoryGB: 40
+    classes:
+    - deviceClass: h100-80gb.gpu.nvidia.com
+      test: {status: pending}
+- intent: long-context
+  engine: vllm
+  unavailable: It comes with the offload of the KV cache to the node's memory.
+- intent: many-users
+  engine: dynamo
+  unavailable: It comes with prefill and decode on GPUs of their own, once that is tested over RDMA.

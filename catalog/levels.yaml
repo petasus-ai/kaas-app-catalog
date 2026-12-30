@@ -144,6 +144,9 @@ charts:
   weaviate: full
   yugabyte: full
 
+  # The model apps, by make models; do not edit these lines.
+  # The end of the model apps.
+
 templates:
   git-server: minimal
   llm-chat: minimal

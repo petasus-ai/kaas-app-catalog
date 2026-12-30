@@ -1,0 +1,38 @@
+# Qwen3 Embedding 0.6B, for the search of documents. It fits on a part of a GPU (MIG).
+name: qwen3-embedding-0.6b
+displayName: Qwen3 Embedding 0.6B
+description: Qwen3 Embedding 0.6B, a model that makes vectors of texts, for the search of documents.
+chartVersion: 1.0.0
+kind: embedding
+icon: qwen
+level: minimal
+contextLength: 32768
+source:
+  id: Qwen/Qwen3-Embedding-0.6B
+  revision: 97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3
+  architecture: Qwen3ForCausalLM
+  weightsGB: 1.19
+license:
+  name: Apache-2.0
+  url: https://huggingface.co/Qwen/Qwen3-Embedding-0.6B
+  commercialUse: true
+requirements: {kubernetes: ">=1.34.0", nvidiaDriver: ">=580"}
+engines:
+  vllm:
+    minVersion: 0.35.0
+    extraArgs:
+    - --runner=pooling
+profiles:
+- intent: standard
+  engine: vllm
+  values: {maxModelLen: 32768}
+  gpu:
+    podGroups: [{pods: 1, gpusPerPod: 1}]
+    # Estimated: 1.2 GB of weights and 3.8 GB for one text of 32,768 tokens.
+    minMemoryGB: 8
+    classes:
+    - name: mig-1g-10gb
+      deviceClass: mig.nvidia.com
+      selectors: ['device.attributes["gpu.nvidia.com"].profile == "1g.10gb"']
+      memoryGB: 10
+      test: {status: pending}

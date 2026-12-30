@@ -1,0 +1,123 @@
+package models
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"reflect"
+	"strings"
+
+	"github.com/Masterminds/semver/v3"
+	"sigs.k8s.io/yaml"
+)
+
+// EnginesDir holds a file for each version of an engine, <engine>-<version>.yaml: what that engine
+// itself said of each model and its arguments (hack/models/check-engine.py, make check-engine).
+const EnginesDir = "catalog/engines"
+
+// EngineChecks is such a file.
+type EngineChecks struct {
+	Engine  string        `json:"engine"`
+	Version string        `json:"version"`
+	Checks  []EngineCheck `json:"checks"`
+}
+
+// EngineRequest is a model with the arguments of a profile, to ask the engine of.
+type EngineRequest struct {
+	ID       string   `json:"id"`
+	Revision string   `json:"revision"`
+	Args     []string `json:"args"`
+}
+
+// EngineCheck is a request with its answer. The engine has read the model's configuration, tokenizer
+// and arguments. It has not loaded the weights, so this is no test of the model.
+type EngineCheck struct {
+	EngineRequest `json:",inline"`
+	// ConfigArchitecture is the first in config.json. Architecture is what the engine makes of it.
+	ConfigArchitecture string `json:"configArchitecture"`
+	Architecture       string `json:"architecture,omitempty"`
+	Supported          bool   `json:"supported"`
+	Reason             string `json:"reason,omitempty"`
+}
+
+// EngineRequests are what the engine has to be asked for the models: each profile that is not
+// unavailable, those with the same arguments once.
+func EngineRequests(all []*Model) []EngineRequest {
+	var out []EngineRequest
+	for _, m := range all {
+		for i := range m.Profiles {
+			p := &m.Profiles[i]
+			if p.Unavailable != "" {
+				continue
+			}
+			r := EngineRequest{ID: m.Source.ID, Revision: m.Source.Revision, Args: m.Args(p)}
+			known := false
+			for _, o := range out {
+				known = known || reflect.DeepEqual(o, r)
+			}
+			if !known {
+				out = append(out, r)
+			}
+		}
+	}
+	return out
+}
+
+// LoadEngine reads the checks of the engine at the version.
+func LoadEngine(root, engine, version string) (*EngineChecks, error) {
+	file := filepath.Join(root, filepath.FromSlash(EnginesDir), engine+"-"+version+".yaml")
+	data, err := os.ReadFile(file)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, fmt.Errorf("%s is not there: run make check-engine where Docker is", file)
+	}
+	if err != nil {
+		return nil, err
+	}
+	c := &EngineChecks{}
+	if err := yaml.UnmarshalStrict(data, c); err != nil {
+		return nil, fmt.Errorf("%s: %w", file, err)
+	}
+	if c.Engine != engine || c.Version != version {
+		return nil, fmt.Errorf("%s is of %s %s", file, c.Engine, c.Version)
+	}
+	return c, nil
+}
+
+// Refuses says why the engine cannot run the model as its file wants, or nil. A model the engine
+// does not support has no place in the catalog but in a profile marked unavailable.
+func (c *EngineChecks) Refuses(m *Model) error {
+	var bad []error
+	version, err := semver.NewVersion(c.Version)
+	if err != nil {
+		return err
+	}
+	for i := range m.Profiles {
+		p := &m.Profiles[i]
+		if p.Unavailable != "" {
+			continue
+		}
+		where := fmt.Sprintf("%s, profile %s", m.Name, p.Intent)
+		if least, err := semver.NewVersion(m.Engines[p.Engine].MinVersion); err != nil || version.LessThan(least) {
+			bad = append(bad, fmt.Errorf("%s: it needs %s %s, and the chart has %s", where, p.Engine, m.Engines[p.Engine].MinVersion, c.Version))
+			continue
+		}
+		want := EngineRequest{ID: m.Source.ID, Revision: m.Source.Revision, Args: m.Args(p)}
+		var got *EngineCheck
+		for j := range c.Checks {
+			if reflect.DeepEqual(c.Checks[j].EngineRequest, want) {
+				got = &c.Checks[j]
+			}
+		}
+		switch {
+		case got == nil:
+			bad = append(bad, fmt.Errorf("%s: %s %s was not asked about %s@%s with %s: run make check-engine where Docker is",
+				where, c.Engine, c.Version, want.ID, want.Revision[:12], strings.Join(want.Args, " ")))
+		case !got.Supported:
+			bad = append(bad, fmt.Errorf("%s: %s %s does not run it: %s", where, c.Engine, c.Version, got.Reason))
+		case got.ConfigArchitecture != m.Source.Architecture:
+			bad = append(bad, fmt.Errorf("%s: source.architecture is %s, and config.json of that commit has %s", where, m.Source.Architecture, got.ConfigArchitecture))
+		}
+	}
+	return errors.Join(bad...)
+}

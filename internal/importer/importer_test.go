@@ -514,3 +514,27 @@ func TestImportMarksAnAppAsOnePerCluster(t *testing.T) {
 		t.Errorf("the import put the label %q back", got)
 	}
 }
+
+// The console tells a model from the other apps by the label, which says what kind of model it is.
+func TestImportTellsAModelFromTheOtherApps(t *testing.T) {
+	dir := t.TempDir()
+	writeChart(t, dir, "qwen3.8-27b", "1.0.0", map[string]string{constants.ModelAnnotationKey: "chat"})
+	writeChart(t, dir, "valkey", "1.0.0", nil)
+	c := newClient(t)
+	im := &Importer{Client: c, Store: &memStore{}, Config: testConfig}
+	if err := im.ImportDir(context.Background(), dir); err != nil {
+		t.Fatal(err)
+	}
+	for chart, want := range map[string]string{"qwen3.8-27b": "chat", "valkey": ""} {
+		apps := &v1alpha1.HelmApplicationList{}
+		if err := c.List(context.Background(), apps, client.MatchingLabels{constants.CatalogChartLabelKey: chart}); err != nil {
+			t.Fatal(err)
+		}
+		if len(apps.Items) != 1 {
+			t.Fatalf("%s: %d apps, want 1", chart, len(apps.Items))
+		}
+		if got := apps.Items[0].Labels[constants.ModelLabelKey]; got != want {
+			t.Errorf("%s: the label is %q, want %q", chart, got, want)
+		}
+	}
+}

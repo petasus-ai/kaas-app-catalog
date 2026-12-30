@@ -9,6 +9,7 @@ outside it, and needs no knowledge of this repository beforehand. You should kno
 | This page | What to make, the rules, the steps from an idea to a release, and the checks |
 | [Making a Helm app](authoring-apps.md) | The chart: files, values, images, passwords, volumes, security, operators, and an example to copy |
 | [Making a stack template](authoring-stacks.md) | The template: parameters, tasks, outputs, routes, and an example to copy |
+| [Adding a model](authoring-models.md) | An app of one language model: the model file, its profiles and their tests on a GPU |
 
 The examples in the two pages are one: Memos, a small web app for notes, as an app, and the stack
 `team-notes`, which installs it with a PostgreSQL and a route. Neither is in the catalog. Both were
