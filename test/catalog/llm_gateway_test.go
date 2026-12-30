@@ -1,6 +1,7 @@
 package catalog
 
 import (
+	"fmt"
 	"reflect"
 	"slices"
 	"strings"
@@ -137,6 +138,49 @@ func TestLLMGatewayOptions(t *testing.T) {
 				t.Error("no key for registering models")
 			}
 		})
+	}
+}
+
+// The number of LiteLLM's pods is the user's choice, as far as the database has connections.
+func TestLLMGatewayPods(t *testing.T) {
+	c := load(t)
+	var tpl *templates.Template
+	for _, v := range c.Templates {
+		if strings.HasPrefix(v.Name(), "llm-gateway-") {
+			tpl = v
+		}
+	}
+	if tpl == nil {
+		t.Fatal("no template llm-gateway")
+	}
+	for _, tc := range []struct {
+		samples values
+		want    string
+	}{
+		{nil, "2 4"},
+		{values{"gatewayMin": 3, "gatewayMax": 3}, "3 3"},
+		// The most that the parameter takes: the chart refuses more than the database has connections for.
+		{values{"gatewayMin": 1, "gatewayMax": 9}, "1 9"},
+	} {
+		rendered, err := c.RenderTemplate(tpl, catalog.SampleValues, tc.samples)
+		if err != nil {
+			t.Errorf("%v: %v", tc.samples, err)
+			continue
+		}
+		var pods, connections string
+		for _, r := range rendered {
+			for _, o := range r.Objects {
+				switch {
+				case o.Kind() == "HorizontalPodAutoscaler":
+					pods = fmt.Sprint(at(t, o, "spec", "minReplicas"), " ", at(t, o, "spec", "maxReplicas"))
+				case o.Kind() == "Cluster" && r.Task.Name == "gatewaydb":
+					connections = fmt.Sprint(at(t, o, "spec", "postgresql", "parameters", "max_connections"))
+				}
+			}
+		}
+		if pods != tc.want || connections != "200" {
+			t.Errorf("%v: %s pods, want %s; a database with %s connections", tc.samples, pods, tc.want, connections)
+		}
 	}
 }
 

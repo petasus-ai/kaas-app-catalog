@@ -1,10 +1,12 @@
 package catalog
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -216,6 +218,88 @@ func TestLiteLLMImage(t *testing.T) {
 	for _, img := range images {
 		if !image.MatchString(img) {
 			t.Errorf("the chart runs %s", img)
+		}
+	}
+}
+
+// One pod, as ever, where nobody asks for more.
+func TestLiteLLMOnePod(t *testing.T) {
+	objs := renderLiteLLM(t, "")
+	for _, kind := range []string{"HorizontalPodAutoscaler", "PodDisruptionBudget"} {
+		if named(objs, kind, "gw") != nil {
+			t.Errorf("a %s for one pod", kind)
+		}
+	}
+	d := one(t, objs, "Deployment")
+	if n, s := at(t, d, "spec", "replicas"), at(t, d, "spec", "strategy", "type"); fmt.Sprint(n) != "1" || s != "Recreate" {
+		t.Errorf("%v pods, %v", n, s)
+	}
+	// A pod that goes slowly would keep the next one from starting.
+	if at(t, d, "spec", "template", "spec", "terminationGracePeriodSeconds") != nil {
+		t.Error("the one pod has longer to go")
+	}
+}
+
+func TestLiteLLMAutoscaling(t *testing.T) {
+	// A stack gives numbers as strings.
+	const on = `
+valkey: {host: valkey}
+autoscaling: {enabled: true, minReplicas: "3", maxReplicas: "4"}
+`
+	objs := renderLiteLLM(t, on)
+	hpa, d := one(t, objs, "HorizontalPodAutoscaler"), one(t, objs, "Deployment")
+	if lo, hi := at(t, hpa, "spec", "minReplicas"), at(t, hpa, "spec", "maxReplicas"); fmt.Sprint(lo, hi) != "3 4" {
+		t.Errorf("from %v to %v pods", lo, hi)
+	}
+	if got := at(t, hpa, "spec", "scaleTargetRef", "name"); got != d.Name() {
+		t.Errorf("it scales %v", got)
+	}
+	// A pod can use one CPU: with a target above it, there would never be more pods.
+	if got := at(t, hpa, "spec", "metrics", 0, "resource", "target"); !reflect.DeepEqual(got, map[string]interface{}{"type": "AverageValue", "averageValue": "700m"}) {
+		t.Errorf("it aims at %v", got)
+	}
+	if n := at(t, d, "spec", "replicas"); n != nil {
+		t.Errorf("an upgrade sets %v pods, whatever the autoscaler has made of them", n)
+	}
+	if got := at(t, d, "spec", "strategy", "rollingUpdate", "maxUnavailable"); fmt.Sprint(got) != "0" {
+		t.Errorf("an upgrade takes %v pods away before the new ones are there", got)
+	}
+	pod := at(t, d, "spec", "template")
+	selector := at(t, one(t, objs, "PodDisruptionBudget"), "spec", "selector", "matchLabels")
+	if has := at(t, pod, "metadata", "labels"); !matches(values{"matchLabels": selector}, labels(has)) {
+		t.Errorf("the budget is for %v, the pods have %v", selector, has)
+	}
+	// Kubernetes kills the pod before LiteLLM is through, unless its time is the longer one.
+	drain, _ := strconv.Atoi(fmt.Sprint(env(t, at(t, pod, "spec", "containers", 0))["GRACEFUL_SHUTDOWN_TIMEOUT"]))
+	grace, _ := strconv.Atoi(fmt.Sprint(at(t, pod, "spec", "terminationGracePeriodSeconds")))
+	if drain < 60 || grace < drain+10 {
+		t.Errorf("LiteLLM has %d seconds to end its answers, and the pod %d", drain, grace)
+	}
+	// As the process 1, LiteLLM does not hear that it has to go while it starts, and would stay for all of that time.
+	if at(t, pod, "spec", "shareProcessNamespace") != true {
+		t.Error("LiteLLM is the process 1 of its container")
+	}
+	// A busy pod answers its health check late. A restart would end all of its calls.
+	live := at(t, pod, "spec", "containers", 0, "livenessProbe")
+	if wait := at(t, live, "timeoutSeconds"); fmt.Sprint(wait) != "60" {
+		t.Errorf("the health check waits %v seconds", wait)
+	}
+}
+
+func TestLiteLLMAutoscalingRefuses(t *testing.T) {
+	for text, want := range map[string]string{
+		"autoscaling: {enabled: true}":                                                                                         "valkey.host",
+		"{valkey: {host: v}, autoscaling: {enabled: true, minReplicas: 5}}":                                                    "minReplicas is 5",
+		"{valkey: {host: v}, autoscaling: {enabled: true, minReplicas: 0}}":                                                    "minReplicas is 0",
+		"{valkey: {host: v}, autoscaling: {enabled: true, maxReplicas: 5}}":                                                    "connections for 4",
+		"{valkey: {host: v}, autoscaling: {enabled: true, maxReplicas: 10}, database: {maxConnections: '200'}}":                "connections for 9",
+		"{valkey: {host: v}, autoscaling: {enabled: true, maxReplicas: 9}, database: {maxConnections: '200'}}":                 "",
+		"{valkey: {host: v}, autoscaling: {enabled: true, maxReplicas: 9}, database: {maxConnections: 100, poolLimit: 5}}":     "",
+		"{valkey: {host: v}, autoscaling: {enabled: false, maxReplicas: 90}, database: {maxConnections: 100, poolLimit: '5'}}": "",
+	} {
+		_, err := charts.Render(load(t).Charts["litellm"], "gw", "p", parse(t, text))
+		if want == "" && err != nil || want != "" && (err == nil || !strings.Contains(err.Error(), want)) {
+			t.Errorf("%s: %v, want %q", text, err, want)
 		}
 	}
 }

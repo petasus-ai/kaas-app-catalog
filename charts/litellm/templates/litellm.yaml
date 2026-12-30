@@ -1,5 +1,5 @@
 {{- /*
-LiteLLM, one pod, its data in the PostgreSQL database. Its keys, in Secrets that stay when the
+LiteLLM, one pod or several (autoscaling), its data in the PostgreSQL database. Its keys, in Secrets that stay when the
 release goes (keep, read back by every upgrade), as the database they belong to does; but for the
 registration key, which goes with the release, as a new one takes its place:
 
@@ -15,6 +15,21 @@ registration key, which goes with the release, as a new one takes its place:
                      again.
 */ -}}
 {{- $name := .Release.Name }}
+{{- $scale := .Values.autoscaling }}
+{{- if $scale.enabled }}
+{{- if not .Values.valkey.host }}
+{{- fail "autoscaling needs valkey.host: without a Valkey, each pod counts limits and budgets for itself" }}
+{{- end }}
+{{- if or (lt (int $scale.minReplicas) 1) (gt (int $scale.minReplicas) (int $scale.maxReplicas)) }}
+{{- fail (printf "autoscaling.minReplicas is %d: give 1 or more, and not more than autoscaling.maxReplicas, %d" (int $scale.minReplicas) (int $scale.maxReplicas)) }}
+{{- end }}
+{{- /* While an upgrade replaces the pods, all the old ones may be ending their answers beside the new
+ones, each with its connections. 10 are for the migrations, the metrics and PostgreSQL's own. */}}
+{{- $room := div (sub (int .Values.database.maxConnections) 10) (mul 2 (int .Values.database.poolLimit)) }}
+{{- if gt (int $scale.maxReplicas) (int $room) }}
+{{- fail (printf "autoscaling.maxReplicas is %d, and the database has connections for %d: give fewer, or raise PostgreSQL's max_connections and then database.maxConnections" (int $scale.maxReplicas) (int $room)) }}
+{{- end }}
+{{- end }}
 apiVersion: v1
 kind: Secret
 type: Opaque
@@ -200,6 +215,47 @@ spec:
         name: {{ $name }}-metrics-key
         key: api-key
 {{- end }}
+{{- if $scale.enabled }}
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "litellm.labels" . | nindent 4 }}
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: {{ $name }}
+  minReplicas: {{ int $scale.minReplicas }}
+  maxReplicas: {{ int $scale.maxReplicas }}
+  metrics:
+  # An amount, and not a part of the request, which is small for a gateway that has nothing to do.
+  - type: Resource
+    resource:
+      name: cpu
+      target: {type: AverageValue, averageValue: {{ $scale.cpu | quote }}}
+  behavior:
+    # Five minutes with less to do, so that the number does not go up and down.
+    scaleDown:
+      stabilizationWindowSeconds: 300
+---
+# Nodes are drained one pod of LiteLLM at a time.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "litellm.labels" . | nindent 4 }}
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      {{- include "litellm.selectorLabels" . | nindent 6 }}
+{{- end }}
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -209,11 +265,22 @@ metadata:
   labels:
     {{- include "litellm.labels" . | nindent 4 }}
 spec:
+  {{- if $scale.enabled }}
+  # The number is the HorizontalPodAutoscaler's. A new pod is ready before an old one goes, so two versions
+  # share the database for a while: before the chart takes a new LiteLLM, the old one has to be
+  # tried on the database that the new one has migrated.
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  {{- else }}
   replicas: 1
   # One version at a time on the database: the migrations of a new one may change what the old
   # one reads.
   strategy:
     type: Recreate
+  {{- end }}
   progressDeadlineSeconds: 1800
   selector:
     matchLabels:
@@ -226,6 +293,20 @@ spec:
         checksum/config: {{ include "litellm.config" . | sha256sum }}
     spec:
       {{- include "litellm.podSettings" . | nindent 6 }}
+      {{- if $scale.enabled }}
+      terminationGracePeriodSeconds: {{ add (int $scale.drainSeconds) 20 }}
+      # LiteLLM is then not the process 1, which does not hear that it has to go while it starts, and would stay for
+      # all of that time.
+      shareProcessNamespace: true
+      topologySpreadConstraints:
+      - maxSkew: 1
+        topologyKey: kubernetes.io/hostname
+        whenUnsatisfiable: ScheduleAnyway
+        labelSelector:
+          matchLabels:
+            {{- include "litellm.selectorLabels" . | nindent 12 }}
+        matchLabelKeys: [pod-template-hash]
+      {{- end }}
       initContainers:
       # The database's schema, before LiteLLM starts, with LiteLLM's own migrations (prisma migrate
       # deploy, under a lock). Without anything to do it takes some seconds, and it fails and runs
@@ -282,6 +363,10 @@ spec:
         {{- end }}
         {{- end }}
         {{- end }}
+        {{- if $scale.enabled }}
+        - name: GRACEFUL_SHUTDOWN_TIMEOUT
+          value: {{ int $scale.drainSeconds | quote }}
+        {{- end }}
         {{- with .Values.rootPath }}
         - name: SERVER_ROOT_PATH
           value: {{ . | quote }}
@@ -292,6 +377,13 @@ spec:
         ports:
         - name: http
           containerPort: 4000
+        {{- if $scale.enabled }}
+        # The Service and the gateway have to learn that the pod goes, before it takes no more calls.
+        lifecycle:
+          preStop:
+            exec:
+              command: [sleep, "5"]
+        {{- end }}
         startupProbe:
           httpGet:
             path: /health/readiness
@@ -310,9 +402,17 @@ spec:
           httpGet:
             path: /health/liveliness
             port: http
+          {{- if $scale.enabled }}
+          # A check waits behind the calls that a busy pod has not taken yet, and a restart ends all that it has.
+          # One that hangs gets no more calls in the meantime, as it is not ready.
+          periodSeconds: 60
+          timeoutSeconds: 60
+          failureThreshold: 5
+          {{- else }}
           periodSeconds: 20
           timeoutSeconds: 10
           failureThreshold: 6
+          {{- end }}
         resources:
           {{- toYaml .Values.resources | nindent 10 }}
         securityContext:
