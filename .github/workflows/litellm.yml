@@ -1,9 +1,9 @@
 name: LiteLLM
 
-# Publishes quay.io/petasus-ai/litellm, LiteLLM's official image without its enterprise code
-# (images/litellm), under the tag that charts/litellm names. The Image workflow calls it on each push,
-# of a branch too, before it publishes the catalog, so that the chart does not name an image that is not
-# there yet. A tag that is there already is not built again.
+# Publishes quay.io/petasus-ai/litellm, LiteLLM's official image without its enterprise code and with a
+# change of ours (images/litellm), under the tag that charts/litellm names. The Image workflow calls it on
+# each push, of a branch too, before it publishes the catalog, so that the chart does not name an image that
+# is not there yet. A tag that is there already is not built again.
 #
 # One native runner per architecture, no QEMU: the image has 2.5 GB, and a runner's disk does not hold
 # the builds of both. Each pushes <tag>-<architecture>, and the last job joins the two under the tag.
@@ -66,6 +66,8 @@ jobs:
         run: |
           images/litellm/compare.sh "$IMAGE"
           df -h /
+      - name: Test that it follows no redirect of a model's server
+        run: docker run --rm -i --network none --entrypoint python "$IMAGE" - < images/litellm/redirects.py
       - name: Log in to Quay
         uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4
         with:
