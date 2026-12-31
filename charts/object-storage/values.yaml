@@ -1,0 +1,43 @@
+# The S3 storage of another app, of the Petasus KaaS App Catalog.
+
+# SeaweedFS in the project. Its other values are those of the app seaweedfs. A release of the app
+# seaweedfs can become one of this app: its data, keys and address stay.
+#
+# With enabled: false there is no SeaweedFS, and the bucket of s3 below is used. Nothing is moved
+# from one to the other. The volume data-<release>-0 and the Secret <release> stay, and are used
+# again with enabled: true.
+seaweedfs:
+  enabled: true
+  image:
+    registry: quay.io
+    repository: petasus-ai/catalog/chrislusf/seaweedfs
+    tag: "4.59"
+    pullPolicy: IfNotPresent
+  # The buckets to make in it.
+  buckets: []
+  persistence:
+    # Counts at the first install only.
+    size: 10Gi
+
+# The storage outside, for seaweedfs.enabled: false. Before each install and upgrade, a Job with
+# SeaweedFS's image writes, reads, lists and deletes a small file in the bucket. When the bucket
+# does not take that, nothing is changed, and the Job's log says why:
+#   kubectl logs job/<release>-check
+s3:
+  # Its address without the bucket, such as https://s3.ap-northeast-2.amazonaws.com. Clients put the
+  # bucket into the path, not before the host's name.
+  endpoint: ""
+  region: us-east-1
+  # It has to be there: nothing makes it.
+  bucket: ""
+  # Where in the bucket the Job writes, for keys that may write to a part of it alone.
+  checkPrefix: ""
+  # A Secret of the project with the keys accessKey and secretKey.
+  secret: ""
+  # For https with a certificate of an authority of your own: a ConfigMap of the project with that
+  # authority's certificate under the key ca.crt. Empty: the public authorities.
+  caConfigMap: ""
+
+imagePullSecrets: []
+nodeSelector: {}
+tolerations: []

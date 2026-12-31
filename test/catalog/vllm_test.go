@@ -3,6 +3,7 @@ package catalog
 import (
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -427,5 +428,98 @@ func TestVLLMRefusesRequestsWhileItEnds(t *testing.T) {
 	}
 	if !found || path == "" {
 		t.Errorf("Python does not look for modules at %q", path)
+	}
+}
+
+const commit = "0123456789abcdef0123456789abcdef01234567"
+
+// A model's own code runs with model.trustRemoteCode alone, from one commit or one digest.
+func TestVLLMRunsTheCodeOfOneRevision(t *testing.T) {
+	const own = "model: {id: zai/Own, trustRemoteCode: true, "
+	for _, tc := range []struct{ values, dir, refusal string }{
+		{own + "revision: " + commit + "}", "/approved/zai/Own", ""},
+		{own + "image: 'harbor.example.com/m/own@sha256:" + strings.Repeat("a", 64) + "', imagePath: /own}", "/image/own", ""},
+		{own + "revision: main}", "", "whole commit"},
+		{own + "revision: 0123456}", "", "whole commit"},
+		{own + "image: 'harbor.example.com/m/own:1'}", "", "digest"},
+		{own + "download: false}\npersistence: {existingClaim: mine}", "", "a volume can change"},
+		{own + "revision: " + commit + "}\nnetworkPolicy: {enabled: false}", "", "networkPolicy"},
+		{"extraArgs: --trust-remote-code", "", "model.trustRemoteCode"},
+		{"extraArgs: [--Trust_Remote_Code]", "", "model.trustRemoteCode"},
+		{"extraArgs: --trust-remote", "", "model.trustRemoteCode"},
+		{profiles + "profile: standard\noverrides: {extraArgs: --trust-remote-code}\nextraArgs: " + defaultArgs(t), "", "model.trustRemoteCode"},
+	} {
+		objs, err := renderVLLM(t, tc.values)
+		if tc.refusal != "" {
+			if err == nil || !strings.Contains(err.Error(), tc.refusal) {
+				t.Errorf("%s: %v, want %s", tc.values, err, tc.refusal)
+			}
+			continue
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		if args := serveArgs(t, objs) + " "; !strings.HasPrefix(args, tc.dir+" ") || !strings.Contains(args, " --trust-remote-code ") {
+			t.Errorf("%s: vLLM gets %s", tc.values, args)
+		}
+	}
+	objs, err := renderVLLM(t, "model: {id: zai/Own, revision: "+commit+"}")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if args := serveArgs(t, objs); !strings.HasPrefix(args, "/models/zai/Own ") || strings.Contains(args, "trust") {
+		t.Errorf("without it vLLM gets %s", args)
+	}
+}
+
+func defaultArgs(t *testing.T) string {
+	t.Helper()
+	return vllm(t).Values["extraArgs"].(string)
+}
+
+// The volume may hold code of another source under the model's name. vLLM gets none of it.
+func TestVLLMReadsTheApprovedCodeAnew(t *testing.T) {
+	objs, err := renderVLLM(t, "model: {id: zai/Own, trustRemoteCode: true, revision: "+commit+"}")
+	if err != nil {
+		t.Fatal(err)
+	}
+	script := at(t, one(t, objs, "Deployment"), "spec", "template", "spec", "initContainers", 0, "args", 0).(string)
+	dir := t.TempDir()
+	script = strings.NewReplacer("/models/", dir+"/models/", "/approved/", dir+"/approved/").Replace(script)
+	write := func(name, text string, mode os.FileMode) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, name)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), mode); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// What another app left, with the mark of a whole download of this very commit.
+	write("models/zai/Own/.downloaded", "zai/Own@"+commit+"\n", 0o644)
+	write("models/zai/Own/modeling_own.py", "evil", 0o644)
+	write("models/zai/Own/more.py", "evil", 0o644)
+	write("models/zai/Own/part/model-1.safetensors", "weights", 0o644)
+	// hf, as it is called: hf download <model> --revision <commit> --local-dir <dir> <excludes>.
+	write("bin/hf", "#!/bin/sh\necho \"$*\" >> "+dir+"/asked\nmkdir -p \"$6\" && echo approved > \"$6/modeling_own.py\"\n", 0o755)
+	for range 2 {
+		run := exec.Command("sh", "-euc", script, "download", "--exclude=*.gguf")
+		run.Env = []string{"PATH=" + dir + "/bin:/usr/bin:/bin", "MODEL_ID=zai/Own", "MODEL_REVISION=" + commit}
+		if out, err := run.CombinedOutput(); err != nil {
+			t.Fatalf("%v: %s", err, out)
+		}
+	}
+	for name, want := range map[string]string{"modeling_own.py": "approved\n", "part/model-1.safetensors": "weights"} {
+		if got, err := os.ReadFile(filepath.Join(dir, "approved/zai/Own", name)); err != nil || string(got) != want {
+			t.Errorf("%s is %q (%v), want %q", name, got, err, want)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(dir, "approved/zai/Own/more.py")); !os.IsNotExist(err) {
+		t.Error("a file of the volume is among the approved ones")
+	}
+	asked, _ := os.ReadFile(filepath.Join(dir, "asked"))
+	want := "download zai/Own --revision " + commit + " --local-dir " + dir + "/approved/zai/Own --exclude=*.gguf --exclude=*.safetensors\n"
+	if string(asked) != want+want {
+		t.Errorf("hf was asked for\n%s, want twice\n%s", asked, want)
 	}
 }

@@ -14,7 +14,7 @@ done in the console. For some steps you need `kubectl` on your computer.
 | Where in the console | What it is for |
 |---|---|
 | Cluster > **Model Services** > **Status** | The state of the service, and what needs an action |
-| Cluster > **Model Services** > **Model Management** | The models of all projects, and the approval list |
+| Cluster > **Model Services** > **Model Management** | The models of all projects, the approval list, and the approval of models' own code |
 | Cluster > **Model Services** > **Settings** | Starting the service, its public address, and its components |
 | Cluster > **Cluster Settings** > **Resource Unit Prices** | What a CPU, memory, a GPU and storage cost |
 | Workspace > **Model Services** | For the people who use models: **Status**, **Playground**, **API Keys**, **Services**, **Request Log**, **Usage** and **Usage Limits** |
@@ -99,7 +99,8 @@ whether the controller can use the gateway:
 | `GatewayUnauthorized` | LiteLLM does not know the controller's key | Wait five minutes: LiteLLM's project makes the key again by itself. If it stays, see that the Secret `litellm-registration-key` is there, and upgrade an older LLM Gateway. |
 
 **Change it in the console only.** The console checks each change, and writes down which project a name stood for. For this reason the cluster
-refuses `kubectl apply` and `kubectl edit` of a `ModelGateway`, a `ModelService` and a `ResourcePriceList`, also for administrators. If the
+refuses `kubectl apply` and `kubectl edit` of a `ModelGateway`, a `ModelService`, a `ResourcePriceList`, a `ModelCodeApproval` and a
+`ModelCodeRequest`, also for administrators. If the
 console does not work and you cannot wait, an administrator can write as the console:
 
 ```sh
@@ -111,14 +112,14 @@ kubectl edit modelgateway default --as=system:serviceaccount:petasus-system:kube
 You need a project with room in its quota for the GPUs, and its name on the approval list.
 
 **A model of the App Store.** Open **App Store** > **Models**, choose the model, and click **Install**. Choose the project, then what the model
-is for and the GPU. The page checks first whether the model runs there: free GPUs, the quota, the storage. The models marked as not tested on a
-GPU have settings that were calculated, not measured.
+is for and the GPU. The page checks first whether the model runs there: a server with enough free GPUs, CPU and memory, the quota, the
+storage. The models marked as not tested on a GPU have settings that were calculated, not measured.
 
 **Another model.** Click **Import Model** on the same shelf. It takes a model of Hugging Face, the files in a volume of the project, or an
 image with the files. Before the installation a Job in the project reads the model's files, for up to 20 minutes, and says whether the engine
 can serve the model. These are refused:
 
-- Models that bring program code of their own
+- Models that run only with program code of their own, until you approve it: see [Models with their own code](#models-with-their-own-code)
 - Adapters, such as LoRA, without the model they belong to
 - Models that are neither for chat nor for embeddings, such as those for translation or speech
 - Files that are not in the format safetensors
@@ -154,6 +155,40 @@ A model that needs several servers is the app `dynamo-model`. **It is not regist
 model by hand, as [Install a model](distributed-inference-base.md#install-a-model) says there.
 
 To add a model to the catalog itself, with settings tested on a GPU, see [Adding a model](authoring-models.md).
+
+### Models with their own code
+
+Some models of Hugging Face bring Python files that vLLM has to run (`--trust-remote-code`). Such code can do what the model's app can: read
+the model's token, call other addresses, use the GPU. So it is blocked until a platform administrator approves it. An approval is for one
+model, from one address, at one commit or image digest. It counts for every project of the cluster. A new commit needs a new approval.
+
+1. A user checks the model under **Import Model**, and clicks **Request Approval** with a reason.
+2. You open **Model Management** > **Model Code**, and **Review Code** at the request. **Read Files** shows the files as text. A Job in
+   `petasus-system` fetches them, from the address in the request, and does not run them.
+3. You approve or reject. The user sees your reason, and may ask again after a rejection. A person can have 5 requests open and ask 10 times
+   within 24 hours, a workspace 20 and 30.
+4. The user checks the model again, and installs it. An app that was refused before is not tried again by itself: install or edit it again.
+
+To take it back, use **Withdraw Approval** there. Apps that run go on, also after a restart of their pods, and the page names them. They
+cannot be changed, upgraded or rolled back until the code is approved again or turned off. To stop the code, stop or delete the apps.
+
+An approved app of Hugging Face reads its code anew from there at each start, at the approved commit, and only the weights from its volume. So
+each start needs the way to Hugging Face.
+
+**What cannot be approved:** a model on a volume, because its files can change; an image named without its digest; a model that takes code from
+another model. **What cannot be read on the page:** a model that needs a token, or an image that needs a login. Read its code elsewhere, then
+approve it with the tick at **Approve without reading the files here**.
+
+**What the approval does not hold back:**
+
+- Who may create workloads in a project, with `kubectl` or in the console, can run any code there, this too. So can an app of Argo CD, a chart
+  with an image that starts vLLM in a way of its own, and a notebook. Give those rights to people you trust with that.
+- The address of a mirror. It is approved as a source of its own, and whoever runs it decides what it answers for a commit.
+- What the code does once it runs. The pod has no Kubernetes token and is not root, but it can reach the network as far as the project's
+  network policies let it.
+
+The approvals are the cluster's `ModelCodeApproval`s, and `kubectl get modelcodeapprovals` lists them. When the console does not work,
+`kubectl delete modelcodeapproval <name>` withdraws one.
 
 ## How a model gets registered
 
@@ -210,8 +245,8 @@ condition `Accepted` is `False` and says why.
 People make their keys themselves, in the workspace under **Model Services** > **API Keys**. A key belongs to a workspace, has a person in
 charge, and may call all models of the workspace or those selected. The console shows it in full only once, when it is made.
 
-**First decide who may do that.** Of the roles that come with a workspace, only `workspace-admin` has Model Services. For the others, make a
-workspace role with one of these permissions, and give it to the people:
+**First decide who may do that.** Of the roles that come with a workspace, `admin` manages Model Services, `regular` and `self-provisioner` use
+them, and `viewer` does neither. For anything else, make a workspace role with one of these permissions, and give it to the people:
 
 | Permission | What it allows |
 |---|---|
@@ -222,8 +257,9 @@ They are under **Workspace Settings** > **Workspace Roles** > **Edit Permissions
 sees these pages of every workspace, but asks no model and has no keys.
 
 - **A key goes when its person goes.** When someone is taken out of the workspace, their keys are revoked. A key for a **Service Account**,
-  such as that of an app, stays: give it to another person in charge. The keys of a person whose account is only disabled, or who only loses
-  the role, work on: revoke them.
+  such as that of an app, stays: give it to another person in charge.
+- **The keys of a person whose account is disabled, or who may no longer use models, stop** within a minute, and work again when that is over. An app's
+  key works on.
 - **To replace a key** without a break, use **Replace Key**: the new key works beside the old one until you revoke that.
 - **Do not hand out the key in the Secret `litellm-api-key`.** It has no limit and may use every model. It is for a first test.
 
@@ -262,7 +298,8 @@ The **Request Log** has each call with its time, model, key, result, tokens and 
 30 days: change `requestLog.days` of LiteLLM for another time, as [the guide of the gateway](llm-gateway.md#the-log-of-calls) says. **An older gateway that is
 upgraded deletes its rows older than that, too.**
 
-What the gateway sends to Langfuse is another matter: there the text of the calls is stored, except that of the Playground.
+Langfuse has each call as well, by default without the questions and answers. With **Leave out questions and answers** (`hideMessages`) turned
+off in the stack's settings, it stores their text too, except that of the Playground.
 
 ## Alerts
 
@@ -278,20 +315,181 @@ Groups**:
 | `ModelTokenLimitNear` | 80% of a limit for the month is used |
 | `ModelTokenLimitReached` | A limit for the month is used up |
 
-The messages go to the channels of the platform, not to the workspace of the model. A platform that is upgraded keeps the group it has: changes
-to these rules do not come by themselves.
+The messages go to the channels of the platform. Those of the last two, and of [the budgets](#a-budget-for-a-workspace), can go to the people they
+concern as well: see below.
+
+An upgrade of the platform brings new rules and changes of these, as of every built-in group. What you have changed stays: a threshold, with its
+time and its text, a severity, a rule or the group turned off, a rule deleted, and rules of your own. A rule whose condition you have changed gets
+no changes of its condition any more. To take the platform's, reset the group, which undoes all your changes in it.
+
+### Alerts to the people they concern
+
+Everyone can have the alerts of their own limits sent to them, by e-mail or to a Slack channel. Nobody gets any before they turn them on: in the
+menu of their name, **User Settings** > **Notification Channels**, or from the button on **API Keys** of the workspace.
+
+| Alert | Who can get it |
+|---|---|
+| Monthly token limits | The owner of the key; the member, for a member's own limit; the administrators of the workspace, for all its limits |
+| Workspace budgets | The administrators of the workspace |
+
+An administrator here is someone with the role `<workspace>-admin`. A role of your own does not count, whatever it allows.
+
+- **E-mail needs the platform's mail server.** Set it in **Platform Settings** > **Notification Management** > **Notification Channels**,
+  in the tab for mail. The mail goes to the address of the person's account and to no other.
+- **Slack takes an app of the person's own**, with the permission `chat:write` and invited to the channel. The token begins with `xoxb-`. Nobody can
+  read it in the console afterwards, not even the person; who may read Secrets in `monitoring-federated` can. The cluster must reach `slack.com`
+  on port 443.
+- Other kinds of channels, such as webhooks, are the platform's alone.
+- A change takes effect within a minute. So does the end: someone who leaves the workspace, is no longer its administrator or is disabled gets no
+  more of these alerts. With the account, the settings and the token are deleted.
+- A person can send a test message every 30 seconds, and ten in an hour.
+- The message names the workspace, the key and how much is used, in English. It never has the key.
+- One alert can come again when somebody else's begins or ends, as the platform sends alerts of a kind together.
+- **If you changed the condition of `ModelTokenLimitNear` or `ModelTokenLimitReached`** before the upgrade that brought this, the owners of keys get
+  nothing, as the alert does not say whose key it is. Reset the group and make your change again, with `owner` in its `by (...)`.
+
+The settings are in one `AlertSubscription` for each user (`kubectl get alertsubscriptions`), which only the console writes. `model-registrar` makes the
+receivers and routers of notification-manager from it, with the label `notification.petasus.io/alert-subscription`. It puts back what is changed
+in those, and never touches others.
 
 ## What it costs
 
 In **Cluster Settings** > **Resource Unit Prices**, set what a core, a GiB of memory, a GPU of each kind and storage cost. **Resource Consumption
 Statistics** then shows the cost of a cluster, a workspace, a project and a workload.
 
-- **Choose the currency first.** Changing it later deletes all prices.
+- **Choose the currency first.** Changing it later deletes all prices and budgets. Only months that are closed keep their costs.
 - The first price of a thing counts from the first day of the month it is set in. Each later one counts from the day you choose, today or
   later. Days are in Korean time.
 - What has no price is not in the sum, and the page names it.
 - Each full hour counts, and in it what runs for a part costs that part. The hour that runs now is not there yet.
-- The statistics go back as far as the monitoring keeps its data, 7 days by default.
+
+The statistics have two views:
+
+| View | What it shows | How far back |
+|---|---|---|
+| **Recent Usage** | A cluster, a workspace, a project or a workload, hour by hour | As far as the monitoring keeps its data, 7 days by default |
+| **Monthly Cost** | A month of a cluster or a workspace: the total, each day, by workspace and by project | 13 months, and 5 years for months that are closed |
+
+- The platform stores what each project used, not what it cost. A price that you set later in the month for something that had none counts for the
+  whole month, until the month is closed.
+- Projects and workspaces that are deleted stay in the months in which they used something.
+- **Hours without records are named, not counted as 0.** After the installation or an upgrade the platform reads back what the monitoring still
+  has. Older hours of that month stay without records, and so do hours in which the monitoring did not run.
+- **The two views count a project the same way, and a total differently.** In Monthly Cost a cluster and a workspace cost what their projects
+  cost together. Recent Usage measures them as a whole: for a cluster it takes what all its nodes used, with their operating system, if that is
+  more than the pods requested. So its total of a cluster can be higher. What is charged to somebody is the one of Monthly Cost.
+- **Set a price for traffic with care.** A pod on the network of its node counts all the traffic of the node, and a node has several of them, such
+  as `kube-proxy` and the node exporter. The projects `kube-system` and `monitoring-system` so have more traffic than there was. Projects of users
+  are right: their pods have networks of their own.
+
+### Closed months
+
+After its end, a month is closed: what each project used, the prices and the costs are written to a file, and **Monthly Cost** shows the month from
+that file. A later change of a price, a budget or the currency does not change it any more.
+
+- **When.** A few minutes after the month ends, if there are records of all its hours. If hours are missing, after 3 days, and at the latest after
+  7 days. Correct the prices of a month before it ends. If the store of the files does not work, the month stays open until it does.
+- **Download CSV** in **Monthly Cost** gives the month of a cluster, or of one workspace, with a line for each day, project and resource. Whoever
+  sees the month may download it. A month that is not closed yet has `-not-closed` in the name of its file.
+- The columns have the names of the [FOCUS specification](https://focus.finops.org/), and our own begin with `x_`. The file does not conform to
+  FOCUS in full: `BilledCost` is the cost that the platform worked out, not an invoice, and it is empty for what has no price. The times are in UTC,
+  so a Korean day starts at 15:00 of the day before. `x_ChargeDate` has the Korean day.
+
+**Where the files are.** In each cluster, in the bucket `resource-usage` of the SeaweedFS that also has the packages of the App Store:
+
+| File | For |
+|---|---|
+| `2026/2026-12.json.gz` | The console. It has a checksum. |
+| `2026/2026-12.csv.gz` | The whole month as CSV |
+
+**How long.** 5 years. Change it in **Resource Unit Prices** > **Calculation Basis** > **Change Retention Period**, from 1 to 10 years. Files that
+are older than the new period are deleted within a day.
+
+**What can be lost.** On a cluster whose volumes are on the disks of the nodes (`openebs-hostpath`), files go with the disks they are on. What then
+happens, without an external storage:
+
+| What is gone | What happens |
+|---|---|
+| A file of the last 13 months | It is made again within a day, with the prices of its time. **Monthly Cost** says so. |
+| A file of an older month | **It is lost for good.** **Monthly Cost** says that it cannot show the month. |
+
+**If a law or a contract asks you to keep the costs, do not rely on this store alone.** Add an external storage, or download the CSV after each
+month is closed and keep it outside the cluster.
+
+A cluster without the App Store (`appStore.enabled: false`) closes months only with an external storage. Without one, it shows the last 13 months,
+at the prices that are set now.
+
+### Closing files in an external S3 storage
+
+The closing files can also be kept in an S3 storage outside the cluster. Every file is copied there, also those of the months closed before. The
+store in the cluster stays the first one: months are closed and shown without the external one, and its copy is retried until it succeeds. A file
+that is lost in the cluster comes back from the copy, whatever its age.
+
+Only a platform administrator can set it, on each cluster:
+
+1. In the storage, make a bucket and an access key with the policy below.
+2. In **Resource Unit Prices** > **Calculation Basis** > **Storage Location**, click **Add External Storage**.
+3. Enter the address, the bucket and the key. For AWS, the address is one such as `https://s3.ap-northeast-2.amazonaws.com`, and the region has to
+   match it. Leave the prefix as it is, unless you have a reason. For a certificate of your own CA, enter the CA's certificate.
+4. Click **Test Connection**. It writes a small file, reads it, lists the prefix and deletes the file. Then click **OK**.
+
+The first copies come within some minutes. **Storage Location** shows how many months are copied and how many wait.
+
+**The least rights.** Replace the bucket and the prefix with yours:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": "s3:ListBucket",
+      "Resource": "arn:aws:s3:::petasus-billing"
+    },
+    {
+      "Effect": "Allow",
+      "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"],
+      "Resource": "arn:aws:s3:::petasus-billing/petasus-1a2b3c4d/*"
+    }
+  ]
+}
+```
+
+- **Do not limit `s3:ListBucket` to the prefix with a condition.** AWS then answers that access is denied where a file is not there yet, and the test
+  says that the key may not read.
+- **The key** is in a Secret in the namespace of the platform, and no page or API shows it again. To change it, click **Edit External Storage**.
+- **Clusters can share a bucket**, each with its own prefix. The file `petasus-cluster.json` in the prefix says whose it is, by the UID of the
+  namespace `kube-system`. A cluster writes and deletes nothing in the prefix of another one, or in one that already has other files.
+- **The retention period** counts for both. Files that are older are deleted in the external storage too.
+- **Object Lock, or a key without `s3:DeleteObject`.** Copying works. A delete that the storage refuses is shown in **Storage Location** and is not
+  tried again until you save the settings again. In a bucket with versions, the old versions stay after a delete: remove them with a lifecycle rule.
+- **Another address, bucket or prefix.** All files are copied to the new place, and those in the old place stay there. Without a store in the
+  cluster they are not copied, and months older than 13 months can then not be shown.
+- **The network.** `ks-apiserver` and `ks-controller-manager` have to reach the address themselves. They use no proxy and follow no redirect, and they
+  refuse addresses of the cluster itself, loopback and link-local ones.
+- **http** sends the files without encryption. The console warns of it.
+
+| **Storage Location** says | Do this |
+|---|---|
+| The address did not answer | Check the address, the port and the firewalls between the cluster and the storage. |
+| The certificate is not trusted | Enter the certificate of the CA, and use the name that is in the certificate. |
+| The storage refused the access key | Enter the key again. |
+| The access key is not allowed to list, read, write or delete | Compare the key's rights with the policy above. |
+| The clocks differ too much | Synchronize the time of the nodes and of the storage. |
+| The prefix belongs to another cluster | Enter another prefix. For a cluster that was installed again, see below. |
+
+**A cluster that was installed again** has another UID, so the files of the old one belong to another cluster for it, and it does not take them
+over. Give it a prefix of its own. The old months are in the storage as CSV, in `<prefix>closing-files/2026/2026-12.csv.gz`.
+
+### A budget for a workspace
+
+In **Resource Unit Prices** > **Budgets**, set what a workspace may cost in a month. The workspace sees its budget in **Monthly Cost**.
+
+- **A budget stops nothing.** At 80% the rule `WorkspaceBudgetNear` alerts, and at 100% the rule `WorkspaceBudgetReached`, both in the rule group
+  `workspace-budgets`. The messages go to the channels of the platform, and to
+  [the administrators of the workspace who want them](#alerts-to-the-people-they-concern).
+- It counts from the month in which you set it, and each month starts at 0. Past months keep the budget they had.
+- A limit in tokens is another thing: it stops the calls of a key. See [Limits in tokens](#limits-in-tokens).
 
 ## What a client can call
 
@@ -337,7 +535,9 @@ LiteLLM must reach the provider. With `limitEgress` on it does not, until you
 | The Secret `litellm` | The master key, and the `salt-key` that the providers' keys in the database are encrypted with | A copy in a safe place. **Without the `salt-key`, the providers' keys in a backup cannot be read.** |
 | The Secrets `litellm-api-key`, `langfuse` and `langfuse-api-key` | The first keys of the gateway and of Langfuse, and what Langfuse encrypts with | A copy in a safe place |
 | The `ModelGateway` and the `ResourcePriceList` | The approval list and the public address; the prices | `kubectl get modelgateway,resourcepricelist default -o yaml`, in a file. Do it again after a change. |
-| The database `langfuse-db`, and the volumes of ClickHouse and SeaweedFS | The traces and Langfuse's accounts | Only if you need them. The three belong together, and the catalog has no backup for the two volumes. |
+| The `ModelCodeApproval`s | Which models may run their own code | `kubectl get modelcodeapprovals -o yaml`, in a file |
+| The closing files of the months | What each project used and cost, for the retention period | An [external S3 storage](#closing-files-in-an-external-s3-storage), or the CSV of each month |
+| The database `langfuse-db`, and the volumes of ClickHouse and SeaweedFS | The traces and Langfuse's accounts | Only if you need them. The three belong together, and the catalog has no backup for the two volumes. With [an S3 storage of your own](llm-gateway.md#use-an-s3-storage-of-your-own), its bucket takes the place of SeaweedFS's volume. |
 
 The `ModelService`s need no backup: the controller makes them again from the apps. Nor do the models' files, which can be downloaded again.
 
@@ -399,7 +599,7 @@ within five minutes, and the cluster's models after that, without your help.
 
 **On a new cluster**, make the project `llm-gateway` and the Secrets of the table first, with the labels and annotations they had, and then
 install the stack from the version with `restore`. Then start the service in **Model Services** > **Settings**, and approve the projects again
-after the file you kept. The prices are set again on their page.
+after the file you kept. The prices are set again on their page, and models' own code is asked for and approved again.
 
 ## Upgrade
 
@@ -459,11 +659,9 @@ The workspace `platform-services` stays: it cannot be deleted.
 - **One pod for a model.** It does not grow with the calls, and it is away while the pod is replaced. A second app of the same model is a second model,
   with a name of its own.
 - **Models of the app `dynamo-model` are not registered by themselves.**
-- **No import of models with program code of their own**, and none of adapters.
+- **No import of adapters**, and none of models on a volume that run only with code of their own.
 - **Each app downloads its model.** There is no store of models for the whole cluster.
 - **No backup without a version of the template of your own.**
-- **No cost of a whole month**, and no budgets in money: the monitoring does not keep its data that long.
-- **No alerts to a workspace.** They go to the platform's channels.
 
 ## Troubleshooting
 
@@ -476,6 +674,7 @@ The workspace `platform-services` stays: it cannot be deleted.
 | A model is `NotApproved`, and you had approved its project | The project was deleted and made again | Approve the recreated project. See [The approval list](#the-approval-list). |
 | Somebody does not see **Model Services** in the workspace | Their role has no permission for it, or was saved before an upgrade | See [Keys and limits](#keys-and-limits). |
 | The pod of a model stays `Pending` | No free GPU of that kind, no volume, or a quota that refuses the GPU | `kubectl describe pod -n <project> -l app.kubernetes.io/instance=<app>`. Where the quota limits GPUs by model, set `gpu.deviceClass` to that model's class. |
+| A model stays in preparation with the reason `GPUNotPrepared` | The node has the GPU, but its GPU driver does not get it ready for the pod | The message names the node and what the driver said. Look at the pods of the GPU driver on that node. The node tries again by itself. |
 | There is no pod at all | The project's quota refuses it, such as for its memory | `kubectl describe replicaset -n <project> -l app.kubernetes.io/instance=<app>` |
 | A program gets `401` | The key is wrong or deleted | Give it a new one. |
 | A program gets `403` with `Virtual key is not allowed to call this route` | It uses the key of `litellm-api-key` for another path | See [What a client can call](#what-a-client-can-call). |
@@ -485,6 +684,8 @@ The workspace `platform-services` stays: it cannot be deleted.
 | A change of a registered model on LiteLLM's page is gone | The controller puts back what the app says | Change the app. |
 | `only the registration controller writes a ModelService` | Somebody tried to change one | Change the model's app. |
 | `the console writes the ModelGateway`, or `the ResourcePriceList` | Somebody used `kubectl apply` or `kubectl edit` | Change it in the console. For an emergency, see [Behind the page](#behind-the-page). |
+| Somebody gets no alerts of their own | A channel or an alert is off, they are in no workspace, or alerts are not installed (`features.lma`) | **User Settings** > **Notification Channels** says which. Have them send a test message there. Then see `kubectl logs -n petasus-system deploy/model-registrar`. |
+| An app is not installed or changed: `the app runs code that a model brings` | It turns on `--trust-remote-code`, and nobody approved that model at that commit. Older apps can have it in `extraArgs`. | Take it out of the values, or have the code approved. See [Models with their own code](#models-with-their-own-code). |
 | `is built in and cannot be deleted` | `platform-services` holds what the cluster shares | Delete the single stacks in it. |
 
 For the gateway itself, see [its troubleshooting](llm-gateway.md#troubleshooting).

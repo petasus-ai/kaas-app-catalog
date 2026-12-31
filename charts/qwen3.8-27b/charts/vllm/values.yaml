@@ -48,6 +48,18 @@ model:
   # cannot tell, it leaves to vLLM. It adds some seconds to a start.
   check: true
 
+  # Whether vLLM runs the code that the model brings (--trust-remote-code). Some models have Python
+  # files of their own, and do not run without them. That code can do in the pod what vLLM can: read
+  # each request, and call any address the pod reaches. On a Petasus cluster the platform's
+  # administrator has to approve it first, for this model, this revision and this source, and the
+  # platform refuses the app without it: ask under Import Model of the App Store. With it
+  #   - revision is a whole commit of 40 digits, or image has a digest (@sha256:...),
+  #   - every start reads the model's code and settings anew from Hugging Face, and only the weights
+  #     from the volume, so a start needs the way there,
+  #   - extraArgs and extraEnv take the settings of speed and size only, none that names a file or a
+  #     second model, and networkPolicy.enabled stays on.
+  trustRemoteCode: false
+
 # The model's volume. An upgrade makes it larger where its storage class allows that, and never
 # smaller. A model used before stays on it, so size it for each one you keep.
 persistence:

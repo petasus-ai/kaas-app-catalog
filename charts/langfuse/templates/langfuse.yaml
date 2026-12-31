@@ -120,6 +120,7 @@ spec:
         {{- include "langfuse.selectorLabels" (list . "web") | nindent 8 }}
     spec:
       {{- include "langfuse.podSettings" . | nindent 6 }}
+      {{- include "langfuse.caVolume" $d | nindent 6 }}
       initContainers:
       # The schemas of PostgreSQL and ClickHouse, with the image's own script, which then runs the
       # command true in place of the server. It fails and runs again until both answer.
@@ -136,6 +137,7 @@ spec:
           {{- toYaml .Values.web.resources | nindent 10 }}
         securityContext:
           {{- include "langfuse.containerSecurityContext" . | nindent 10 }}
+        {{- include "langfuse.caMount" $d | nindent 8 }}
       containers:
       - name: web
         image: {{ .Values.image.registry }}/{{ .Values.image.repository }}:{{ .Values.image.tag }}
@@ -201,6 +203,7 @@ spec:
           {{- toYaml .Values.web.resources | nindent 10 }}
         securityContext:
           {{- include "langfuse.containerSecurityContext" . | nindent 10 }}
+        {{- include "langfuse.caMount" $d | nindent 8 }}
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -223,6 +226,7 @@ spec:
         {{- include "langfuse.selectorLabels" (list . "worker") | nindent 8 }}
     spec:
       {{- include "langfuse.podSettings" . | nindent 6 }}
+      {{- include "langfuse.caVolume" $d | nindent 6 }}
       # What is in work when the pod stops is finished first.
       terminationGracePeriodSeconds: 120
       initContainers:
@@ -285,3 +289,4 @@ spec:
           {{- toYaml .Values.worker.resources | nindent 10 }}
         securityContext:
           {{- include "langfuse.containerSecurityContext" . | nindent 10 }}
+        {{- include "langfuse.caMount" $d | nindent 8 }}

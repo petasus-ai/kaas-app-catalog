@@ -344,6 +344,7 @@ manifest:
 | `valkey` | A cache: `maxmemoryPolicy: allkeys-lru`. A queue: `noeviction`, with `persistence.enabled: true`, or work gets lost |
 | `valkey-cluster`, with a parameter such as `valkeyReplicas` | The same with three servers and automatic failover, where a server or a node that fails should not stop the work. A stack may change its `valkey` to it under the same `releaseName`: the data, the password and the address stay |
 | `seaweedfs` | An S3 store for the stack. `buckets: [...]` makes the buckets |
+| `object-storage`, with the parameters `builtInStorage` and `s3...` of `llm-gateway` | The same SeaweedFS, or a bucket outside instead, which it tries before anything changes. A stack may change its `seaweedfs` to it under the same `releaseName`: the data, the keys and the address stay. The outputs are the same for both. The bucket's name and the CA's ConfigMap go to the next task from the parameters |
 
 ## Operators
 

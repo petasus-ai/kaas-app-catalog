@@ -1,0 +1,272 @@
+{{- /*
+SeaweedFS, all of it in one process: the master, which places the data, the volume server, which
+keeps it, the filer, which has the names, and the S3 gateway. Only the gateway asks for keys, so
+the others listen on the pod's loopback alone.
+
+Its data is on the StatefulSet's claim data-<release>-0, which stays when the release goes, and so
+does the Secret with the keys (keep, read back by every upgrade), as the catalog's postgresql does.
+
+A StatefulSet's claim template cannot change, so an upgrade keeps the size the StatefulSet has,
+whatever persistence.size says: a larger volume is the claim's to grow, where its storage class
+allows it (kubectl edit pvc data-<release>-0).
+*/ -}}
+{{- $name := printf "%s%s" .Release.Name .Values.nameSuffix }}
+{{- $size := .Values.persistence.size }}
+{{- $existing := lookup "apps/v1" "StatefulSet" .Release.Namespace $name }}
+{{- if $existing }}
+{{- range $existing.spec.volumeClaimTemplates }}
+{{- if eq .metadata.name "data" }}
+{{- $size = .spec.resources.requests.storage }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- $keys := splitList " " (include "seaweedfs.keys" .) }}
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "seaweedfs.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+# The keys twice: by plain names, and by those the AWS SDKs read from the environment (envFrom).
+stringData:
+  accessKey: {{ first $keys | quote }}
+  secretKey: {{ last $keys | quote }}
+  AWS_ACCESS_KEY_ID: {{ first $keys | quote }}
+  AWS_SECRET_ACCESS_KEY: {{ last $keys | quote }}
+---
+# How to connect, without the keys: what a stack's next task reads as outputs (an output cannot
+# read a Secret), the Secret of the keys by its name. Clients address a bucket by path
+# (http://<host>:8333/<bucket>), not as a host of its own.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-connection
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "seaweedfs.labels" . | nindent 4 }}
+data:
+  host: {{ printf "%s.%s.svc" $name .Release.Namespace | quote }}
+  port: "8333"
+  endpoint: {{ printf "http://%s.%s.svc:8333" $name .Release.Namespace | quote }}
+  region: us-east-1
+  accessKeySecret: {{ $name | quote }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "seaweedfs.labels" . | nindent 4 }}
+spec:
+  selector:
+    {{- include "seaweedfs.selectorLabels" . | nindent 4 }}
+  ports:
+  - name: s3
+    port: 8333
+    targetPort: s3
+  {{- if .Values.metrics.enabled }}
+  - name: metrics
+    port: 9327
+    targetPort: metrics
+  {{- end }}
+{{- if and .Values.metrics.enabled (.Capabilities.APIVersions.Has "monitoring.coreos.com/v1/ServiceMonitor") }}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ $name }}-metrics
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "seaweedfs.labels" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "seaweedfs.selectorLabels" . | nindent 6 }}
+  endpoints:
+  - port: metrics
+    path: /metrics
+    interval: 30s
+{{- end }}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "seaweedfs.labels" . | nindent 4 }}
+spec:
+  serviceName: {{ $name }}
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "seaweedfs.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "seaweedfs.selectorLabels" . | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      # The image's seaweed user.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      terminationGracePeriodSeconds: 60
+      containers:
+      - name: seaweedfs
+        image: {{ .Values.image.registry }}/{{ .Values.image.repository }}:{{ .Values.image.tag }}
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        # Go's memory limit, under the container's: the collector works harder near it.
+        command: [sh, -c, 'GOMEMLIMIT=$((MEMORY_LIMIT * 8 / 10)) exec /entrypoint.sh "$@"', sh]
+        args:
+        - server
+        - -dir=/data
+        - -ip=127.0.0.1
+        - -ip.bind=127.0.0.1
+        - -master.telemetry=false
+        # Each bucket has volumes (files) of its own. They grow as data comes, so there may be far
+        # more of them than the disk would hold full, and small ones need less space to clean up.
+        - -master.volumeSizeLimitMB=256
+        # The one master need not wait long to elect itself.
+        - -master.electionTimeout=1s
+        - -volume.max=10000
+        # In percent: under it, writes are refused, and the metadata still has room.
+        - -volume.minFreeSpace=3
+        - -volume.preStopSeconds=1
+        - -filer
+        - -s3
+        - -s3.ip.bind=0.0.0.0
+        # An upload over these waits for others to end, up to a minute, so that many large ones side
+        # by side do not run out of memory.
+        - -s3.concurrentUploadLimitMB=128
+        - -s3.readerCacheSizeMB=128
+        # Iceberg, Lance and the message queue: other services of SeaweedFS.
+        - -s3.port.iceberg=0
+        - -s3.port.lance=0
+        - -mq.broker=false
+        {{- if .Values.metrics.enabled }}
+        - -metricsPort=9327
+        - -metricsIp=0.0.0.0
+        {{- end }}
+        env:
+        - name: MEMORY_LIMIT
+          valueFrom:
+            resourceFieldRef:
+              resource: limits.memory
+        # The keys are an administrator's: they may make and delete buckets.
+        - name: AWS_ACCESS_KEY_ID
+          valueFrom:
+            secretKeyRef:
+              name: {{ $name }}
+              key: accessKey
+        - name: AWS_SECRET_ACCESS_KEY
+          valueFrom:
+            secretKeyRef:
+              name: {{ $name }}
+              key: secretKey
+        - name: BUCKETS
+          value: {{ include "seaweedfs.buckets" . | quote }}
+        # New volumes come one at a time, not seven, for each bucket.
+        - name: WEED_MASTER_VOLUME_GROWTH_COPY_1
+          value: "1"
+        # What the master runs from time to time. SeaweedFS's own list is for many nodes; this one
+        # deletes empty volumes, expires objects by the buckets' lifecycle rules, drops uploads
+        # that never ended, and the filer's log of changes, which grows without end.
+        - name: WEED_MASTER_MAINTENANCE_SLEEP_MINUTES
+          value: "60"
+        - name: WEED_MASTER_MAINTENANCE_SCRIPTS
+          value: |
+            lock
+            volume.deleteEmpty -quietFor=24h -apply
+            s3.lifecycle.run-shard -shards 0-15 -s3 127.0.0.1:18333 -events 0 -runtime 10m
+            s3.clean.uploads -timeAgo=24h
+            fs.log.purge -daysAgo 7
+            unlock
+        # Makes the buckets. The pod is not ready until it ends, and starts again when it fails.
+        lifecycle:
+          postStart:
+            exec:
+              command:
+              - sh
+              - -c
+              - |
+                s3() {
+                  printf 'user = "%s:%s"' "$AWS_ACCESS_KEY_ID" "$AWS_SECRET_ACCESS_KEY" |
+                    curl -s -o /dev/null -w '%{http_code}' -m 10 -K - --aws-sigv4 aws:amz:us-east-1:s3 "$@"
+                }
+                end=$(($(date +%s) + 300))
+                for bucket in $BUCKETS; do
+                  until [ "$(s3 -I "http://127.0.0.1:8333/$bucket")" = 200 ]; do
+                    [ "$(date +%s)" -lt "$end" ] || { echo "no bucket $bucket"; exit 1; }
+                    s3 -X PUT "http://127.0.0.1:8333/$bucket"
+                    sleep 1
+                  done
+                done
+        ports:
+        - name: s3
+          containerPort: 8333
+        {{- if .Values.metrics.enabled }}
+        - name: metrics
+          containerPort: 9327
+        {{- end }}
+        startupProbe:
+          httpGet:
+            path: /healthz
+            port: s3
+          periodSeconds: 2
+          failureThreshold: 150
+        readinessProbe:
+          httpGet:
+            path: /healthz
+            port: s3
+          periodSeconds: 10
+          timeoutSeconds: 3
+        livenessProbe:
+          httpGet:
+            path: /healthz
+            port: s3
+          periodSeconds: 20
+          timeoutSeconds: 5
+          failureThreshold: 6
+        resources:
+          {{- toYaml .Values.resources | nindent 10 }}
+        securityContext:
+          {{- include "seaweedfs.containerSecurityContext" . | nindent 10 }}
+        volumeMounts:
+        - name: data
+          mountPath: /data
+  volumeClaimTemplates:
+  - metadata:
+      name: data
+      labels:
+        {{- include "seaweedfs.selectorLabels" . | nindent 8 }}
+    spec:
+      accessModes: [ReadWriteOnce]
+      {{- with .Values.persistence.storageClass }}
+      storageClassName: {{ . }}
+      {{- end }}
+      resources:
+        requests:
+          storage: {{ $size }}

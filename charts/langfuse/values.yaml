@@ -183,10 +183,15 @@ externalClickhouse:
   cluster: false
 
 externalS3:
-  # Such as http://seaweedfs.my-project.svc:8333. The bucket of s3.bucket must be there.
+  # Such as http://seaweedfs.my-project.svc:8333. The bucket of s3.bucket must be there. A change
+  # moves nothing: the media of older traces stay in the storage from before, and are not shown.
   endpoint: ""
   region: us-east-1
   accessKeySecret:
     name: ""
     accessKey: accessKey
     secretKey: secretKey
+  # For https with a certificate of an authority of your own: a ConfigMap with that authority's
+  # certificate under the key ca.crt. Langfuse then trusts it beside the public ones, for all its
+  # connections. Empty: the public authorities.
+  caConfigMap: ""

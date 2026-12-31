@@ -73,7 +73,7 @@ one's, which then must be given.
 {{- if not (has $v.s3.bucket $v.seaweedfs.buckets) }}
 {{- fail (printf "seaweedfs.buckets has no %q, the bucket of s3.bucket" $v.s3.bucket) }}
 {{- end }}
-{{- $s3 = dict "endpoint" (printf "http://%s.%s.svc:8333" $n $ns) "region" "us-east-1" "accessKeySecret" (dict "name" $n "accessKey" "accessKey" "secretKey" "secretKey") }}
+{{- $s3 = dict "endpoint" (printf "http://%s.%s.svc:8333" $n $ns) "region" "us-east-1" "accessKeySecret" (dict "name" $n "accessKey" "accessKey" "secretKey" "secretKey") "caConfigMap" "" }}
 {{- else if not (and $s3.endpoint $s3.accessKeySecret.name) }}
 {{- fail "seaweedfs.enabled is false: set externalS3.endpoint and externalS3.accessKeySecret.name" }}
 {{- end }}
@@ -119,6 +119,10 @@ one's, which then must be given.
 {{ include "langfuse.secretEnv" (list "CLICKHOUSE_PASSWORD" $d.clickhouse.passwordSecret.name $d.clickhouse.passwordSecret.key) }}
 - name: CLICKHOUSE_CLUSTER_ENABLED
   value: {{ $d.clickhouse.cluster | quote }}
+{{- if $d.s3.caConfigMap }}
+- name: NODE_EXTRA_CA_CERTS
+  value: /etc/langfuse/s3-ca/ca.crt
+{{- end }}
 {{- range list "EVENT" "MEDIA" }}
 - name: LANGFUSE_S3_{{ . }}_UPLOAD_BUCKET
   value: {{ $.Values.s3.bucket | quote }}
@@ -139,6 +143,25 @@ one's, which then must be given.
   value: "true"
 {{ include "langfuse.secretEnv" (list (printf "LANGFUSE_S3_%s_UPLOAD_ACCESS_KEY_ID" .) $d.s3.accessKeySecret.name $d.s3.accessKeySecret.accessKey) }}
 {{ include "langfuse.secretEnv" (list (printf "LANGFUSE_S3_%s_UPLOAD_SECRET_ACCESS_KEY" .) $d.s3.accessKeySecret.name $d.s3.accessKeySecret.secretKey) }}
+{{- end }}
+{{- end }}
+
+{{- /* The certificate of the storage's own authority, called with what langfuse.databases gives. */ -}}
+{{- define "langfuse.caVolume" -}}
+{{- if .s3.caConfigMap -}}
+volumes:
+- name: s3-ca
+  configMap:
+    name: {{ .s3.caConfigMap | quote }}
+{{- end }}
+{{- end }}
+
+{{- define "langfuse.caMount" -}}
+{{- if .s3.caConfigMap -}}
+volumeMounts:
+- name: s3-ca
+  mountPath: /etc/langfuse/s3-ca
+  readOnly: true
 {{- end }}
 {{- end }}
 

@@ -8,7 +8,7 @@ keeps a record of what goes through it:
 - **Langfuse** records each request that LiteLLM gets: the time, the model, the tokens and the cost, and
   the question and the answer if you want them. It also has prompts, evaluations and a playground.
 - Two **PostgreSQL** databases, a **ClickHouse** for the traces, a **Valkey** for the counts of the limits and the
-  budgets, and an S3 storage (**SeaweedFS**) serve the two.
+  budgets, and an S3 storage (**SeaweedFS**, or [one of your own](#use-an-s3-storage-of-your-own)) serve the two.
 
 It runs no model itself, and needs no GPU. A cluster takes one, in the project `llm-gateway`.
 Programs in any project may use it.
@@ -20,7 +20,7 @@ This page is for the user who installs the stack.
 | What | How much |
 |---|---|
 | CPU and memory | 1.3 CPUs and 6.5 GiB requested; the memory limits add up to 23.8 GiB. Each more pod of LiteLLM asks for 0.1 CPUs and 1 GiB, and may use 3 GiB and one CPU. |
-| Storage | 84 GiB by default, from the default storage class: 20 for the traces, 10 for the S3 storage, 8 for each of the three servers of the two databases, and 2 for each of the three servers of Valkey. |
+| Storage | 84 GiB by default, from the default storage class: 20 for the traces, 10 for the S3 storage (none with [one of your own](#use-an-s3-storage-of-your-own)), 8 for each of the three servers of the two databases, and 2 for each of the three servers of Valkey. |
 | Internet | None for the stack itself. LiteLLM must reach the providers whose models you add. |
 | The shared gateway | Only for the addresses outside the cluster. Without it, both apps are for the cluster alone. |
 
@@ -54,6 +54,8 @@ stack's PostgreSQL: see [The database of a stack](postgresql.md#before-the-first
    | `dbReplicas` | Database replicas | `3` by default, or `1`, for each of the two databases. You can change it later. See [One server or three](postgresql.md#one-server-or-three). |
    | `gatewayDbStorage` | Gateway database volume capacity | `8Gi` by default, for each server of LiteLLM's database. You can make it larger later, if the storage class allows it, but never smaller. See [Give LiteLLM's database more space](#give-litellms-database-more-space). |
    | `valkeyReplicas` | Valkey replicas | `3` by default, or `1`. You can change it later. See [One Valkey or three](#one-valkey-or-three). |
+   | `builtInStorage` | Built-in S3 storage | On by default. Off, the stack uses the bucket that the next five name. See [Use an S3 storage of your own](#use-an-s3-storage-of-your-own). |
+   | `s3Endpoint`, `s3Region`, `s3Bucket`, `s3Secret`, `s3CaConfigMap` | External S3 endpoint, region, bucket, key Secret, CA certificate | They count only with `builtInStorage` off. |
 
 4. Click **Next**, check the summary, and click **Install**.
 
@@ -257,6 +259,67 @@ front of them send the programs to the main server, so the address stays the sam
 - **From `3` to `1`, the volumes of the other two servers stay.** To free the space, delete the PVCs `data-valkey-1` and
   `data-valkey-2`. They are used again when you go back to `3`.
 
+## Use an S3 storage of your own
+
+Langfuse keeps files in an S3 storage: each trace as it came in, and the images and other files of traces. What the pages
+show of the traces themselves is in ClickHouse. By default that storage is a SeaweedFS of the stack: one server, on a volume
+of 10 GiB. With `builtInStorage` off, the stack has no SeaweedFS and uses a bucket of yours, such as one of AWS or of
+the company's own storage.
+
+1. Make a bucket for this cluster alone. The files of two clusters in one bucket cannot be told apart. The stack reaches
+   it by path, `https://<endpoint>/<bucket>`.
+2. Make keys that may do this and no more. For AWS, with your bucket's name in place of `my-traces`:
+
+   ```json
+   {
+     "Version": "2012-10-17",
+     "Statement": [
+       {"Effect": "Allow", "Action": ["s3:PutObject", "s3:GetObject", "s3:DeleteObject"], "Resource": "arn:aws:s3:::my-traces/*"},
+       {"Effect": "Allow", "Action": "s3:ListBucket", "Resource": "arn:aws:s3:::my-traces"}
+     ]
+   }
+   ```
+
+3. Put the keys into a Secret of the project `llm-gateway`. Before the first install, make that project in the workspace
+   that you will choose for the stack.
+
+   ```sh
+   kubectl create secret generic langfuse-s3 -n llm-gateway \
+     --from-literal=accessKey=<access key ID> --from-literal=secretKey=<secret access key>
+   ```
+
+4. If the storage has a certificate of an authority of your own, put the authority's certificate into a ConfigMap:
+
+   ```sh
+   kubectl create configmap langfuse-s3-ca -n llm-gateway --from-file=ca.crt=<file>
+   ```
+
+5. In the install, or in a change of the stack's parameters, turn `builtInStorage` off and enter the endpoint without the
+   bucket, such as `https://s3.ap-northeast-2.amazonaws.com`, the region, the bucket, and the names of the Secret and the
+   ConfigMap. A storage without regions takes `us-east-1`.
+
+**The bucket is tried first.** The task `storage` writes, reads, lists and deletes a small file in it before anything changes. When
+that fails, the stack goes on with the storage it had, and tries again a few times. The reason is in the log, for a day:
+
+```sh
+kubectl logs -n llm-gateway job/seaweedfs-check
+```
+
+What to know before you change a stack that runs:
+
+- **Nothing is moved**, in either direction. The traces from before stay on the pages, as ClickHouse has them. Their images and
+  files are not shown while the other storage is used.
+- **Traces of about a minute are missing**, until Langfuse has started again: 50 of 65 in our test with a call each second. The
+  calls themselves go on, and are in [the log of calls](#the-log-of-calls).
+- **The old volume stays**, as the PVC `data-seaweedfs-0`, and so does the Secret `seaweedfs`. With `builtInStorage` on again, both
+  are used again and the old files are back. If you will not go back, delete the two to free the space.
+- **Be careful with a rule of the bucket that deletes old files.** Under `media/` are the files that the pages show. Those under
+  `events/` have to stay for some days at least, as Langfuse reads each again before it writes the trace to ClickHouse.
+- **For new keys in the same Secret, restart Langfuse**: `kubectl rollout restart deployment langfuse langfuse-worker -n llm-gateway`.
+- The task `storage`, its Job and the ConfigMap `seaweedfs-connection` keep their names, whichever storage it is.
+
+Without the Internet, the storage has to be one that the cluster reaches.
+
 ## Give LiteLLM's database more space
 
 LiteLLM's database holds the keys, the budgets and a record of each call. `gatewayDbStorage` is the capacity of the volume of each
@@ -277,7 +340,7 @@ is refused, and so is a larger one where the storage class cannot expand volumes
 unchanged, and entering the old number ends the failure.
 
 The capacity is for this database alone. That of Langfuse's database, of Valkey and of the S3 storage is fixed at 8, 2 and 10 GiB:
-for another, copy the template before the first install.
+for another, copy the template before the first install. The S3 storage can also be [one of your own](#use-an-s3-storage-of-your-own).
 
 ## Record questions and answers
 
@@ -323,6 +386,11 @@ Nobody can sign up in Langfuse at first. To add people:
 3. Change `signUp` to off again.
 
 In LiteLLM, the administrator adds users on its page.
+
+## Upgrade from 1.0.12 or older
+
+Nothing changes unless you turn `builtInStorage` off: SeaweedFS and Langfuse do not even restart if you come from 1.0.12. The task
+`storage` is of the app `object-storage` now, which has the same SeaweedFS in it.
 
 ## Upgrade from 1.0.10 or older
 
@@ -391,7 +459,8 @@ encrypted with.
 - **One replica of each part but PostgreSQL, Valkey and LiteLLM.** While Langfuse, ClickHouse or SeaweedFS restarts, LiteLLM goes on, and traces of
   that time may be lost.
 - **No files in the browser.** Images and other files in traces are kept, but the browser cannot open
-  them, and exports as files are off: the S3 storage has no route.
+  them, and exports as files are off: the S3 storage has no route. With [a storage of your own](#use-an-s3-storage-of-your-own),
+  the browser gets the files from its address, so it opens them only where it reaches that address too.
 - **Refused requests are traces too.** A request with a wrong key shows up as an error, without a model.
 - Langfuse's page asks `img.shields.io` for a number of stars and LiteLLM's links to its documents
   lead outside. Without the Internet, both pages work all the same.
@@ -401,6 +470,7 @@ encrypted with.
 | What you see | Cause | What to do |
 |---|---|---|
 | The task `langfuse` takes long, and its pod shows `Init:Error` or `Init:CrashLoopBackOff` at first | A database was not ready yet | Wait: it tries again. If it goes on, read `kubectl logs -n llm-gateway deploy/langfuse -c migrations`. |
+| The task `storage` fails or goes on with `Upgrading` after `builtInStorage` was turned off | The bucket cannot be used: a wrong address, key, region or bucket, or a firewall | Read `kubectl logs -n llm-gateway job/seaweedfs-check`, which says what the storage answered, and correct the parameter or the Secret. |
 | A request works, but there is no trace | Langfuse does not answer, or the time range does not hold it | See the pods of `langfuse` and `langfuse-worker`, and LiteLLM's log for export errors. |
 | LiteLLM answers `422` with `budget_exceeded` | The key's or the team's budget is spent, or calls that run at the same time hold the rest | See [Set budgets](#set-budgets). |
 | The task `gatewaydb` fails after a change of `gatewayDbStorage` | The number is smaller than before, or the storage class cannot expand volumes | Enter the number from before. See [Give LiteLLM's database more space](#give-litellms-database-more-space). |
