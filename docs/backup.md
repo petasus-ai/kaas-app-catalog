@@ -50,11 +50,14 @@ may not start from them at all. Use its own way of backing up as well.
 
 1. In **Backup** > **Backup Storage**, add the storage. Several clusters can use one bucket, each with a directory of its own.
 2. In **Backup Policies**, make a policy with the method **Projects and cluster**. For a cluster that you want back after it is lost, choose
-   **All projects**, and back up the cluster-scoped objects too.
+   **All projects**, and back up the cluster-scoped objects too: the users, the workspaces and the settings are among them. The projects of the
+   system, such as `petasus-system`, `kube-system` and `default`, are not in **All projects**, as every new platform has its own. If you keep
+   something of yours in one, name the project in a policy.
 3. Make a second one with the method **PostgreSQL databases**. For the databases of a stack, choose its project under **Projects with All
    Databases**, such as `llm-gateway`: databases that come later are in it too.
 4. In **Backup Storage**, **download the recovery key**, and keep it outside the cluster. See below.
-5. Click **Back Up Now**, and look in **Protection Status** that all you need is protected.
+5. Wait until **Protection Status** says that the databases are protected, which takes some minutes as each of them restarts once. Then click
+   **Back Up Now** for the policy of the projects: a backup from before that does not know where the databases are.
 6. Restore something, before you need it.
 
 A policy whose backup fails, or is late, raises an alert (`BackupFailed`, `BackupLate`), and so does a database whose changes do not reach the
@@ -93,6 +96,8 @@ you confirm it. If the cluster changes in between, you see a new preview.
 - **A database that is there is never changed.** Restore it under a new name.
 - A project that has moved to another workspace since the backup is refused, as the members there would see what is restored. A new name helps: it is
   made in the workspace it was in.
+- A project or a workspace that **only has the name** of the one in the backup is refused too: somebody has made it since. Restore the project under
+  a new name, or choose another workspace for it. The members of that one see what is restored.
 
 ### One project, or a part of it
 
@@ -107,18 +112,63 @@ beside the old one, with the same passwords. Then change the app to the new addr
 
 ### Into a new cluster
 
-1. Install the platform, make a project for Velero and install `velero` and `cloudnative-pg`, as above.
+1. Install the platform, make a project for Velero and install `velero` and `cloudnative-pg`, as above. **Make no workspaces and users by hand** that
+   the lost cluster had: they would be others than those of the backup, and would get nothing of theirs.
 2. In **Backup Storage**, add the storage with the directory of the lost cluster, and as **Read-only**, so that nothing there changes.
 3. Click **Add Recovery Key**, and enter the lost cluster's key.
 4. Wait a minute or two. Its backups come into **Backups and Restores**. Restore the last one, with all projects, volumes, databases and
    cluster-scoped objects.
-5. See that all works. Then change the storage to be written, or add another one, and make policies.
+5. See that all works, and do what a restore does not do ([below](#what-is-not-restored)). Then change the storage to be written, or add another
+   one, and make policies.
 
 If the new cluster is to go on with the backups of the old one in the same directory, tick **Use it for the backups of this cluster as well** when you
 add the key. The old cluster must never run again then.
 
 We measured this with the LLM Gateway, its database and one small volume, on a test cluster: the restore was done after about two minutes, and an API
 key of the old cluster worked after about four. Large volumes and databases take as long as their files need to be copied.
+
+### Whose things are whose
+
+API keys, limits, usage and approved projects belong to a user, a workspace or a project itself, and not to its name. The restore makes these again,
+and remembers which ones they were. So after a restore with the cluster-scoped objects:
+
+- People see their old API keys, and the keys work. The limits hold, and the usage of the month goes on from where it was in the backup.
+- The policies of the guardrails hold for the same workspaces, and what they found is in the database of the LLM Gateway, and comes back with it.
+- An announced end of a model stays. If the model has ended, its callers may be told so once more.
+- The projects that were approved for the gateway still are, and an approval of a model holds for the restored projects that it names.
+- **A user, workspace or project that somebody has made under an old name gets nothing** of the old one's. The preview lists them.
+- The user `admin` and the workspaces `system-workspace` and `platform-services` are in every cluster. Those of the new cluster take the place of those
+  in the backup, once, and the preview says so. For this they need a mark that the installation gives them. One that was there before the platform
+  gave the mark does not have it. If you are sure that it is the platform's own, give it the mark before you restore:
+
+  ```sh
+  kubectl annotate user.iam.kubesphere.io admin petasus.io/built-in=true
+  kubectl annotate workspacetemplate platform-services petasus.io/built-in=true
+  ```
+
+**Restore the cluster-scoped objects with, or before, the LLM Gateway's database.** Without its users and workspaces, the gateway takes their API keys
+for those of people who are gone, and deletes them within minutes. The preview warns of it.
+
+A cluster that was restored can be lost and restored again: the people keep their keys. What does not work is to go **back** into the first cluster while
+it still has its workspaces and users: they are not those of the second one's backup. Go back into a new cluster.
+
+### What is not restored
+
+| What | What to do |
+|---|---|
+| The storages for backups, records and usage, with their access keys, and the key that signs the exports of records | Set them up again. A new cluster must not write into the directory of the old one |
+| Clusters that were joined | Join them again |
+| The tokens of Slack apps, and other Secrets in projects of the system | Enter them again |
+| Tokens of the console's own API | Make new ones |
+| Requests to revoke somebody's keys, and starts of the model service: they are done once | **Revoke again** what was revoked after the last backup of the gateway's database: up to some minutes before the loss |
+| Batch jobs, benchmarks, trials of models, and changes of a model's version that were under way | Start them again. A model whose version was being changed comes back as it was at the time, and the next change of its version cleans it up |
+| The AI storage, with what it keeps of each workspace | Set it up again: the volume and its speed are others |
+| Requests for a higher limit, open and decided | Ask again. The limits themselves are in the gateway's database, and come back |
+| Incidents of GPUs | None: a new cluster finds its own |
+| Approvals of models for projects that are not restored with them | Approve them again |
+| Exports of records, health checks and support bundles | Make new ones |
+
+The history of a model's versions is restored with its app, but not for an app that belongs to a stack.
 
 ## Good to know
 
