@@ -401,6 +401,10 @@ spec:
         # A failed call's row in the log of calls has no stack trace, some kilobytes that a key reads of its own calls.
         - name: LITELLM_SUPPRESS_SPEND_LOG_TRACEBACKS
           value: "true"
+        # How long the address of a name is kept, in seconds. A model that is deleted and installed again under its name
+        # has another one, and with LiteLLM's own 300 its calls hang for as long as that.
+        - name: AIOHTTP_TTL_DNS_CACHE
+          value: "30"
         {{- include "litellm.offlineEnv" . | nindent 8 }}
         {{- with .Values.valkey }}
         {{- if and .host .passwordSecret.name }}
