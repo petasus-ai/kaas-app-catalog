@@ -121,7 +121,7 @@ func TestLiteLLMMetricsCallbacks(t *testing.T) {
 	}
 	got := settings("config: {litellm_settings: {num_retries: 2, callbacks: [langfuse_otel]}}")
 	want := parse(t, `
-callbacks: [langfuse_otel, prometheus]
+callbacks: [langfuse_otel, petasus_errors.handler, prometheus]
 service_callback: [prometheus_system]
 prometheus_initialize_budget_metrics: true
 num_retries: 2
@@ -130,8 +130,8 @@ num_retries: 2
 		t.Errorf("the settings are %v, want %v", got, want)
 	}
 	off := "metrics: {enabled: false}"
-	if got := settings(off); got != nil {
-		t.Errorf("settings without metrics: %v", got)
+	if got, want := settings(off), parse(t, "callbacks: [petasus_errors.handler]"); !reflect.DeepEqual(got, interface{}(want)) {
+		t.Errorf("the settings without metrics are %v, want %v", got, want)
 	}
 	if named(renderLiteLLM(t, off), "Secret", "gw-metrics-key") != nil {
 		t.Error("a key for the metrics that are off")
@@ -234,6 +234,28 @@ func TestLiteLLMManagementKey(t *testing.T) {
 	}
 }
 
+// The callback that tells callers what to do is where LiteLLM looks for it, beside its configuration, and an error has
+// the number of its call. images/litellm/errors.py tests what it does.
+func TestLiteLLMErrors(t *testing.T) {
+	objs := renderLiteLLM(t, "")
+	files := at(t, named(objs, "ConfigMap", "gw"), "data")
+	config := parse(t, at(t, files, "config.yaml").(string))
+	if got := at(t, config, "general_settings", "include_call_id_in_error_body"); got != true {
+		t.Errorf("include_call_id_in_error_body is %v", got)
+	}
+	plugin, _ := at(t, files, "petasus_errors.py").(string)
+	if !strings.Contains(plugin, "\nhandler = Errors()\n") {
+		t.Errorf("the callback petasus_errors.handler is not in\n%s", plugin)
+	}
+	volumes, err := yaml.Marshal(at(t, one(t, objs, "Deployment"), "spec", "template", "spec", "volumes"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(volumes), "path: petasus_errors.py") {
+		t.Errorf("the pod does not get the callback: %s", volumes)
+	}
+}
+
 // The log of calls ends somewhere, or the database grows for ever, and does so as the connection says.
 func TestLiteLLMRequestLog(t *testing.T) {
 	const setting = "maximum_spend_logs_retention_period: 30d"
@@ -274,7 +296,7 @@ networkPolicy:
 egress:
 - to: [{podSelector: {}}]
 - ports: [{port: 53, protocol: UDP}, {port: 53, protocol: TCP}]
-- to: [{namespaceSelector: {}, podSelector: {matchLabels: {app.kubernetes.io/name: vllm}}}]
+- to: [{namespaceSelector: {}, podSelector: {matchExpressions: [{key: app.kubernetes.io/name, operator: In, values: [vllm, vllm-b]}]}}]
   ports: [{port: 8000}]
 - to: [{ipBlock: {cidr: 203.0.113.0/24}}]
   ports: [{port: 443}]

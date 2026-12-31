@@ -187,7 +187,7 @@ func TestLLMGatewayPods(t *testing.T) {
 	}
 }
 
-// How many servers of Valkey there are, and how much space LiteLLM's database has, are the user's choice.
+// How many servers of Valkey there are, and how much space the two databases have, are the user's choice.
 // Langfuse and LiteLLM ask the same Valkey either way.
 func TestLLMGatewayStores(t *testing.T) {
 	c := load(t)
@@ -204,10 +204,12 @@ func TestLLMGatewayStores(t *testing.T) {
 		samples values
 		valkey  string
 		space   string
+		traces  string
 	}{
-		{nil, "3", "8Gi"},
-		{values{"valkeyReplicas": 1}, "1", "8Gi"},
-		{values{"gatewayDbStorage": "50Gi"}, "3", "50Gi"},
+		{nil, "3", "8Gi", "8Gi"},
+		{values{"valkeyReplicas": 1}, "1", "8Gi", "8Gi"},
+		{values{"gatewayDbStorage": "50Gi"}, "3", "50Gi", "8Gi"},
+		{values{"traceDbStorage": "16Gi"}, "3", "8Gi", "16Gi"},
 	} {
 		rendered, err := c.RenderTemplate(tpl, catalog.SampleValues, tc.samples)
 		if err != nil {
@@ -230,8 +232,8 @@ func TestLLMGatewayStores(t *testing.T) {
 				}
 			}
 		}
-		if servers != tc.valkey || gateway != tc.space || traces != "8Gi" {
-			t.Errorf("%v: %s servers of Valkey, want %s; LiteLLM's database has %s, want %s; Langfuse's %s", tc.samples, servers, tc.valkey, gateway, tc.space, traces)
+		if servers != tc.valkey || gateway != tc.space || traces != tc.traces {
+			t.Errorf("%v: %s servers of Valkey, want %s; LiteLLM's database has %s, want %s; Langfuse's %s, want %s", tc.samples, servers, tc.valkey, gateway, tc.space, traces, tc.traces)
 		}
 	}
 }

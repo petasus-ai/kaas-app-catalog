@@ -51,6 +51,7 @@ The annotations:
 | `catalog.petasus.io/license` | Required. The licenses of all it installs, by SPDX name, with any condition on the use |
 | `catalog.petasus.io/single-instance: "true"` | A cluster takes one. The App Store then refuses a second release and says where the first is. For an operator, and whatever has cluster-wide objects with fixed names |
 | `catalog.petasus.io/requires: gpu` | Nothing in it runs without a GPU. Only sites with GPUs get it. A chart may require nothing else. |
+| `catalog.petasus.io/ready-timeout` | How long a start may take, such as `4h`, where 15 minutes are too short, as for a model that is downloaded and loaded: see [When a release is ready](#when-the-platform-calls-it-ready) |
 | `catalog.petasus.io/badge` | Up to four letters on the icon, where apps share a logo: `OP` for an operator, `HA` for a cluster |
 | `catalog.petasus.io/image-paths` | See [images](#images) |
 | `catalog.petasus.io/not-images` | What looks like an image in the chart's objects and is none |
@@ -293,7 +294,10 @@ next task starts when all are ready:
 What follows from it:
 
 - **15 minutes** after the install, a release that is not ready is called failed. It recovers by itself when it becomes ready, but
-  the user has seen an error. What downloads models takes longer: the description and guide say so.
+  the user has seen an error. A chart that takes longer says so with `catalog.petasus.io/ready-timeout`, up to `12h`, and is then shown as
+  progressing for that time while its pods start. Pods that wait for a GPU, cannot pull their image or have started again more than twice
+  are called failed after 15 minutes all the same. A chart with such a chart in it need not say it again. An older platform does not read
+  it.
 - **A custom resource whose operator writes no `Ready`** counts as ready before anything runs. Add a Job to the chart that waits
   until it is, or a stack's next task comes too early. The same goes for one that the operator has not looked at yet.
 - **A Deployment fails for good** when it makes no progress for `progressDeadlineSeconds`, 10 minutes by default. Raise that

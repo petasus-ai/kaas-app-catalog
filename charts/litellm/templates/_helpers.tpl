@@ -50,17 +50,21 @@ values: MODEL_<n>_API_KEY is the key of the n-th model's server.
 {{- $_ := set $general "coordination_redis" $redis }}
 {{- end }}
 {{- end }}
+{{- /* The number of a call in the body of its error too, by which the log of calls has it. */}}
+{{- $_ := set $general "include_call_id_in_error_body" true }}
 {{- $config := mergeOverwrite (dict "model_list" $models "general_settings" $general) (deepCopy .Values.config) }}
-{{- if .Values.metrics.enabled }}
 {{- /* Beside the callbacks of config, which would take the place of a list here. */}}
 {{- $settings := $config.litellm_settings | default dict }}
-{{- $_ := set $settings "callbacks" (append ($settings.callbacks | default list) "prometheus" | uniq) }}
+{{- $callbacks := append ($settings.callbacks | default list) "petasus_errors.handler" }}
+{{- if .Values.metrics.enabled }}
+{{- $callbacks = append $callbacks "prometheus" }}
 {{- $_ := set $settings "service_callback" (append ($settings.service_callback | default list) "prometheus_system" | uniq) }}
 {{- if not (hasKey $settings "prometheus_initialize_budget_metrics") }}
 {{- $_ := set $settings "prometheus_initialize_budget_metrics" true }}
 {{- end }}
-{{- $_ := set $config "litellm_settings" $settings }}
 {{- end }}
+{{- $_ := set $settings "callbacks" ($callbacks | uniq) }}
+{{- $_ := set $config "litellm_settings" $settings }}
 {{- $config | toYaml }}
 {{- end }}
 

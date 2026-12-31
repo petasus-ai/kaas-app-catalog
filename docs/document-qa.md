@@ -57,8 +57,8 @@ project `document-qa`, as [the Git server's guide](git-server.md#prepare-a-clust
 4. Click **Next**, check the summary, and click **Install**.
 
 The stack is ready when its four tasks are **Healthy**: `vllm` and `embedding` start together, then come `ragflow` and `route`. `vllm` takes
-longest: it pulls a large image, downloads the model and loads it. After 15 minutes it may show **Failed** while it is still at work. Leave it: it
-turns **Healthy** when the model is loaded.
+longest: it pulls a large image, downloads the model and loads it, and shows **Progressing** for that time. If it shows **Failed** after 15 minutes,
+its pod does not start, as when no GPU is free. An older platform shows that for a model that still loads, too; there it turns **Healthy** by itself.
 
 The outputs:
 

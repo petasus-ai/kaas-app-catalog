@@ -361,8 +361,9 @@ cluster: `distributed-inference-base`.
 ## GPUs and long starts
 
 - `catalog.petasus.io/requires: gpu` is required when an app of the template has it.
-- `timeout` on a task that downloads a model, such as `2h`. It bounds how long the task may take. The platform still calls a release failed
-  after 15 minutes, and Healthy again by itself once it is ready: the guide tells the user to wait.
+- `timeout` on a task that downloads a model, such as `2h`. It bounds how long the task may take. The platform calls a release failed
+  after 15 minutes, and Healthy again by itself once it is ready, unless its chart has the annotation `catalog.petasus.io/ready-timeout`, as
+  `vllm` has: the guide of an app without it tells the user to wait.
 - Say in the guide how many GPUs, of how much memory.
 
 ## What a delete does

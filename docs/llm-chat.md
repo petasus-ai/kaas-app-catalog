@@ -57,10 +57,11 @@ administrator first assigns a hostname to the project `llm-chat`, as
 The stack is ready when its seven tasks are **Healthy**: `gatewaydb`, `chatdb`, `valkey` and `vllm`
 start together, then come `litellm`, `chat` and `route`.
 
-The task `vllm` takes longest: it pulls a large image, downloads the model and loads it. After 15
-minutes it may show **Failed**, with the message that its resources were not ready in time, while
-it is still at work. Leave it: it turns **Healthy** when the model is loaded, and the other tasks
-go on. To see how far it is:
+The task `vllm` takes longest: it pulls a large image, downloads the model and loads it. It shows
+**Progressing** for that time, and the other tasks go on when the model is loaded. If it shows
+**Failed** after 15 minutes, its pod does not start: it waits for a GPU, cannot pull its image or
+fails again and again. An older platform shows **Failed** after 15 minutes for a model that still
+loads, too; there it turns **Healthy** by itself. To see how far it is:
 
 ```sh
 kubectl logs -n llm-chat deploy/vllm -c download -f   # the download

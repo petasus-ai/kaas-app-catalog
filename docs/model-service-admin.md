@@ -36,35 +36,58 @@ The models need NVIDIA GPUs, given out by the NVIDIA DRA driver, and a GPU drive
 
 ## What to install once, and in which order
 
-| Order | What | Project | Why |
+Open **Model Services** > **Settings** of the cluster. The page checks what the cluster has, such as nodes, room, a storage class, quotas and a
+public address, and links to the page where what is missing is mended. Then click **Start Model Service**. It asks who can call the service, how
+its databases are kept, and [which projects may offer models](#the-approval-list), and does these steps by itself, with your rights:
+
+| Step | What | Project | Why |
 |---|---|---|---|
-| 1 | The app `cloudnative-pg` | `cloudnative-pg` | It runs the databases of the gateway. Without it, the template of the gateway is not in the App Store. See [Before the first of these stacks](postgresql.md#before-the-first-of-these-stacks). |
-| 2 | The stack **LLM Gateway** | `llm-gateway` | The address, the keys and the limits. See [its guide](llm-gateway.md#install). |
-| 3 | **Start Model Service**, in **Model Services** > **Settings** | none | It opens the gateway to the models of the projects you choose. See [The approval list](#the-approval-list). |
-| 4, if you need it | The stack **Distributed Inference Base** | `distributed-inference-base` | Only for models that one server cannot serve well. See [When a cluster needs it](distributed-inference-base.md#when-a-cluster-needs-it). |
+| 1 | The app `cloudnative-pg` | `cloudnative-pg` | It runs the databases of the gateway. |
+| 2 | The template of the stack | none | The App Catalog makes it once `cloudnative-pg` runs. |
+| 3 | The stack **LLM Gateway** | `llm-gateway` | The address, the keys and the limits. See [its guide](llm-gateway.md#install). |
+| 4 | The gateway is connected, and the projects are approved | none | Without it, no model can be called. |
 
-The page **Model Services** > **Settings** shows the first three steps, which of them are done, and what to do next.
+You can leave the page: it goes on without you. A step that fails says why and where to look. Mend it, and click **Retry**: what is done stays.
+**Cancel Start** also deletes nothing.
 
-**Choose the workspace `platform-services` for all of them.** The platform makes this workspace for what is installed once in a cluster and
-used by all. It cannot be deleted. That matters: deleting a workspace deletes its projects, and with the project `llm-gateway` would go
-everybody's keys and limits. On a platform without it, choose a workspace of the administrators.
+What is there already is used and not changed: `cloudnative-pg`, or an LLM Gateway that you installed by hand, as [its guide](llm-gateway.md#install)
+says. Do that if you need parameters that can be given only at the installation, such as the size of the volume of the traces.
+
+A model that one server cannot serve well needs one more stack, **Distributed Inference Base**. See
+[When a cluster needs it](distributed-inference-base.md#when-a-cluster-needs-it). It is under **Additional Features** on the same page.
+
+**All of it goes into the workspace `platform-services`**, and so should what you install by hand. The platform makes this workspace for what is
+installed once in a cluster and used by all. It cannot be deleted. That matters: deleting a workspace deletes its projects, and with the project `llm-gateway` would go
+everybody's keys and limits. On a platform without it, install both by hand, in a workspace of the administrators.
 
 Do not use `system-workspace` instead: the platform refuses the public addresses of its projects.
 
 **Let only administrators into the project `llm-gateway`.** Its Secrets hold LiteLLM's master key and the key that adds models. Whoever reads
 one of them can make LiteLLM send its secrets to an address of their own.
 
-Of the parameters of LLM Gateway, look at these two before you install it:
+Of the parameters of LLM Gateway, look at these two before people use it, in **General Settings** on the same page:
 
 | Parameter | Why it matters here |
 |---|---|
 | `budgetTimezone` | The months of the limits begin at midnight in this time zone. |
 | `limitEgress` | On, LiteLLM reaches the models of the app `vllm` in any project, and nothing else: no provider outside, and no model of Dynamo. See [Allow the cluster's models only](llm-gateway.md#allow-the-clusters-models-only). |
 
+### Change the settings later
+
+**Settings** has the parameters of the stack on two tabs, **General Settings** and **Replicas and Capacity**. The owner of the stack changes them
+there, or on the stack's own page. **Check Changes** says first what is restarted, what the change needs, and why it cannot be made.
+
+| What | How it changes |
+|---|---|
+| The pods of LiteLLM | Between the minimum and the maximum by themselves, with the calls |
+| The servers of the databases and of Valkey | 1 or 3. With 1, the service stops while that server is away. |
+| The volumes of the two databases | Only larger, while they run, and only if the storage class can expand volumes |
+| The volumes of ClickHouse, Valkey and SeaweedFS | On the page of the volume, which the tab links to |
+
 ## The approval list
 
-The gateway offers the models of the projects you approve, and no others. When the stack LLM Gateway is **Healthy**, open **Model Services** >
-**Settings**, and click **Start Model Service**:
+The gateway offers the models of the projects you approve, and no others. **Start Model Service** asks for them. Where you installed LLM Gateway
+by hand, the same button only connects it, and asks for the address too:
 
 | Field | What it is |
 |---|---|
@@ -273,7 +296,9 @@ itself.
 - **To hold a person to a limit, set it in Usage Limits.** People may change the limits of their own keys, and make more keys. A limit that you
   set for a key of someone else they can lower, but not raise or take off.
 - From 80%, the console and an alert say so. When a limit is used up, the calls get the status `422` with `budget_exceeded` until the next
-  month, or until you raise it.
+  month, or until you raise it. `error.limit` in the answer says which one: `key`, `member` or `workspace`.
+- A limit by the minute gives the status `429`, and a busy model `503`, both with `retry-after`. See
+  [When a call fails](llm-gateway.md#when-a-call-fails).
 - Many calls at once can be refused a little before the limit, as each holds the most it can cost while it runs. See
   [Set budgets](llm-gateway.md#set-budgets).
 - **Usage** shows days in UTC, and new calls after about two minutes. The figures on **Status** are of the model servers instead: the
@@ -298,6 +323,12 @@ The **Request Log** has each call with its time, model, key, result, tokens and 
 30 days: change `requestLog.days` of LiteLLM for another time, as [the guide of the gateway](llm-gateway.md#the-log-of-calls) says. **An older gateway that is
 upgraded deletes its rows older than that, too.**
 
+- **To find a call that failed,** search for its request number. The program has it in the error as `error.litellm_call_id`, and with every answer
+  in the header `x-litellm-call-id`.
+- A failed call says what the cause is, what to do, and who has to do it.
+- **Time to First Token** is there for calls whose answer was streamed.
+- The chart of the failures shows them by the hour or by the day, by their cause. It counts the latest 2,000 at most, and says from when.
+
 Langfuse has each call as well, by default without the questions and answers. With **Leave out questions and answers** (`hideMessages`) turned
 off in the stack's settings, it stores their text too, except that of the Playground.
 
@@ -314,9 +345,12 @@ Groups**:
 | `ModelWaitingForGPU` | A model waits long for a GPU |
 | `ModelTokenLimitNear` | 80% of a limit for the month is used |
 | `ModelTokenLimitReached` | A limit for the month is used up |
+| `ModelAvailabilityBudgetBurnsFast`, `ModelAvailabilityBudgetBurnsSlowly` | A model is down so much that its allowed downtime of a month is used up within two days, or five |
+| `ModelAvailabilityObjectiveMissed` | A model was down for longer than this month allows |
+| `ModelFirstTokenBudgetBurnsFast`, `ModelFirstTokenBudgetBurnsSlowly` | So many answers begin too late that the target of the month is missed within two days, or five |
 
-The messages go to the channels of the platform. Those of the last two, and of [the budgets](#a-budget-for-a-workspace), can go to the people they
-concern as well: see below.
+The messages go to the channels of the platform. Those of the two for limits, and of [the budgets](#a-budget-for-a-workspace), can go to the
+people they concern as well: see below. The last five rules measure against the [service level](#service-levels) of each model.
 
 An upgrade of the platform brings new rules and changes of these, as of every built-in group. What you have changed stays: a threshold, with its
 time and its text, a severity, a rule or the group turned off, a rule deleted, and rules of your own. A rule whose condition you have changed gets
@@ -351,6 +385,64 @@ An administrator here is someone with the role `<workspace>-admin`. A role of yo
 The settings are in one `AlertSubscription` for each user (`kubectl get alertsubscriptions`), which only the console writes. `model-registrar` makes the
 receivers and routers of notification-manager from it, with the label `notification.petasus.io/alert-subscription`. It puts back what is changed
 in those, and never touches others.
+## Service levels
+
+A service level says how much of a month a model must be available, and how soon its answers must begin. The console shows for each model
+whether it keeps that, and makes a report of each month.
+
+| Target | Built in | What it means |
+|---|---|---|
+| Availability | 99.5% | In a month of 30 days, the model may be down for 3 hours and 36 minutes. |
+| Time to first token | 95% within 5 s | Of the requests that stream the answer, 95% get the first token within 5 seconds. A model for embeddings has no such target. |
+
+**Set them.** For all models: **Model Services** > **Settings** > **Default Service Level**. For one model, who manages the models of its
+workspace does it: **Services** > the model > **Service Level** > **Edit Targets**. A change counts for the whole month that runs, and for no
+month that is closed. The times to choose from are those by which LiteLLM counts the requests.
+
+**Who sees what.** Who views the whole workspace sees everything of its models, with the reports. Someone who only has a key sees whether the
+models of that key are and were available, and their planned maintenance: no targets, no reports, and not why a model was down.
+
+### What counts as down
+
+One thing decides it: the checks of the registration controller. It asks each model's server and the gateway every 15 seconds, and makes a test
+call through the gateway every 5 minutes, and every minute after one that failed. We chose these checks, and not the calls of the users, for
+three reasons: they go on at night, when nobody calls; they take the same way as a user's call; and the controller knows what somebody stopped on
+purpose. The downtime in a report is the time from the first check that failed to the first that was answered again, so it agrees with the state
+and the events of the model.
+
+| Time | How it counts |
+|---|---|
+| The model did not answer, or the gateway did not | Down |
+| Nobody called the model | As the checks say. It has no part in the time to first token. |
+| The model was stopped, with 0 replicas, and its start after that | Not counted. A start that takes longer than the app expects is down. |
+| Planned maintenance | Not counted |
+| The project is not approved, or the model never ran yet | Not counted |
+| Nobody could look: the controller or the monitoring did not run, or the gateway refused the controller's key | **Unknown.** It is not counted as available, and not as down. If the target would be missed with that time as downtime, the report says **Not Confirmed** in place of **Met**. |
+
+- **An upgrade of a model is downtime**, as its one pod is replaced. Plan a maintenance for it.
+- A fault that only a call shows, and no check of the server, can be noticed up to 5 minutes late.
+- The controller also tells since when a model is in its state. So a time without monitoring is known afterward if the state is still the same,
+  and unknown only if it changed in between.
+
+### Plan a maintenance
+
+**Service Level** > **Plan Maintenance**, with its start, its end and a reason. It must be planned 24 hours before it starts, so that nobody turns an
+outage into a maintenance afterward. Change the hours in **Default Service Level**, from 0 to 168. It takes 72 hours at most. One that has not
+started can be canceled, and one that goes on can be ended early. Whoever can call the model sees it and its reason.
+
+### Monthly reports
+
+A report has the availability, the downtime with each start and end, the time to first token, and the targets of the month. **Download CSV** gives
+it with a line for each day and each outage. Days and months are in Korean time. An outage over the end of a month is divided between the two.
+
+- **When a month is closed.** Some minutes after its end, if everything of it is known. A day later, if nobody looked at the model at the
+  end of the month. After 7 days at the latest, if the monitoring does not answer. A closed report never changes.
+- **Where they are.** For 13 months as `ModelServiceReport` in the cluster. Closed ones also go to the store of the
+  [closing files](#closed-months), as `service-levels/2026/12.json.gz`, and stay as long as those.
+- **Without monitoring** (`features.lma`), there is the present state only, and no report.
+- After an upgrade from a platform without service levels, the reports begin at the upgrade. The rest of that month before it has no record.
+
+The targets and plans are in `ModelServiceObjective`, in the model's project, and the defaults in the `ModelGateway`. Only the console writes them.
 
 ## What it costs
 
@@ -418,6 +510,28 @@ month is closed and keep it outside the cluster.
 
 A cluster without the App Store (`appStore.enabled: false`) closes months only with an external storage. Without one, it shows the last 13 months,
 at the prices that are set now.
+
+### If a node of the store fails
+
+The store of the closing files and of the App Store's packages has one member, on one control-plane node. With three control-plane nodes, it can have
+three (`appStore.replicas: 3` in the values of the console's chart, `petasus-kaas-kubesphere`). Each file is then on two nodes.
+
+| What happens | One member | Three members |
+|---|---|---|
+| A node stops | No package is read or uploaded, and no month is closed, until the node is back | The store goes on. For up to one and a half minutes, single requests wait or fail: try again. The same, for some seconds, when the node is back. |
+| A node is lost with its disk | **All files are lost** | No file is lost. The new member copies what is missing by itself. |
+| Two nodes are lost with their disks before the copies are made again | | **Files are lost**, those that were on just these two |
+| A Kubernetes upgrade replaces the nodes one after another | **All files are lost**, if the volumes are on the disks of the nodes | No file is lost. The next node waits until the copies are complete, but for 10 minutes at most. |
+
+- **A package uploaded just before a node was lost can be missing**, although the console said that it was uploaded: the list of the files reaches the
+  other members a moment later. The version is then in the App Store, but does not install. Delete the version and upload the package again. If the
+  node comes back with its disk, the package comes back too.
+- **From one to three.** The files stay. The store is away for about a minute. Do it when all three nodes are `Ready`.
+- **From three back to one** is refused, because one member does not have all files.
+- **What it takes.** Three times the memory (256 MiB requested and 1 GiB at most for each) and three volumes of 20 GiB, which hold about 30 GiB of files.
+- To see it, run `kubectl get pods -n petasus-system -l app=seaweedfs`. A new member is `2/2` once all files have two copies.
+
+**Three members are not a backup.** A file that someone deletes is deleted on all of them.
 
 ### Closing files in an external S3 storage
 
@@ -535,6 +649,7 @@ LiteLLM must reach the provider. With `limitEgress` on it does not, until you
 | The Secret `litellm` | The master key, and the `salt-key` that the providers' keys in the database are encrypted with | A copy in a safe place. **Without the `salt-key`, the providers' keys in a backup cannot be read.** |
 | The Secrets `litellm-api-key`, `langfuse` and `langfuse-api-key` | The first keys of the gateway and of Langfuse, and what Langfuse encrypts with | A copy in a safe place |
 | The `ModelGateway` and the `ResourcePriceList` | The approval list and the public address; the prices | `kubectl get modelgateway,resourcepricelist default -o yaml`, in a file. Do it again after a change. |
+| The `ModelServiceObjective`s and `ModelServiceReport`s | The targets and planned maintenance of the models, and their monthly reports | `kubectl get modelserviceobjectives -A -o yaml` and `kubectl get modelservicereports -o yaml`, in files. Closed reports are among the closing files too. |
 | The `ModelCodeApproval`s | Which models may run their own code | `kubectl get modelcodeapprovals -o yaml`, in a file |
 | The closing files of the months | What each project used and cost, for the retention period | An [external S3 storage](#closing-files-in-an-external-s3-storage), or the CSV of each month |
 | The database `langfuse-db`, and the volumes of ClickHouse and SeaweedFS | The traces and Langfuse's accounts | Only if you need them. The three belong together, and the catalog has no backup for the two volumes. With [an S3 storage of your own](llm-gateway.md#use-an-s3-storage-of-your-own), its bucket takes the place of SeaweedFS's volume. |
@@ -679,7 +794,9 @@ The workspace `platform-services` stays: it cannot be deleted.
 | A program gets `401` | The key is wrong or deleted | Give it a new one. |
 | A program gets `403` with `Virtual key is not allowed to call this route` | It uses the key of `litellm-api-key` for another path | See [What a client can call](#what-a-client-can-call). |
 | A program gets an error that names the model | The name is not `<project>/<app>`, or the key may not use the model | Ask `/v1/models` with the same key: it lists what the key may use. |
-| A program gets `422` with `budget_exceeded` | The limit of the key or of its team is used up | Wait for the 1st, or raise it. See [Limits in tokens](#limits-in-tokens). |
+| A program gets `422` with `budget_exceeded` | The limit of the key, the member or the workspace is used up. `error.limit` says which. | Wait for the 1st, or raise it. See [Limits in tokens](#limits-in-tokens). |
+| A program gets `429` or `503` | A limit by the minute is reached, or the model is busy | Let it wait as long as `retry-after` says. See [When a call fails](llm-gateway.md#when-a-call-fails). |
+| An app of a model is starting for long | The model downloads or loads. For that, the platform gives it up to 4 hours. | `kubectl logs -n <project> <pod> --all-containers`. An app whose pod waits for a GPU, or fails again and again, is shown as not ready after 15 minutes. |
 | A limit never stops a program | Its model has no price, as one added by hand can have | Set the prices in LiteLLM. |
 | A change of a registered model on LiteLLM's page is gone | The controller puts back what the app says | Change the app. |
 | `only the registration controller writes a ModelService` | Somebody tried to change one | Change the model's app. |

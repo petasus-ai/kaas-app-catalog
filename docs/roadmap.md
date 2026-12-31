@@ -296,8 +296,9 @@ Notes:
 
 **Long first starts.** The console calls a release failed when its resources are not ready in 15
 minutes (ks-controller-manager's `readyTimeout`), whatever the task's `timeout` says. The task
-recovers by itself, but a large model takes longer than that. The release should take its limit
-from the task.
+recovers by itself, but a large model takes longer than that. A chart can now ask for more with the
+annotation `catalog.petasus.io/ready-timeout`; `vllm` and the models made from it do. The other charts
+that load models (`dynamo-model`, `ollama`, `comfyui`) should get it with their next version.
 
 ## Order of work
 

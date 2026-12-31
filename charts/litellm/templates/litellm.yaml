@@ -137,6 +137,8 @@ data:
     {{- include "litellm.config" . | nindent 4 }}
   keys.py: |
     {{- .Files.Get "files/keys.py" | nindent 4 }}
+  petasus_errors.py: |
+    {{- .Files.Get "files/petasus_errors.py" | nindent 4 }}
 {{- with .Values.route }}
 {{- if .hostname }}
 ---
@@ -186,12 +188,13 @@ spec:
   - ports:
     - {port: 53, protocol: UDP}
     - {port: 53, protocol: TCP}
-  # The catalog's model servers, which let it in where they are to (gateway.register of the app vllm).
+  # The catalog's model servers, which let it in where they are to (gateway.register of the app vllm). The
+  # pods of a model's second version are vllm-b.
   - to:
     - namespaceSelector: {}
       podSelector:
-        matchLabels:
-          app.kubernetes.io/name: vllm
+        matchExpressions:
+        - {key: app.kubernetes.io/name, operator: In, values: [vllm, vllm-b]}
     ports:
     - port: 8000
   {{- with .rules }}
@@ -313,7 +316,7 @@ spec:
       labels:
         {{- include "litellm.selectorLabels" . | nindent 8 }}
       annotations:
-        checksum/config: {{ include "litellm.config" . | sha256sum }}
+        checksum/config: {{ printf "%s%s" (include "litellm.config" .) (.Files.Get "files/petasus_errors.py") | sha256sum }}
     spec:
       {{- include "litellm.podSettings" . | nindent 6 }}
       {{- if $scale.enabled }}
@@ -453,6 +456,8 @@ spec:
           name: {{ $name }}
           items:
           - {key: config.yaml, path: config.yaml}
+          # LiteLLM looks for it beside its configuration.
+          - {key: petasus_errors.py, path: petasus_errors.py}
 ---
 # The keys, made in LiteLLM once it answers. A Job cannot change, so each revision of the release has
 # its own, and Helm deletes the one before.
