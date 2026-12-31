@@ -14,7 +14,7 @@ done in the console. For some steps you need `kubectl` on your computer.
 | Where in the console | What it is for |
 |---|---|
 | Cluster > **Model Services** > **Status** | The state of the service, and what needs an action |
-| Cluster > **Model Services** > **Model Management** | The models of all projects, the approval list, the approval of models' own code, and the external API connections |
+| Cluster > **Model Services** > **Model Management** | The models of all projects, the approval list, the approvals of single models and of their own code, and the external API connections |
 | Cluster > **Model Services** > **Settings** | Starting the service, its public address, and its components |
 | Cluster > **Cluster Settings** > **Resource Unit Prices** | What a CPU, memory, a GPU and storage cost |
 | Cluster > **Cluster Settings** > **Backup** | The backups of the databases, the keys and the settings, and their restore |
@@ -107,7 +107,7 @@ Later, change the address on the same page, and the projects in **Model Manageme
 **Withdraw Approval** stops the offer of all models of a project. The models themselves run on, and keep their GPUs.
 
 An approval is for a whole project, not for one model. Whoever may install apps in an approved project can offer a model to everyone who has a
-key for it.
+key for it. To decide on each model too, see [Approve every model](#approve-every-model).
 
 If the project `llm-gateway` was made again, the page **Status** asks you to **Confirm Project**. No model is registered until you do.
 
@@ -144,7 +144,7 @@ image with the files. Before the installation a Job in the project reads the mod
 can serve the model. These are refused:
 
 - Models that run only with program code of their own, until you approve it: see [Models with their own code](#models-with-their-own-code)
-- Adapters, such as LoRA, without the model they belong to
+- Adapters, such as LoRA, which are added to an installed model instead: see [LoRA adapters](#lora-adapters)
 - Models that are neither for chat nor for embeddings, such as those for translation or speech
 - Files that are not in the format safetensors
 
@@ -187,7 +187,7 @@ the model's token, call other addresses, use the GPU. So it is blocked until a p
 model, from one address, at one commit or image digest. It counts for every project of the cluster. A new commit needs a new approval.
 
 1. A user checks the model under **Import Model**, and clicks **Request Approval** with a reason.
-2. You open **Model Management** > **Model Code**, and **Review Code** at the request. **Read Files** shows the files as text. A Job in
+2. You open **Model Management** > **Approvals**, and **Review Code** at the request. **Read Files** shows the files as text. A Job in
    `petasus-system` fetches them, from the address in the request, and does not run them.
 3. You approve or reject. The user sees your reason, and may ask again after a rejection. A person can have 5 requests open and ask 10 times
    within 24 hours, a workspace 20 and 30.
@@ -213,6 +213,89 @@ approve it with the tick at **Approve without reading the files here**.
 
 The approvals are the cluster's `ModelCodeApproval`s, and `kubectl get modelcodeapprovals` lists them. When the console does not work,
 `kubectl delete modelcodeapproval <name>` withdraws one.
+
+### LoRA adapters
+
+An adapter is a small set of weights that tunes a model for one task. A model of the app **vllm** from version 1.5.0 can have up to 30, and each is
+a model of its own for its callers, with the name `<project>/<adapter>`. API keys, limits and usage are by that name.
+
+Who may change the model's app adds one on the model's page, under **Adapters**:
+
+1. **Add**, and give the ID of the adapter on Hugging Face, or its folder on a volume of the project.
+2. **Check the Files** runs a Job in the project with the engine of the model. It says whether the adapter is for this model, its rank, format
+   and size. One of Hugging Face is copied to `adapters/` on the volume. An adapter that the model cannot use is not added.
+3. **Apply** saves what was added and removed together. The model starts again: one pod after the other, or, with one pod, without
+   answers until it is ready.
+
+What to know:
+
+- Only LoRA in the format safetensors is taken. Other formats can hold program code. Full layers (`modules_to_save`) and DoRA do not run in vLLM.
+- All adapters of a model are on one volume: that of the model, or another one for a model in an image.
+- The pod checks the adapters again at each start, and leaves out one that does not fit. The model and the other adapters run, and the page
+  says why that one is refused.
+- A model for an adapter needs more GPU memory, by the highest rank and by how many adapters are used at once. The KV cache gets less.
+- An adapter that was removed is no longer called: LiteLLM answers `400` with `Invalid model name`, and never with another model. Keys
+  keep the name, which `/v1/models` still lists for them, and a key with no other name can call nothing. The dialog names these keys.
+  They can call a new adapter of the same name in the project.
+- Where [every model needs an approval](#approve-every-model), an app with adapters needs an approval of its own: that of the app, not of the
+  model's commit. The policy has to allow **Models with Changeable Files** for it, or the console refuses to add adapters. After the
+  change neither the model nor its adapters can be called until you approve the app.
+- The files stay on the volume. Delete them there when nothing uses them.
+
+### Approve every model
+
+By default every model of an approved project is offered. The **Approval Policy** in **Model Management** > **Approvals** can ask for more. With
+**Approval of Every Model** on, the gateway offers a model only when its project is approved and you have approved the model itself.
+
+**Turning it on.** The form lists the models that are offered now and would not be. For those you choose **Offer Until Decided** or **Stop
+Offering**. It is saved only with that choice, and asks again if there are others by then. A model that is no longer offered runs on, and keeps
+its GPU.
+
+**A model.** A user asks with **Request Approval**, under **Import Model** or at the model in **Services**. **Register Model** takes one up without
+a request. The page shows where the model comes from, its commit or digest, its license, its files with their hashes, the GPUs it needs, and what
+the checks found. The GPUs are an estimate from the files. The license is what the model's page says, and nobody has checked it. Then you approve
+the model, for all projects or for some, or reject it with a reason.
+
+- **An approval is for one commit of one repository, or one digest of an image.** Another one is another model, with an approval of its own.
+- **Nobody approves a model they asked for**, or one they installed when nobody asked. So a platform with one administrator needs a second one.
+- **A model on a volume** can change after the approval, and so can an app that does not say which model it runs. Neither can be approved
+  unless the policy allows **Models with Changeable Files**. Such an approval is for one project.
+- **An app with [LoRA adapters](#lora-adapters)** counts as one with changeable files, with its model. The approval is for the app, and covers
+  the adapters that are added to it later.
+- **Withdraw Approval** stops the offer within a minute. The model's app is not stopped.
+- **Automatic Approval** is for owners on Hugging Face and licenses that you name, and only when every check passes.
+- A model's own code keeps [its own approval](#models-with-their-own-code). A model with such code needs both.
+
+**What it does not hold back:** the policy decides what the gateway offers, not what runs. The controller reads the model from the pods of the app.
+Who may create any workload in a project can write a pod that names an approved model and serves another. And the hashes are those of the files
+when they were checked: the commit or the digest stands for them after that, and nothing compares the files on a volume again.
+
+**A trial run.** *Not tested on a GPU yet, and off until you turn it on in the policy.* You run a model that waits, and ask it up to 20 questions, beside
+a model that is offered already if you like. It gets a project of its own, `model-trial-…`. The model is downloaded first. Then the project is closed, and
+the model starts only after a test that nothing outside can be reached. Your network plugin has to apply network policies, or the model is
+not started. The project is deleted when you stop it, when you decide, when the time is up, or when the start fails. Models from Hugging Face or an image
+that run without code of their own can be tried, three at a time. The questions and answers stay with the model, for administrators.
+
+The policy is the `ModelApprovalPolicy` with the name `default`, and the approvals are `ModelApproval`s. The console alone writes them.
+
+### Who changed what
+
+The console's audit log has each change of the gateway, the policy, the prices, the storage and the approvals, with the values before and
+after. Of API keys and their limits it has who changed them and when, without the values. It never has a key or a question.
+
+A change past the console, with `kubectl`, is only in the audit log of Kubernetes, if you turn that on. Put these rules before the others in the
+[audit policy](https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/) of each API server. A trial has people's questions in it, so its rule
+leaves the content out:
+
+```yaml
+- level: Metadata
+  resources: [{group: models.petasus.io, resources: [modeltrials, modeltrials/status]}]
+- level: RequestResponse
+  verbs: [create, update, patch, delete, deletecollection]
+  resources:
+  - group: models.petasus.io
+    resources: [modelgateways, modelapprovalpolicies, modelapprovals, modelcodeapprovals, resourcepricelists, objectstores]
+```
 
 ### Engine settings and the KV cache
 
@@ -263,7 +346,7 @@ The people of a project see the same as events of the model's Deployment.
 | `Preparing` | The model is being downloaded or loaded, or is being added to the gateway | Wait. For the download: `kubectl logs -n <project> deploy/<app> -c download -f` |
 | `TakingLong` | The same, for more than an hour | See the pod: `kubectl describe pod -n <project> -l app.kubernetes.io/instance=<app>`, and the log of the download. A very large model may only need more time. |
 | `Ready` | A call through the gateway was answered | Nothing |
-| `NotApproved` | The project is not approved, or was made again since | Approve it in **Model Management** > **Projects**. See [The approval list](#the-approval-list). |
+| `NotApproved` | The project is not approved, or was made again since. Or the policy asks for an approval of the model, which its reason begins with `Model`. | Approve it in **Model Management** > **Projects**, or the model in **Approvals**. See [The approval list](#the-approval-list) and [Approve every model](#approve-every-model). |
 | `Rejected` | The app offers something that is not allowed, or the engine cannot run the model | See [Why a model is rejected](#why-a-model-is-rejected). |
 | `TestFailed` | The model answers, but not through the gateway | Read the message. If it stays for more than some minutes, look at the network policies of the project. |
 | `DownloadStalled` | The download stopped | It tries again by itself. Look at the connection to Hugging Face, the token, and the space on the volume. |
@@ -420,6 +503,7 @@ Groups**:
 | `ModelAvailabilityBudgetBurnsFast`, `ModelAvailabilityBudgetBurnsSlowly` | A model is down so much that its allowed downtime of a month is used up within two days, or five |
 | `ModelAvailabilityObjectiveMissed` | A model was down for longer than this month allows |
 | `ModelFirstTokenBudgetBurnsFast`, `ModelFirstTokenBudgetBurnsSlowly` | So many answers begin too late that the target of the month is missed within two days, or five |
+| `ModelVersionChangeNeedsAttention` | [A change of a model's version](#change-the-version-of-a-model) waits for a person: a limit is exceeded, or the new version does not start |
 | `ModelWorkersNotReady` | Workers of a model on several servers run for 30 minutes and are not ready |
 
 The messages go to the channels of the platform. Those of the two for limits, and of [the budgets](#a-budget-for-a-workspace), can go to the
@@ -786,7 +870,8 @@ From outside, only these paths are open, for every key. The key in the Secret `l
 Images, videos, audio and files have to be inside a request, as `data:` URLs. The gateway refuses a request that has another address for them with
 the status `400`, for every model: a model's server would open it from inside the cluster. An address in a text is not touched.
 
-What a model answers to depends on the model: one of the kind `embedding` does not chat. The keys that you make may call more paths inside the cluster.
+What a model answers to depends on the model: one of the kind `embedding` does not chat. The page of a model in the App Store lists it under
+**API Compatibility**, with the limits of a key that hold, if the model was tried. None of the catalog's models has the paths for content, audio and images. The keys that you make may call more paths inside the cluster.
 [What is public](llm-gateway.md#what-is-public) has the details.
 
 ## Batch inference
@@ -980,11 +1065,59 @@ Do one part at a time, and wait until it is **Healthy** and the models are `Read
 | What | How | What people notice |
 |---|---|---|
 | LLM Gateway | Open the stack, click **Edit Parameters**, and choose the new version. First read the parts "Upgrade from" of [its guide](llm-gateway.md), and make your own changes to the template again, if you have any. | Calls go on: the pods of LiteLLM are replaced one after another, and each ends its answers first. |
-| A model | Upgrade the app to the new version, or change its values | **The model is away** until the new pod has loaded it, from minutes to an hour. Do it when few people use it. |
+| A model | [**Versions** of the model](#change-the-version-of-a-model), or upgrade the app | With **Versions**, calls go on. With an upgrade of the app, or a change of its values, **the model is away** until the new pod has loaded it, from minutes to an hour. |
 | The console | As the platform's own guide says | Calls go on. While `model-registrar` is replaced, no model is added or taken away. **Open and save each workspace role you made**: it keeps the rules it had when it was saved, and new pages can need new ones. |
 
-A model has one pod, as it holds its GPUs. For no break, install the new version as a second app with another name, if there are GPUs for both, let
-people change to the new name, and delete the first.
+## Change the version of a model
+
+Open the model in **Model Services**, then **Versions**. It has each version that ran: the engine, the model, its revision and its settings. The 10
+latest stay.
+
+**Create Version** starts another version of the app, or another model or revision, beside the running one. The people who call the model notice nothing: the name,
+the address and the keys stay. Before it starts, the page says what changes and whether the cluster has the GPUs for one more pod. If it has not, it
+does not start.
+
+| Step | What happens |
+|---|---|
+| Start | The new version loads the model. All requests go to the old one. |
+| 5, 25, 50 % | A part of the requests goes to the new version. You click for each next step. The pods move along: there is never more than one more than before. |
+| 100 % | All requests go to the new version. The old one keeps one pod for an hour, to go back at once. |
+| End | The old version is removed. No pod restarts. |
+
+Each step is judged after 30 minutes and 100 requests to the new version: at most 1 % of them may fail, and 95 % must have their first token within 3.5
+seconds. You can set other limits at the start. The page never calls a version good without figures: when the cluster has no monitoring, or nobody calls
+the model, it says that no verdict is possible, and you decide.
+
+Over a limit, the new version gets no larger part. Its part stays as it is, and the rule `ModelVersionChangeNeedsAttention` tells the operators, unless you chose **Roll back
+automatically**. **Roll Back** works at every step, also after the change, with an older version of the list.
+
+Where every model needs an approval, a version whose model has none is refused before it starts. If the approval goes away during the change, the new version gets no
+requests from then on, the old one gets its pods back, and the page says why. Approve the model, and the change goes on, or roll back.
+
+What can go wrong keeps the old version serving: a new version that does not start, or that its engine does not support, gets no requests. If the gateway is away, the
+parts stay as they are. While a change runs, the console refuses an upgrade of the app, and a stop. If someone changes the app past the console, with
+`helm` or `kubectl`, the change ends, and the page says so. The pods of the second version may be left then, with their GPUs: the next change takes them away, also one
+that you roll back.
+
+Where [every model needs an approval](#approve-every-model), another model or revision needs one of its own before the change can start.
+
+It works for models of the catalog with version 1.5.0 or later of the app `vllm` in them. An older one is refused, with the reason: upgrade the app once in the usual way. It
+does not work for a model that a stack made, one that was added from outside, or a stopped one.
+
+### Compare the answers first
+
+Under **First Share of Requests**, choose **None, test only** and a question set. Both versions answer the questions, and you see the answers side by side. The new version gets
+requests only after someone has rated each answer and confirmed them.
+
+Question sets and answers are people's text, so they are kept apart:
+
+| What | Who sees it | When it is deleted |
+|---|---|---|
+| A question set: 50 questions at most | Who made it, and who manages the model services of the workspace | When it was not used for as long as it says, 90 days unless you set 1 to 365 |
+| The answers | Who may change the version of that model | When the change is over, and after 7 days at the latest |
+
+Both are Secrets of the platform's own project. They are in no log, event, metric or audit record. The questions go to both versions directly, past the gateway, so
+they are in its log of requests neither, and count for no limit.
 
 ## Stop a model for a while
 
@@ -1027,11 +1160,11 @@ The workspace `platform-services` stays: it cannot be deleted.
 
 ## What is not possible yet
 
-- **No approval of a single model.** You approve a project with all its models.
-- **One pod for a model.** It does not grow with the calls, and it is away while the pod is replaced. A second app of the same model is a second model,
+- **One pod for a model.** It does not grow with the calls. A second app of the same model is a second model,
   with a name of its own.
 - **No stop and start of a model of the app `dynamo-model`** in the console, and nothing changes the number of its workers by itself.
-- **No import of adapters**, and none of models on a volume that run only with code of their own.
+- **No import of models on a volume that run only with code of their own**, and no adapters for a model that runs such code.
+- **Adapters cannot be added while a model runs.** Each change starts it again.
 - **A benchmark does not change the app.** Set the configuration that was best in the app's settings. Distributed inference and the KV cache outside the GPU
   cannot be compared.
 - **No upload or download of batch files in the console,** and no order between batch jobs and other calls.

@@ -7,6 +7,7 @@
 //	models -try <dir> [model]...    makes the apps with the profiles that wait for a test too, into a
 //	                                directory of its own, to test them; the catalog never has these
 //	models -requests                prints what the engine is to be asked, for check-engine.py
+//	models -apis                    prints the models to ask through the gateway, for check-apis.sh
 //
 // It removes no chart: one that has lost its last tested profile, as after a change of charts/vllm, is an
 // error, to be tested again or to be deleted by hand.
@@ -28,11 +29,14 @@ import (
 func main() {
 	try := flag.String("try", "", "a directory for the apps with untested profiles")
 	requests := flag.Bool("requests", false, "print what the engine is to be asked")
+	apis := flag.Bool("apis", false, "print the models to ask through the gateway")
 	flag.Parse()
 	var err error
 	switch {
 	case *requests:
 		err = printRequests()
+	case *apis:
+		err = printAPIRequests()
 	case *try != "":
 		err = tryApps(*try, flag.Args())
 	default:
@@ -57,6 +61,29 @@ func printRequests() error {
 		"engine": models.Engine, "version": on.EngineVersion, "requests": models.EngineRequests(all)})
 }
 
+func printAPIRequests() error {
+	all, err := models.Load(".")
+	if err != nil {
+		return err
+	}
+	on, err := models.EngineChart(".")
+	if err != nil {
+		return err
+	}
+	gateway, err := models.GatewayImage(".")
+	if err != nil {
+		return err
+	}
+	fmt.Println(models.Engine, on.EngineVersion, gateway)
+	lines := json.NewEncoder(os.Stdout)
+	for _, r := range models.APIRequests(all) {
+		if err := lines.Encode(r); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func makeApps() error {
 	made, err := models.Make(".")
 	if err != nil {
@@ -68,6 +95,9 @@ func makeApps() error {
 	}
 	for _, l := range made.Left {
 		fmt.Println("not in an app:", l)
+	}
+	for _, name := range made.Unasked {
+		fmt.Printf("%s has no table of APIs: run make check-apis where Docker is\n", name)
 	}
 	if len(lost) > 0 {
 		return fmt.Errorf("no profile of %s has a test that counts now: test it again, or delete charts/<model>", strings.Join(lost, ", "))

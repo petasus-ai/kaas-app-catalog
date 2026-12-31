@@ -49,10 +49,11 @@ func renderOn(t *testing.T, text string, install bool, objects ...string) ([]cha
 		have = append(have, &unstructured.Unstructured{Object: parse(t, o)})
 	}
 	client := fake.NewSimpleDynamicClientWithCustomListKinds(runtime.NewScheme(), map[schema.GroupVersionResource]string{
-		{Version: "v1", Resource: "secrets"}:                                     "SecretList",
-		{Version: "v1", Resource: "persistentvolumeclaims"}:                      "PersistentVolumeClaimList",
-		{Group: "apps", Version: "v1", Resource: "deployments"}:                  "DeploymentList",
-		{Group: "scheduling.k8s.io", Version: "v1", Resource: "priorityclasses"}: "PriorityClassList",
+		{Version: "v1", Resource: "secrets"}:                                        "SecretList",
+		{Version: "v1", Resource: "persistentvolumeclaims"}:                         "PersistentVolumeClaimList",
+		{Group: "apps", Version: "v1", Resource: "deployments"}:                     "DeploymentList",
+		{Group: "autoscaling", Version: "v2", Resource: "horizontalpodautoscalers"}: "HorizontalPodAutoscalerList",
+		{Group: "scheduling.k8s.io", Version: "v1", Resource: "priorityclasses"}:    "PriorityClassList",
 	}, have...)
 	caps := chartutil.DefaultCapabilities.Copy()
 	caps.APIVersions = append(append(chartutil.VersionSet{}, caps.APIVersions...),
@@ -562,6 +563,24 @@ func TestVLLMAutoscaling(t *testing.T) {
 	if expr := at(t, rule, "expr").(string); !strings.Contains(expr, ` / 5) > 1
   unless sum(kube_deployment_spec_replicas{namespace="p",deployment="m"}) > sum(kube_deployment_status_replicas_ready{namespace="p",deployment="m"})`) {
 		t.Errorf("it goes by %s", expr)
+	}
+	// An upgrade in a time of a schedule keeps the minimum that the controller has set.
+	noSchedule := on[:strings.Index(on, ", schedules")] + "}\n"
+	for _, tc := range []struct {
+		values     string
+		live, want float64
+	}{{on, 3, 3}, {on, 1, 2}, {on, 9, 4}, {on, 0, 2}, {noSchedule, 3, 2}} {
+		var have []string
+		if tc.live > 0 {
+			have = []string{fmt.Sprintf("apiVersion: autoscaling/v2\nkind: HorizontalPodAutoscaler\nmetadata: {name: m, namespace: p}\nspec: {minReplicas: %v}", tc.live)}
+		}
+		h := one(t, rendered(t, tc.values, have...), "HorizontalPodAutoscaler")
+		if got := at(t, h, "spec", "minReplicas"); got != tc.want {
+			t.Errorf("%s with %v: the minimum is %v, want %v", tc.values, tc.live, got, tc.want)
+		}
+		if got := at(t, h, "metadata", "annotations", "models.petasus.io/min-replicas"); got != "2" {
+			t.Errorf("the values' minimum is written as %v", got)
+		}
 	}
 	// While two versions run, one program sets both numbers.
 	for _, o := range rendered(t, on+"versions: {other: {enabled: true}}") {

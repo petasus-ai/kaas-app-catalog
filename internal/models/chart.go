@@ -400,11 +400,15 @@ func (m *Model) card(on On, options []Option) string {
 		}
 		profiles = append(profiles, p)
 	}
-	return fmt.Sprintf(generated, m.Name) + marshal(object{
+	card := object{
 		"name": m.Name, "displayName": m.DisplayName, "kind": m.Kind, "contextLength": m.ContextLength, "source": m.Source,
 		"license": m.License, "requirements": m.Requirements,
 		"engine": object{"name": Engine, "version": on.EngineVersion, "chart": on.Chart}, "profiles": profiles,
-	})
+	}
+	if c := on.APIs.of(m); c != nil {
+		card["apis"] = object{"date": on.APIs.Date, "gateway": on.APIs.Gateway, "engineVersion": on.APIs.Version, "paths": c.APIs}
+	}
+	return fmt.Sprintf(generated, m.Name) + marshal(card)
 }
 
 // Paths lists the files in order, for whoever writes or compares them.

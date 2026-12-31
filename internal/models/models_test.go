@@ -321,6 +321,62 @@ func TestTheEngineAnswersForEachProfile(t *testing.T) {
 	}
 }
 
+func TestTheCardHasTheAPIs(t *testing.T) {
+	m := parse(t, file)
+	m.OfferUntested = true
+	dir := t.TempDir()
+	if apis, err := LoadAPIs(dir, "vllm", "0.36.0"); apis != nil || err != nil {
+		t.Fatalf("a catalog that asked nothing has %v (%v)", apis, err)
+	}
+	asked := APIRequests([]*Model{m})
+	if len(asked) != 1 || asked[0].Name != "m-1b" || asked[0].Kind != "chat" || asked[0].ID != "o/M-1B" {
+		t.Fatalf("it asks %v", asked)
+	}
+	check := APICheck{EngineRequest: asked[0].EngineRequest, APIs: []API{
+		{Path: "/v1/chat/completions", Answers: true, Features: map[string]bool{"tools": true}, Limits: map[string]bool{"requests": true}},
+		{Path: "/v1/embeddings"},
+	}}
+	card := func(c APICheck) string {
+		t.Helper()
+		text := marshal(APIChecks{Engine: "vllm", Version: "0.36.0", Gateway: "v1", Date: "2026-12-31", Checks: []APICheck{c}})
+		file := filepath.Join(dir, "catalog/apis/vllm-0.36.0.yaml")
+		if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(file, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		apis, err := LoadAPIs(dir, "vllm", "0.36.0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		on := On{Chart: "1.2.0", EngineVersion: "0.36.0", APIs: apis}
+		return m.card(on, m.Options(on))
+	}
+	want := `apis:
+  date: "2026-12-31"
+  engineVersion: 0.36.0
+  gateway: v1
+  paths:
+  - answers: true
+    features:
+      tools: true
+    limits:
+      requests: true
+    path: /v1/chat/completions
+  - answers: false
+    path: /v1/embeddings
+`
+	if got := card(check); !strings.Contains(got, want) {
+		t.Errorf("the card is\n%s", got)
+	}
+	// Other arguments may open or close an API, so what was found before does not count.
+	check.Args = append([]string{"--runner=pooling"}, check.Args...)
+	if got := card(check); strings.Contains(got, "apis:") {
+		t.Errorf("another model's table is in the card\n%s", got)
+	}
+}
+
 // site is a catalog with the model file and the engine's answer.
 func site(t *testing.T, change func(*Model)) string {
 	t.Helper()

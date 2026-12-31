@@ -6,7 +6,7 @@ on which GPU. `make models` makes an app of it, `charts/<name>`, a chart around 
 A way to run a model on a GPU is a **profile**. It gets into the app once it has passed its test on that very GPU, or before
 that if the file has `offerUntested: true`. The App Store then says that it is not tested yet, and the app has a version below 1.0.0.
 
-[The steps](#the-steps) · [the file](#the-file) · [the engine's check](#the-engines-check) · [the test](#the-test) ·
+[The steps](#the-steps) · [the file](#the-file) · [the engine's check](#the-engines-check) · [the APIs](#the-apis) · [the test](#the-test) ·
 [before the test](#before-the-test) · [a cluster without the GPU](#a-cluster-without-the-gpu) · [when a test counts no more](#when-a-test-counts-no-more)
 
 ## The steps
@@ -14,10 +14,11 @@ that if the file has `offerUntested: true`. The App Store then says that it is n
 1. Read the model's license. One that forbids commercial use, or that a lawyer has not seen, is not for the catalog.
 2. Write the file, each profile with `test: {status: pending}`, and the maker's logo in `catalog/icons/models`.
 3. `make check-engine`, where Docker is. It asks vLLM itself, and writes `catalog/engines/vllm-<version>.yaml`.
-4. Test each profile on its GPU with `go run ./hack/try-model`. It writes the result into the file.
-5. `make models apps images`, then `make test`.
+4. `make check-apis`, where Docker is. It writes `catalog/apis/vllm-<version>.yaml`.
+5. Test each profile on its GPU with `go run ./hack/try-model`. It writes the result into the file.
+6. `make models apps images`, then `make test`.
 
-Steps 1 to 3 can go in alone, and CI then checks that vLLM knows the model. The app comes later, with the test, or at once with
+Steps 1 to 4 can go in alone, and CI then checks that vLLM knows the model. The app comes later, with the test, or at once with
 `offerUntested`.
 
 ## The file
@@ -56,6 +57,18 @@ tokenizer and the arguments, at the commit, without the Internet and without the
 file of the chart's vLLM has an answer for each profile as it is now, and that the answer is yes.
 
 It does not say that the model fits on the GPU, or that its answers are any good.
+
+## The APIs
+
+`make check-apis` calls each model through LiteLLM, on a processor, and writes which of the gateway's APIs it answers to: with streams, tool calls and
+structured output, and with a key over each of its limits. `make models` puts it into the model's card, and the App Store shows it. The model has a
+small part of its layers and width, and random weights. So this tests vLLM, its parsers and LiteLLM with this model, and says nothing of what the model answers.
+A feature is "no" only when the call is refused. What random weights cannot show is left out, and `check-apis.py` says so as it runs.
+
+Models with linear attention, as Qwen3.5 and Qwen3.8, need a processor with bfloat16: `avx512_bf16` or `bf16` in `/proc/cpuinfo`. Elsewhere they are
+left out, and so have no table. Run it for all models on such a machine: it writes the whole file.
+
+It is due with a new model, commit or argument, another vLLM and another LiteLLM. Without it a model's card has no such table, and `make models` says so.
 
 ## The test
 

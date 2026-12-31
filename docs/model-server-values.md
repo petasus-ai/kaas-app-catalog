@@ -123,8 +123,8 @@ as they are. It keeps the number of pods at upgrades as
 | Annotation `models.petasus.io/time-zone` | `timeZone` |
 | Annotation `models.petasus.io/schedules` | `schedules`, as JSON |
 
-The chart does not act on the schedules. A controller sets `spec.minReplicas` by them, and again after an upgrade, which writes the
-values' one. `to` may be before `from`, for a time over midnight, and `24:00`.
+The chart does not act on the schedules. A controller sets `spec.minReplicas` by them. While there are schedules an
+upgrade writes the higher of that and the values' one, but no more than `maxReplicas`. `to` may be before `from`, for a time over midnight, and `24:00`.
 
 Whether the metric arrives, and whether the quota has room for `maxReplicas`, the chart cannot tell: check both before.
 

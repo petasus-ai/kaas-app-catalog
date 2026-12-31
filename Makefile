@@ -5,7 +5,7 @@ ENVTEST_VERSION ?= v0.25.3
 CONTROLLER_GEN_VERSION ?= v0.20.1
 IMAGE ?= quay.io/edgestack/kaas-app-catalog:dev
 
-.PHONY: all build fmt vet generate vendor models check-engine icons apps test test-integration images check-images mirror litellm-image litellm-image-name package image verify-digests check
+.PHONY: all build fmt vet generate vendor models check-engine check-apis icons apps test test-integration images check-images mirror litellm-image litellm-image-name package image verify-digests check
 
 all: check
 
@@ -52,6 +52,15 @@ check-engine:
 		-v $(CURDIR)/charts/vllm/files/check-model.py:/check-model.py:ro \
 		$(VLLM_IMAGE) -P /check-engine.py < /tmp/requests.json > /tmp/checks.yaml
 	mv /tmp/checks.yaml catalog/engines/vllm-$(VLLM_VERSION).yaml
+
+# Which of the gateway's APIs the models of catalog/models answer to, into catalog/apis, on a processor and without
+# their weights. It needs Docker, 14 GB of memory, and Hugging Face, and for the models with linear attention (Qwen3.5
+# and later) a processor with bfloat16: it leaves out what does not run. It is due when check-engine is, and with
+# another LiteLLM; make models after it.
+check-apis:
+	mkdir -p catalog/apis
+	go run ./hack/models -apis | hack/models/check-apis.sh > /tmp/apis.yaml
+	mv /tmp/apis.yaml catalog/apis/vllm-$(VLLM_VERSION).yaml
 
 # The icons of catalog/icons, into the charts and the stack templates.
 icons:

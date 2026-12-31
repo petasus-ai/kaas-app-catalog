@@ -47,7 +47,8 @@ func EngineChart(root string) (On, error) {
 	if v.Image.Registry == "" || v.Image.Repository == "" || v.Image.Tag == "" {
 		return On{}, fmt.Errorf("charts/%s has no image with a registry, a repository and a tag", Engine)
 	}
-	return On{Chart: c.Version, EngineVersion: c.AppVersion, Image: v.Image}, nil
+	apis, err := LoadAPIs(root, Engine, c.AppVersion)
+	return On{Chart: c.Version, EngineVersion: c.AppVersion, Image: v.Image, APIs: apis}, err
 }
 
 // Made is what the model files make.
@@ -59,6 +60,8 @@ type Made struct {
 	Charts []string
 	// Left are the options that are in no app, each with the reason.
 	Left []string
+	// Unasked are the charts whose card has no table of APIs: APIsDir has none of the model as it is now.
+	Unasked []string
 }
 
 // Make makes the files of every model that has a profile which passed its test. It fails when the
@@ -120,6 +123,9 @@ func Make(root string) (*Made, error) {
 		}
 		made.Files[path.Join(vendored.Dir, m.Name+".yaml")] = fmt.Sprintf(generated, m.Name) + "- local: " + Engine + "\n"
 		made.Charts = append(made.Charts, m.Name)
+		if on.APIs.of(m) == nil {
+			made.Unasked = append(made.Unasked, m.Name)
+		}
 		levels = append(levels, fmt.Sprintf("  %s: %s", m.Name, m.Level))
 		categories = append(categories, fmt.Sprintf("  %s: %q", m.Name, category))
 	}

@@ -538,6 +538,8 @@ func (m *Model) Digest(p *Profile, c *Class, on On) string {
 type On struct {
 	Chart, EngineVersion string
 	Image                Image
+	// APIs are what the models answer to behind the gateway, nil when they were not asked.
+	APIs *APIChecks
 }
 
 // Image is an image as the catalog's charts give one.
