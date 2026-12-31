@@ -208,7 +208,7 @@ spec:
     timeout: 2h
     helm:
       app: vllm
-      version: 1.4.0
+      version: 1.5.0
       project: document-qa
       releaseName: vllm
       values: |

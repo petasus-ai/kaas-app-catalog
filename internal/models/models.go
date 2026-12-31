@@ -6,6 +6,7 @@ package models
 
 import (
 	"bytes"
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -97,12 +98,37 @@ type EngineSettings struct {
 // Settings are those of a profile of charts/vllm, but for its GPUs. extraArgs is a list here: one
 // string split at its spaces breaks a value that has one.
 type Settings struct {
-	MaxModelLen    int                      `json:"maxModelLen,omitempty"`
+	MaxModelLen          int     `json:"maxModelLen,omitempty"`
+	MaxNumSeqs           int     `json:"maxNumSeqs,omitempty"`
+	MaxNumBatchedTokens  int     `json:"maxNumBatchedTokens,omitempty"`
+	GPUMemoryUtilization float64 `json:"gpuMemoryUtilization,omitempty"`
+	// SpeculativeConfig is --speculative-config. A profile's replaces the engine's whole.
+	SpeculativeConfig map[string]interface{} `json:"speculativeConfig,omitempty"`
+	KVOffload         *KVOffload             `json:"kvOffload,omitempty"`
+	WeightLoading     *WeightLoading         `json:"weightLoading,omitempty"`
+	// ImageInput is an engine's alone: whether the model has passed its test with pictures.
+	ImageInput     *ImageInput              `json:"imageInput,omitempty"`
 	ExtraArgs      []string                 `json:"extraArgs,omitempty"`
 	ExtraEnv       []map[string]interface{} `json:"extraEnv,omitempty"`
 	StartupMinutes int                      `json:"startupMinutes,omitempty"`
 	ShmSize        string                   `json:"shmSize,omitempty"`
 	Resources      map[string]interface{}   `json:"resources,omitempty"`
+}
+
+// KVOffload is the memory of the node for the KV cache. AI storage is the cluster's, so no model file has it.
+type KVOffload struct {
+	SizeGiB int `json:"sizeGiB"`
+}
+
+// WeightLoading is how vLLM reads the weights.
+type WeightLoading struct {
+	Streamer    bool `json:"streamer"`
+	Concurrency int  `json:"concurrency,omitempty"`
+}
+
+// ImageInput lets the user turn pictures on.
+type ImageInput struct {
+	Offered bool `json:"offered"`
 }
 
 // Profile is a way to run the model, by what it is for.
@@ -297,6 +323,9 @@ func (m *Model) check() error {
 		if e.MaxModelLen != 0 {
 			no("engines.%s.maxModelLen: it is a profile's", name)
 		}
+		if e.KVOffload != nil {
+			no("engines.%s.kvOffload: it is a profile's, as its size goes with the GPU's", name)
+		}
 		bad = append(bad, e.check("engines."+name)...)
 	}
 	if len(m.Profiles) == 0 {
@@ -338,6 +367,9 @@ func (m *Model) checkProfile(p *Profile, where string) []error {
 		no("engines has no %s", p.Engine)
 	}
 	bad = append(bad, p.Values.check(where+".values")...)
+	if p.Values.ImageInput != nil {
+		no("values.imageInput: it is of the model, under engines.%s", Engine)
+	}
 	switch {
 	case p.Values.MaxModelLen <= 0:
 		no("values.maxModelLen is missing: left to vLLM, it depends on the GPU's free memory")
@@ -399,9 +431,17 @@ func (c *Class) is() (string, int, error) {
 
 func (s *Settings) check(where string) []error {
 	var bad []error
+	if s.MaxNumSeqs < 0 || s.MaxNumBatchedTokens < 0 || s.GPUMemoryUtilization < 0 || s.GPUMemoryUtilization > 1 {
+		bad = append(bad, fmt.Errorf("%s: maxNumSeqs and maxNumBatchedTokens are numbers from 1, and gpuMemoryUtilization is a part of 1", where))
+	}
+	if s.KVOffload != nil && s.KVOffload.SizeGiB <= 0 {
+		bad = append(bad, fmt.Errorf("%s.kvOffload.sizeGiB is the memory of the node in GiB", where))
+	}
 	for _, a := range s.ExtraArgs {
 		// The chart gives these itself, from other values.
-		for _, own := range []string{"--max-model-len", "--tensor-parallel-size", "--served-model-name", "--host", "--port", "--api-key"} {
+		for _, own := range []string{"--max-model-len", "--max-num-seqs", "--max-num-batched-tokens", "--gpu-memory-utilization", "--speculative-config",
+			"--kv-offloading-size", "--kv-offloading-backend", "--kv-transfer-config", "--load-format", "--model-loader-extra-config", "--shutdown-timeout",
+			"--tensor-parallel-size", "--served-model-name", "--host", "--port", "--api-key", "--enable-lora", "--lora-modules"} {
 			if a == own || strings.HasPrefix(a, own+"=") {
 				bad = append(bad, fmt.Errorf("%s.extraArgs: %s comes from the chart", where, own))
 			}
@@ -455,8 +495,29 @@ func (t *Test) check(kind string) error {
 
 // Args are the arguments of vllm serve the model file decides, as charts/vllm puts them.
 func (m *Model) Args(p *Profile) []string {
+	e := m.Engines[p.Engine].Settings
 	out := []string{"--max-model-len=" + strconv.Itoa(p.Values.MaxModelLen)}
-	out = append(out, m.Engines[p.Engine].ExtraArgs...)
+	if n := cmp.Or(p.Values.MaxNumSeqs, e.MaxNumSeqs); n > 0 {
+		out = append(out, "--max-num-seqs="+strconv.Itoa(n))
+	}
+	if n := cmp.Or(p.Values.MaxNumBatchedTokens, e.MaxNumBatchedTokens); n > 0 {
+		out = append(out, "--max-num-batched-tokens="+strconv.Itoa(n))
+	}
+	if n := cmp.Or(p.Values.GPUMemoryUtilization, e.GPUMemoryUtilization); n > 0 {
+		out = append(out, "--gpu-memory-utilization="+strconv.FormatFloat(n, 'f', -1, 64))
+	}
+	speculative := p.Values.SpeculativeConfig
+	if len(speculative) == 0 {
+		speculative = e.SpeculativeConfig
+	}
+	if len(speculative) > 0 {
+		data, err := json.Marshal(speculative)
+		if err != nil {
+			panic(err)
+		}
+		out = append(out, "--speculative-config="+string(data))
+	}
+	out = append(out, e.ExtraArgs...)
 	return append(out, p.Values.ExtraArgs...)
 }
 

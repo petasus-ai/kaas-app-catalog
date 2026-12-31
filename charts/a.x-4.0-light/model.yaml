@@ -2,7 +2,7 @@
 contextLength: 16384
 displayName: A.X 4.0 Light
 engine:
-  chart: 1.4.0
+  chart: 1.5.0
   name: vllm
   version: 0.36.0
 kind: chat

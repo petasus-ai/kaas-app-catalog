@@ -213,6 +213,28 @@ approve it with the tick at **Approve without reading the files here**.
 The approvals are the cluster's `ModelCodeApproval`s, and `kubectl get modelcodeapprovals` lists them. When the console does not work,
 `kubectl delete modelcodeapproval <name>` withdraws one.
 
+### Engine settings and the KV cache
+
+In a workspace, under **Model Services** > **Services**, the page of a model has two tabs for its vLLM. Who may see the app in its project
+sees them, and who may change the app may change the settings.
+
+**Engine Settings** shows each setting, what it does, and whether its value comes from the app, the profile or a user, with the GPU memory that
+they add up to. That is an estimate. **Edit** checks each change before it can be saved:
+
+- A change starts the pods again, one after the other. A model with one pod takes no calls until it is back.
+- The additional arguments may be any of vLLM's, except those that would break the app or open the server. **Disallowed Arguments** lists these,
+  each with the reason.
+- Where the pods would need more memory, the nodes and the quotas are looked at first.
+- Once a setting is changed, the model is not marked as tested any more. **Restore Profile Values** and **Save** bring that back.
+- An app that a stack made is changed by the stack's parameters. One from a version of the chart `vllm` before 1.5.0 has to be upgraded first.
+
+**KV Cache** shows how much of the input was read from the cache and not computed again, and how full the cache is.
+
+- When it is full for long, or requests are preempted, lower the concurrent requests or the context length, or give the model more GPU memory.
+- **Savings by API Key** needs the additional argument `--enable-prompt-tokens-details`, by which vLLM tells it with every answer. It counts from
+  then on.
+- A part of the cache in the node's memory, and images as input, cannot be turned on yet: no model has been tested with them on a GPU.
+
 ## How a model gets registered
 
 The controller looks every 15 seconds. For each app that offers a model, it checks the address and the key, writes a `ModelService` of the app's name
@@ -279,18 +301,49 @@ them, and `viewer` does neither. For anything else, make a workspace role with o
 They are under **Workspace Settings** > **Workspace Roles** > **Edit Permissions** > **Model Services**. A role of the platform with **Workspace Viewing**
 sees these pages of every workspace, but asks no model and has no keys.
 
-- **A key goes when its person goes.** When someone is taken out of the workspace, their keys are revoked. A key for a **Service Account**,
-  such as that of an app, stays: give it to another person in charge.
-- **The keys of a person whose account is disabled, or who may no longer use models, stop** within a minute, and work again when that is over. An app's
-  key works on.
+- **A key stops when its person goes.** When someone is taken out of the workspace, their keys stop within two minutes. If they are back within
+  7 days, the keys work again. After that they are deleted. Until then a manager of the keys can give them to someone else.
+- **A key for a Service Account is an app's.** It works on when the person in charge leaves or is disabled, and says that it needs another
+  person. When you make it, you can choose a service account of one of the workspace's projects: the key then stops when that is deleted, and
+  is deleted 7 days later unless you choose another. One made anew under the same name does not count: choose it again.
+- **The keys of a person whose account is disabled, or who may no longer use models, stop** within two minutes, and work again when that is over. An
+  app's key works on.
+- **To end all keys of a person at once**, click **Revoke All Keys of User** in the menu of one of their keys or of the person in **Usage
+  Limits**. A platform administrator does so for every workspace on the page of the user in **Access Control**. Enter the username, and choose
+  whether the keys of apps go too. For about two minutes nobody can make a key for them. Who did it, when and why is kept in **Revocation
+  History**. Disable the user as well, or they can make new keys afterwards.
 - **To replace a key** without a break, use **Replace Key**: the new key works beside the old one until you revoke that.
 - **Do not hand out the key in the Secret `litellm-api-key`.** It has no limit and may use every model. It is for a first test.
+
+### Members through groups of an identity provider
+
+A group of the login service, or of another identity provider, can have a role in a workspace: **Workspace Settings** > **Workspace Members** >
+**External Groups** > **Link Group**. Its people have the role for as long as they are in the group, for everything in the workspace. A person
+who leaves the group loses the role, and their keys stop. How long that takes depends on where the group comes from. The page says it for each
+source, and so does **Login Settings** in the platform settings:
+
+| Where the people come from | When a change of their groups counts |
+| --- | --- |
+| Users and groups of the login service itself | Within 3 minutes, and the keys within 5 |
+| LDAP or Active Directory, with a group mapper in the mode `READ_ONLY` or `LDAP_ONLY` | The same |
+| The same with a group mapper in the mode `IMPORT` | Never: groups are read at the first login alone. Change the mode. |
+| A provider that the login service passes on to, such as Entra ID, Okta or SAML | At the next login, as these say the groups only then |
+| An OpenID Connect provider that is not of the login service | At the next login |
+
+- **When someone has to be out at once, disable the user**, whatever the provider. That counts within two minutes.
+- For providers that say the groups only at a login, a link has **Maximum Days Without Login**, 7 if you do not change it: who has not logged
+  in for so long loses the role until the next login.
+- **While an LDAP server is down, its people keep what they have**, so that an outage stops no app. The page warns of it.
+- A group is known by its ID in the login service. Renaming or moving it changes nothing, and a new one with the name of a deleted one gets
+  nothing. The groups below `/platform` and `/workspaces` give the platform's own roles and cannot be linked.
+- **Give the LDAP group mapper a group of its own** in **Groups Path**, not `/`. Else a group called `platform` in the LDAP server could give
+  roles of the platform. **Login Settings** warns of it.
 
 ### Limits in tokens
 
 There are limits for a month in tokens, questions and answers together: for a key, for a member in **Usage Limits**, and for the whole
 workspace there. A call must be within all of them. A key can also have limits by the minute, so that one program cannot take a model for
-itself.
+itself. Of the limits by the minute, only the one in requests holds for a rerank model.
 
 - The month begins on the 1st, at midnight in the time zone `budgetTimezone` of the stack. **Status** shows when, in the time of the reader.
 - **To hold a person to a limit, set it in Usage Limits.** People may change the limits of their own keys, and make more keys. A limit that you
@@ -343,6 +396,7 @@ Groups**:
 | `ModelGatewayUnavailable` | The gateway takes no calls |
 | `ModelRequestsFailing` | Many calls to a model fail |
 | `ModelWaitingForGPU` | A model waits long for a GPU |
+| `ModelKVCacheFull` | The requests of a model have filled 95% of its KV cache for 10 minutes: more of them wait, or are computed again. See [below](#engine-settings-and-the-kv-cache) |
 | `ModelTokenLimitNear` | 80% of a limit for the month is used |
 | `ModelTokenLimitReached` | A limit for the month is used up |
 | `ModelAvailabilityBudgetBurnsFast`, `ModelAvailabilityBudgetBurnsSlowly` | A model is down so much that its allowed downtime of a month is used up within two days, or five |
@@ -385,6 +439,7 @@ An administrator here is someone with the role `<workspace>-admin`. A role of yo
 The settings are in one `AlertSubscription` for each user (`kubectl get alertsubscriptions`), which only the console writes. `model-registrar` makes the
 receivers and routers of notification-manager from it, with the label `notification.petasus.io/alert-subscription`. It puts back what is changed
 in those, and never touches others.
+
 ## Service levels
 
 A service level says how much of a month a model must be available, and how soon its answers must begin. The console shows for each model
@@ -443,6 +498,15 @@ it with a line for each day and each outage. Days and months are in Korean time.
 - After an upgrade from a platform without service levels, the reports begin at the upgrade. The rest of that month before it has no record.
 
 The targets and plans are in `ModelServiceObjective`, in the model's project, and the defaults in the `ModelGateway`. Only the console writes them.
+
+## Checks
+
+**Model Services** > **Status** > **Checks** has 28 checks of the gateway, the models, the database and the counting of limits: what is wrong, what to do,
+and the page for it. They run every day at 06:00 in the time zone of the cluster, and when you click **Run Checks**. A failed check raises the
+alert `HealthCheckFailed`. They call no model, so that they cost nothing at a provider outside.
+
+What each looks at and from which value on it warns, and how to make a file for technical support:
+[Checks and Support Bundles](platform-checks.md).
 
 ## What it costs
 
@@ -623,6 +687,9 @@ From outside, only these paths are open, for every key. The key in the Secret `l
 | Images | `/v1/images/generations`, `/v1/images/edits` |
 | The models of the key | `/v1/models` |
 
+Images, videos, audio and files have to be inside a request, as `data:` URLs. The gateway refuses a request that has another address for them with
+the status `400`, for every model: a model's server would open it from inside the cluster. An address in a text is not touched.
+
 What a model answers to depends on the model: one of the kind `embedding` does not chat. The keys that you make may call more paths inside the cluster.
 [What is public](llm-gateway.md#what-is-public) has the details.
 
@@ -710,7 +777,8 @@ a test cluster before you need them.
 4. When all is well, delete the old database: see [After you delete the stack](postgresql.md#after-you-delete-the-stack). It runs on until then.
 
 What was made after the moment you restored is gone: keys, teams, models added by hand, and what was used. The controller's key comes back
-within five minutes, and the cluster's models after that, without your help.
+within five minutes, and the cluster's models after that, without your help. **Keys that somebody revoked after that moment work again**: revoke
+them again. Those of a person whose keys were all revoked at once are revoked again by themselves.
 
 **On a new cluster**, make the project `llm-gateway` and the Secrets of the table first, with the labels and annotations they had, and then
 install the stack from the version with `restore`. Then start the service in **Model Services** > **Settings**, and approve the projects again
@@ -792,6 +860,9 @@ The workspace `platform-services` stays: it cannot be deleted.
 | A model stays in preparation with the reason `GPUNotPrepared` | The node has the GPU, but its GPU driver does not get it ready for the pod | The message names the node and what the driver said. Look at the pods of the GPU driver on that node. The node tries again by itself. |
 | There is no pod at all | The project's quota refuses it, such as for its memory | `kubectl describe replicaset -n <project> -l app.kubernetes.io/instance=<app>` |
 | A program gets `401` | The key is wrong or deleted | Give it a new one. |
+| A key is **Blocked** | Its person is disabled, has left the workspace or may not use models, or its service account is gone | The page of the key says which, and when it is deleted. Select another person or service account, or give the person their role back. |
+| Somebody left the group at the identity provider, and still has access | Their provider says the groups only at a login, or its LDAP server is down | See [Members through groups](#members-through-groups-of-an-identity-provider). Disable the user if it cannot wait. |
+| A key is not made: all keys of the person are being revoked | Somebody revoked them a moment ago | Try again after three minutes. |
 | A program gets `403` with `Virtual key is not allowed to call this route` | It uses the key of `litellm-api-key` for another path | See [What a client can call](#what-a-client-can-call). |
 | A program gets an error that names the model | The name is not `<project>/<app>`, or the key may not use the model | Ask `/v1/models` with the same key: it lists what the key may use. |
 | A program gets `422` with `budget_exceeded` | The limit of the key, the member or the workspace is used up. `error.limit` says which. | Wait for the 1st, or raise it. See [Limits in tokens](#limits-in-tokens). |

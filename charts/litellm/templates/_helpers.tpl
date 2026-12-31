@@ -52,10 +52,16 @@ values: MODEL_<n>_API_KEY is the key of the n-th model's server.
 {{- end }}
 {{- /* The number of a call in the body of its error too, by which the log of calls has it. */}}
 {{- $_ := set $general "include_call_id_in_error_body" true }}
-{{- $config := mergeOverwrite (dict "model_list" $models "general_settings" $general) (deepCopy .Values.config) }}
+{{- /*
+LiteLLM takes a 404 as a sign that the model is gone, and gives it no calls for some seconds. But the model's
+server also answers 404 to a call it does not know, such as a chat with an embedding model, so anybody who may
+use a model could keep it from all others. No number of them pauses it now. What else pauses a model stays.
+*/}}
+{{- $router := dict "allowed_fails_policy" (dict "NotFoundErrorAllowedFails" 1000000) }}
+{{- $config := mergeOverwrite (dict "model_list" $models "general_settings" $general "router_settings" $router) (deepCopy .Values.config) }}
 {{- /* Beside the callbacks of config, which would take the place of a list here. */}}
 {{- $settings := $config.litellm_settings | default dict }}
-{{- $callbacks := append ($settings.callbacks | default list) "petasus_errors.handler" }}
+{{- $callbacks := concat ($settings.callbacks | default list) (list "petasus_errors.handler" "petasus_media.handler") }}
 {{- if .Values.metrics.enabled }}
 {{- $callbacks = append $callbacks "prometheus" }}
 {{- $_ := set $settings "service_callback" (append ($settings.service_callback | default list) "prometheus_system" | uniq) }}

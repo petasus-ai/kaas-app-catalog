@@ -33,15 +33,18 @@ Steps 1 to 3 can go in alone, and CI then checks that vLLM knows the model. The 
 | `source.architecture` | The first of `architectures` in the `config.json` of that commit |
 | `source.weightsGB` | The size of the weights in 10^9 bytes. The volume's size comes from it |
 | `engines.vllm.minVersion` | The lowest vLLM known to run the model |
-| `engines.vllm.extraArgs` | The arguments of `vllm serve` for every profile, each as `--name=value`. Other settings of a profile may be here too, such as `startupMinutes` |
+| `engines.vllm.extraArgs` | The arguments of `vllm serve` for every profile, each as `--name=value`. Other settings of a profile may be here too, such as `startupMinutes`. What is [a value of the chart](model-server-values.md) is not an argument here: `maxNumSeqs`, not `--max-num-seqs` |
+| `engines.vllm.imageInput.offered` | `true` once the model has passed its test with pictures. Users can then turn them on |
 | `profiles[].intent` | `standard`, `long-context` or `many-users` |
 | `profiles[].unavailable` | Why nobody can have the profile yet, in a sentence for users. It needs no GPU and no test |
 | `profiles[].values.maxModelLen` | The most tokens of a request and its answer together |
+| `profiles[].values.kvOffload.sizeGiB` | The memory of the node for the KV cache. The pod asks for as much more |
 | `profiles[].gpu.minMemoryGB` | The weights, the KV cache of the longest request, and a tenth more. An estimate until the test |
 | `profiles[].gpu.classes` | The GPUs, by their own device class, such as `h100-80gb.gpu.nvidia.com`. `gpu.nvidia.com` is any GPU, and a quota by model refuses it. A MIG device needs `name`, `memoryGB` and `selectors` |
 
 **A model that takes pictures** gets `--language-model-only`. vLLM fetches the address in a request itself, so anyone with a
-key could have it call addresses inside the cluster.
+key could have it call addresses inside the cluster. With `imageInput.offered` a user may turn pictures on, and the chart lets
+them come inside the request alone.
 
 **A model that brings its own code** (`--trust-remote-code`) is not taken.
 

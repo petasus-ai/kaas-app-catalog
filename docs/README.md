@@ -49,8 +49,12 @@ The Helm apps, with their versions and licenses: [Helm apps](apps.md).
 
 The metrics of the apps, on the dashboards of the platform: [Monitoring the apps](monitoring.md).
 
+What the console checks by itself, and the file it makes for technical support: [Checks and Support Bundles](platform-checks.md).
+
 To make your own, or to add to the catalog: [Making apps and stacks](authoring.md), where to begin, the rules and the way to a
 release; [Making a Helm app](authoring-apps.md); [Making a stack template](authoring-stacks.md);
 [Adding a model](authoring-models.md).
+
+The values of a model server that the console and other programs set: [The Model Server's Values](model-server-values.md).
 
 For maintainers: [Catalog roadmap](roadmap.md), what the catalog should hold next.

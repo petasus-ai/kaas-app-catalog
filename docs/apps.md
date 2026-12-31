@@ -52,7 +52,7 @@ uses an operator needs the operator there first, and the `admin` role in its pro
 | `slurm` | Slurm, the workload manager of HPC clusters: a controller, a REST API, a login node and compute nodes, run by Slinky's operator. | `standard` | 1.1.0 | 26.05.6 | GPL-2.0-or-later, Apache-2.0 |
 | `slurm-operator` | Slinky's operator, which runs Slurm clusters on Kubernetes. | `standard` | 1.0.0 | 1.3.1 | Apache-2.0 |
 | `tei` | Text Embeddings Inference of Hugging Face, which serves one embedding or reranking model, on processors alone or on a GPU, behind an API that asks for a key. | `standard` | 1.0.0 | 1.10.1 | Apache-2.0; the images hold Intel's MKL or NVIDIA's CUDA libraries, under Intel's and NVIDIA's terms |
-| `vllm` | vLLM serving one language model on GPUs, behind an OpenAI-compatible API inside the cluster. Needs a GPU. | `minimal` | 1.4.0 | 0.36.0 | Apache-2.0; the image holds NVIDIA's CUDA libraries, under NVIDIA's terms |
+| `vllm` | vLLM serving one language model on GPUs, behind an OpenAI-compatible API inside the cluster. Needs a GPU. | `minimal` | 1.5.0 | 0.36.0 | Apache-2.0; the image holds NVIDIA's CUDA libraries, under NVIDIA's terms |
 | `volcano` | Volcano, a batch scheduler for training and other jobs whose pods have to start together: gang scheduling, queues with shares of the cluster, and its own kinds Job and JobFlow. | `full` | 1.1.0 | 1.16.1 | Apache-2.0 |
 | `whisper` | Speech to text with OpenAI's Whisper models, by the server Speaches and faster-whisper, on processors alone or on a GPU, behind an OpenAI-compatible API that asks for a key. | `standard` | 1.0.1 | 0.8.3 | MIT; the images hold FFmpeg and phonemizer-fork, under the GPL, and the one for GPUs NVIDIA's CUDA libraries, under NVIDIA's terms |
 

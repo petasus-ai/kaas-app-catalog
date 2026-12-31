@@ -8,7 +8,7 @@ apiVersion: v2
 appVersion: 0.36.0
 dependencies:
 - name: vllm
-  version: 1.4.0
+  version: 1.5.0
 description: 'Qwen3.8 27B, a language model for chats, tools and reasoning in many
   languages. Not tested on a GPU yet: what it needs of one is an estimate. The app
   runs Qwen3.8 27B with vLLM, and offers it to the cluster''s model gateway. The model

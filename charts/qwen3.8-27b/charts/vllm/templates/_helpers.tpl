@@ -5,9 +5,79 @@ app.kubernetes.io/version: {{ .Chart.AppVersion | quote }}
 app.kubernetes.io/managed-by: {{ .Release.Service }}
 {{- end }}
 
+{{- /*
+What the pods are found by. The slot b (versions) has a name of its own, as the selector of a Deployment
+that is there cannot change, and that of the slot a would find the pods of b too.
+*/ -}}
 {{- define "vllm.selectorLabels" -}}
-app.kubernetes.io/name: {{ .Chart.Name }}
+app.kubernetes.io/name: {{ .Chart.Name }}{{ if eq (.Slot | default "a") "b" }}-b{{ end }}
 app.kubernetes.io/instance: {{ .Release.Name }}
+{{- end }}
+
+{{- /* The labels of an object that must not be found by those: called with (list <context> <name>). */ -}}
+{{- define "vllm.otherLabels" -}}
+{{- $labels := include "vllm.labels" (index . 0) | fromYaml -}}
+{{- $_ := set $labels "app.kubernetes.io/name" (index . 1) -}}
+{{- toYaml $labels -}}
+{{- end }}
+
+{{- /* The name of a slot's Deployment, and of what belongs to it alone. */ -}}
+{{- define "vllm.fullname" -}}
+{{- .Release.Name -}}{{- if eq .Slot "b" -}}-b{{- end -}}
+{{- end }}
+
+{{- /* Puts the map src into dst, deep, an empty value too: called with (list dst src replaced), where the keys of replaced are taken whole. */ -}}
+{{- define "vllm.mergeInto" -}}
+{{- $dst := index . 0 -}}
+{{- $replaced := index . 2 -}}
+{{- range $key, $value := index . 1 -}}
+{{- if and (kindIs "map" $value) (kindIs "map" (index $dst $key)) (not (has $key $replaced)) -}}
+{{- include "vllm.mergeInto" (list (index $dst $key) $value $replaced) -}}
+{{- else -}}
+{{- $_ := set $dst $key $value -}}
+{{- end -}}
+{{- end -}}
+{{- end }}
+
+{{- /*
+Refuses the arguments of files/refused-args.yaml, in every way that vLLM's parser takes for one: a _ for a -,
+the beginning of a name, --no- and --disable-, a part of a JSON value after a dot, and a short name with its
+value. A value is not in the message, as it may be a key. Called with a dict of Files, where, args, overrides
+and pictures.
+*/ -}}
+{{- define "vllm.refuseArgs" -}}
+{{- $refused := .Files.Get "files/refused-args.yaml" | fromYamlArray -}}
+{{- $where := .where -}}
+{{- $overrides := .overrides -}}
+{{- $pictures := .pictures -}}
+{{- range .args -}}
+{{- $written := regexFind "^-[^=\\s]*" . -}}
+{{- if or (hasPrefix "$(" .) (contains "$(" $written) -}}
+{{- fail (printf "%s has an argument whose name comes from a variable: write it as --name=$(VARIABLE)" $where) -}}
+{{- end -}}
+{{- if $written -}}
+{{- $name := index (splitList "." $written) 0 -}}
+{{- $long := hasPrefix "--" $written -}}
+{{- if $long -}}
+{{- $name = $name | lower | replace "_" "-" -}}
+{{- $name = regexReplaceAll "^--(no-enable-|no-disable-|disable-)" $name "--enable-" -}}
+{{- $name = regexReplaceAll "^--no-" $name "--" -}}
+{{- end -}}
+{{- range $rule := $refused -}}
+{{- if or (eq $rule.in "all") $overrides (and (eq $rule.in "pictures") $pictures) -}}
+{{- range $rule.args -}}
+{{- if or (hasPrefix $name .) (and (not $long) (eq (len .) 2) (hasPrefix . $name)) -}}
+{{- $instead := "" -}}
+{{- with $rule.set -}}
+{{- $instead = printf " Set %s instead." . -}}
+{{- end -}}
+{{- fail (printf "%s has %s. %s%s" $where $written $rule.why $instead) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
 {{- end }}
 
 {{- /*
@@ -64,7 +134,7 @@ model; extraEnv add up by name. What would count for nothing stops the install.
 {{- end -}}
 {{- $env = append $kept $new -}}
 {{- end -}}
-{{- else if kindIs "map" (index $defaults $key) -}}
+{{- else if and (kindIs "map" (index $defaults $key)) (ne $key "speculativeConfig") -}}
 {{- /* Two levels, as resources.limits.memory; an empty value counts too, as selectors: []. */ -}}
 {{- $have := index $run $key -}}
 {{- range $k, $v := $value -}}
@@ -89,6 +159,25 @@ model; extraEnv add up by name. What would count for nothing stops the install.
 {{- end -}}
 {{- $_ := set $values "extraArgs" $args -}}
 {{- $_ := set $values "extraEnv" $env -}}
+{{- if and $values.imageInput.enabled (not $values.imageInput.offered) -}}
+{{- fail "imageInput.enabled: this model has not passed its test with pictures" -}}
+{{- end -}}
+{{- range $layers -}}
+{{- $where := index . 0 -}}
+{{- include "vllm.refuseArgs" (dict "Files" $.Files "where" (printf "%s.extraArgs" $where) "args" (include "vllm.argList" (index . 1).extraArgs | fromJsonArray)
+  "overrides" (eq $where "overrides") "pictures" $values.imageInput.enabled) -}}
+{{- end -}}
+{{- else -}}
+{{- include "vllm.refuseArgs" (dict "Files" .Files "where" "extraArgs" "args" (include "vllm.argList" $values.extraArgs | fromJsonArray)
+  "overrides" false "pictures" $values.imageInput.enabled) -}}
+{{- end -}}
+{{- if $values.kvOffload.storage.enabled -}}
+{{- include "vllm.refuseArgs" (dict "Files" .Files "where" "kvOffload.storage.extraArgs" "args" $values.kvOffload.storage.extraArgs "overrides" false "pictures" $values.imageInput.enabled) -}}
+{{- end -}}
+{{- range $values.extraEnv -}}
+{{- if has .name (list "VLLM_API_KEY" "VLLM_SERVER_DEV_MODE" "VLLM_ALLOW_RUNTIME_LORA_UPDATING") -}}
+{{- fail (printf "extraEnv has %s, which shows the key in the pod's settings or opens the server" .name) -}}
+{{- end -}}
 {{- end -}}
 {{- toJson $values -}}
 {{- end }}
@@ -154,9 +243,126 @@ an app may read the project's Secrets.
 {{- .Values.model.servedName | default .Values.model.id -}}
 {{- end }}
 
-{{- /* The claim of the model's volume; none when the model comes from an image. */ -}}
+{{- /* The claim of the model's volume; none when the model comes from an image. Both slots share a shared one. */ -}}
 {{- define "vllm.claimName" -}}
-{{- .Values.persistence.existingClaim | default (printf "%s-models" .Release.Name) -}}
+{{- if .Values.persistence.existingClaim -}}
+{{- .Values.persistence.existingClaim -}}
+{{- else if .Values.persistence.sharedStorageClass -}}
+{{- printf "%s-models-%s" .Release.Name .Values.persistence.sharedStorageClass -}}
+{{- else -}}
+{{- printf "%s-models" (include "vllm.fullname" .) -}}
+{{- end -}}
+{{- end }}
+
+{{- /* The directory of the model on the volume, under /models. */ -}}
+{{- define "vllm.modelDir" -}}
+{{- .Values.model.id -}}
+{{- if include "vllm.perRevision" . -}}
+@{{- .Values.model.revision | default "main" -}}
+{{- end -}}
+{{- end }}
+
+{{- define "vllm.perRevision" -}}
+{{- $p := .Values.persistence -}}
+{{- if and .Values.model.download (not .Values.model.image) (or $p.perRevision (and $p.sharedStorageClass (not $p.existingClaim))) -}}
+true
+{{- end -}}
+{{- end }}
+
+{{- /*
+The ids of the models on the claim, for its annotation: those it names already, and this app's (a list). An
+install that finds another model there, of an earlier app of the same name, stops: the volume has the size
+for one. Called with (list <context> <ids>).
+*/ -}}
+{{- define "vllm.modelsOnClaim" -}}
+{{- $ctx := index . 0 -}}
+{{- $claim := include "vllm.claimName" $ctx -}}
+{{- $existing := lookup "v1" "PersistentVolumeClaim" $ctx.Release.Namespace $claim | default dict -}}
+{{- $have := dig "metadata" "annotations" "models.petasus.io/models" "" $existing | splitList "," | compact -}}
+{{- $ids := index . 1 -}}
+{{- if and $have $ctx.Release.IsInstall (not $ctx.Values.persistence.allowOtherModel) -}}
+{{- range $ids -}}
+{{- if not (has . $have) -}}
+{{- fail (printf "the volume %s of an earlier app has the model %s, and not %s. Delete the volume if nobody needs it, give this app another name, or set persistence.allowOtherModel to put both on it" $claim (join ", " $have) .) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- concat $have $ids | uniq | join "," -}}
+{{- end }}
+
+{{- /* A size in Gi alone, as a number: called with (list <where> <size>). */ -}}
+{{- define "vllm.gib" -}}
+{{- $size := index . 1 | toString -}}
+{{- if regexMatch "^[0-9]+Gi$" $size -}}
+{{- trimSuffix "Gi" $size -}}
+{{- else if regexMatch "^[0-9]+Ti$" $size -}}
+{{- mul (trimSuffix "Ti" $size | int64) 1024 -}}
+{{- else -}}
+{{- fail (printf "with kvOffload.sizeGiB, %s is in Gi or Ti, not %s: the chart adds to it" (index . 0) $size) -}}
+{{- end -}}
+{{- end }}
+
+{{- /* The GiB of the node's memory that the KV cache takes in the pod. With AI storage its server has them. */ -}}
+{{- define "vllm.offloadGiB" -}}
+{{- if .Values.kvOffload.storage.enabled -}}0{{- else -}}{{- int64 .Values.kvOffload.sizeGiB -}}{{- end -}}
+{{- end }}
+
+{{- /* The arguments of vLLM for the engine settings, as a JSON list; none for what is off. */ -}}
+{{- define "vllm.engineArgs" -}}
+{{- $args := list -}}
+{{- with int64 .Values.maxNumSeqs -}}
+{{- $args = append $args (printf "--max-num-seqs=%d" .) -}}
+{{- end -}}
+{{- with int64 .Values.maxNumBatchedTokens -}}
+{{- $args = append $args (printf "--max-num-batched-tokens=%d" .) -}}
+{{- end -}}
+{{- with .Values.gpuMemoryUtilization -}}
+{{- $args = append $args (printf "--gpu-memory-utilization=%s" (include "vllm.arg" .)) -}}
+{{- end -}}
+{{- with .Values.speculativeConfig -}}
+{{- $args = append $args (printf "--speculative-config=%s" (toJson .)) -}}
+{{- end -}}
+{{- $kv := .Values.kvOffload -}}
+{{- if $kv.storage.enabled -}}
+{{- if not $kv.storage.address -}}
+{{- fail "kvOffload.storage.enabled needs the address of the cluster's LMCache server (kvOffload.storage.address): this cluster has no AI storage ready" -}}
+{{- end -}}
+{{- $config := dict "kv_connector" "LMCacheMPConnector" "kv_connector_module_path" "lmcache.integration.vllm.lmcache_mp_connector" "kv_role" "kv_both"
+  "kv_connector_extra_config" (dict "lmcache.mp.host" $kv.storage.address "lmcache.mp.port" (int $kv.storage.port) "lmcache.mp.isolated_ipc" true) -}}
+{{- $args = concat $args (list "--enable-prefix-caching" (printf "--kv-transfer-config=%s" (toJson $config))) $kv.storage.extraArgs -}}
+{{- else if int64 $kv.sizeGiB -}}
+{{- $args = append $args (printf "--kv-offloading-size=%d" (int64 $kv.sizeGiB)) -}}
+{{- $args = append $args "--kv-offloading-backend=native" -}}
+{{- end -}}
+{{- if .Values.weightLoading.streamer -}}
+{{- $args = concat $args (list "--load-format=runai_streamer" (printf "--model-loader-extra-config=%s" (dict "concurrency" (int .Values.weightLoading.concurrency) | toJson))) -}}
+{{- end -}}
+{{- toJson $args -}}
+{{- end }}
+
+{{- /*
+Pictures come inside a request alone: no address is of the one domain that is allowed, which cannot exist.
+These come last, as vLLM takes the last of an argument that comes twice, and a model file has
+--language-model-only.
+*/ -}}
+{{- define "vllm.pictureArgs" -}}
+{{- $args := list -}}
+{{- if .Values.imageInput.enabled -}}
+{{- $args = list "--no-language-model-only" (printf "--limit-mm-per-prompt=%s" (dict "image" (int .Values.imageInput.maxImages) "video" 0 "audio" 0 | toJson)) "--allowed-media-domains=nowhere.invalid" -}}
+{{- end -}}
+{{- toJson $args -}}
+{{- end }}
+
+{{- /*
+The number of pods of a Deployment: the wanted one, or with keep the one it has. Without the field Helm would
+take away the number it wrote before, and Kubernetes put 1 there. Called with a dict of ns, name, want, keep.
+*/ -}}
+{{- define "vllm.replicas" -}}
+{{- $live := "" -}}
+{{- if .keep -}}
+{{- $live = dig "spec" "replicas" "" (lookup "apps/v1" "Deployment" .ns .name | default dict) | toString -}}
+{{- end -}}
+{{- $live | default (int .want | toString) -}}
 {{- end }}
 
 {{- /*
@@ -204,7 +410,7 @@ A ResourceClaimTemplate cannot change, so its name has the hash of what it asks 
 that asks for something else makes a new one, and the pod is made again on it.
 */ -}}
 {{- define "vllm.claimTemplateName" -}}
-{{- printf "%s-gpu-%s" .Release.Name (include "vllm.claimSpec" . | sha256sum | trunc 8) -}}
+{{- printf "%s-gpu-%s" (include "vllm.fullname" .) (include "vllm.claimSpec" . | sha256sum | trunc 8) -}}
 {{- end }}
 
 {{- /* The settings of vLLM, for vllm serve and for the check before it. */ -}}
@@ -244,4 +450,35 @@ podSelector:
   matchLabels:
     app.kubernetes.io/name: {{ . }}
 {{- end }}
+{{- end }}
+
+{{- /*
+How loaded the model is, as PromQL, for the autoscaler: over 1, the requests that wait for each pod in parts of
+waitingPerReplica; 0, when one pod less would do; 1 between them, and while a pod is starting. The autoscaler
+multiplies the load with the pods that are ready: over 1 it would add one after the other until the first is
+ready, or take starting ones away. Nothing, when a pod that is ready has no
+metrics: the autoscaler then leaves the number as it is. Called with a dict of ns, service, deployment, waiting and
+seqs (maxNumSeqs).
+*/ -}}
+{{- define "vllm.load" -}}
+{{- $m := printf "{namespace=%q,service=%q}" .ns .service -}}
+{{- $d := printf "{namespace=%q,deployment=%q}" .ns .deployment -}}
+{{- $waiting := printf "sum(vllm:num_requests_waiting%s)" $m -}}
+{{- $pods := printf "count(count by (pod) (vllm:num_requests_waiting%s))" $m -}}
+(
+  ({{ $waiting }} / {{ $pods }} / {{ .waiting }}) > 1
+  unless sum(kube_deployment_spec_replicas{{ $d }}) > sum(kube_deployment_status_replicas_ready{{ $d }})
+  or
+  0 * (
+    {{ $waiting }} == 0
+    and sum(vllm:kv_cache_usage_perc{{ $m }}) <= 0.5 * ({{ $pods }} - 1)
+    {{- if .seqs }}
+    and sum(vllm:num_requests_running{{ $m }}) <= 0.5 * {{ .seqs }} * ({{ $pods }} - 1)
+    {{- end }}
+  )
+  or
+  0 * {{ $waiting }} + 1
+)
+and
+{{ $pods }} >= sum(kube_deployment_status_replicas_ready{{ $d }})
 {{- end }}

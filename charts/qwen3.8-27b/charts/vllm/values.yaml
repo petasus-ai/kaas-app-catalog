@@ -64,10 +64,22 @@ model:
 # smaller. A model used before stays on it, so size it for each one you keep.
 persistence:
   size: 40Gi
-  # Empty: the cluster's default storage class.
+  # Empty: the cluster's default storage class. One node mounts the volume.
   storageClass: ""
+  # For more than one pod: a storage class whose volumes many nodes mount at once (ReadWriteMany). It
+  # has a volume of its own, <release>-models-<class>, as a claim cannot change its class: the model is
+  # downloaded to it once more, for all pods. Each revision has a directory of its own there. An image
+  # of the model (model.image) needs none.
+  sharedStorageClass: ""
   # A claim of your own to use instead, such as one that holds the models already.
   existingClaim: ""
+  # Each revision of the model in a directory of its own, <id>@<revision>, as sharedStorageClass does by
+  # itself. An existingClaim needs it for more than one pod, so that one with the old values still starts
+  # while others change. The model is downloaded once more when it is turned on.
+  perRevision: false
+  # The chart writes on its claim which models it holds. An install that finds the volume of an earlier
+  # app of the same name, with another model on it, stops. true: put this model beside that one.
+  allowOtherModel: false
 
 gpu:
   # How the pod asks for its GPUs:
@@ -93,7 +105,45 @@ gpu:
 # Tokens of a request and its answer together. auto: the model's own length, or as much of it as
 # the GPU's memory holds.
 maxModelLen: auto
-# More arguments of vllm serve: a list, or one string split at its spaces. These are for Qwen3:
+# How many requests vLLM works on at once (--max-num-seqs). 0: vLLM's own choice, here and below.
+maxNumSeqs: 0
+# Tokens of one step of the engine (--max-num-batched-tokens). More: the first token of a long prompt
+# comes sooner, and the answers that are being written wait longer.
+maxNumBatchedTokens: 0
+# The part of the GPU's memory that vLLM takes, such as 0.9 (--gpu-memory-utilization).
+gpuMemoryUtilization: 0
+# Speculative decoding (--speculative-config). Only ngram, which guesses the next tokens from the
+# prompt, such as {method: ngram, num_speculative_tokens: 4, prompt_lookup_max: 4}. The methods that
+# need a second model are not tested. Empty: off.
+speculativeConfig: {}
+# The KV cache beyond the GPU's memory. NOT TESTED on a GPU yet.
+kvOffload:
+  # GiB of the node's memory for each pod, whatever its number of GPUs; 0 is off. The chart adds it to
+  # shmSize and to the container's memory. Less than twice the GPU's KV cache brings little.
+  sizeGiB: 0
+  # The cluster's AI storage, by an LMCache server on each node. With it, sizeGiB does not count.
+  storage:
+    enabled: false
+    # The LMCache server of the pod's own node, such as tcp://lmcache.ai-storage.svc.
+    address: ""
+    port: 5555
+    # What this model needs with it, such as [--mamba-cache-mode=align].
+    extraArgs: []
+# Pictures in a chat, sent inside the request. vLLM never fetches one from an address. NOT TESTED yet.
+imageInput:
+  # Whether the model has passed its test with pictures. Its model file says so; without it a profile
+  # refuses enabled.
+  offered: false
+  enabled: false
+  # Of one request.
+  maxImages: 4
+# How vLLM reads the weights at its start.
+weightLoading:
+  # Run:ai Model Streamer reads with several threads at once. NOT TESTED on a GPU yet.
+  streamer: false
+  concurrency: 16
+# More arguments of vllm serve: a list, or one string split at its spaces. What this chart sets itself
+# is refused here, with the value to use instead (files/refused-args.yaml). These are for Qwen3:
 # they tell vLLM how the model writes a tool call and its reasoning. Open WebUI sends tools with
 # its chats, and vLLM refuses them without a parser. Another family of models has its own
 # (https://docs.vllm.ai/en/v0.36.0/features/tool_calling/).
@@ -124,8 +174,8 @@ resources:
 # The profile in use, a tested way to run the model. The app of one model brings profiles; this
 # chart by itself has none, and then profile, modelDefaults and overrides stay empty.
 #
-# A profile sets gpu, maxModelLen, extraArgs, extraEnv, startupMinutes, shmSize and resources. Do
-# not change those above then: the install would stop and say so. Each is what overrides says, else
+# A profile sets gpu, resources, shmSize, startupMinutes, extraEnv and what is from maxModelLen to
+# extraArgs above. Do not change those above then: the install would stop and say so. Each is what overrides says, else
 # the profile, else modelDefaults, else the value above. Only extraArgs and extraEnv add up: the
 # arguments one after the other, of which vLLM takes the last where one comes twice, without those
 # above, which are Qwen3's; the variables by their names.
@@ -138,6 +188,73 @@ profiles: {}
 modelDefaults: {}
 # Your own changes to the profile, such as maxModelLen: 32768.
 overrides: {}
+
+# LoRA adapters: small weights beside the model's, each a model of its own name in the API. They load
+# when vLLM starts, so a change starts the pods anew. Before that each is checked, and one that is not
+# for this model is left out, so that the others go on: the container adapters says why.
+adapters:
+  # The directory of each, with adapter_config.json and adapter_model.safetensors, on the volume:
+  #   - name: docs-qa-legal
+  #     path: adapters/docs-qa-legal
+  #     # What adapter_config.json says as its base model, where that is not model.id.
+  #     baseModel: ""
+  list: []
+  # The claim they are on. Empty: the model's volume. A model from an image needs one.
+  claim: ""
+  # The highest rank: 1, 8, 16, 32, 64, 128, 256, 320 or 512, and how many work in one step of the
+  # engine. More of either leaves less memory for the KV cache.
+  maxRank: 16
+  maxLoras: 1
+
+# How many pods serve the model, each with GPUs of its own. More than one need a volume that they
+# share (persistence.sharedStorageClass, or an existingClaim of that kind) or model.image. An upgrade
+# then changes one pod at a time, and stops at one that does not start; a single pod goes before the
+# new one comes, as that one needs its GPUs.
+replicas: 1
+# An upgrade leaves the number of pods as it finds it, for a controller that sets it. It does that with
+# autoscaling.enabled too.
+keepReplicas: false
+# More pods while requests wait, and fewer again when one less would do. It needs metrics.enabled, and
+# the platform's monitoring, which offers metrics to autoscalers: without it the number stays as it is. It
+# rests while versions.other is enabled.
+autoscaling:
+  enabled: false
+  minReplicas: 1
+  maxReplicas: 4
+  # How many requests may wait, on average, for each pod.
+  waitingPerReplica: 5
+  # One more pod when more have waited for afterSeconds, and one less after a quiet afterSeconds.
+  scaleUp: {afterSeconds: 60, pods: 1}
+  scaleDown: {afterSeconds: 600, pods: 1}
+  # Times with a higher minimum. The chart only writes them on the HorizontalPodAutoscaler; the
+  # platform's controller goes by them. Of two at one time the higher one counts.
+  timeZone: Asia/Seoul
+  schedules: []
+  #  - {days: Mon-Fri, from: "08:00", to: "20:00", minReplicas: 2}
+
+# Two versions side by side, to move requests from one to the other step by step. Each has a
+# Deployment and a Service of its own.
+versions:
+  # The Deployment that the values above are for: a is <release>, b is <release>-b. To make the other
+  # version the one above, swap the values and the slot: no pod restarts by that.
+  slot: a
+  # The second version, in the other slot.
+  other:
+    enabled: false
+    replicas: 1
+    # What differs from the values above, such as {image: {tag: v0.37.0}}. Maps are put together field by
+    # field, but overrides, modelDefaults, profiles, speculativeConfig, resources and nodeSelector replace
+    # the one above whole.
+    values: {}
+
+# A second Service, <release>-pods, whose name gives the address of each pod, for a gateway that sends
+# a conversation to the same pod.
+headlessService:
+  enabled: false
+
+# The PriorityClass of the pods. It has to exist. A model that starts again then gets its GPUs before
+# apps that wait. A change starts the pods anew. Empty: the cluster's default.
+priorityClassName: ""
 
 # The Secret with the key that the API asks for, under api-key. Empty: one of the app's own, named
 # as the release. Apps that name the same one share its key: the first makes the Secret, and it

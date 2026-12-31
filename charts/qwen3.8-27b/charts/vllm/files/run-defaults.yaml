@@ -7,6 +7,24 @@ gpu:
   selectors: []
   resourceName: nvidia.com/gpu
 maxModelLen: auto
+maxNumSeqs: 0
+maxNumBatchedTokens: 0
+gpuMemoryUtilization: 0
+speculativeConfig: {}
+kvOffload:
+  sizeGiB: 0
+  storage:
+    enabled: false
+    address: ""
+    port: 5555
+    extraArgs: []
+imageInput:
+  offered: false
+  enabled: false
+  maxImages: 4
+weightLoading:
+  streamer: false
+  concurrency: 16
 extraArgs: --enable-auto-tool-choice --tool-call-parser hermes --reasoning-parser qwen3
 extraEnv: []
 startupMinutes: 60

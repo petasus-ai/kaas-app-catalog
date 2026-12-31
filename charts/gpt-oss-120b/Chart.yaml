@@ -8,7 +8,7 @@ apiVersion: v2
 appVersion: 0.36.0
 dependencies:
 - name: vllm
-  version: 1.4.0
+  version: 1.5.0
 description: 'gpt-oss-120b, OpenAI''s open language model for work that needs reasoning
   and tools. Not tested on a GPU yet: what it needs of one is an estimate. The app
   runs gpt-oss-120b with vLLM, and offers it to the cluster''s model gateway. The

@@ -1,0 +1,91 @@
+# The arguments of vllm serve that extraArgs may not have. The templates refuse them, and the console reads
+# this list to say so before (docs/model-server-values.md). The names are those of vLLM 0.36; a test knows
+# them all (test/catalog).
+#   args  the names. What vLLM takes for one counts too: a _ for a -, the beginning of a name, its --no- form.
+#   why   a sentence for the user.
+#   set   the value to use instead.
+#   in    all; overrides: only in the user's changes to a profile, as the model file sets it; pictures: there,
+#         and everywhere with imageInput.enabled.
+- args: [--max-model-len]
+  set: maxModelLen
+  why: It is a value of the app.
+  in: all
+- args: [--max-num-seqs]
+  set: maxNumSeqs
+  why: It is a value of the app.
+  in: all
+- args: [--max-num-batched-tokens]
+  set: maxNumBatchedTokens
+  why: It is a value of the app.
+  in: all
+- args: [--gpu-memory-utilization]
+  set: gpuMemoryUtilization
+  why: It is a value of the app.
+  in: all
+- args: [--speculative-config, -sc, --spec-model, --spec-tokens]
+  set: speculativeConfig
+  why: It is a value of the app.
+  in: all
+- args: [--shutdown-timeout]
+  set: drainSeconds
+  why: The pod would end before its answers do, or wait for nothing.
+  in: all
+- args: [--served-model-name]
+  set: model.servedName
+  why: The gateway would not find the model.
+  in: all
+- args: [--model]
+  set: model.id
+  why: The app downloads and checks the model of its values.
+  in: all
+- args: [--host, --port, --uds, --root-path, --ssl-keyfile, --ssl-certfile, --ssl-ca-certs, --ssl-cert-reqs, --grpc, --grpc-port, --headless]
+  why: The gateway and the health checks would not reach the model.
+  in: all
+- args: [--api-key]
+  set: apiKeySecret.name
+  why: The key would be readable in the pod's settings.
+  in: all
+- args: [--hf-token]
+  set: model.tokenSecret
+  why: The token would be readable in the pod's settings.
+  in: all
+- args: [--config]
+  why: The arguments in a file cannot be checked. Give them here.
+  in: all
+- args: [--tensor-parallel-size, -tp]
+  set: gpu.count
+  why: The number of GPUs decides it.
+  in: all
+- args: [--pipeline-parallel-size, -pp, --prefill-context-parallel-size, -pcp, --data-parallel-size, -dp, --data-parallel-size-local, -dpl,
+    --data-parallel-rank, -dpn, --data-parallel-start-rank, -dpr, --nnodes, -n, --node-rank, -r]
+  why: The app gives each pod the GPUs of one server alone. For more requests, set replicas.
+  in: all
+- args: [--kv-offloading-size, --kv-offloading-backend, --kv-transfer-config]
+  set: kvOffload
+  why: The pod's memory has to be sized with it.
+  in: all
+- args: [--enable-lora, --lora-modules, --max-loras, --max-lora-rank, --max-cpu-loras, --default-mm-loras]
+  set: adapters
+  why: The app checks the adapters before the start.
+  in: all
+- args: [--trust-remote-code]
+  set: model.trustRemoteCode
+  why: It runs the code that a model brings.
+  in: all
+- args: [--enable-sleep-mode]
+  why: It needs a mode for developers, which opens the server to everyone who reaches it.
+  in: all
+- args: [--tool-call-parser, --reasoning-parser]
+  why: The model file sets it, as it was tested.
+  in: overrides
+- args: [--quantization, -q]
+  why: The model's files decide it.
+  in: overrides
+- args: [--language-model-only]
+  set: imageInput
+  why: The model file sets it, as it was tested.
+  in: overrides
+- args: [--limit-mm-per-prompt, --allowed-media-domains, --allowed-local-media-path, --enable-mm-embeds, --mm-tensor-refs-config]
+  set: imageInput
+  why: A request could have the server open addresses inside the cluster.
+  in: pictures
