@@ -1,0 +1,761 @@
+package catalog
+
+import (
+	"crypto/sha256"
+	"encoding/binary"
+	"encoding/json"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"helm.sh/helm/v3/pkg/chartutil"
+	"helm.sh/helm/v3/pkg/engine"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/runtime/schema"
+	"k8s.io/client-go/dynamic"
+	"k8s.io/client-go/dynamic/fake"
+
+	"github.com/petasus-ai/kaas-app-catalog/internal/charts"
+)
+
+// These are the values of vllm 1.5.0: several pods, engine settings, adapters, two versions
+// (docs/model-server-values.md).
+
+// clusterOf is a cluster for Helm's lookup.
+type clusterOf struct{ client dynamic.Interface }
+
+func (c clusterOf) GetClientFor(apiVersion, kind string) (dynamic.NamespaceableResourceInterface, bool, error) {
+	gv, err := schema.ParseGroupVersion(apiVersion)
+	if err != nil {
+		return nil, false, err
+	}
+	resource := map[string]string{"PriorityClass": "priorityclasses"}[kind]
+	if resource == "" {
+		resource = strings.ToLower(kind) + "s"
+	}
+	return c.client.Resource(gv.WithResource(resource)), kind != "PriorityClass", nil
+}
+
+// renderOn renders the chart where the cluster has these objects, as an upgrade or an install.
+func renderOn(t *testing.T, text string, install bool, objects ...string) ([]charts.Object, error) {
+	t.Helper()
+	var have []runtime.Object
+	for _, o := range objects {
+		have = append(have, &unstructured.Unstructured{Object: parse(t, o)})
+	}
+	client := fake.NewSimpleDynamicClientWithCustomListKinds(runtime.NewScheme(), map[schema.GroupVersionResource]string{
+		{Version: "v1", Resource: "secrets"}:                                     "SecretList",
+		{Version: "v1", Resource: "persistentvolumeclaims"}:                      "PersistentVolumeClaimList",
+		{Group: "apps", Version: "v1", Resource: "deployments"}:                  "DeploymentList",
+		{Group: "scheduling.k8s.io", Version: "v1", Resource: "priorityclasses"}: "PriorityClassList",
+	}, have...)
+	caps := chartutil.DefaultCapabilities.Copy()
+	caps.APIVersions = append(append(chartutil.VersionSet{}, caps.APIVersions...),
+		"monitoring.coreos.com/v1/ServiceMonitor", "monitoring.coreos.com/v1/PrometheusRule")
+	ch := vllm(t)
+	vals, err := chartutil.ToRenderValues(ch, parse(t, text),
+		chartutil.ReleaseOptions{Name: "m", Namespace: "p", IsInstall: install, IsUpgrade: !install}, caps)
+	if err != nil {
+		return nil, err
+	}
+	files, err := engine.RenderWithClientProvider(ch, vals, clusterOf{client})
+	if err != nil {
+		return nil, err
+	}
+	return charts.ParseManifest(files["vllm/templates/vllm.yaml"], "p")
+}
+
+func rendered(t *testing.T, text string, objects ...string) []charts.Object {
+	t.Helper()
+	objs, err := renderOn(t, text, false, objects...)
+	if err != nil {
+		t.Fatalf("%s: %v", text, err)
+	}
+	return objs
+}
+
+func podTemplate(t *testing.T, objs []charts.Object, deployment string) string {
+	t.Helper()
+	data, err := json.Marshal(at(t, named(objs, "Deployment", deployment), "spec", "template"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(data)
+}
+
+func argsOf(t *testing.T, objs []charts.Object, deployment string) []string {
+	t.Helper()
+	var out []string
+	for _, a := range at(t, named(objs, "Deployment", deployment), "spec", "template", "spec", "containers", 0, "args").([]interface{}) {
+		out = append(out, a.(string))
+	}
+	return out
+}
+
+// An upgrade from vllm 1.4.0 restarts no model: these are the sums of its pods. A new image, or a change that is
+// meant, gives other sums: then every model that runs starts again at the upgrade, and docs/model-server-values.md
+// has to say so.
+func TestVLLMPodsAreThoseOf140(t *testing.T) {
+	for text, want := range map[string]string{
+		"": "4a5b3c151661783f11991b1155a782ee493fa63cdd054532b4c172cecff24d76",
+		"model: {id: zai/Own, trustRemoteCode: true, revision: " + commit + "}": "da7811877d45aed50e98d58503c3df3b44bc4e2953460ab10cd53680405932a1",
+		"model: {image: 'h.example/m/q:1'}\ngpu: {request: extended, count: 4}": "880dd60b21bd69634c13be0e5e0a93a947d8b17b613b39ac26e48d3d312dbe72",
+	} {
+		got := fmt.Sprintf("%x", sha256.Sum256([]byte(podTemplate(t, rendered(t, text), "m"))))
+		if got != want {
+			t.Errorf("%q: the pod has another template, %s", text, got)
+		}
+	}
+	// Nor does what is outside of the pod.
+	const shared = "persistence: {sharedStorageClass: fast}\n"
+	base := podTemplate(t, rendered(t, shared), "m")
+	for _, text := range []string{"replicas: 3", "keepReplicas: true", "autoscaling: {enabled: true}", "headlessService: {enabled: true}",
+		"versions: {other: {enabled: true, values: {maxNumSeqs: 8}}}"} {
+		if podTemplate(t, rendered(t, shared+text), "m") != base {
+			t.Errorf("%s restarts the pods", text)
+		}
+	}
+}
+
+func TestVLLMSeveralPods(t *testing.T) {
+	const shared = "persistence: {sharedStorageClass: fast}\n"
+	claim := func(name, mode string) string {
+		return "apiVersion: v1\nkind: PersistentVolumeClaim\nmetadata: {name: " + name + ", namespace: p}\nspec: {accessModes: [" + mode + "], resources: {requests: {storage: 40Gi}}}"
+	}
+	for _, tc := range []struct{ values, have, refusal string }{
+		{"replicas: 2", "", "persistence.sharedStorageClass"},
+		{"autoscaling: {enabled: true}", "", "persistence.sharedStorageClass"},
+		{"autoscaling: {enabled: true, maxReplicas: 1}", "", ""},
+		{"replicas: 2\npersistence: {existingClaim: mine}", "", "persistence.perRevision"},
+		{"replicas: 2\npersistence: {existingClaim: mine, perRevision: true}", claim("mine", "ReadWriteOnce"), "is ReadWriteOnce"},
+		{"replicas: 2\npersistence: {existingClaim: mine, perRevision: true}", claim("mine", "ReadWriteMany"), ""},
+		{"replicas: 2\npersistence: {existingClaim: mine}\nmodel: {download: false}", claim("mine", "ReadOnlyMany"), ""},
+		{"replicas: 2\nmodel: {image: 'r/m:1'}", "", ""},
+		{"replicas: 2\nmodel: {image: 'r/m:1'}\nadapters: {claim: a, list: [{name: x, path: x}]}", claim("a", "ReadWriteOnce"), "the volume a is ReadWriteOnce"},
+		{shared + "replicas: 2", "", ""},
+	} {
+		var have []string
+		if tc.have != "" {
+			have = []string{tc.have}
+		}
+		objs, err := renderOn(t, tc.values, false, have...)
+		if tc.refusal != "" {
+			if err == nil || !strings.Contains(err.Error(), tc.refusal) {
+				t.Errorf("%s: %v, want %q", tc.values, err, tc.refusal)
+			}
+			continue
+		}
+		if err != nil {
+			t.Errorf("%s: %v", tc.values, err)
+			continue
+		}
+		if got := at(t, named(objs, "Deployment", "m"), "spec", "strategy", "type"); got != "RollingUpdate" {
+			t.Errorf("%s: the strategy is %v", tc.values, got)
+		}
+	}
+	objs := rendered(t, shared+"replicas: 2\nmodel: {revision: v1}")
+	pvc := one(t, objs, "PersistentVolumeClaim")
+	if pvc.Name() != "m-models-fast" || at(t, pvc, "spec", "accessModes", 0) != "ReadWriteMany" || at(t, pvc, "spec", "storageClassName") != "fast" {
+		t.Errorf("the claim is %v", pvc)
+	}
+	if got := argsOf(t, objs, "m")[0]; got != "/models/Qwen/Qwen3-8B@v1" {
+		t.Errorf("the model is at %s", got)
+	}
+	if got := at(t, one(t, objs, "PodDisruptionBudget"), "spec", "maxUnavailable"); got != float64(1) {
+		t.Errorf("maintenance takes %v pods", got)
+	}
+}
+
+// Helm has Kubernetes put 1 where it takes the field away, so the chart writes the number that is there.
+func TestVLLMKeepsTheNumberOfPods(t *testing.T) {
+	live := func(name string, n int) string {
+		return fmt.Sprintf("apiVersion: apps/v1\nkind: Deployment\nmetadata: {name: %s, namespace: p}\nspec: {replicas: %d}", name, n)
+	}
+	const shared = "persistence: {sharedStorageClass: fast}\n"
+	for _, tc := range []struct {
+		values     string
+		have       []string
+		deployment string
+		want       float64
+	}{
+		{"", []string{live("m", 3)}, "m", 1},
+		{shared + "autoscaling: {enabled: true}", []string{live("m", 3)}, "m", 3},
+		{shared + "autoscaling: {enabled: true, minReplicas: 2}", nil, "m", 2},
+		{shared + "keepReplicas: true\nreplicas: 2", []string{live("m", 3)}, "m", 3},
+		{shared + "keepReplicas: true\nreplicas: 2", nil, "m", 2},
+		{"keepReplicas: true", []string{live("m", 0)}, "m", 0},
+		{shared + "keepReplicas: true\nreplicas: 4\nversions: {other: {enabled: true}}", []string{live("m", 3)}, "m-b", 1},
+		{shared + "keepReplicas: true\nreplicas: 4\nversions: {slot: b, other: {enabled: true}}", []string{live("m", 3), live("m-b", 2)}, "m-b", 2},
+		{shared + "autoscaling: {enabled: true}\nversions: {slot: b, other: {enabled: true}}", []string{live("m", 3), live("m-b", 2)}, "m", 3},
+	} {
+		if got := at(t, named(rendered(t, tc.values, tc.have...), "Deployment", tc.deployment), "spec", "replicas"); got != tc.want {
+			t.Errorf("%s: %v pods of %s, want %v", tc.values, got, tc.deployment, tc.want)
+		}
+	}
+}
+
+func TestVLLMMarksTheVolume(t *testing.T) {
+	const mark = "models.petasus.io/models"
+	old := func(models string) string {
+		return "apiVersion: v1\nkind: PersistentVolumeClaim\nmetadata: {name: m-models, namespace: p, annotations: {" + models + "}}\nspec: {accessModes: [ReadWriteOnce], resources: {requests: {storage: 40Gi}}}"
+	}
+	for _, tc := range []struct {
+		values, have string
+		install      bool
+		want         string
+	}{
+		{"", "", true, "Qwen/Qwen3-8B"},
+		{"", old("a: b"), true, "Qwen/Qwen3-8B"},
+		{"", old(mark + ": Qwen/Qwen3-8B"), true, "Qwen/Qwen3-8B"},
+		{"", old(mark + ": a/b"), true, ""},
+		{"persistence: {allowOtherModel: true}", old(mark + ": a/b"), true, "a/b,Qwen/Qwen3-8B"},
+		{"", old(mark + ": a/b"), false, "a/b,Qwen/Qwen3-8B"},
+	} {
+		var have []string
+		if tc.have != "" {
+			have = []string{tc.have}
+		}
+		objs, err := renderOn(t, tc.values, tc.install, have...)
+		if tc.want == "" {
+			if err == nil || !strings.Contains(err.Error(), "has the model a/b, and not Qwen/Qwen3-8B") {
+				t.Errorf("another model's volume: %v", err)
+			}
+			continue
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := at(t, one(t, objs, "PersistentVolumeClaim"), "metadata", "annotations", mark); got != tc.want {
+			t.Errorf("%s on %q: the mark is %v, want %s", tc.values, tc.have, got, tc.want)
+		}
+	}
+}
+
+func TestVLLMPriorityClass(t *testing.T) {
+	const class = "apiVersion: scheduling.k8s.io/v1\nkind: PriorityClass\nmetadata: {name: inference}\nvalue: 100"
+	if got := at(t, named(rendered(t, "priorityClassName: inference", class), "Deployment", "m"), "spec", "template", "spec", "priorityClassName"); got != "inference" {
+		t.Errorf("the class is %v", got)
+	}
+	if _, err := renderOn(t, "priorityClassName: other", false, class); err == nil || !strings.Contains(err.Error(), "no PriorityClass other") {
+		t.Errorf("a class that is not there: %v", err)
+	}
+	// Who may not read the classes sees none.
+	rendered(t, "priorityClassName: other")
+}
+
+func TestVLLMEngineSettings(t *testing.T) {
+	const settings = `maxNumSeqs: 128
+maxNumBatchedTokens: 1048576
+gpuMemoryUtilization: 0.85
+speculativeConfig: {method: ngram, num_speculative_tokens: 4, prompt_lookup_max: 4}
+weightLoading: {streamer: true, concurrency: 8}`
+	want := []string{"--max-num-seqs=128", "--max-num-batched-tokens=1048576", "--gpu-memory-utilization=0.85",
+		`--speculative-config={"method":"ngram","num_speculative_tokens":4,"prompt_lookup_max":4}`,
+		"--load-format=runai_streamer", `--model-loader-extra-config={"concurrency":8}`}
+	for name, text := range map[string]string{
+		"at the top":   settings,
+		"in overrides": profiles + "profile: long\noverrides:\n  " + strings.ReplaceAll(settings, "\n", "\n  "),
+	} {
+		args := argsOf(t, rendered(t, text), "m")
+		for _, w := range want {
+			if !slices.Contains(args, w) {
+				t.Errorf("%s: no %s in %v", name, w, args)
+			}
+		}
+	}
+	// One's own change takes back what a profile has.
+	off := argsOf(t, rendered(t, "profiles: {a: {maxNumSeqs: 8, speculativeConfig: {method: ngram, num_speculative_tokens: 4}, kvOffload: {sizeGiB: 9}}}\n"+
+		"profile: a\noverrides: {maxNumSeqs: 0, speculativeConfig: {}, kvOffload: {sizeGiB: 0}}"), "m")
+	for _, a := range off {
+		if strings.HasPrefix(a, "--max-num-seqs") || strings.HasPrefix(a, "--spec") || strings.HasPrefix(a, "--kv") {
+			t.Errorf("vLLM still gets %s", a)
+		}
+	}
+	for _, values := range []string{"speculativeConfig: {method: suffix, num_speculative_tokens: 4}", "speculativeConfig: {method: ngram}",
+		"speculativeConfig: {method: ngram, num_speculative_tokens: 4, model: a/b}", "gpuMemoryUtilization: 1.5", "maxNumSeqs: -1",
+		"overrides: {maxNumSeqs: many}", "replicas: 0"} {
+		if _, err := renderVLLM(t, values); err == nil {
+			t.Errorf("%s is taken", values)
+		}
+	}
+}
+
+func TestVLLMKVCacheOutsideTheGPU(t *testing.T) {
+	objs := rendered(t, "kvOffload: {sizeGiB: 256}")
+	args := argsOf(t, objs, "m")
+	if !slices.Contains(args, "--kv-offloading-size=256") || !slices.Contains(args, "--kv-offloading-backend=native") {
+		t.Errorf("vLLM gets %v", args)
+	}
+	pod := at(t, named(objs, "Deployment", "m"), "spec", "template", "spec")
+	resources, _ := json.Marshal(at(t, pod, "containers", 0, "resources"))
+	if !strings.Contains(string(resources), `"limits":{"memory":"288Gi"}`) || !strings.Contains(string(resources), `"memory":"264Gi"`) {
+		t.Errorf("the container has %s", resources)
+	}
+	if volumes, _ := json.Marshal(at(t, pod, "volumes")); !strings.Contains(string(volumes), `"sizeLimit":"264Gi"`) {
+		t.Errorf("/dev/shm is not 264Gi: %s", volumes)
+	}
+	// With AI storage the memory is that of LMCache's server.
+	storage := rendered(t, "kvOffload: {sizeGiB: 256, storage: {enabled: true, address: 'tcp://lmcache.ai.svc', extraArgs: [--mamba-cache-mode=align]}}")
+	args = argsOf(t, storage, "m")
+	i := slices.IndexFunc(args, func(a string) bool { return strings.HasPrefix(a, "--kv-transfer-config=") })
+	if i < 0 || !strings.Contains(args[i], `"lmcache.mp.host":"tcp://lmcache.ai.svc"`) || !slices.Contains(args, "--mamba-cache-mode=align") ||
+		slices.Contains(args, "--kv-offloading-size=256") {
+		t.Errorf("vLLM gets %v", args)
+	}
+	limits, _ := json.Marshal(at(t, named(storage, "Deployment", "m"), "spec", "template", "spec", "containers", 0, "resources", "limits"))
+	if string(limits) != `{"memory":"32Gi"}` {
+		t.Errorf("the container has %s", limits)
+	}
+	for values, refusal := range map[string]string{
+		"kvOffload: {storage: {enabled: true}}":                                               "kvOffload.storage.address",
+		"kvOffload: {sizeGiB: 1}\nshmSize: 512Mi":                                             "shmSize is in Gi or Ti",
+		"kvOffload: {storage: {enabled: true, address: 'tcp://a', extraArgs: [--api-key=x]}}": "kvOffload.storage.extraArgs has --api-key",
+	} {
+		if _, err := renderVLLM(t, values); err == nil || !strings.Contains(err.Error(), refusal) {
+			t.Errorf("%s: %v, want %q", values, err, refusal)
+		}
+	}
+}
+
+func TestVLLMPictures(t *testing.T) {
+	const model = "modelDefaults: {extraArgs: [--language-model-only]OFFERED}\nprofiles: {a: {maxModelLen: 1024}}\nprofile: a\noverrides: {imageInput: {enabled: true}}"
+	if _, err := renderVLLM(t, strings.Replace(model, "OFFERED", "", 1)); err == nil || !strings.Contains(err.Error(), "has not passed its test with pictures") {
+		t.Errorf("a model that is not tested: %v", err)
+	}
+	args := argsOf(t, rendered(t, strings.Replace(model, "OFFERED", ", imageInput: {offered: true}", 1)), "m")
+	// vLLM takes the last of two.
+	want := []string{"--language-model-only", "--no-language-model-only", `--limit-mm-per-prompt={"audio":0,"image":4,"video":0}`, "--allowed-media-domains=nowhere.invalid"}
+	if !slices.Equal(args[len(args)-4:], want) {
+		t.Errorf("vLLM gets %v", args)
+	}
+	if _, err := renderVLLM(t, "imageInput: {enabled: true}\nextraArgs: --allowed-media-domains=a.com"); err == nil {
+		t.Error("an address outside is allowed again")
+	}
+	// Without the chart's pictures, a limit of one's own stays.
+	rendered(t, "extraArgs: --allowed-media-domains=a.com")
+}
+
+func vllmFile(t *testing.T, name string) string {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join(root, "charts", "vllm", "files", name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(data)
+}
+
+func TestVLLMRefusedArguments(t *testing.T) {
+	data, err := os.ReadFile("testdata/vllm-0.36.0-options.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var options []string
+	for _, line := range strings.Split(string(data), "\n") {
+		if strings.HasPrefix(line, "-") {
+			options = append(options, line)
+		}
+	}
+	refused := map[string]bool{}
+	for _, r := range at(t, parse(t, "list:\n"+vllmFile(t, "refused-args.yaml")), "list").([]interface{}) {
+		for _, a := range at(t, r, "args").([]interface{}) {
+			if !slices.Contains(options, a.(string)) {
+				t.Errorf("vLLM has no %v", a)
+			}
+			if at(t, r, "in") != "all" {
+				continue
+			}
+			refused[a.(string)] = true
+			if on, ok := strings.CutPrefix(a.(string), "--enable-"); ok {
+				refused["--disable-"+on], refused["--no-enable-"+on] = true, true
+			} else if long, ok := strings.CutPrefix(a.(string), "--"); ok {
+				refused["--no-"+long] = true
+			}
+		}
+	}
+	ch := vllm(t)
+	try := func(arg string) error {
+		_, err := charts.Render(ch, "m", "p", values{"extraArgs": []interface{}{arg}})
+		return err
+	}
+	// Each argument of vLLM's by its own name: those of the list and no other.
+	for _, o := range options {
+		if err := try(o); (err != nil) != refused[o] {
+			t.Errorf("%s: refused %v, want %v: %v", o, err != nil, refused[o], err)
+		}
+	}
+	for _, arg := range []string{"--max_num_seqs=8", "--max-num-s=8", "--api_key=secret", "--api-k=secret", "--Api-Key=secret", "--config=/models/c.yaml", "--conf",
+		"--speculative-config.method=suffix", "--speculative_config.model", "--kv_transfer_config.kv_connector", "-tp=2", "-tp", "-t", "-s", "-sc.method", "-n2", "-r=1",
+		"--no-enable-lora", "--disable-lora", "--$(NAME)", "$(ALL)", "--api-key$(X)", "--"} {
+		err := try(arg)
+		if err == nil {
+			t.Errorf("%s is taken", arg)
+		} else if strings.Contains(err.Error(), "secret") {
+			t.Errorf("the message has the key: %v", err)
+		}
+	}
+	for _, arg := range []string{"--chat-template=$(TEMPLATE)", "--seed=-1", "-1", "--enable-prefix-caching", "--no-enable-prefix-caching", "--quantization=fp8", "--tool-call-parser=hermes"} {
+		if err := try(arg); err != nil {
+			t.Errorf("%s: %v", arg, err)
+		}
+	}
+	// What the model file sets is not for the user to change.
+	for _, arg := range []string{"--tool-call-parser=x", "--no-language-model-only", "-qfp8", "-q", "--quantization", "--allowed_media_domains=a"} {
+		_, err := renderVLLM(t, profiles+"profile: standard\noverrides: {extraArgs: ['"+arg+"']}")
+		if err == nil || !strings.Contains(err.Error(), "overrides.extraArgs has -") {
+			t.Errorf("%s in overrides: %v", arg, err)
+		}
+	}
+	for _, name := range []string{"VLLM_API_KEY", "VLLM_SERVER_DEV_MODE", "VLLM_ALLOW_RUNTIME_LORA_UPDATING"} {
+		if _, err := renderVLLM(t, "extraEnv: [{name: "+name+", value: secret}]"); err == nil || strings.Contains(err.Error(), "secret") {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
+func TestVLLMTwoVersions(t *testing.T) {
+	const before = "maxNumSeqs: 8\nkeepReplicas: true\nversions: {other: {enabled: true, values: {maxNumSeqs: 16, image: {tag: v9}}}}"
+	const after = "maxNumSeqs: 16\nimage: {tag: v9}\nkeepReplicas: true\nversions: {slot: b, other: {enabled: true, values: {maxNumSeqs: 8, image: {tag: v0.36.0}}}}"
+	a, b := rendered(t, before), rendered(t, after)
+	for _, name := range []string{"m", "m-b"} {
+		if podTemplate(t, a, name) != podTemplate(t, b, name) {
+			t.Errorf("the swap restarts %s", name)
+		}
+	}
+	if args := argsOf(t, a, "m-b"); !slices.Contains(args, "--max-num-seqs=16") {
+		t.Errorf("the other version gets %v", args)
+	}
+	alone := rendered(t, "maxNumSeqs: 16\nimage: {tag: v9}\nversions: {slot: b}")
+	if podTemplate(t, alone, "m-b") != podTemplate(t, a, "m-b") {
+		t.Error("the end of the change restarts the new version")
+	}
+	if named(alone, "Deployment", "m") != nil || named(alone, "Service", "m-b") != nil {
+		t.Error("the old version is still there")
+	}
+	states := map[string][]charts.Object{"before": a, "after": b, "alone": alone, "pods": rendered(t, "headlessService: {enabled: true}")}
+	// Whom each Service leads to, by the labels of the pods.
+	for _, tc := range []struct{ state, service, pods string }{
+		{"before", "m", "m"}, {"before", "m-a", "m"}, {"before", "m-b", "m-b"},
+		{"after", "m", "m-b"}, {"after", "m-a", "m"}, {"after", "m-b", "m-b"},
+		{"alone", "m", "m-b"}, {"pods", "m-pods", "m"},
+	} {
+		selector := at(t, named(states[tc.state], "Service", tc.service), "spec", "selector").(map[string]interface{})
+		for _, o := range states[tc.state] {
+			if o.Kind() != "Deployment" {
+				continue
+			}
+			if got := hasLabels(selector, at(t, o, "spec", "template", "metadata", "labels")); got != (o.Name() == tc.pods) {
+				t.Errorf("%s: the Service %s leads to %s: %v", tc.state, tc.service, o.Name(), got)
+			}
+		}
+	}
+	for state, objs := range states {
+		for _, o := range objs {
+			if o.Kind() != "Deployment" {
+				continue
+			}
+			pod := at(t, o, "spec", "template", "metadata", "labels")
+			// Prometheus reads each pod through one Service alone.
+			n := 0
+			for _, m := range objs {
+				for _, s := range objs {
+					if m.Kind() == "ServiceMonitor" && s.Kind() == "Service" && hasLabels(at(t, m, "spec", "selector", "matchLabels"), at(t, s, "metadata", "labels")) &&
+						hasLabels(at(t, s, "spec", "selector"), pod) {
+						n++
+					}
+				}
+			}
+			if n != 1 {
+				t.Errorf("%s: the metrics of %s come %d times", state, o.Name(), n)
+			}
+			if p := named(objs, "NetworkPolicy", o.Name()); p == nil || !hasLabels(at(t, p, "spec", "podSelector", "matchLabels"), pod) {
+				t.Errorf("%s: %s has no network policy", state, o.Name())
+			}
+			slot := at(t, o, "metadata", "labels", "models.petasus.io/version-slot")
+			if want := map[string]interface{}{"m": "a", "m-b": "b"}[o.Name()]; state != "pods" && slot != want || state == "pods" && slot != nil {
+				t.Errorf("%s: the slot of %s is %v", state, o.Name(), slot)
+			}
+		}
+	}
+	var list []struct {
+		Slot, Deployment, Service, BaseURL, Model string
+		Current                                   bool
+	}
+	if err := json.Unmarshal([]byte(at(t, named(b, "ConfigMap", "m-connection"), "data", "versions").(string)), &list); err != nil {
+		t.Fatal(err)
+	}
+	if len(list) != 2 || list[0].Slot != "b" || !list[0].Current || list[0].Deployment != "m-b" || list[1].BaseURL != "http://m-a.p.svc:8000/v1" || list[1].Current {
+		t.Errorf("the versions are %+v", list)
+	}
+}
+
+func hasLabels(selector, labels interface{}) bool {
+	have, _ := labels.(map[string]interface{})
+	for k, v := range selector.(map[string]interface{}) {
+		if have[k] != v {
+			return false
+		}
+	}
+	return true
+}
+
+func TestVLLMVersionsShareAVolume(t *testing.T) {
+	other := func(top, values string) string {
+		return top + "\nversions: {other: {enabled: true, values: {" + values + "}}}"
+	}
+	objs := rendered(t, other("model: {revision: v1}\npersistence: {sharedStorageClass: fast}", "model: {id: a/b, revision: v2}"))
+	if got := at(t, one(t, objs, "PersistentVolumeClaim"), "metadata", "annotations", "models.petasus.io/models"); got != "Qwen/Qwen3-8B,a/b" {
+		t.Errorf("the mark is %v", got)
+	}
+	if got := argsOf(t, objs, "m-b")[0]; got != "/models/a/b@v2" {
+		t.Errorf("the other model is at %s", got)
+	}
+	for _, tc := range []struct {
+		values string
+		good   bool
+	}{
+		// On a volume of its own.
+		{other("model: {revision: v1}", "model: {revision: v2}"), true},
+		{other("model: {revision: v1}\npersistence: {existingClaim: mine}", "model: {revision: v2}"), false},
+		{other("model: {revision: v1}\npersistence: {existingClaim: mine, perRevision: true}", "model: {revision: v2}"), true},
+		{other("model: {revision: v1}\npersistence: {existingClaim: mine}", "maxNumSeqs: 8"), true},
+		{other("", "model: {trustRemoteCode: true}"), false},
+		{other("", "extraArgs: --api-key=x"), false},
+		{other("", "replicas: 2"), false},
+	} {
+		if _, err := renderVLLM(t, tc.values); (err == nil) != tc.good {
+			t.Errorf("%s: %v", tc.values, err)
+		}
+	}
+}
+
+func TestVLLMAutoscaling(t *testing.T) {
+	const on = "persistence: {sharedStorageClass: fast}\nautoscaling: {enabled: true, minReplicas: 2, scaleUp: {afterSeconds: 90}, schedules: [{days: Mon-Fri, from: '08:00', to: '20:00', minReplicas: 3}]}\n"
+	objs := rendered(t, on)
+	hpa := one(t, objs, "HorizontalPodAutoscaler")
+	if at(t, hpa, "spec", "minReplicas") != float64(2) || at(t, hpa, "spec", "maxReplicas") != float64(4) || at(t, hpa, "spec", "scaleTargetRef", "name") != "m" {
+		t.Errorf("the autoscaler is %v", hpa["spec"])
+	}
+	metric := at(t, hpa, "spec", "metrics", 0, "external", "metric")
+	rule := at(t, one(t, objs, "PrometheusRule"), "spec", "groups", 0, "rules", 0)
+	if at(t, metric, "name") != at(t, rule, "record") || at(t, metric, "selector", "matchLabels", "service") != at(t, rule, "labels", "service") {
+		t.Errorf("the autoscaler asks for %v, and the rule makes %v", metric, rule)
+	}
+	if up := at(t, hpa, "spec", "behavior", "scaleUp"); at(t, up, "stabilizationWindowSeconds") != float64(90) || at(t, up, "policies", 0, "value") != float64(1) {
+		t.Errorf("up by %v", up)
+	}
+	if got := at(t, hpa, "metadata", "annotations", "models.petasus.io/schedules"); got != `[{"days":"Mon-Fri","from":"08:00","minReplicas":3,"to":"20:00"}]` {
+		t.Errorf("the schedules are %v", got)
+	}
+	slotB := rendered(t, on+"versions: {slot: b}")
+	if got := at(t, one(t, slotB, "HorizontalPodAutoscaler"), "spec", "scaleTargetRef", "name"); got != "m-b" {
+		t.Errorf("in the slot b it scales %v", got)
+	}
+	if expr := at(t, one(t, slotB, "PrometheusRule"), "spec", "groups", 0, "rules", 0, "expr").(string); !strings.Contains(expr, `deployment="m-b"`) || !strings.Contains(expr, `service="m"`) {
+		t.Errorf("in the slot b it goes by %s", expr)
+	}
+	// The requests that wait add no pod while one is starting.
+	if expr := at(t, rule, "expr").(string); !strings.Contains(expr, ` / 5) > 1
+  unless sum(kube_deployment_spec_replicas{namespace="p",deployment="m"}) > sum(kube_deployment_status_replicas_ready{namespace="p",deployment="m"})`) {
+		t.Errorf("it goes by %s", expr)
+	}
+	// While two versions run, one program sets both numbers.
+	for _, o := range rendered(t, on+"versions: {other: {enabled: true}}") {
+		if o.Kind() == "HorizontalPodAutoscaler" || o.Kind() == "PrometheusRule" {
+			t.Errorf("there is a %s", o.Kind())
+		}
+	}
+	for _, values := range []string{on + "metrics: {enabled: false}", strings.Replace(on, "minReplicas: 2", "minReplicas: 5", 1), strings.Replace(on, "minReplicas: 3", "minReplicas: 9", 1),
+		strings.Replace(on, "08:00", "8:00", 1), strings.Replace(on, "Mon-Fri", "Weekdays", 1)} {
+		if _, err := renderVLLM(t, values); err == nil {
+			t.Errorf("%s is taken", values)
+		}
+	}
+}
+
+func TestVLLMAdapters(t *testing.T) {
+	objs := rendered(t, "adapters: {list: [{name: legal, path: adapters/legal}], maxRank: 32}")
+	pod := at(t, named(objs, "Deployment", "m"), "spec", "template", "spec")
+	if got := at(t, pod, "initContainers", 2, "name"); got != "adapters" {
+		t.Errorf("the last init container is %v", got)
+	}
+	if args := argsOf(t, objs, "m"); !strings.HasPrefix(args[0], `exec vllm serve "$@" `) || args[2] != "/models/Qwen/Qwen3-8B" {
+		t.Errorf("vLLM is started with %v", args)
+	}
+	if got := at(t, named(objs, "ConfigMap", "m-connection"), "data", "adapters"); got != `["legal"]` {
+		t.Errorf("the connection has %v", got)
+	}
+	for _, values := range []string{
+		"adapters: {list: [{name: a, path: ../x}]}", "adapters: {list: [{name: a, path: /x}]}", "adapters: {list: [{name: a, path: x/../../y}]}",
+		"adapters: {list: [{name: 'a b', path: x}]}", "adapters: {list: [{name: a, path: 'x $(id)'}]}", "adapters: {list: [{name: a, path: x}, {name: a, path: y}]}",
+		"adapters: {list: [{name: base, path: x}]}\nmodel: {servedName: base}", "adapters: {list: [{name: a, path: x}], maxRank: 20}",
+		"adapters: {list: [{name: a, path: x}]}\nmodel: {image: 'r/m:1'}",
+		"adapters: {list: [{name: a, path: x}]}\nmodel: {trustRemoteCode: true, revision: " + commit + "}",
+	} {
+		if _, err := renderVLLM(t, values); err == nil {
+			t.Errorf("%s is taken", values)
+		}
+	}
+}
+
+// checkAdapters runs the check of the init container. Without vLLM it says less.
+func checkAdapters(t *testing.T, volume, args string, list []map[string]string) (served []string, refused map[string]string, message string) {
+	t.Helper()
+	python, err := exec.LookPath("python3")
+	if err != nil {
+		t.Skip("no python3")
+	}
+	adapters, _ := json.Marshal(list)
+	run := exec.Command(python, "-I", "-c", vllmFile(t, "check-adapters.py"), filepath.Join(volume, "model"))
+	run.Env = []string{"PATH=" + os.Getenv("PATH"), "ADAPTERS=" + string(adapters), "ADAPTER_ROOT=" + volume, "ADAPTER_ARGS=" + args,
+		"ADAPTER_MAX_RANK=16", "ADAPTER_MAX_LORAS=1", "MODEL_ID=Qwen/Qwen3-8B"}
+	out, err := run.CombinedOutput()
+	if err != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
+	lines := strings.Split(strings.TrimSpace(string(out)), "\n")
+	message = lines[len(lines)-1]
+	var said struct {
+		Served  []string
+		Refused []struct{ Name, Code string }
+	}
+	if err := json.Unmarshal([]byte(message), &said); err != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
+	refused = map[string]string{}
+	for _, r := range said.Refused {
+		refused[r.Name] = r.Code
+	}
+	return said.Served, refused, message
+}
+
+func TestVLLMChecksAdapters(t *testing.T) {
+	dir := t.TempDir()
+	write := func(name, text string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, name)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// file is one of weights with these tensors, each of F32.
+	file := func(tensors map[string][]int) string {
+		head, end := map[string]interface{}{}, 0
+		for name, shape := range tensors {
+			size := 4
+			for _, n := range shape {
+				size *= n
+			}
+			head[name] = map[string]interface{}{"dtype": "F32", "shape": shape, "data_offsets": []int{end, end + size}}
+			end += size
+		}
+		header, err := json.Marshal(head)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(binary.LittleEndian.AppendUint64(nil, uint64(len(header)))) + string(header) + strings.Repeat("\x00", end)
+	}
+	lora := func(module string, rank, in, out int) map[string][]int {
+		return map[string][]int{"base_model.model.model.layers.0." + module + ".lora_A.weight": {rank, in}, "base_model.model.model.layers.0." + module + ".lora_B.weight": {out, rank}}
+	}
+	of := func(name, config, weights string) {
+		write("volume/"+name+"/adapter_config.json", config)
+		write("volume/"+name+"/adapter_model.safetensors", weights)
+	}
+	adapter := func(name, config string, size int) { of(name, config, file(lora("self_attn.q_proj", 8, size, 32))) }
+	const good = `{"peft_type": "LORA", "base_model_name_or_path": "Qwen/Qwen3-8B", "r": 8}`
+	write("volume/model/config.json", `{"hidden_size": 64}`)
+	write("volume/model/model.safetensors", file(map[string][]int{"model.layers.0.self_attn.q_proj.weight": {32, 64}, "model.layers.0.input_layernorm.weight": {64}}))
+	adapter("good", good, 64)
+	adapter("copied", strings.Replace(good, "Qwen/Qwen3-8B", "/mnt/qwen3-8b/", 1), 64)
+	adapter("other", strings.Replace(good, "Qwen/Qwen3-8B", "meta/Llama", 1), 64)
+	adapter("renamed", strings.Replace(good, "Qwen/Qwen3-8B", "my-base", 1), 64)
+	adapter("rank", strings.Replace(good, `"r": 8`, `"r": 8, "rank_pattern": {"x": 64}`, 1), 64)
+	adapter("dora", strings.Replace(good, `"r": 8`, `"r": 8, "use_dora": true`, 1), 64)
+	adapter("prompt", strings.Replace(good, "LORA", "PROMPT_TUNING", 1), 64)
+	adapter("size", good, 128)
+	adapter("broken", "{", 64)
+	whole := file(lora("self_attn.q_proj", 8, 64, 32))
+	of("cut", good, whole[:len(whole)-9])
+	of("out", good, file(lora("self_attn.q_proj", 8, 64, 48)))
+	of("module", good, file(lora("self_attn.query_key_value", 8, 64, 32)))
+	of("norm", good, file(lora("input_layernorm", 8, 64, 64)))
+	of("half", good, file(map[string][]int{"base_model.model.model.layers.0.self_attn.q_proj.lora_A.weight": {8, 64}}))
+	of("name", good, file(map[string][]int{"base_model.model.model.layers.0.self_attn.q_proj.weight": {32, 64}}))
+	of("hidden-rank", good, file(lora("self_attn.q_proj", 64, 64, 32)))
+	write("volume/pickle/adapter_config.json", good)
+	write("volume/pickle/adapter_model.bin", "x")
+	adapter("../outside", good, 64)
+	if err := os.Symlink("../outside", filepath.Join(dir, "volume/link")); err != nil {
+		t.Fatal(err)
+	}
+	var list []map[string]string
+	for _, name := range []string{"good", "copied", "other", "renamed", "rank", "dora", "prompt", "size", "broken", "cut", "out", "module", "norm", "half", "name", "hidden-rank", "pickle", "link", "none"} {
+		a := map[string]string{"name": name, "path": name}
+		if name == "renamed" {
+			a["baseModel"] = "my-base"
+		}
+		list = append(list, a)
+	}
+	served, refused, _ := checkAdapters(t, filepath.Join(dir, "volume"), filepath.Join(dir, "args"), list)
+	if !slices.Equal(served, []string{"good", "copied", "renamed"}) {
+		t.Errorf("served are %v", served)
+	}
+	want := map[string]string{"other": "baseModel", "rank": "rank", "dora": "dora", "prompt": "kind", "size": "size", "out": "size", "broken": "unreadable", "cut": "unreadable", "half": "unreadable",
+		"module": "unsupported", "norm": "unsupported", "name": "unsupported", "hidden-rank": "rank", "pickle": "format",
+		"link": "outside", "none": "missing"}
+	for name, code := range want {
+		if refused[name] != code {
+			t.Errorf("%s: %q, want %s", name, refused[name], code)
+		}
+	}
+	args, _ := os.ReadFile(filepath.Join(dir, "args"))
+	if !strings.HasPrefix(string(args), "--enable-lora\n--max-lora-rank=16\n--max-loras=1\n--max-cpu-loras=3\n--lora-modules\ngood=") {
+		t.Errorf("vLLM gets %s", args)
+	}
+	// None is left: vLLM gets nothing for adapters.
+	checkAdapters(t, filepath.Join(dir, "volume"), filepath.Join(dir, "args"), []map[string]string{{"name": "x", "path": "none"}})
+	if args, _ := os.ReadFile(filepath.Join(dir, "args")); len(args) > 0 {
+		t.Errorf("vLLM gets %s", args)
+	}
+}
+
+// On a shared volume one pod downloads, and the next finds the model there.
+func TestVLLMDownloadsOnce(t *testing.T) {
+	flock, err := exec.LookPath("flock")
+	if err != nil {
+		t.Skip("no flock")
+	}
+	script := at(t, named(rendered(t, "persistence: {sharedStorageClass: fast}"), "Deployment", "m"), "spec", "template", "spec", "initContainers", 0, "args", 0).(string)
+	dir := t.TempDir()
+	script = strings.ReplaceAll(script, "/models/", dir+"/models/")
+	if err := os.WriteFile(filepath.Join(dir, "hf"), []byte("#!/bin/sh\necho x >> "+dir+"/asked\nsleep 1\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	var runs []*exec.Cmd
+	for range 3 {
+		run := exec.Command("sh", "-euc", script, "download")
+		run.Env = []string{"PATH=" + dir + ":" + filepath.Dir(flock) + ":/usr/bin:/bin", "MODEL_ID=a/b", "MODEL_REVISION=v1"}
+		if err := run.Start(); err != nil {
+			t.Fatal(err)
+		}
+		runs = append(runs, run)
+	}
+	for _, run := range runs {
+		if err := run.Wait(); err != nil {
+			t.Error(err)
+		}
+	}
+	if asked, _ := os.ReadFile(filepath.Join(dir, "asked")); string(asked) != "x\n" {
+		t.Errorf("downloaded %d times", len(asked)/2)
+	}
+	if mark, _ := os.ReadFile(filepath.Join(dir, "models/a/b@v1/.downloaded")); string(mark) != "a/b@v1\n" {
+		t.Errorf("the mark is %q", mark)
+	}
+}

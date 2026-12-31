@@ -32,7 +32,7 @@ engines:
 profiles:
 - intent: standard
   engine: vllm
-  values: {maxModelLen: 32768, extraArgs: [--max-num-seqs=64]}
+  values: {maxModelLen: 32768, maxNumSeqs: 64, extraArgs: [--seed=7]}
   gpu:
     podGroups: [{pods: 1, gpusPerPod: 2}]
     minMemoryGB: 40
@@ -97,10 +97,14 @@ func TestWhatAFileMayNotSay(t *testing.T) {
 		"an engine without a chart":  {"engine: vllm", "engine: sglang", "the apps run vllm alone"},
 		"another intent":             {"intent: standard", "intent: fast", "an intent is one of"},
 		"two pods":                   {"pods: 1", "pods: 2", "one group of one pod"},
-		"the chart's own argument":   {"--max-num-seqs=64", "--port=80", "--port comes from the chart"},
-		"the model's own code":       {"--max-num-seqs=64", "--trust-remote-code", "runs the model's own code"},
-		"two words in an argument":   {"[--max-num-seqs=64]", "[--max-num-seqs, 64]", `"64" is no argument`},
-		"a value without its name":   {"[--max-num-seqs=64]", `[--max-num-seqs, "64"]`, `"64" is no argument`},
+		"the chart's own argument":   {"--seed=7", "--port=80", "--port comes from the chart"},
+		"a value as an argument":     {"--seed=7", "--max-num-seqs=8", "--max-num-seqs comes from the chart"},
+		"a part over the whole":      {"maxNumSeqs: 64", "gpuMemoryUtilization: 90", "gpuMemoryUtilization is a part of 1"},
+		"no memory for the cache":    {"maxNumSeqs: 64", "kvOffload: {sizeGiB: 0}", "kvOffload.sizeGiB is"},
+		"pictures of a profile":      {"maxNumSeqs: 64", "imageInput: {offered: true}", "values.imageInput: it is of the model"},
+		"the model's own code":       {"--seed=7", "--trust-remote-code", "runs the model's own code"},
+		"two words in an argument":   {"[--seed=7]", "[--seed, 7]", `"7" is no argument`},
+		"a value without its name":   {"[--seed=7]", `[--seed, "7"]`, `"7" is no argument`},
 		"a result while it waits":    {"{status: pending}}\n    - {dev", "{status: pending, driver: x}}\n    - {dev", "is pending, and has a result"},
 		"a test without results":     {"{status: pending}}\n    - {dev", "{status: passed}}\n    - {dev", "needs of, date"},
 		"a failure without a reason": {"{status: pending}}\n    - {dev", "{status: failed, of: x, date: 2026-12-31, chart: 1.2.0, engineVersion: 0.36.0}}\n    - {dev", "does not say why"},
@@ -258,7 +262,7 @@ func TestTheChart(t *testing.T) {
 	}
 	v := values.VLLM
 	if want := map[string]map[string]interface{}{"standard-b200-180gb": {
-		"maxModelLen": 32768.0, "extraArgs": []interface{}{"--max-num-seqs=64"},
+		"maxModelLen": 32768.0, "maxNumSeqs": 64.0, "extraArgs": []interface{}{"--seed=7"},
 		"gpu": map[string]interface{}{"count": 2.0, "deviceClass": "b200-180gb.gpu.nvidia.com"},
 	}}; v.Profile != "standard-b200-180gb" || !reflect.DeepEqual(v.Profiles, want) {
 		t.Errorf("the profile is %s of %v", v.Profile, v.Profiles)
@@ -290,7 +294,7 @@ func TestTheChart(t *testing.T) {
 func TestTheEngineAnswersForEachProfile(t *testing.T) {
 	m := parse(t, file)
 	requests := EngineRequests([]*Model{m})
-	if want := []EngineRequest{{ID: "o/M-1B", Revision: m.Source.Revision, Args: []string{"--max-model-len=32768", "--tool-call-parser=hermes", "--max-num-seqs=64"}}}; !reflect.DeepEqual(requests, want) {
+	if want := []EngineRequest{{ID: "o/M-1B", Revision: m.Source.Revision, Args: []string{"--max-model-len=32768", "--max-num-seqs=64", "--tool-call-parser=hermes", "--seed=7"}}}; !reflect.DeepEqual(requests, want) {
 		t.Fatalf("it asks %v", requests)
 	}
 	good := EngineCheck{EngineRequest: requests[0], ConfigArchitecture: "A", Architecture: "B", Supported: true}

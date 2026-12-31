@@ -205,10 +205,17 @@ The status tells a program what to do:
 |---|---|---|
 | `429` with `retry-after` | The key or its team has reached a limit of calls or tokens by the minute | Wait as many seconds as `retry-after` says, or raise the limit |
 | `503` with `retry-after` | The model takes no calls for now: it is busy, it restarts, or LiteLLM pauses it after failures | Wait as many seconds as `retry-after` says |
+| `400` with `have to be inside the request` | An image, a video, audio or a file is given by an address, which the model's server would open from inside the cluster | Send it in the request, as a `data:` URL |
 | `422` with the type `budget_exceeded` | A budget is spent. `error.limit` names whose: `key`, `member` for the person in the team, or `workspace` for the team | Raise it, or wait until it starts again |
 
 The error of a call has its number as `error.litellm_call_id`, and every answer has it in the header `x-litellm-call-id`. The log of
 calls finds the call by it. A stream that breaks off has the number in its last event.
+
+A call that the model cannot take, such as a chat with an embedding model, gets `404` and concerns nobody else. LiteLLM alone would then
+give the model no calls for five seconds, from anybody.
+
+**A limit of tokens by the minute does not hold for `/v1/rerank`:** LiteLLM does not count the tokens of these calls for it. Limit such a key by calls by
+the minute. Its budget holds.
 
 LiteLLM alone answers `429` for a busy model too. A small callback of the chart tells the two apart. It changes only the answers of
 calls that failed, and never lets a call past a limit. If it fails itself, the answer goes out as LiteLLM wrote it, and LiteLLM's

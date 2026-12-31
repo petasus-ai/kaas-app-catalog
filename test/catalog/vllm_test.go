@@ -193,8 +193,8 @@ func TestVLLMRefusesValuesThatWouldNotCount(t *testing.T) {
 // Numbers of YAML are floating-point ones, which a template prints as 1.048576e+06 from a million on.
 func TestVLLMWritesLargeNumbersWhole(t *testing.T) {
 	for name, text := range map[string]string{
-		"at the top":   "maxModelLen: 1048576\nextraArgs: [--max-num-batched-tokens, 2000000, --gpu-memory-utilization, 0.85]",
-		"in a profile": profiles + "profile: long\noverrides: {extraArgs: [--max-num-batched-tokens, 2000000, --gpu-memory-utilization, 0.85]}",
+		"at the top":   "maxModelLen: 1048576\nextraArgs: [--long-prefill-token-threshold, 2000000, --watermark, 0.85]",
+		"in a profile": profiles + "profile: long\noverrides: {extraArgs: [--long-prefill-token-threshold, 2000000, --watermark, 0.85]}",
 	} {
 		t.Run(name, func(t *testing.T) {
 			objs, err := renderVLLM(t, text)
@@ -202,7 +202,7 @@ func TestVLLMWritesLargeNumbersWhole(t *testing.T) {
 				t.Fatal(err)
 			}
 			args := serveArgs(t, objs)
-			if !strings.Contains(args, "--max-model-len=1048576 ") || !strings.HasSuffix(args, "--max-num-batched-tokens 2000000 --gpu-memory-utilization 0.85") {
+			if !strings.Contains(args, "--max-model-len=1048576 ") || !strings.HasSuffix(args, "--long-prefill-token-threshold 2000000 --watermark 0.85") {
 				t.Errorf("the arguments are %s", args)
 			}
 		})

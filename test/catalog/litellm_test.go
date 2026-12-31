@@ -121,7 +121,7 @@ func TestLiteLLMMetricsCallbacks(t *testing.T) {
 	}
 	got := settings("config: {litellm_settings: {num_retries: 2, callbacks: [langfuse_otel]}}")
 	want := parse(t, `
-callbacks: [langfuse_otel, petasus_errors.handler, prometheus]
+callbacks: [langfuse_otel, petasus_errors.handler, petasus_media.handler, prometheus]
 service_callback: [prometheus_system]
 prometheus_initialize_budget_metrics: true
 num_retries: 2
@@ -130,7 +130,7 @@ num_retries: 2
 		t.Errorf("the settings are %v, want %v", got, want)
 	}
 	off := "metrics: {enabled: false}"
-	if got, want := settings(off), parse(t, "callbacks: [petasus_errors.handler]"); !reflect.DeepEqual(got, interface{}(want)) {
+	if got, want := settings(off), parse(t, "callbacks: [petasus_errors.handler, petasus_media.handler]"); !reflect.DeepEqual(got, interface{}(want)) {
 		t.Errorf("the settings without metrics are %v, want %v", got, want)
 	}
 	if named(renderLiteLLM(t, off), "Secret", "gw-metrics-key") != nil {
@@ -252,6 +252,40 @@ func TestLiteLLMErrors(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !strings.Contains(string(volumes), "path: petasus_errors.py") {
+		t.Errorf("the pod does not get the callback: %s", volumes)
+	}
+}
+
+// A call that the model's server does not know, which it answers with 404, does not keep the model from other callers.
+func TestLiteLLMPausesNoModelForAWrongCall(t *testing.T) {
+	policy := func(values string) map[string]any {
+		t.Helper()
+		files := at(t, named(renderLiteLLM(t, values), "ConfigMap", "gw"), "data")
+		return at(t, parse(t, at(t, files, "config.yaml").(string)), "router_settings").(map[string]any)
+	}
+	if got := fmt.Sprint(at(t, policy(""), "allowed_fails_policy", "NotFoundErrorAllowedFails")); got != "1000000" && got != "1e+06" {
+		t.Errorf("%s answers of 404 pause a model", got)
+	}
+	// The settings of config go beside it.
+	got := policy("config: {router_settings: {num_retries: 1}}")
+	if got["num_retries"] == nil || got["allowed_fails_policy"] == nil {
+		t.Errorf("router_settings is %v", got)
+	}
+}
+
+// The callback that keeps addresses from the models' servers is where LiteLLM looks for it. images/litellm/media.py tests
+// what it does.
+func TestLiteLLMMedia(t *testing.T) {
+	objs := renderLiteLLM(t, "")
+	plugin, _ := at(t, named(objs, "ConfigMap", "gw"), "data", "petasus_media.py").(string)
+	if !strings.Contains(plugin, "\nhandler = Media()\n") {
+		t.Errorf("the callback petasus_media.handler is not in\n%s", plugin)
+	}
+	volumes, err := yaml.Marshal(at(t, one(t, objs, "Deployment"), "spec", "template", "spec", "volumes"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(volumes), "path: petasus_media.py") {
 		t.Errorf("the pod does not get the callback: %s", volumes)
 	}
 }
