@@ -332,6 +332,10 @@ egress:
 - ports: [{port: 53, protocol: UDP}, {port: 53, protocol: TCP}]
 - to: [{namespaceSelector: {}, podSelector: {matchExpressions: [{key: app.kubernetes.io/name, operator: In, values: [vllm, vllm-b]}]}}]
   ports: [{port: 8000}]
+- to:
+  - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: petasus-system}}
+    podSelector: {matchLabels: {app: model-egress}}
+  ports: [{port: 8080}]
 - to: [{ipBlock: {cidr: 203.0.113.0/24}}]
   ports: [{port: 443}]
 `)["egress"]

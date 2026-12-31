@@ -153,20 +153,22 @@ spec:
       en: >-
         Lets LiteLLM connect to the project llm-gateway and to the model servers of the app vllm, and
         nowhere else, where the cluster's network enforces network policies. Models of outside
-        providers, and other model servers, then stop working.
+        providers and other model servers that were added in LiteLLM then stop working. The External
+        API Connections of the console go on.
       ko: >-
         LiteLLM이 llm-gateway 프로젝트와 vllm 앱의 모델 서버에만 연결할 수 있습니다. 클러스터의 네트워크가 네트워크
-        정책을 적용해야 효과가 있습니다. 켜면 외부 업체의 모델과 다른 모델 서버는 동작하지 않습니다.
+        정책을 적용해야 효과가 있습니다. 켜면 LiteLLM에 직접 추가한 외부 업체의 모델과 다른 모델 서버는 동작하지
+        않습니다. 콘솔의 외부 API 연결은 계속 동작합니다.
       zh: >-
         LiteLLM 只能连接到项目 llm-gateway 和应用 vllm 的模型服务器。仅当集群的网络执行网络策略时有效。开启后，
-        外部提供商的模型和其他模型服务器将无法使用。
+        直接在 LiteLLM 中添加的外部提供商模型和其他模型服务器将无法使用。控制台的外部 API 连接不受影响。
       tc: >-
         LiteLLM 只能連線到專案 llm-gateway 和應用程式 vllm 的模型伺服器。僅當叢集的網路執行網路策略時有效。開啟後，
-        外部供應商的模型和其他模型伺服器將無法使用。
+        直接在 LiteLLM 中新增的外部供應商模型和其他模型伺服器將無法使用。控制台的外部 API 連線不受影響。
       ja: >-
         LiteLLMの接続先を、プロジェクトllm-gatewayとアプリvllmのモデルサーバーに限定します。クラスターのネットワークが
-        ネットワークポリシーを適用する場合にのみ有効です。有効にすると、外部プロバイダーのモデルとその他の
-        モデルサーバーは動作しなくなります。
+        ネットワークポリシーを適用する場合にのみ有効です。有効にすると、LiteLLMに直接追加した外部
+        プロバイダーのモデルとその他のモデルサーバーは動作しなくなります。コンソールの外部API接続は引き続き使用できます。
   - name: budgetTimezone
     type: string
     required: true

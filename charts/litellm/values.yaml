@@ -112,8 +112,9 @@ metrics:
 # connect to is up to you:
 networkPolicy:
   egress:
-    # On, it reaches its own project, the cluster's DNS and the app vllm in any project, and nothing
-    # else: no provider on the Internet, and no database in another project, until rules let it.
+    # On, it reaches its own project, the cluster's DNS, the app vllm in any project and the platform's relay
+    # to external models, and nothing else: no provider on the Internet by itself, and no database in
+    # another project, until rules let it.
     enabled: false
     # More rules, as a NetworkPolicy has them.
     rules: []
