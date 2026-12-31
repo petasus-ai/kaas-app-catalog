@@ -127,6 +127,11 @@ kvOffload:
     # The LMCache server of the pod's own node, such as tcp://lmcache.ai-storage.svc.
     address: ""
     port: 5555
+    # The Secret of this project, and the key in it, that the LMCache server takes this model by. The model service
+    # makes it.
+    keySecret:
+      name: petasus-ai-storage
+      key: engine-key
     # What this model needs with it, such as [--mamba-cache-mode=align].
     extraArgs: []
 # Pictures in a chat, sent inside the request. vLLM never fetches one from an address. NOT TESTED yet.

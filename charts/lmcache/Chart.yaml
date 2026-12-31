@@ -1,0 +1,33 @@
+apiVersion: v2
+name: lmcache
+description: >-
+  LMCache keeps what language models have computed of long inputs on a shared volume, so that no GPU computes it
+  twice (AI storage). A server on each GPU node reads and writes the volume, encrypted, and one coordinator keeps
+  each workspace to its limit. For the administrator of a cluster: the page AI Storage of the model service
+  installs it, checks the speed of the volume, and settles who may use it. Not tested on a GPU yet.
+type: application
+version: 1.0.0
+# The LMCache that the vLLM of charts/vllm names in its requirements, and has in its image. Both sides are to be the
+# same: change them together.
+appVersion: "0.5.8"
+kubeVersion: ">=1.30.0-0"
+home: https://docs.lmcache.ai
+sources:
+- https://github.com/petasus-ai/kaas-app-catalog
+- https://github.com/LMCache/LMCache
+keywords:
+- lmcache
+- llm
+- kv-cache
+- gpu
+annotations:
+  # The image is over 10 GB, and a node may read the volume slowly at first.
+  catalog.petasus.io/ready-timeout: 1h
+  catalog.petasus.io/license: "Apache-2.0; the image holds NVIDIA's CUDA libraries, under NVIDIA's terms"
+  catalog.petasus.io/requires: gpu
+  # Every model of a node uses the server of that node, by the one name.
+  catalog.petasus.io/single-instance: "true"
+maintainers:
+- name: Petasus
+  url: https://github.com/petasus-ai/kaas-app-catalog
+icon: data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxNzYgMTc2IiBmaWxsPSJub25lIj48ZyBzdHJva2U9IiMyNTYzZWIiIHN0cm9rZS13aWR0aD0iMTAiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik0zMCA0NGMwLTExIDI2LTIwIDU4LTIwczU4IDkgNTggMjAtMjYgMjAtNTggMjAtNTgtOS01OC0yMFoiLz48cGF0aCBkPSJNMzAgNDR2NDRjMCAxMSAyNiAyMCA1OCAyME0xNDYgNDR2MzRNMzAgODh2NDRjMCAxMSAyNiAyMCA1OCAyMCIvPjwvZz48cGF0aCBkPSJtMTM0IDg4LTMwIDM4aDIybC04IDM0IDM0LTQyaC0yNHoiIGZpbGw9IiNmNTllMGIiLz48L3N2Zz4K

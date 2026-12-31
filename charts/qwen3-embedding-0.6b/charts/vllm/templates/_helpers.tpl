@@ -327,8 +327,9 @@ for one. Called with (list <context> <ids>).
 {{- if not $kv.storage.address -}}
 {{- fail "kvOffload.storage.enabled needs the address of the cluster's LMCache server (kvOffload.storage.address): this cluster has no AI storage ready" -}}
 {{- end -}}
-{{- $config := dict "kv_connector" "LMCacheMPConnector" "kv_connector_module_path" "lmcache.integration.vllm.lmcache_mp_connector" "kv_role" "kv_both"
-  "kv_connector_extra_config" (dict "lmcache.mp.host" $kv.storage.address "lmcache.mp.port" (int $kv.storage.port) "lmcache.mp.isolated_ipc" true) -}}
+{{- /* Of a part of the cache that does not come, vLLM would fail the request; recompute has the model compute it. */ -}}
+{{- $config := dict "kv_connector" "LMCacheMPConnector" "kv_connector_module_path" "petasus_lmcache" "kv_role" "kv_both" "kv_load_failure_policy" "recompute"
+  "kv_connector_extra_config" (dict "lmcache.mp.host" $kv.storage.address "lmcache.mp.port" (int $kv.storage.port) "lmcache.mp.isolated_ipc" true "lmcache.mp.mq_timeout" 30) -}}
 {{- $args = concat $args (list "--enable-prefix-caching" (printf "--kv-transfer-config=%s" (toJson $config))) $kv.storage.extraArgs -}}
 {{- else if int64 $kv.sizeGiB -}}
 {{- $args = append $args (printf "--kv-offloading-size=%d" (int64 $kv.sizeGiB)) -}}
@@ -411,6 +412,25 @@ that asks for something else makes a new one, and the pod is made again on it.
 */ -}}
 {{- define "vllm.claimTemplateName" -}}
 {{- printf "%s-gpu-%s" (include "vllm.fullname" .) (include "vllm.claimSpec" . | sha256sum | trunc 8) -}}
+{{- end }}
+
+{{- /* What LMCache's connector needs: the key of the node's server. It tells its makers about each start otherwise. */ -}}
+{{- define "vllm.storageEnv" -}}
+{{- with .Values.kvOffload.storage -}}
+{{- if .enabled -}}
+- name: LMCACHE_API_KEY
+  valueFrom:
+    secretKeyRef:
+      name: {{ .keySecret.name }}
+      key: {{ .keySecret.key }}
+      # Without it the model starts without the AI storage: its workspace has no part of it any more.
+      optional: true
+- name: LMCACHE_TRACK_USAGE
+  value: "false"
+- name: LMCACHE_DISABLE_BANNER
+  value: "1"
+{{- end -}}
+{{- end -}}
 {{- end }}
 
 {{- /* The settings of vLLM, for vllm serve and for the check before it. */ -}}

@@ -1,0 +1,453 @@
+{{- /*
+A server on each GPU node, which the models of the node use, and one coordinator for the limits. The volume has a
+directory for each encryption key, and one for no encryption: what was written with another key is never read, and
+the coordinator deletes it. files/ says what the scripts add to LMCache, and why.
+*/ -}}
+{{- $name := .Release.Name }}
+{{- if not .Values.volume.claim }}
+{{- fail "volume.claim is needed: a claim of this project with ReadWriteMany, which nothing else mounts" }}
+{{- end }}
+{{- if not (has .Values.gpu.access (list "runtimeClass" "admin" "none")) }}
+{{- fail (printf "gpu.access is runtimeClass, admin or none, not %v" .Values.gpu.access) }}
+{{- end }}
+{{- if or (lt (int .Values.encryption.keyVersion) 1) (lt (int .Values.server.memoryGiB) 1) (lt (int .Values.server.workers) 1) }}
+{{- fail "encryption.keyVersion, server.memoryGiB and server.workers are 1 or more" }}
+{{- end }}
+{{- $modes := dig "spec" "accessModes" list (lookup "v1" "PersistentVolumeClaim" .Release.Namespace .Values.volume.claim | default dict) }}
+{{- if and $modes (not (has "ReadWriteMany" $modes)) }}
+{{- fail (printf "the volume %s is %s, and every GPU node has to mount it: take one with ReadWriteMany" .Values.volume.claim (join ", " $modes)) }}
+{{- end }}
+{{- $masterName := printf "key-%d" (int .Values.encryption.keyVersion) }}
+{{- $master := include "lmcache.kept" (list . (printf "%s-master-key" $name) $masterName) }}
+{{- $dir := "/volume/petasus-cache-plain" }}
+{{- $adapter := dict "type" "fs" "shared" true }}
+{{- if .Values.encryption.enabled }}
+{{- $dir = printf "/volume/petasus-cache-%s" ($master | sha256sum | trunc 12) }}
+{{- $_ := set $adapter "serde" (dict "type" "aesgcm" "key_provider" "hkdf" "aes_bits" 256 "master_key_path" "/master/key" "max_workers" (int .Values.server.workers)) }}
+{{- end }}
+{{- $_ := set $adapter "base_path" $dir }}
+{{- $scripts := "" }}
+{{- range $path, $_ := .Files.Glob "files/*.py" }}
+{{- $scripts = printf "%s%s" $scripts ($.Files.Get $path) }}
+{{- end }}
+{{- $server := list . "server" }}
+{{- $coordinator := list . "coordinator" }}
+apiVersion: v1
+kind: Secret
+metadata:
+  # With it and the volume the cache can be read: the servers alone have it.
+  name: {{ $name }}-master-key
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "lmcache.labels" $server | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+type: Opaque
+data:
+  {{ $masterName }}: {{ $master | b64enc }}
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  # coordinator-key opens the coordinator and the servers' HTTP port; engine-key is what a model server shows.
+  name: {{ $name }}-keys
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "lmcache.labels" $coordinator | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+type: Opaque
+data:
+  {{- range $key := list "coordinator-key" "engine-key" }}
+  {{ $key }}: {{ include "lmcache.kept" (list $ (printf "%s-keys" $name) $key) | b64enc }}
+  {{- end }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-files
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "lmcache.labels" $server | nindent 4 }}
+data:
+  {{- range $path, $_ := .Files.Glob "files/*.py" }}
+  {{ base $path }}: |
+    {{- $.Files.Get $path | nindent 4 }}
+  {{- end }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-connection
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "lmcache.labels" $server | nindent 4 }}
+data:
+  # The server of the pod's own node, for kvOffload.storage of charts/vllm.
+  address: tcp://{{ $name }}.{{ .Release.Namespace }}.svc
+  port: "5555"
+  keySecret: {{ $name }}-keys
+  keySecretKey: engine-key
+  coordinator: http://{{ $name }}-coordinator.{{ .Release.Namespace }}.svc:9300
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "lmcache.labels" $server | nindent 4 }}
+spec:
+  selector:
+    {{- include "lmcache.selectorLabels" $server | nindent 4 }}
+  # A model hands over its KV cache by the memory of the node, so only the server of its own node will do.
+  internalTrafficPolicy: Local
+  ports:
+  - name: cache
+    port: 5555
+    targetPort: cache
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}-coordinator
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "lmcache.labels" $coordinator | nindent 4 }}
+spec:
+  selector:
+    {{- include "lmcache.selectorLabels" $coordinator | nindent 4 }}
+  ports:
+  - name: http
+    port: 9300
+    targetPort: http
+{{- if eq .Values.gpu.access "admin" }}
+---
+apiVersion: resource.k8s.io/v1
+kind: ResourceClaimTemplate
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "lmcache.labels" $server | nindent 4 }}
+spec:
+  spec:
+    devices:
+      requests:
+      - name: gpus
+        exactly:
+          deviceClassName: {{ .Values.gpu.deviceClass | quote }}
+          allocationMode: All
+          adminAccess: true
+{{- end }}
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "lmcache.labels" $server | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "lmcache.selectorLabels" $server | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "lmcache.selectorLabels" $server | nindent 8 }}
+      annotations:
+        checksum/files: {{ $scripts | sha256sum }}
+    spec:
+      {{- include "lmcache.pod" . | nindent 6 }}
+      {{- if eq .Values.gpu.access "runtimeClass" }}
+      runtimeClassName: {{ .Values.gpu.runtimeClass }}
+      {{- end }}
+      {{- if eq .Values.gpu.access "admin" }}
+      resourceClaims:
+      - name: gpus
+        resourceClaimTemplateName: {{ $name }}
+      {{- end }}
+      containers:
+      - name: server
+        image: {{ include "lmcache.image" . }}
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        command: [python3, -P, /petasus/petasus_server.py]
+        args:
+        - --host=0.0.0.0
+        - --port=5555
+        - --http-host=0.0.0.0
+        - --http-port=8080
+        - --instance-id=$(PETASUS_NODE)
+        - --isolated-ipc
+        - --l1-size-gb={{ int .Values.server.memoryGiB }}
+        - --eviction-policy=LRU
+        - --max-workers={{ int .Values.server.workers }}
+        # It would give every model server the tokens of the others' questions.
+        - --kv-event-log-size=0
+        # They have the salts of the workspaces in them. The page AI Storage has the numbers.
+        - --disable-metrics
+        # The coordinator's key first: the script and LMCache go by the order.
+        - --api-key-file=/keys/coordinator-key
+        - --api-key-file=/keys/engine-key
+        - --coordinator-url=http://{{ $name }}-coordinator:9300
+        - --coordinator-advertise-ip=$(PETASUS_POD_IP)
+        - --coordinator-event-reporting
+        - {{ printf "--l2-adapter=%s" (toJson $adapter) | quote }}
+        {{- range .Values.server.extraArgs }}
+        - {{ . | quote }}
+        {{- end }}
+        env:
+        {{- include "lmcache.env" . | nindent 8 }}
+        - name: PETASUS_VOLUME
+          value: {{ $dir }}
+        - name: PETASUS_NODE
+          valueFrom:
+            fieldRef:
+              fieldPath: spec.nodeName
+        - name: PETASUS_POD_IP
+          valueFrom:
+            fieldRef:
+              fieldPath: status.podIP
+        {{- if eq .Values.gpu.access "runtimeClass" }}
+        - name: NVIDIA_VISIBLE_DEVICES
+          value: all
+        {{- end }}
+        ports:
+        - name: cache
+          containerPort: 5555
+        - name: http
+          containerPort: 8080
+        startupProbe:
+          httpGet:
+            path: /healthcheck
+            port: http
+          periodSeconds: 5
+          timeoutSeconds: 10
+          failureThreshold: 120
+        readinessProbe:
+          httpGet:
+            path: /healthcheck
+            port: http
+          timeoutSeconds: 10
+        livenessProbe:
+          httpGet:
+            path: /healthcheck
+            port: http
+          periodSeconds: 20
+          timeoutSeconds: 20
+          failureThreshold: 6
+        {{- $resources := deepCopy .Values.server.resources }}
+        {{- range $kind := list "requests" "limits" }}
+        {{- with dig $kind "memory" "" $resources }}
+        {{- if not (regexMatch "^[0-9]+Gi$" .) }}
+        {{- fail (printf "server.resources.%s.memory is in Gi, not %s: the chart adds memoryGiB to it" $kind .) }}
+        {{- end }}
+        {{- $_ := set (index $resources $kind) "memory" (printf "%dGi" (add (trimSuffix "Gi" . | int64) (int64 $.Values.server.memoryGiB))) }}
+        {{- end }}
+        {{- end }}
+        {{- if eq .Values.gpu.access "admin" }}
+        {{- $_ := set $resources "claims" (list (dict "name" "gpus")) }}
+        {{- end }}
+        resources:
+          {{- toYaml $resources | nindent 10 }}
+        securityContext:
+          {{- include "lmcache.containerSecurityContext" . | nindent 10 }}
+        volumeMounts:
+        - name: volume
+          mountPath: /volume
+        - name: files
+          mountPath: /petasus
+          readOnly: true
+        - name: keys
+          mountPath: /keys
+          readOnly: true
+        {{- if .Values.encryption.enabled }}
+        - name: master
+          mountPath: /master
+          readOnly: true
+        {{- end }}
+        - name: tmp
+          mountPath: /tmp
+      volumes:
+      - name: volume
+        persistentVolumeClaim:
+          claimName: {{ .Values.volume.claim }}
+      - name: files
+        configMap:
+          name: {{ $name }}-files
+      - name: keys
+        secret:
+          secretName: {{ $name }}-keys
+          defaultMode: 0440
+      {{- if .Values.encryption.enabled }}
+      - name: master
+        secret:
+          secretName: {{ $name }}-master-key
+          defaultMode: 0440
+          items:
+          - key: {{ $masterName }}
+            path: key
+      {{- end }}
+      - name: tmp
+        emptyDir: {}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}-coordinator
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "lmcache.labels" $coordinator | nindent 4 }}
+spec:
+  replicas: 1
+  # Two would count and delete on their own.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "lmcache.selectorLabels" $coordinator | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "lmcache.selectorLabels" $coordinator | nindent 8 }}
+      annotations:
+        checksum/files: {{ $scripts | sha256sum }}
+    spec:
+      {{- include "lmcache.pod" . | nindent 6 }}
+      containers:
+      - name: coordinator
+        image: {{ include "lmcache.image" . }}
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        command: [python3, -P, /petasus/petasus_keeper.py]
+        args:
+        - --path={{ $dir }}
+        - --port=9300
+        - --key-file=/keys/coordinator-key
+        - --check-interval={{ .Values.coordinator.checkSeconds }}
+        - --scan-interval={{ .Values.coordinator.scanSeconds }}
+        - --eviction-ratio={{ .Values.coordinator.evictionRatio }}
+        env:
+        {{- include "lmcache.env" . | nindent 8 }}
+        ports:
+        - name: http
+          containerPort: 9300
+        startupProbe:
+          httpGet:
+            path: /healthz
+            port: http
+          periodSeconds: 5
+          timeoutSeconds: 10
+          failureThreshold: 60
+        readinessProbe:
+          httpGet:
+            path: /healthz
+            port: http
+          timeoutSeconds: 10
+        livenessProbe:
+          httpGet:
+            path: /healthz
+            port: http
+          periodSeconds: 20
+          timeoutSeconds: 20
+          failureThreshold: 6
+        resources:
+          {{- toYaml .Values.coordinator.resources | nindent 10 }}
+        securityContext:
+          {{- include "lmcache.containerSecurityContext" . | nindent 10 }}
+        volumeMounts:
+        - name: volume
+          mountPath: /volume
+        - name: files
+          mountPath: /petasus
+          readOnly: true
+        - name: keys
+          mountPath: /keys
+          readOnly: true
+        - name: tmp
+          mountPath: /tmp
+      volumes:
+      - name: volume
+        persistentVolumeClaim:
+          claimName: {{ .Values.volume.claim }}
+      - name: files
+        configMap:
+          name: {{ $name }}-files
+      - name: keys
+        secret:
+          secretName: {{ $name }}-keys
+          defaultMode: 0440
+          items:
+          - key: coordinator-key
+            path: coordinator-key
+      - name: tmp
+        emptyDir: {}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}-server
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "lmcache.labels" $server | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "lmcache.selectorLabels" $server | nindent 6 }}
+  policyTypes: [Ingress, Egress]
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          {{- include "lmcache.selectorLabels" $coordinator | nindent 10 }}
+    ports:
+    - port: http
+  {{- with .Values.networkPolicy.modelProjects }}
+  - from:
+    {{- range . }}
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: {{ . }}
+    {{- end }}
+    ports:
+    - port: cache
+  {{- end }}
+  egress:
+  - to:
+    - podSelector:
+        matchLabels:
+          {{- include "lmcache.selectorLabels" $coordinator | nindent 10 }}
+    ports:
+    - port: http
+  - {{- include "lmcache.dns" . | nindent 4 }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}-coordinator
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "lmcache.labels" $coordinator | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "lmcache.selectorLabels" $coordinator | nindent 6 }}
+  policyTypes: [Ingress, Egress]
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          {{- include "lmcache.selectorLabels" $server | nindent 10 }}
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: {{ .Values.networkPolicy.platformProject }}
+    ports:
+    - port: http
+  egress:
+  - to:
+    - podSelector:
+        matchLabels:
+          {{- include "lmcache.selectorLabels" $server | nindent 10 }}
+    ports:
+    - port: http
+  - {{- include "lmcache.dns" . | nindent 4 }}

@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"helm.sh/helm/v3/pkg/chart"
 	"helm.sh/helm/v3/pkg/chartutil"
 	"helm.sh/helm/v3/pkg/engine"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
@@ -44,6 +45,11 @@ func (c clusterOf) GetClientFor(apiVersion, kind string) (dynamic.NamespaceableR
 // renderOn renders the chart where the cluster has these objects, as an upgrade or an install.
 func renderOn(t *testing.T, text string, install bool, objects ...string) ([]charts.Object, error) {
 	t.Helper()
+	return renderChartOn(t, vllm(t), text, install, objects...)
+}
+
+func renderChartOn(t *testing.T, ch *chart.Chart, text string, install bool, objects ...string) ([]charts.Object, error) {
+	t.Helper()
 	var have []runtime.Object
 	for _, o := range objects {
 		have = append(have, &unstructured.Unstructured{Object: parse(t, o)})
@@ -58,7 +64,6 @@ func renderOn(t *testing.T, text string, install bool, objects ...string) ([]cha
 	caps := chartutil.DefaultCapabilities.Copy()
 	caps.APIVersions = append(append(chartutil.VersionSet{}, caps.APIVersions...),
 		"monitoring.coreos.com/v1/ServiceMonitor", "monitoring.coreos.com/v1/PrometheusRule")
-	ch := vllm(t)
 	vals, err := chartutil.ToRenderValues(ch, parse(t, text),
 		chartutil.ReleaseOptions{Name: "m", Namespace: "p", IsInstall: install, IsUpgrade: !install}, caps)
 	if err != nil {
@@ -68,7 +73,7 @@ func renderOn(t *testing.T, text string, install bool, objects ...string) ([]cha
 	if err != nil {
 		return nil, err
 	}
-	return charts.ParseManifest(files["vllm/templates/vllm.yaml"], "p")
+	return charts.ParseManifest(files[ch.Name()+"/templates/"+ch.Name()+".yaml"], "p")
 }
 
 func rendered(t *testing.T, text string, objects ...string) []charts.Object {
@@ -307,6 +312,27 @@ func TestVLLMKVCacheOutsideTheGPU(t *testing.T) {
 	if i < 0 || !strings.Contains(args[i], `"lmcache.mp.host":"tcp://lmcache.ai.svc"`) || !slices.Contains(args, "--mamba-cache-mode=align") ||
 		slices.Contains(args, "--kv-offloading-size=256") {
 		t.Errorf("vLLM gets %v", args)
+	}
+	for _, want := range []string{`"kv_load_failure_policy":"recompute"`, `"kv_connector_module_path":"petasus_lmcache"`} {
+		if !strings.Contains(args[i], want) {
+			t.Errorf("the connector has no %s: %s", want, args[i])
+		}
+	}
+	// The script that starts vLLM leaves the connector out when its server is not there, so that the model answers.
+	server := at(t, named(storage, "Deployment", "m"), "spec", "template", "spec", "containers", 0)
+	if command, _ := json.Marshal(at(t, server, "command")); string(command) != `["python3","-P","/petasus/petasus_lmcache_start.py"]` {
+		t.Errorf("the container runs %s", command)
+	}
+	env, _ := json.Marshal(at(t, server, "env"))
+	if !strings.Contains(string(env), `{"name":"LMCACHE_API_KEY","valueFrom":{"secretKeyRef":{"key":"engine-key","name":"petasus-ai-storage","optional":true}}}`) ||
+		!strings.Contains(string(env), `{"name":"LMCACHE_TRACK_USAGE","value":"false"}`) {
+		t.Errorf("the container has %s", env)
+	}
+	if code, _ := at(t, named(storage, "ConfigMap", "m-files"), "data", "petasus_lmcache_start.py").(string); !strings.Contains(code, `os.execvp("vllm", ["vllm", "serve", *args])`) {
+		t.Error("the script is not in the ConfigMap")
+	}
+	if without, _ := json.Marshal(at(t, named(objs, "Deployment", "m"), "spec", "template")); strings.Contains(strings.ToLower(string(without)), "lmcache") {
+		t.Errorf("a model without AI storage has something of it: %s", without)
 	}
 	limits, _ := json.Marshal(at(t, named(storage, "Deployment", "m"), "spec", "template", "spec", "containers", 0, "resources", "limits"))
 	if string(limits) != `{"memory":"32Gi"}` {
