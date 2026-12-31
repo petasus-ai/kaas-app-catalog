@@ -32,6 +32,9 @@ that it is healthy. It takes no smaller size either, so there would be no way ba
 {{- if and .Values.readOnlyUser.enabled (has .Values.readOnlyUser.username (list .Values.auth.username "postgres" "streaming_replica" "")) }}
 {{- fail "readOnlyUser.username is the owner's or one of PostgreSQL's own: give another name" }}
 {{- end }}
+{{- if and .Values.readOnlyUser.enabled .Values.metrics.enabled (eq .Values.readOnlyUser.username "metrics") }}
+{{- fail "readOnlyUser.username is the user of the metrics (metrics.enabled): give another name" }}
+{{- end }}
 apiVersion: v1
 kind: Secret
 type: kubernetes.io/basic-auth
@@ -137,9 +140,11 @@ spec:
       {{- end }}
       {{- end }}
     {{- end }}
-  {{- if or .Values.readOnlyUser.enabled $hadReader }}
+  {{- /* One list for both users: written twice, the later one would replace the first. */}}
+  {{- if or .Values.readOnlyUser.enabled $hadReader .Values.metrics.enabled }}
   managed:
     roles:
+    {{- if or .Values.readOnlyUser.enabled $hadReader }}
     - name: {{ .Values.readOnlyUser.username | quote }}
       ensure: present
       login: {{ .Values.readOnlyUser.enabled }}
@@ -148,6 +153,17 @@ spec:
       {{- end }}
       passwordSecret:
         name: {{ $reader }}
+    {{- end }}
+    {{- if .Values.metrics.enabled }}
+    # The exporter's (metrics.yaml).
+    - name: metrics
+      ensure: present
+      login: true
+      inRoles: [pg_monitor]
+      connectionLimit: 10
+      passwordSecret:
+        name: {{ $name }}-metrics
+    {{- end }}
   {{- end }}
   postgresql:
     {{- if and .Values.synchronous (gt (int .Values.instances) 1) }}
@@ -169,18 +185,6 @@ spec:
       {{ $key }}: {{ $value | quote }}
       {{- end }}
     {{- end }}
-  {{- if .Values.metrics.enabled }}
-  managed:
-    roles:
-    # The exporter's (metrics.yaml).
-    - name: metrics
-      ensure: present
-      login: true
-      inRoles: [pg_monitor]
-      connectionLimit: 10
-      passwordSecret:
-        name: {{ $name }}-metrics
-  {{- end }}
   {{- if .Values.backup.enabled }}
   plugins:
   - name: barman-cloud.cloudnative-pg.io

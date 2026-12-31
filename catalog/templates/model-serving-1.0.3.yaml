@@ -16,7 +16,7 @@
 apiVersion: stacks.petasus.io/v1alpha1
 kind: StackTemplate
 metadata:
-  name: model-serving-1.0.2
+  name: model-serving-1.0.3
   annotations:
     # The color of its frame in the App Store, and its drawing, from catalog/icons (make icons).
     catalog.petasus.io/area: ai
@@ -25,7 +25,7 @@ metadata:
     catalog.petasus.io/requires: shared-gateway,crd:clusters.postgresql.cnpg.io,crd:inferenceservices.serving.kserve.io
 spec:
   name: model-serving
-  version: 1.0.2
+  version: 1.0.3
   state: Released
   displayName: Model Serving (MLflow, KServe)
   description: >-
@@ -112,7 +112,7 @@ spec:
   - name: db
     helm:
       app: postgresql-cluster
-      version: 1.1.1
+      version: 1.1.2
       project: model-serving
       releaseName: mlflow-db
       values: |

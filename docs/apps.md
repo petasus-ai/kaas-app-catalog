@@ -144,7 +144,7 @@ uses an operator needs the operator there first, and the `admin` role in its pro
 | `opensearch-operator` | The OpenSearch project's operator, which runs OpenSearch clusters, the app opensearch-cluster, in every project. | `standard` | 1.0.1 | 3.0.0 | Apache-2.0 |
 | `pgadmin` | pgAdmin, a web page to work with PostgreSQL databases: look at tables, run queries, make backups. | `standard` | 1.0.1 | 9.20 | PostgreSQL License |
 | `postgresql` | PostgreSQL with one replica, from the official image. | `minimal` | 1.1.0 | 18 | PostgreSQL License; postgres_exporter Apache-2.0 |
-| `postgresql-cluster` | A PostgreSQL cluster of three nodes with automatic failover, run by the operator CloudNativePG, which the app cloudnative-pg installs first. | `standard` | 1.1.1 | 18.7 | PostgreSQL License; postgres_exporter Apache-2.0 |
+| `postgresql-cluster` | A PostgreSQL cluster of three nodes with automatic failover, run by the operator CloudNativePG, which the app cloudnative-pg installs first. | `standard` | 1.1.2 | 18.7 | PostgreSQL License; postgres_exporter Apache-2.0 |
 | `qdrant` | Qdrant, a vector database for semantic search and RAG, with one replica and an API key. | `standard` | 1.0.1 | 1.21.0 | Apache-2.0 |
 | `questdb` | QuestDB, a database for time series such as metrics and market data, with SQL, a web console and one replica. | `full` | 1.0.0 | 10.4.0 | Apache-2.0 |
 | `valkey` | Valkey, a key-value store that speaks the Redis protocol, with one replica, from the official image. | `minimal` | 1.1.0 | 9.2.2 | BSD-3-Clause; redis_exporter MIT |
