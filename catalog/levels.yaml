@@ -66,6 +66,7 @@ charts:
   nats: standard
   netbox: standard
   nextcloud: standard
+  object-storage: standard
   ollama: standard
   openbao: standard
   openproject: standard

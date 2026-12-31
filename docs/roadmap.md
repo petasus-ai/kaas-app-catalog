@@ -60,7 +60,7 @@ site's. Each level holds the ones before it.
 | Three-tier web app | `minimal` | Web | `postgresql`, `valkey`, `web-app` |  | Database and cache addresses, Secret names → web app | In the catalog. The example to copy for your own apps |
 | Private LLM chat | `minimal` | AI | `vllm`, `postgresql`, `valkey`, `litellm`, `open-webui` |  | vLLM URL → LiteLLM; LiteLLM URL and key Secret → Open WebUI; database and cache → both | In the catalog. GPU |
 | WordPress | `minimal` | Web | `mariadb`, `wordpress` |  | Database address and Secret name → WordPress | In the catalog. nginx and PHP-FPM. Needs no GPU, shared gateway or domain, so it is the one to try a new cluster with |
-| LLM gateway with tracing | `standard` | AI | `postgresql-cluster` (twice), `valkey-cluster`, `seaweedfs`, `clickhouse`, `langfuse`, `litellm` | PostgreSQL HA | Database, cache, S3 and ClickHouse addresses → Langfuse; Langfuse URL and key Secret → LiteLLM | In the catalog. `clickhouse` is one server and needs no operator |
+| LLM gateway with tracing | `standard` | AI | `postgresql-cluster` (twice), `valkey-cluster`, `object-storage`, `clickhouse`, `langfuse`, `litellm` | PostgreSQL HA | Database, cache, S3 and ClickHouse addresses → Langfuse; Langfuse URL and key Secret → LiteLLM | In the catalog. `clickhouse` is one server and needs no operator |
 | RAG app platform | `standard` | AI | `postgresql-cluster`, `valkey`, `qdrant`, `seaweedfs`, `dify` | PostgreSQL HA | Database, cache, vector store and S3 addresses → Dify | In the catalog. License |
 | ML workbench | `standard` | AI | `postgresql-cluster`, `seaweedfs`, `mlflow`, `jupyterhub` | PostgreSQL HA | Database and S3 → MLflow; MLflow URL → every notebook | In the catalog |
 | Training platform | `standard` | AI | `kueue`, `kubeflow-trainer`, `postgresql-cluster`, `seaweedfs`, `mlflow` | PostgreSQL HA | Queue name → training runtimes; MLflow URL and S3 → training jobs | In the catalog. GPU |
@@ -115,7 +115,7 @@ Notes:
 
 | App | Level | Charts | Version | Notes |
 |---|---|---|---|---|
-| vLLM | `minimal` | `vllm` | 1.3.0 | In the catalog. GPU |
+| vLLM | `minimal` | `vllm` | 1.4.0 | In the catalog. GPU |
 | LiteLLM gateway | `minimal` | `litellm` | 1.4.3 | In the catalog. The official image without its enterprise code, and it follows no redirects of models and has no pass-throughs (`images/litellm`) |
 | Open WebUI | `minimal` | `open-webui` | 1.0.0 | In the catalog. Its name and logo may not be changed |
 | Ollama | `standard` | `ollama` | 1.0.1 | In the catalog. GPU, but runs without one |

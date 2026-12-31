@@ -68,6 +68,17 @@ func (o Object) meta(key string) string {
 // Helm installs it on a cluster where lookup finds nothing (a first install). An object without a
 // namespace has the release's.
 func Render(c *chart.Chart, name, namespace string, values map[string]interface{}) ([]Object, error) {
+	// It takes the subcharts out that the values turn off, of the chart itself.
+	c = clone(c)
+	if err := chartutil.ProcessDependenciesWithMerge(c, values); err != nil {
+		return nil, err
+	}
+	return RenderWhole(c, name, namespace, values)
+}
+
+// RenderWhole is Render with every subchart, also those the values turn off: for the list of the images that
+// a site mirrors, as its users may turn them on.
+func RenderWhole(c *chart.Chart, name, namespace string, values map[string]interface{}) ([]Object, error) {
 	opts := chartutil.ReleaseOptions{Name: name, Namespace: namespace, Revision: 1, IsInstall: true}
 	vals, err := chartutil.ToRenderValues(c, values, opts, chartutil.DefaultCapabilities)
 	if err != nil {
@@ -103,6 +114,26 @@ func Render(c *chart.Chart, name, namespace string, values map[string]interface{
 		}
 	}
 	return out, nil
+}
+
+// clone copies what the work on a chart's dependencies changes: the lists of them, at every depth.
+func clone(c *chart.Chart) *chart.Chart {
+	out := *c
+	if c.Metadata != nil {
+		meta := *c.Metadata
+		meta.Dependencies = nil
+		for _, d := range c.Metadata.Dependencies {
+			dep := *d
+			meta.Dependencies = append(meta.Dependencies, &dep)
+		}
+		out.Metadata = &meta
+	}
+	var subcharts []*chart.Chart
+	for _, d := range c.Dependencies() {
+		subcharts = append(subcharts, clone(d))
+	}
+	out.SetDependencies(subcharts...)
+	return &out
 }
 
 // ParseManifest reads a manifest task's objects; one without a namespace is the project's, as

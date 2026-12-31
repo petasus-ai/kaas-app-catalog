@@ -274,7 +274,7 @@ func (c *Catalog) eachUse(prefix string, f func(use)) error {
 			images: charts.AllImages(ch, objs, prefix)}
 	}
 	for _, ch := range c.Charts {
-		objs, err := charts.Render(ch, ch.Name(), "default", nil)
+		objs, err := charts.RenderWhole(ch, ch.Name(), "default", nil)
 		if err != nil {
 			return fmt.Errorf("%s with its defaults: %w", ch.Name(), err)
 		}

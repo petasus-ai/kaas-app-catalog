@@ -27,14 +27,44 @@ model it has, without a download.
 {{- if .Values.model.image }}
 {{- $dir = printf "/image/%s" (trimPrefix "/" .Values.model.imagePath) }}
 {{- end }}
+{{- $download := and .Values.model.download (not .Values.model.image) }}
+{{- /*
+With the model's own code, vLLM gets the directory /approved. The volume may hold files of another source
+under the same name, and any app of the project may write there: only the weights come from it.
+*/ -}}
+{{- $trust := .Values.model.trustRemoteCode }}
+{{- range (include "vllm.argList" .Values.extraArgs | fromJsonArray) }}
+{{- if regexMatch "^--trust[-_]rem" (lower .) }}
+{{- fail (printf "extraArgs has %s: set model.trustRemoteCode instead" .) }}
+{{- end }}
+{{- end }}
+{{- if $trust }}
+{{- if .Values.model.image }}
+{{- if not (regexMatch "@sha256:[0-9a-f]{64}$" .Values.model.image) }}
+{{- fail "with model.trustRemoteCode, model.image has a digest (@sha256:...): a tag may be another image tomorrow" }}
+{{- end }}
+{{- else if not $download }}
+{{- fail "model.trustRemoteCode is for a model of Hugging Face or of an image: the files of a volume can change" }}
+{{- else if not (regexMatch "^[0-9a-f]{40}$" (toString .Values.model.revision)) }}
+{{- fail "with model.trustRemoteCode, model.revision is a whole commit of 40 digits: a branch may be other code tomorrow" }}
+{{- else }}
+{{- $dir = printf "/approved/%s" .Values.model.id }}
+{{- end }}
+{{- if not .Values.networkPolicy.enabled }}
+{{- fail "with model.trustRemoteCode, networkPolicy.enabled stays on" }}
+{{- end }}
+{{- end }}
 {{- /* What vllm serve is given, and the check before it. */ -}}
 {{- $serveArgs := list $dir (printf "--served-model-name=%s" (include "vllm.servedName" .)) "--host=0.0.0.0" "--port=8000" (printf "--shutdown-timeout=%d" (int .Values.drainSeconds)) "--middleware=petasus_draining.Refuse" }}
 {{- if ne $gpu.request "none" }}
 {{- $serveArgs = append $serveArgs (printf "--tensor-parallel-size=%d" (int $gpu.count)) }}
 {{- end }}
 {{- $serveArgs = append $serveArgs (printf "--max-model-len=%s" (include "vllm.arg" .Values.maxModelLen)) }}
+{{- if $trust }}
+{{- $serveArgs = append $serveArgs "--trust-remote-code" }}
+{{- end }}
 {{- $serveArgs = concat $serveArgs (include "vllm.argList" .Values.extraArgs | fromJsonArray) }}
-{{- $download := and .Values.model.download (not .Values.model.image) }}
+{{- $approved := and $trust $download }}
 {{- $keySecret := include "vllm.keySecret" . }}
 {{- if include "vllm.makesKeySecret" . }}
 apiVersion: v1
@@ -262,6 +292,21 @@ spec:
         - |
           dir="/models/$MODEL_ID"
           want="$MODEL_ID@$MODEL_REVISION"
+          {{- if $approved }}
+          if [ "$(cat "$dir/.downloaded" 2>/dev/null)" != "$want" ]; then
+            rm -f "$dir/.downloaded"
+            hf download "$MODEL_ID" --revision "$MODEL_REVISION" --local-dir "$dir" "$@"
+            echo "$want" > "$dir/.downloaded"
+          fi
+          # The model's code and settings, anew from its source, beside the weights of the volume.
+          rm -rf "/approved/$MODEL_ID"
+          hf download "$MODEL_ID" --revision "$MODEL_REVISION" --local-dir "/approved/$MODEL_ID" "$@" "--exclude=*.safetensors"
+          cd "$dir"
+          find . -name .cache -prune -o -name '*.safetensors' -print | while read -r file; do
+            mkdir -p "$(dirname "/approved/$MODEL_ID/$file")"
+            ln -sf "$dir/$file" "/approved/$MODEL_ID/$file"
+          done
+          {{- else }}
           if [ "$(cat "$dir/.downloaded" 2>/dev/null)" = "$want" ]; then
             echo "$want is on the volume"
             exit 0
@@ -269,6 +314,7 @@ spec:
           rm -f "$dir/.downloaded"
           hf download "$MODEL_ID" --revision "$MODEL_REVISION" --local-dir "$dir" "$@"
           echo "$want" > "$dir/.downloaded"
+          {{- end }}
         - download
         {{- range .Values.model.exclude }}
         - {{ printf "--exclude=%s" . | quote }}
@@ -302,6 +348,10 @@ spec:
         volumeMounts:
         - name: models
           mountPath: /models
+        {{- if $approved }}
+        - name: approved
+          mountPath: /approved
+        {{- end }}
         - name: home
           mountPath: /home/vllm
       {{- end }}
@@ -329,6 +379,11 @@ spec:
         - name: models
           mountPath: {{ empty .Values.model.image | ternary "/models" "/image" }}
           readOnly: true
+        {{- if $approved }}
+        - name: approved
+          mountPath: /approved
+          readOnly: true
+        {{- end }}
         - name: home
           mountPath: /home/vllm
       {{- end }}
@@ -397,6 +452,11 @@ spec:
         - name: models
           mountPath: {{ empty .Values.model.image | ternary "/models" "/image" }}
           readOnly: true
+        {{- if $approved }}
+        - name: approved
+          mountPath: /approved
+          readOnly: true
+        {{- end }}
         - name: home
           mountPath: /home/vllm
         - name: shm
@@ -414,6 +474,12 @@ spec:
         persistentVolumeClaim:
           claimName: {{ include "vllm.claimName" . }}
         {{- end }}
+      {{- if $approved }}
+      # The approved code and settings of the model, for the life of the pod.
+      - name: approved
+        emptyDir:
+          sizeLimit: 4Gi
+      {{- end }}
       # Its caches, such as the compiled model's.
       - name: home
         emptyDir: {}

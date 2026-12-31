@@ -11,7 +11,7 @@
 apiVersion: stacks.petasus.io/v1alpha1
 kind: StackTemplate
 metadata:
-  name: llm-chat-1.0.13
+  name: llm-chat-1.0.14
   annotations:
     # The color of its frame in the App Store, and its drawing, from catalog/icons (make icons).
     catalog.petasus.io/area: ai
@@ -20,7 +20,7 @@ metadata:
     catalog.petasus.io/requires: gpu,shared-gateway
 spec:
   name: llm-chat
-  version: 1.0.13
+  version: 1.0.14
   state: Released
   displayName: Private LLM Chat
   description: >-
@@ -253,7 +253,7 @@ spec:
     timeout: 2h
     helm:
       app: vllm
-      version: 1.3.0
+      version: 1.4.0
       project: llm-chat
       releaseName: vllm
       values: |

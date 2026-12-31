@@ -31,8 +31,8 @@ NATIVE_CHAT = r"The \S+ tokenizer mode requires native chat encoding"
 
 UNCHECKED = "To start vLLM without this check, set model.check to false."
 TRUST = (
-    "vLLM may run it with --trust-remote-code in extraArgs. That lets the model's code run in the pod: "
-    "use it only for a publisher you trust."
+    "The platform's administrator can approve that code: ask for it under Import Model of the App Store. "
+    "On a cluster without that, set model.trustRemoteCode, and only for a publisher you trust."
 )
 
 

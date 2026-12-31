@@ -105,6 +105,7 @@ appCategory:
   pulsar: "Message Queueing"
 
   seaweedfs: "Storage"
+  object-storage: "Storage"
   velero: "Storage"
   juicefs-csi-driver: "Storage"
 

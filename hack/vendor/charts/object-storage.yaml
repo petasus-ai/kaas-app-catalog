@@ -1,0 +1,3 @@
+# The catalog's own SeaweedFS, for a storage in the project.
+- name: seaweedfs
+  local: seaweedfs

@@ -1,0 +1,40 @@
+# SeaweedFS of the Petasus KaaS App Catalog.
+
+# The official image. A site that mirrors the catalog's images has its mirror put before the
+# registry when the catalog puts the chart in the App Store. Its user, seaweed, is uid 1000.
+image:
+  registry: quay.io
+  repository: petasus-ai/catalog/chrislusf/seaweedfs
+  tag: "4.59"
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# Added to the release's name, in the names of what the chart makes. It is for a chart that holds this
+# one as a subchart, beside others that are named after the release too, such as -s3.
+nameSuffix: ""
+
+# The buckets to make, by name. They are there before the pod is ready. Adding one restarts the
+# pod, and taking one out of the list deletes nothing. The keys may make others too.
+buckets: []
+
+persistence:
+  size: 10Gi
+  # Empty: the cluster's default storage class.
+  storageClass: ""
+
+# SeaweedFS's own metrics, for the cluster's monitoring and its dashboards, on port 9327. The chart makes
+# a ServiceMonitor where the cluster knows that kind; where monitoring comes later, the next upgrade
+# does. Changing it restarts the server.
+metrics:
+  enabled: true
+
+# Large uploads side by side take memory: raise the limit for many clients.
+resources:
+  requests:
+    cpu: 50m
+    memory: 128Mi
+  limits:
+    memory: 1Gi
+
+nodeSelector: {}
+tolerations: []

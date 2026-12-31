@@ -9,7 +9,7 @@ description: >-
 type: application
 # The catalog's own version of the chart; vLLM's is appVersion. A change, of the chart or the
 # image, is a new version: a released stack template names this one for good.
-version: 1.3.0
+version: 1.4.0
 appVersion: "0.36.0"
 # The GPUs are asked for with resource.k8s.io/v1, which Kubernetes serves from 1.34.
 kubeVersion: ">=1.34.0-0"
