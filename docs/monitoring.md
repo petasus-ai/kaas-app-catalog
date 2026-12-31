@@ -50,7 +50,7 @@ above all when the app is installed again, the operator may take some minutes to
 | `vllm` | vLLM | |
 | `kubeai` | vLLM | The models that run on vLLM |
 | `llm-d` | llm-d, vLLM | |
-| `dynamo-model` | NVIDIA Dynamo | |
+| `dynamo-model` | NVIDIA Dynamo | The metrics of the frontend have the release as `service`, those of the workers as `dynamo_graph` |
 | `ray-cluster` | Ray | Ray gives its metrics without the token. A cluster that runs keeps its pods at an upgrade: delete them for the new ones to have the metrics, which loses the actors and jobs |
 
 ## Jobs

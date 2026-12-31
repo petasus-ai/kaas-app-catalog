@@ -330,7 +330,9 @@ networkPolicy:
 egress:
 - to: [{podSelector: {}}]
 - ports: [{port: 53, protocol: UDP}, {port: 53, protocol: TCP}]
-- to: [{namespaceSelector: {}, podSelector: {matchExpressions: [{key: app.kubernetes.io/name, operator: In, values: [vllm, vllm-b]}]}}]
+- to:
+  - {namespaceSelector: {}, podSelector: {matchExpressions: [{key: app.kubernetes.io/name, operator: In, values: [vllm, vllm-b]}]}}
+  - {namespaceSelector: {}, podSelector: {matchLabels: {nvidia.com/dynamo-component-type: frontend}}}
   ports: [{port: 8000}]
 - to:
   - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: petasus-system}}
