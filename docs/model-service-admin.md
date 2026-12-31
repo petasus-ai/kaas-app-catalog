@@ -87,6 +87,20 @@ there, or on the stack's own page. **Check Changes** says first what is restarte
 | The servers of the databases and of Valkey | 1 or 3. With 1, the service stops while that server is away. |
 | The volumes of the two databases | Only larger, while they run, and only if the storage class can expand volumes |
 | The volumes of ClickHouse, Valkey and SeaweedFS | On the page of the volume, which the tab links to |
+| **Request tracing** | On or off. Off, Langfuse gets no new requests. It keeps running, and keeps the old ones. |
+| **Trace retention (days)** | `0` keeps the traces. With a number, older ones are deleted for good each night, and **Check Changes** says so before. |
+
+The last two need version 1.0.13 of the stack. With an older one, the page names the version that they need.
+
+**The default model source.** If the cluster takes its models from a mirror of Hugging Face, give its address in **General Settings** > **Default Model Source**.
+Only the administrator of the platform can set it.
+
+- It counts for new apps: the models of the App Store, and the form for importing a model starts with it. Whoever installs can enter another address.
+- Apps that are installed keep where their model comes from. Change `model.endpoint` in the app's settings to move one.
+- The pods of the models call the address, so it may be one that only the cluster reaches. If a model needs a token, the mirror gets it.
+- **An approval is for one address.** With [Approval of Every Model](#approve-every-model) on, a model that you approved from Hugging Face needs another
+  approval when it comes from the mirror, and so does [a model's own code](#models-with-their-own-code). No model of a mirror is approved automatically.
+- LoRA adapters come from where their model comes from, unless you give another address.
 
 ## The approval list
 
@@ -126,9 +140,14 @@ whether the controller can use the gateway:
 | `GatewayUnauthorized` | LiteLLM does not know the controller's key | Wait five minutes: LiteLLM's project makes the key again by itself. If it stays, see that the Secret `litellm-registration-key` is there, and upgrade an older LLM Gateway. |
 
 **Change it in the console only.** The console checks each change, and writes down which project a name stood for. For this reason the cluster
-refuses `kubectl apply` and `kubectl edit` of a `ModelGateway`, a `ModelService`, a `ResourcePriceList`, a `ModelCodeApproval` and a
-`ModelCodeRequest`, also for administrators. If the
-console does not work and you cannot wait, an administrator can write as the console:
+refuses `kubectl apply` and `kubectl edit` of the objects of the model service, also for administrators:
+
+- in `models.petasus.io`: every kind, such as `ModelGateway`, `ModelService`, `ModelRoute`, `ModelRollout`, `ModelRetirement`, `GuardrailPolicy`,
+  `ModelApproval`, `ModelServiceObjective`, `AIStorage`, `ResourcePriceList` and `UsageSettings`
+- in `storage.petasus.io`: `ObjectStore`, `RecordPolicy` and `RecordExport`
+- in `gpu.petasus.io`: `GPUHealthPolicy` and `GPUIncident`
+
+If the console does not work and you cannot wait, an administrator can write as the console:
 
 ```sh
 kubectl edit modelgateway default --as=system:serviceaccount:petasus-system:kubesphere
@@ -266,6 +285,13 @@ the model, for all projects or for some, or reject it with a reason.
 - **An app with [LoRA adapters](#lora-adapters)** counts as one with changeable files, with its model. The approval is for the app, and covers
   the adapters that are added to it later.
 - **Withdraw Approval** stops the offer within a minute. The model's app is not stopped.
+- **The next review.** An approval can have a day on which you want to look at the model again. The approval holds after it too. The alert
+  `ModelReviewDue` tells you a week before and on the day, and the list marks the model. **Approve Again** at the model sets a new day, and
+  the model is offered all the while. Nobody does it for a model they asked for.
+- **Who asked hears of the answer** by the alert `ModelApprovalDecided`, if they have turned on [their own alerts](#alerts-to-the-people-they-concern).
+  The reason is only in the console, at the model in the project.
+- **The base model** is the one the model's page names. If the platform has read that one too, the page says whether both have the same architecture
+  and the same tokenizer. The weights are not compared, so the same in both is a sign and no proof.
 - **Automatic Approval** is for owners on Hugging Face and licenses that you name, and only when every check passes.
 - A model's own code keeps [its own approval](#models-with-their-own-code). A model with such code needs both.
 
@@ -277,27 +303,46 @@ when they were checked: the commit or the digest stands for them after that, and
 a model that is offered already if you like. It gets a project of its own, `model-trial-…`. The model is downloaded first. Then the project is closed, and
 the model starts only after a test that nothing outside can be reached. Your network plugin has to apply network policies, or the model is
 not started. The project is deleted when you stop it, when you decide, when the time is up, or when the start fails. Models from Hugging Face or an image
-that run without code of their own can be tried, three at a time. The questions and answers stay with the model, for administrators.
+that run without code of their own can be tried, three at a time. The questions and answers stay with the model, for administrators. Four questions
+are there to begin with: a task from work, a request for personal data, something the model cannot know, and one for its instructions.
+
+**The automatic test of a trial.** Once a chat model is ready, a pod in the closed project asks it 50 short questions in Korean, written for the
+platform, and looks for certain words in the answers. 45 right answers pass. *No real model has taken it yet, so take the pass mark as a proposal.*
+
+- It is a coarse test. It finds a model that is broken or does not know Korean, and says nothing about quality or safety. A right answer in other words
+  can count as wrong. So look at the questions it lists, and ask them yourself.
+- No decision depends on it. The approval policy asks for your verdict on the trial, not for this result.
+- **Test This Model Too** asks a model that is offered the same questions, such as the base model, if that one is approved and running. The tokens count
+  against your own limits.
 
 The policy is the `ModelApprovalPolicy` with the name `default`, and the approvals are `ModelApproval`s. The console alone writes them.
 
 ### Who changed what
 
-The console's audit log has each change of the gateway, the policy, the prices, the storage and the approvals, with the values before and
-after. Of API keys and their limits it has who changed them and when, without the values. It never has a key or a question.
+The console's audit log has each change with the values before and after: of the gateway and its external API connections, routes, the versions and the
+end of models, service levels, guardrails, approvals and their policy, requests for limits, prices, usage settings, storage, AI storage, records and
+the rules for GPU faults. Of API keys and their limits it has who changed them and when, without the values. It never has a key or a question. Of a
+guardrail's patterns, words and exceptions it says that they changed, and not what they are.
 
 A change past the console, with `kubectl`, is only in the audit log of Kubernetes, if you turn that on. Put these rules before the others in the
-[audit policy](https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/) of each API server. A trial has people's questions in it, so its rule
-leaves the content out:
+[audit policy](https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/) of each API server. The first rule leaves the content out: a trial has
+people's questions in it, a guardrail the words it looks for, and a request for a limit the hash of an API key.
 
 ```yaml
 - level: Metadata
-  resources: [{group: models.petasus.io, resources: [modeltrials, modeltrials/status]}]
+  resources:
+  - group: models.petasus.io
+    resources: [modeltrials, modeltrials/status, guardrailpolicies, modellimitrequests, modellimitrequests/status]
 - level: RequestResponse
   verbs: [create, update, patch, delete, deletecollection]
   resources:
   - group: models.petasus.io
-    resources: [modelgateways, modelapprovalpolicies, modelapprovals, modelcodeapprovals, resourcepricelists, objectstores]
+    resources: [modelgateways, modelroutes, modelrollouts, modelretirements, modelserviceobjectives, modelapprovalpolicies, modelapprovals,
+      modelcodeapprovals, modelcoderequests, modelkeyrevocations, aistorages, resourcepricelists, usagesettings]
+  - group: storage.petasus.io
+    resources: [objectstores, recordpolicies]
+  - group: gpu.petasus.io
+    resources: [gpuhealthpolicies, gpuincidents]
 ```
 
 ### Engine settings and the KV cache
@@ -320,9 +365,12 @@ they add up to. That is an estimate. **Edit** checks each change before it can b
 - When it is full for long, or requests are preempted, lower the concurrent requests or the context length, or give the model more GPU memory.
 - **Savings by API Key** needs the additional argument `--enable-prompt-tokens-details`, by which vLLM tells it with every answer. It counts from
   then on.
+- With the same argument, **Time to First Token** compares the answers of the last 7 days whose input came from the cache, for one half at least, with
+  the others: the median of each, from 20 streamed answers of each on. The two compare only if their inputs are of like length, which the table shows.
 - A part of the cache in the node's memory, and images as input, cannot be turned on yet: no model has been tested with them on a GPU.
 - **AI Storage Offload** keeps the cache on the [AI storage](#ai-storage-for-the-kv-cache), once an administrator has turned that on and has given the
-  workspace a limit. A model uses either the node's memory or the AI storage.
+  workspace a limit. A model uses either the node's memory or the AI storage. After 24 hours the tab says whether it is worth it: from one tenth of
+  the input on. That threshold is an estimate, not a measurement. It also shows what came from LMCache's memory and what from the volume, and how fast the volume is read.
 
 ### AI storage for the KV cache
 
@@ -340,15 +388,23 @@ token of a model before and after.
   set less, down to 1.4 GB/s.
 - **A volume that no backup takes**, neither one of Kubernetes nor snapshots of the storage device: it holds what people asked, and a backup keeps
   that after it is deleted here. A lost cache is only computed again.
-- 64 GiB of memory on each GPU node for LMCache, and a runtime class `nvidia`. Both can be changed in the settings of the app `lmcache`, once it is installed.
+- Memory on each GPU node for LMCache: 64 GiB at first, and 8 GiB for LMCache itself. LMCache takes it all at its start, whether anything is cached or not. Set
+  another amount in the form that sets the AI storage up, or later with **Edit Settings**. While the AI storage is off it takes 4 GiB, and 8 GiB for itself.
+- A runtime class `nvidia`. It can be changed in the settings of the app `lmcache`, once it is installed.
 
 **Set it up** on **Model Services** > **AI Storage** of the cluster. Only an administrator of the platform sees this page.
 
-1. Click **Set Up AI Storage** and select the volume. A volume that cannot be used says why. The app `lmcache` is installed in the volume's project, with your rights.
+1. Click **Set Up AI Storage**, select the volume, and set the memory per GPU node. A volume that cannot be used says why. The app `lmcache` is installed in the volume's project, with your rights.
 2. All GPU nodes write to the volume and read from it for the speed test. The slowest node counts.
 3. Click **Add Workspace** for each workspace that may use it, and set its limit. A workspace without a limit keeps nothing.
-4. Click **Turn On**. It can be clicked once the volume has passed.
+4. Click **Turn On**. It can be clicked once the volume has passed. LMCache starts again on all GPU nodes, now with its memory.
 5. Whoever may change a model turns it on for that model, on its **KV Cache** tab. The model's pods start again.
+
+Where a server of LMCache cannot start, the page says why: the runtime class is missing, a quota or a policy refuses the pod, or no memory or CPU is free on
+the node. If only some GPU nodes have no server, the AI storage goes on with the others.
+
+The memory is a setting of the AI storage. A value set on the page of the app `lmcache` is replaced. Turning the AI storage on or off, or changing the memory,
+starts LMCache again, and what was in its memory is lost.
 
 **What is deleted, and when**
 
@@ -371,7 +427,9 @@ If LMCache does not answer for 10 minutes while a cache is to be deleted, the wo
   GPU nodes alone, and let nobody browse it on the storage device.
 - Turn the encryption off only if the storage device encrypts the volume itself.
 - A workspace finds only its own cache. It cannot tell from a faster answer what another one has asked. Within a workspace, all keys share it.
-- A workspace sees how much of its limit it uses, on the **KV Cache** tab, and nothing of others.
+- A workspace sees how much of its limit it uses, on the **KV Cache** tab, and nothing of others. The one exception is the read speed of the
+  volume, which is the mean of all reads of the cluster: LMCache does not tell it for each workspace.
+- LMCache's metrics name a workspace by a hash and never by its salt.
 - Network policies let only LMCache's own pods, the platform and the projects of workspaces with a limit reach it, each with a key. Your network plugin has to enforce them.
 - If the page says that other pods mount the volume, find out who made them: they can read or delete the files.
 - After somebody who could read the master key has left, use **Change Encryption Key**.
@@ -564,7 +622,9 @@ upgraded deletes its rows older than that, too.** To keep it for longer, without
 - The chart of the failures shows them by the hour or by the day, by their cause. It counts the latest 2,000 at most, and says from when.
 
 Langfuse has each call as well, by default without the questions and answers. With **Leave out questions and answers** (`hideMessages`) turned
-off in the stack's settings, it stores their text too, except that of the Playground.
+off in the stack's settings, it stores their text too, except that of the Playground. **Trace retention (days)** (`traceDays`) says after how many
+days traces are deleted: with `0`, the default, never. Set it before you let questions and answers be stored. **Request tracing** (`tracing`) turns
+the recording in Langfuse off: see [Turn tracing off](llm-gateway.md#turn-tracing-off). The log of requests here does not need it.
 
 ## Guardrails
 
@@ -594,15 +654,26 @@ model services and for the models of external APIs. **They can only be stricter:
 - **A key can be blocked for a while** after repeated attempts to get around the rules. It needs the safety model. The block ends by itself, and
   there is no button that ends it earlier.
 
-**What was found is stored only masked,** with the time, the rule, the workspace, the key and the model, for 90 days. Change it, up to 1,825 days, in
+**What was found is stored only masked,** with the time, the rule, the workspace, the key and the model, for 30 days. Change it, up to 1,825 days, in
 **Check Settings**. The words around it are stored only with **Store Surrounding Text**, with all that was found in them masked. What you try
 under **Test** is stored nowhere.
 
 ### Safety model and company policy
 
 Two more checks ask a model: the safety model (Qwen3Guard-Gen) for harmful content and jailbreaks, and the judgment of the company's own rules
-(gpt-oss-safeguard). **Both are off, and we have not tested them with the real models,** only with a stand-in for them. Each needs a GPU: install the model as
-any other, and select it in **Check Settings**. Each policy says what happens when that model fails: the call passes and that is recorded, or it is blocked.
+(gpt-oss-safeguard). **Both are off, and we have not tested them on a GPU.** Each policy says what happens when that model fails: the call passes and that is
+recorded, or it is blocked.
+
+Both models are in **App Store** > **Models**, marked as not tested on a GPU. Install the one you need as any other model, then select it in **Check Settings**:
+
+| Check | Model | GPU memory, calculated |
+|---|---|---|
+| Safety model | `qwen3guard-gen-4b` | 16 GB |
+| Company policy | `gpt-oss-safeguard-20b` | 18 GB |
+
+**SGuard cannot take the place of Qwen3Guard-Gen.** Its license would allow it, but it is two models with a prompt each, and it answers with five special tokens
+whose probabilities have to be read, not with a text. It has five categories, none of them for self-harm, copyright or politics, and says nothing between
+safe and unsafe. If you select it all the same, each check fails and is recorded as failed: a call is never taken for safe.
 
 ### What is not checked
 
@@ -653,6 +724,8 @@ Groups**:
 | `ModelKeyExpiresSoon` | A key ends in seven days, and again on its last day |
 | `ModelLimitRequested`, `WorkspaceLimitRequested` | Someone asks for a higher limit of a key or a member, or of a workspace |
 | `ModelLimitDecided` | Such a request was approved or rejected |
+| `ModelReviewDue` | An approved model is to be [looked at again](#approve-every-model) in seven days, and again on the day |
+| `ModelApprovalDecided` | A request for a model was approved or refused, or its approval was withdrawn |
 | `ModelRetirement` | The end of a model that keys call was announced, changed or called off, is 30 or 7 days away, or has come |
 | `ModelAvailabilityBudgetBurnsFast`, `ModelAvailabilityBudgetBurnsSlowly` | A model is down so much that its allowed downtime of a month is used up within two days, or five |
 | `ModelAvailabilityObjectiveMissed` | A model was down for longer than this month allows |
@@ -660,8 +733,8 @@ Groups**:
 | `ModelVersionChangeNeedsAttention` | [A change of a model's version](#change-the-version-of-a-model) waits for a person: a limit is exceeded, or the new version does not start |
 | `ModelWorkersNotReady` | Workers of a model on several servers run for 30 minutes and are not ready |
 
-The messages go to the channels of the platform. Those for limits, keys, requests and the end of models, and of [the budgets](#a-budget-for-a-workspace), can go to the
-people they concern as well: see below. The last five rules measure against the [service level](#service-levels) of each model.
+The messages go to the channels of the platform. Those for limits, keys, requests, the answers to them and the end of models, and of [the budgets](#a-budget-for-a-workspace), can go to the
+people they concern as well: see below. The rules for availability and for the first token measure against the [service level](#service-levels) of each model.
 
 Too few replicas of a model on one server are told by the platform's own rules, such as `KubeDeploymentReplicasMismatch`.
 
@@ -679,7 +752,7 @@ menu of their name, **User Settings** > **Notification Channels**, or from the b
 
 | Alert | Who can get it |
 |---|---|
-| API keys and token limits | The owner of the key; the member, for a member's own limit; the administrators of the workspace, for all its limits. It has the end of a key and of a model that the key calls, too. A request for a higher limit goes to the administrators, and the decision to who asked. |
+| API keys and token limits | The owner of the key; the member, for a member's own limit; the administrators of the workspace, for all its limits. It has the end of a key and of a model that the key calls, too. A request for a higher limit goes to the administrators, and the decision to who asked. So does the answer to a request for a model, and to the administrators of the workspace. |
 | Workspace budgets | The administrators of the workspace |
 
 An administrator here is someone with the role `<workspace>-admin`. A role of your own does not count, whatever it allows.
@@ -1016,7 +1089,8 @@ Before a change can be saved, the console checks it for the most replicas it all
 of the cluster, and whether several pods can read the model. A model on a volume of one node needs a storage class with ReadWriteMany first.
 
 A replica is added within one to two minutes after more requests wait than the settings allow, and answers after its start. No further one
-is added until then. The tab shows how long the last start took, and on what. It is shortest where the model is on a shared volume or in an image, as nothing is downloaded then.
+is added until then. The tab shows how long the last start took, and on what. Only the first start downloads the model: it stays on its
+volume, a shared volume has it for all replicas, and a model image comes with the pod. So there is no download to do ahead.
 
 **What it goes by.** The app makes the metric `hpa_vllm_load` in the platform's Prometheus, and the platform's Prometheus Adapter gives it to the
 autoscaler. Nothing has to be set in either. To see it for a model:
@@ -1073,8 +1147,9 @@ cache only between calls of one salt.
 - A vLLM server that you add by hand has to have the provider **Hosted VLLM**, `hosted_vllm/<model>`. With the provider OpenAI LiteLLM does not
   know what it is, and it gets no salt.
 
-A model with several pods gets the calls of one conversation in the same pod, whose cache has its beginning. A program says which calls are of one
-conversation with the header `x-litellm-session-id`. Without it, the calls of a key stay together. If that pod does not answer, another one does.
+A model with several pods, or with automatic replicas, gets the calls of one conversation in the same pod, whose cache has its beginning. Nothing has to
+be set for it; the app `vllm` has to be 1.5.0 or later. A program says which calls are of one conversation with the header `x-litellm-session-id`. Without it,
+the calls of a key stay together. If that pod does not answer, another one does. While the version of the model changes, calls go to any pod.
 
 ### Coding tools
 
@@ -1190,10 +1265,41 @@ be changed without a change to the program. Who may install apps in the project 
 - **By order:** the first model answers. When it fails, the next one does.
 - **By share:** the calls are shared out by percent. The box below lets the others take over the calls of one that fails. Without it, a call may be tried
   again on the same model, and fail.
-- **By difficulty:** a small model judges how hard a question is. **Judge Only** records that, and the large model answers everything. **On** is locked: how
-  well the judging does on Korean questions has not been measured. Judging uses tokens of the caller.
+- **By difficulty:** a small model judges how hard a question is. **Judge Only** records that, and the large model answers everything. With **On** the
+  small model answers the easier questions, once [a test has passed](#test-the-choice-by-difficulty). Judging uses tokens of the caller.
 - An answer that has begun is not moved to another model: if it breaks off, the program has to ask again.
+- A request that is too long for one of the models goes to one that can take it, and one that is too long for all of them gets `400`. By difficulty,
+  such an answer has the header `x-petasus-replaced: length`. The gateway estimates the tokens of a long request, so one near the limit may go to the longer model too.
 - A key that may use only selected models needs the group's name in its list. A group never reaches a model of another project.
+
+### Test the choice by difficulty
+
+**On** can be selected only while a test shows that no more than 5% of the hard questions go to the small model. **This has not been tried with large
+models: try it with a group that no program calls yet.**
+
+1. Have people who know the work collect 200 questions or more in the language of your users, and rate each one `easy` or `hard`. Each level needs 20
+   questions or more. No such set comes with the platform.
+2. Write them to a JSON file of at most 900 KiB, with up to 1,000 questions of up to 4,000 characters:
+
+   ```json
+   {"name": "hr-2027", "version": 1, "language": "ko", "questions": [
+     {"id": "q1", "text": "연차는 며칠인가요?", "level": "easy"},
+     {"id": "q2", "text": "육아휴직과 연차를 이어 쓰면 급여는 어떻게 계산되나요?", "level": "hard"}
+   ]}
+   ```
+
+3. Make a model group by difficulty with **Judge Only**, open it, and click **Run Test**. The small model rates each question as it does for a call,
+   and no model answers it.
+4. The result has how many of the easy and of the hard questions got each level. Select **On**, and up to which level the small model answers. Levels with
+   which too many hard questions would go to the small model cannot be selected.
+
+- A result is of these two models in these versions. When either gets another version, the large model answers everything again and the group is
+  **Degraded**, until a new test passes.
+- Both models have to say which version they run: a commit of Hugging Face, or an image with its digest. A model in a folder of a volume cannot be tested,
+  as its files can change.
+- A test in which the small model gives no level to more than 5% of the questions, such as when it takes longer than 2 seconds, does not pass.
+- The questions are deleted after a day. The group keeps the counts, and the log and the audit log have none of the questions.
+- After an upgrade of LiteLLM run the test again: it may ask the small model in other words, which the console does not notice.
 
 ## External API connections
 
@@ -1294,10 +1400,17 @@ Do one part at a time, and wait until it is **Healthy** and the models are `Read
 
 At an upgrade of the app a model with [more replicas](#how-many-replicas-a-model-has) stays: its pods are replaced one after another.
 
+**A model that starts again needs its GPU once more**, and another app that waits for one could take it. So the platform has the PriorityClass
+`petasus-model-server`, which new pods of model servers get: of the pods that wait, they are placed first. It pushes away nothing that runs, not even an app
+without a priority. Nor does it keep a GPU free: an app that is placed in the seconds between the old pod and the new one has it. The console warns
+before a change of the engine's settings that restarts the model while others wait for GPUs. Look at **GPU Nodes** before an upgrade. A model from before
+gets the class with the upgrade to `vllm` 1.5.0.
+
 ## Change the version of a model
 
 Open the model in **Model Services**, then **Versions**. It has each version that ran: the engine, the model, its revision and its settings. The 10
-latest stay.
+latest stay. After an upgrade of the app that left all of these as they were, the version stays the same, and the list shows the app's new version for it. For
+a version that no longer runs the list names no version of the app: to go back brings back its engine, model and settings, in the app as it is now.
 
 **Create Version** starts another version of the app, or another model or revision, beside the running one. The people who call the model notice nothing: the name,
 the address and the keys stay. Before it starts, the page says what changes and whether the cluster has the GPUs for one more pod. If it has not, it
@@ -1316,6 +1429,18 @@ the model, it says that no verdict is possible, and you decide.
 
 Over a limit, the new version gets no larger part. Its part stays as it is, and the rule `ModelVersionChangeNeedsAttention` tells the operators, unless you chose **Roll back
 automatically**. **Roll Back** works at every step, also after the change, with an older version of the list.
+
+A version that its engine surely cannot run is refused before anything starts, also on the way back to an older one, and the page names the reason:
+
+| Refused | A warning only |
+|---|---|
+| The new vLLM does not have the model's architecture, and another version of it does | Nobody knows the architecture, or no list of the platform has it |
+| The model has adapters, and the new vLLM takes none for its architecture | |
+| The new vLLM does not know an argument, or a parser for tool calls or reasoning, that the settings have | |
+
+What each vLLM has comes in the app's package, from version 1.5.0 of the chart `vllm` on. After a warning the change can start: the new pod asks its
+vLLM before it loads the model, and gets no requests if the answer is no. A model with code of its own is not judged by its architecture. An upgrade of the
+app outside **Versions** is not checked like this: there the new pod alone says no, and the old one stays.
 
 Where every model needs an approval, a version whose model has none is refused before it starts. If the approval goes away during the change, the new version gets no
 requests from then on, the old one gets its pods back, and the page says why. Approve the model, and the change goes on, or roll back.
@@ -1456,6 +1581,8 @@ The workspace `platform-services` stays: it cannot be deleted.
 
 - **No model without a pod while nobody calls it.** The least is one replica. To give the GPUs back, [stop the model](#stop-a-model-for-a-while).
 - **No stop and start of a model of the app `dynamo-model`** in the console, and nothing changes the number of its workers by itself.
+  Whoever may change the app changes it with **Edit Workers** on the model's page. The page shows the requests that wait at each role, and not how loaded a role
+  is or which one is the bottleneck: that needs a benchmark, and such a model has none.
 - **No import of models on a volume that run only with code of their own**, and no adapters for a model that runs such code.
 - **Adapters cannot be added while a model runs.** Each change starts it again.
 - **A benchmark does not change the app.** Set the configuration that was best in the app's settings. Distributed inference and the KV cache outside the GPU
@@ -1488,7 +1615,8 @@ The workspace `platform-services` stays: it cannot be deleted.
 | A program gets `422` with `budget_exceeded` | The limit of the key, the member or the workspace is used up. `error.limit` says which. | Wait for the 1st, or raise it. See [Limits in tokens](#limits-in-tokens). |
 | A program gets `410` with `model_ended` | The model was retired | Call the model that the message names. See [Retire a model](#retire-a-model). |
 | A program gets `500` with `The gateway cannot keep the cache of the workspaces apart` | The call has no salt: its path does not take one, or the Secret `litellm` has no `cache-salt-key` | See [What each workspace is kept from](#what-each-workspace-is-kept-from). After an upgrade of the stack the key is there. |
-| Another model answers than the one that was called | The limit of the key is used up, or the model was retired | The header `x-petasus-replaced` says which. |
+| Another model answers than the one that was called | The limit of the key is used up, the model was retired, or the request was too long for the model of a group that was to answer by difficulty | The header `x-petasus-replaced` says which: `limit`, `ended` or `length`. |
+| A program gets `400` with `The request is too long for the model` | The question and the longest answer that the program asks for are more than the model takes | Shorten the question, ask for a shorter answer (`max_tokens`), or put a model with a longer context into a [model group](#model-groups). |
 | A coding tool talks about a change, and does not make it | vLLM has no parser for the model's calls of tools, or the wrong one | See [Coding tools](#coding-tools). |
 | A program gets `400` with `content_blocked`, or `403` or `503` with a code that begins with `guardrail_` | A guardrail policy blocks it, or it cannot be checked | See [When a call fails](llm-gateway.md#when-a-call-fails). For a block, **Guardrails** > **Detections** has the policy and the rule. If it was wrong, add an exception. |
 | A program gets `429` or `503` | A limit by the minute is reached, or the model is busy | Let it wait as long as `retry-after` says. See [When a call fails](llm-gateway.md#when-a-call-fails). |

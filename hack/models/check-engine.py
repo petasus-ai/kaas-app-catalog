@@ -5,6 +5,10 @@
 # It does what the check of the chart does before a start (charts/vllm/files/check-model.py), and looks for the parsers
 # by their names as vllm serve does. A model whose tokenizer that check leaves to vLLM is refused here: the
 # catalog has no app that nobody can answer for. The weights are not downloaded.
+#
+# It writes down too what this vLLM knows beside those models: its architectures, those of Transformers, its arguments
+# and its parsers. The platform holds a model of the user's own against them before a change of the version, and
+# before an install, where no vLLM can be asked: the file goes into the package of the chart (files/engine.yaml).
 import json
 import os
 import re
@@ -67,6 +71,42 @@ def check(request):
     return out
 
 
+def knows():
+    """What this vLLM has, by name."""
+    os.environ["VLLM_TARGET_DEVICE"] = "cpu"
+    from transformers.models.auto import modeling_auto
+    from vllm.entrypoints.common.cli_args import make_arg_parser
+    from vllm.model_executor.models.interfaces import supports_lora
+    from vllm.model_executor.models.registry import ModelRegistry
+    from vllm.reasoning import ReasoningParserManager
+    from vllm.tool_parsers import ToolParserManager
+    from vllm.utils.argparse_utils import FlexibleArgumentParser
+
+    own = set(ModelRegistry.get_supported_archs())
+    without = []
+    for name in own:
+        try:
+            if not supports_lora(ModelRegistry.models[name].load_model_cls()):
+                without.append(name)
+        except Exception as e:
+            # Some load on a GPU alone. Nothing is said of their adapters.
+            print(f"{name}: {type(e).__name__}: {str(e)[:200]}", file=sys.stderr)
+    others = set()
+    for mapping in (m for m in dir(modeling_auto) if m.endswith("_MAPPING_NAMES")):
+        for names in getattr(modeling_auto, mapping).values():
+            others.update([names] if isinstance(names, str) else [n for n in names if n])
+    return {
+        # vLLM's own implementations, and of those the ones that take no LoRA adapter.
+        "architectures": own,
+        "withoutAdapters": without,
+        # Those that Transformers has, and vLLM not: it runs many of them with it, and not all.
+        "transformers": {n for n in others - own if re.search(r"(ForCausalLM|LMHeadModel|ForConditionalGeneration|Model)$", n)},
+        "arguments": {o for a in make_arg_parser(FlexibleArgumentParser())._actions for o in a.option_strings if o.startswith("--")},
+        "toolCallParsers": ToolParserManager.list_registered(),
+        "reasoningParsers": ReasoningParserManager.list_registered(),
+    }
+
+
 def main():
     asked = json.load(sys.stdin)
     have = version("vllm")
@@ -80,6 +120,9 @@ def main():
         # A JSON text is YAML too.
         for i, key in enumerate(k for k in ("id", "revision", "args", "configArchitecture", "architecture", "supported", "reason") if k in c):
             print(("- " if i == 0 else "  ") + f"{key}: {json.dumps(c[key])}")
+    print("knows:")
+    for key, names in knows().items():
+        print(f"  {key}: {json.dumps(sorted(names))}")
 
 
 main()

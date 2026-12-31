@@ -44,6 +44,8 @@ stack's PostgreSQL: see [The database of a stack](postgresql.md#before-the-first
    | `scheme` | Protocol | Keep the default, unless you entered a hostname yourself: then use `http`, unless the administrator set up HTTPS for it. |
    | `publishApi` | Public model API | On by default. See [What is public](#what-is-public). |
    | `publishLangfuse` | Public Langfuse | On by default. See [What is public](#what-is-public). |
+   | `tracing` | Request tracing | On by default. See [Turn tracing off](#turn-tracing-off). |
+   | `traceDays` | Trace retention (days) | `0` by default: nothing is deleted. See [Delete old traces](#delete-old-traces). |
    | `hideMessages` | Leave out questions and answers | On by default. See [Record questions and answers](#record-questions-and-answers). |
    | `limitEgress` | Models of the cluster only | Off by default. See [Allow the cluster's models only](#allow-the-clusters-models-only). |
    | `budgetTimezone` | Time zone for budgets | `UTC` by default. See [Set budgets](#set-budgets). |
@@ -395,6 +397,31 @@ request, and the tools' descriptions and the metadata that a program sends.
 
 It is about LiteLLM alone. A program that sends traces of its own decides what is in them.
 
+## Turn tracing off
+
+With `tracing` off, LiteLLM sends nothing more to Langfuse. Its own request log, the usage and the costs go on as before.
+
+- **Langfuse and its databases keep running**, and need the same CPU, memory and storage. The stack cannot leave them out.
+- **The traces from before stay**, and `traceDays` still deletes them.
+- Programs that [send traces of their own](#trace-more-than-the-requests) still can.
+- The pods of LiteLLM are replaced one after the other. If you turn it on again, the requests in between are missing.
+
+## Delete old traces
+
+Give `traceDays` a number of days. The CronJob `langfuse-retention` then deletes older traces each night at 18:17 UTC, **for good**:
+
+- the traces with their steps, scores, questions and answers, in ClickHouse
+- the events as they came in, and the images and other files that no newer trace uses, in the S3 storage
+
+Data sets, prompts, accounts and keys stay. ClickHouse gives the space back some minutes later, when it has written its files anew. To see
+what was deleted, look at the log of the latest Job:
+
+```sh
+kubectl logs -n llm-gateway -l app.kubernetes.io/instance=langfuse,app.kubernetes.io/component=retention --tail=20
+```
+
+Langfuse has a data retention of its own, in its paid edition only. The stack does not use it.
+
 ## Trace more than the requests
 
 A program can send traces of its own steps to Langfuse too, with Langfuse's SDK or with OpenTelemetry:
@@ -432,7 +459,8 @@ In LiteLLM, the administrator adds users on its page.
 ## Upgrade from 1.0.12 or older
 
 Nothing changes unless you turn `builtInStorage` off: SeaweedFS and Langfuse do not even restart if you come from 1.0.12. The task
-`storage` is of the app `object-storage` now, which has the same SeaweedFS in it.
+`storage` is of the app `object-storage` now, which has the same SeaweedFS in it. Tracing stays on, and no trace is deleted until you set
+`traceDays`.
 
 ## Upgrade from 1.0.10 or older
 
@@ -496,7 +524,7 @@ encrypted with.
 
 ## Limits
 
-- **Traces stay until you delete them.** Nothing deletes old ones. Watch the volumes of ClickHouse
+- **Traces stay until you delete them**, unless you [set a number of days](#delete-old-traces). Watch the volumes of ClickHouse
   and SeaweedFS.
 - **One replica of each part but PostgreSQL, Valkey and LiteLLM.** While Langfuse, ClickHouse or SeaweedFS restarts, LiteLLM goes on, and traces of
   that time may be lost.

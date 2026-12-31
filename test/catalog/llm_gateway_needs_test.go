@@ -11,6 +11,7 @@ import (
 	"k8s.io/apimachinery/pkg/api/resource"
 
 	"github.com/petasus-ai/kaas-app-catalog/internal/catalog"
+	"github.com/petasus-ai/kaas-app-catalog/internal/charts"
 )
 
 func latestGateway(t *testing.T, values map[string]interface{}) []catalog.TaskRender {
@@ -129,6 +130,8 @@ func TestLLMGatewayEffects(t *testing.T) {
 		{"publishApi", false, nil},
 		{"publishLangfuse", false, []string{"langfuse", "langfuse-worker"}},
 		{"hideMessages", false, []string{"litellm"}},
+		{"tracing", false, []string{"litellm"}},
+		{"traceDays", 30, nil},
 		{"limitEgress", true, nil},
 		{"budgetTimezone", "Asia/Seoul", []string{"litellm"}},
 		{"signUp", true, []string{"langfuse"}},
@@ -154,6 +157,55 @@ func TestLLMGatewayEffects(t *testing.T) {
 		sort.Strings(changed)
 		if !reflect.DeepEqual(changed, tc.want) {
 			t.Errorf("%s replaces %q", tc.name, changed)
+		}
+	}
+}
+
+// TestLLMGatewayTracing holds that nothing deletes traces unless a number of days is given, and that without tracing
+// everything else is still there: a task cannot be left out, and the console leads to Langfuse either way.
+func TestLLMGatewayTracing(t *testing.T) {
+	names := func(rendered []catalog.TaskRender) (out []string) {
+		for _, r := range rendered {
+			for _, o := range r.Objects {
+				out = append(out, o.Kind()+"/"+o.Name())
+			}
+		}
+		return out
+	}
+	usual := latestGateway(t, nil)
+	if off := latestGateway(t, map[string]interface{}{"tracing": false}); !reflect.DeepEqual(names(off), names(usual)) {
+		t.Errorf("without tracing the gateway is %v", names(off))
+	}
+	callbacks := func(rendered []catalog.TaskRender) string {
+		for _, r := range rendered {
+			if o := named(r.Objects, "ConfigMap", "litellm"); r.Task.Name == "litellm" && o != nil {
+				return fmt.Sprint(at(t, parse(t, at(t, o, "data", "config.yaml").(string)), "litellm_settings", "callbacks"))
+			}
+		}
+		return ""
+	}
+	if got := callbacks(usual); !strings.Contains(got, "langfuse_otel") {
+		t.Errorf("with tracing the callbacks are %s", got)
+	}
+	if got := callbacks(latestGateway(t, map[string]interface{}{"tracing": false})); got == "" || strings.Contains(got, "langfuse") {
+		t.Errorf("without tracing the callbacks are %q", got)
+	}
+	for _, days := range []int{0, 30} {
+		var job, script charts.Object
+		for _, r := range latestGateway(t, map[string]interface{}{"traceDays": days}) {
+			if r.Task.Name == "langfuse" {
+				job, script = named(r.Objects, "CronJob", "langfuse-retention"), named(r.Objects, "ConfigMap", "langfuse-retention")
+			}
+		}
+		if (job != nil) != (days > 0) || (script != nil) != (days > 0) {
+			t.Errorf("%d days: a job %v, its script %v", days, job != nil, script != nil)
+		}
+		if job == nil {
+			continue
+		}
+		pod := at(t, job, "spec", "jobTemplate", "spec", "template", "spec")
+		if got := env(t, at(t, pod, "containers", 0))["TRACE_DAYS"]; got != fmt.Sprint(days) {
+			t.Errorf("the job keeps %v days, want %d", got, days)
 		}
 	}
 }

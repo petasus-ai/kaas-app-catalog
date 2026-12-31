@@ -165,7 +165,12 @@ func TestLMCacheNetwork(t *testing.T) {
 		return asJSON(t, at(t, named(objs, "NetworkPolicy", name), "spec", "ingress"))
 	}
 	objs := lmcacheOK(t, "")
-	if got := ingress(objs, "m-server"); strings.Contains(got, `"port":"cache"`) || strings.Contains(got, "namespaceSelector") || strings.Contains(got, `"from":[]`) {
+	if got := ingress(lmcacheOK(t, "metrics: {enabled: false}"), "m-server"); strings.Contains(got, `"port":"cache"`) || strings.Contains(got, "namespaceSelector") || strings.Contains(got, `"from":[]`) {
+		t.Errorf("the servers let in %s", got)
+	}
+	// Prometheus gets at the metrics, and at nothing else.
+	if got := ingress(objs, "m-server"); strings.Count(got, "namespaceSelector") != 1 ||
+		!strings.Contains(got, `{"from":[{"namespaceSelector":{"matchLabels":{"kubernetes.io/metadata.name":"monitoring-system"}}}],"ports":[{"port":"metrics"}]}`) {
 		t.Errorf("the servers let in %s", got)
 	}
 	got := ingress(lmcacheOK(t, "networkPolicy: {modelProjects: [chat]}"), "m-server")
@@ -211,5 +216,32 @@ func TestLMCacheIsThatOfVLLM(t *testing.T) {
 	a, b := cat.Charts["lmcache"], cat.Charts["vllm"]
 	if asJSON(t, a.Values["image"]) != asJSON(t, b.Values["image"]) {
 		t.Errorf("lmcache has the image %v, and vllm %v: LMCache 0.5.8 on both sides, or see charts/vllm/files/petasus_lmcache.py", a.Values["image"], b.Values["image"])
+	}
+}
+
+// LMCache's own metrics have the salts of the workspaces in them, so they stay off with and without ours.
+func TestLMCacheMetrics(t *testing.T) {
+	for text, want := range map[string]bool{"": true, "metrics: {enabled: false}": false} {
+		objs := lmcacheOK(t, text)
+		c, args := containerOf(t, objs, "DaemonSet", "m")
+		if !slices.Contains(args, "--disable-metrics") {
+			t.Errorf("%q: LMCache's own metrics are on", text)
+		}
+		pod := asJSON(t, c)
+		if got := strings.Contains(pod, `{"name":"PETASUS_METRICS_PORT","value":"9464"}`) && strings.Contains(pod, `{"containerPort":9464,"name":"metrics"}`); got != want {
+			t.Errorf("%q: the server has %s", text, pod)
+		}
+		monitors := 0
+		for _, o := range objs {
+			if o.Kind() == "PodMonitor" {
+				monitors++
+				if labels := asJSON(t, at(t, o, "spec", "selector", "matchLabels")); labels != asJSON(t, at(t, named(objs, "DaemonSet", "m"), "spec", "selector", "matchLabels")) {
+					t.Errorf("Prometheus reads the pods of %s", labels)
+				}
+			}
+		}
+		if (monitors == 1) != want {
+			t.Errorf("%q: there are %d PodMonitors", text, monitors)
+		}
 	}
 }

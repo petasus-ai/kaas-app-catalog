@@ -185,7 +185,7 @@ spec:
         - --max-workers={{ int .Values.server.workers }}
         # It would give every model server the tokens of the others' questions.
         - --kv-event-log-size=0
-        # They have the salts of the workspaces in them. The page AI Storage has the numbers.
+        # They have the salts of the workspaces in them. petasus_metrics.py gives a few without.
         - --disable-metrics
         # The coordinator's key first: the script and LMCache go by the order.
         - --api-key-file=/keys/coordinator-key
@@ -209,6 +209,10 @@ spec:
           valueFrom:
             fieldRef:
               fieldPath: status.podIP
+        {{- if .Values.metrics.enabled }}
+        - name: PETASUS_METRICS_PORT
+          value: "9464"
+        {{- end }}
         {{- if eq .Values.gpu.access "runtimeClass" }}
         - name: NVIDIA_VISIBLE_DEVICES
           value: all
@@ -218,6 +222,10 @@ spec:
           containerPort: 5555
         - name: http
           containerPort: 8080
+        {{- if .Values.metrics.enabled }}
+        - name: metrics
+          containerPort: 9464
+        {{- end }}
         startupProbe:
           httpGet:
             path: /healthcheck
@@ -402,6 +410,14 @@ spec:
           {{- include "lmcache.selectorLabels" $coordinator | nindent 10 }}
     ports:
     - port: http
+  {{- if .Values.metrics.enabled }}
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: {{ .Values.metrics.prometheusProject }}
+    ports:
+    - port: metrics
+  {{- end }}
   {{- with .Values.networkPolicy.modelProjects }}
   - from:
     {{- range . }}
@@ -451,3 +467,21 @@ spec:
     ports:
     - port: http
   - {{- include "lmcache.dns" . | nindent 4 }}
+{{- if and .Values.metrics.enabled (.Capabilities.APIVersions.Has "monitoring.coreos.com/v1/PodMonitor") }}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "lmcache.labels" $server | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "lmcache.selectorLabels" $server | nindent 6 }}
+  podMetricsEndpoints:
+  - port: metrics
+    path: /metrics
+    interval: 30s
+{{- end }}

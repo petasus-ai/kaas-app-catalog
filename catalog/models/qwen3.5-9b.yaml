@@ -42,4 +42,4 @@ profiles:
       test: {status: pending}
 - intent: long-context
   engine: vllm
-  unavailable: It comes with the offload of the KV cache to the node's memory.
+  unavailable: It keeps more of the KV cache, in the node's memory. That still has to be tested and measured on a GPU.

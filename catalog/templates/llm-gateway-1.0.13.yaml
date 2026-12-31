@@ -123,6 +123,48 @@ spec:
       ja: >-
         ログインが必要なLangfuseのページをホスト名で開きます。無効にすると、kubectl port-forwardでのみページを
         開けます。
+  # Langfuse runs on without it: a task cannot be left out, and the traces there are can still be read.
+  - name: tracing
+    type: boolean
+    default: true
+    label: {en: Request tracing, ko: 요청 추적, zh: 请求追踪, tc: 請求追蹤, ja: リクエストのトレース}
+    description:
+      en: >-
+        Records each request of LiteLLM in Langfuse. If you turn it off, new requests are not recorded there.
+        Langfuse and its databases keep running, and the traces recorded so far stay. The request log of the
+        console and the usage do not change.
+      ko: >-
+        LiteLLM의 요청을 Langfuse에 기록합니다. 끄면 새 요청을 기록하지 않습니다. Langfuse와 데이터베이스는 계속 실행되고
+        이미 기록한 트레이스도 남습니다. 콘솔의 요청 기록과 사용량에는 영향이 없습니다.
+      zh: >-
+        在 Langfuse 中记录 LiteLLM 的每个请求。关闭后不再记录新请求。Langfuse 及其数据库会继续运行，已记录的追踪数据也会保留。
+        控制台的请求日志和用量不受影响。
+      tc: >-
+        在 Langfuse 中記錄 LiteLLM 的每個請求。關閉後不再記錄新請求。Langfuse 及其資料庫會繼續執行，已記錄的追蹤資料也會保留。
+        控制台的請求記錄和用量不受影響。
+      ja: >-
+        LiteLLMのリクエストをLangfuseに記録します。無効にすると、新しいリクエストは記録されません。Langfuseとデータベースは
+        引き続き実行され、記録済みのトレースも残ります。コンソールのリクエストログと使用量には影響しません。
+  - name: traceDays
+    type: integer
+    default: 0
+    minimum: 0
+    maximum: 3650
+    label: {en: Trace retention (days), ko: 트레이스 보존 기간(일), zh: 追踪数据保留期限（天）, tc: 追蹤資料保留期（天）, ja: トレースの保持期間（日）}
+    description:
+      en: >-
+        Days that Langfuse keeps traces, with their questions and answers if those are recorded. Older traces are
+        permanently deleted once a day. With 0, they are kept until you delete them.
+      ko: >-
+        Langfuse가 트레이스를 보존하는 일수입니다. 기록한 질문과 답변도 포함됩니다. 기간이 지난 트레이스는 하루에 한 번 영구
+        삭제됩니다. 0이면 직접 삭제할 때까지 보존합니다.
+      zh: >-
+        Langfuse 保留追踪数据的天数，包括已记录的提问和回答。超过期限的追踪数据每天永久删除一次。设为 0 时，保留到您手动删除为止。
+      tc: >-
+        Langfuse 保留追蹤資料的天數，包括已記錄的提問和回答。超過期限的追蹤資料每天永久刪除一次。設為 0 時，保留到您手動刪除為止。
+      ja: >-
+        Langfuseがトレースを保持する日数です。記録した質問と回答も含まれます。期間を過ぎたトレースは1日に1回、完全に削除されます。
+        0の場合は、手動で削除するまで保持します。
   - name: hideMessages
     type: boolean
     default: true
@@ -566,6 +608,7 @@ spec:
         url: "{{ if and .Values.publishLangfuse .Values.host }}{{ .Values.scheme }}://{{ .Values.host }}{{ else }}http://localhost:3000{{ end }}"
         route: {hostname: "{{ if .Values.publishLangfuse }}{{ .Values.host }}{{ end }}"}
         signUp: "{{ .Values.signUp }}"
+        traceDays: "{{ .Values.traceDays }}"
         extraEnv:
         - {name: LANGFUSE_LLM_CONNECTION_WHITELISTED_HOST, value: litellm.llm-gateway.svc}
         postgresql: {enabled: false}
@@ -624,6 +667,7 @@ spec:
           minReplicas: "{{ .Values.gatewayMin }}"
           maxReplicas: "{{ .Values.gatewayMax }}"
         networkPolicy: {egress: {enabled: "{{ .Values.limitEgress }}"}}
+        tracing: {enabled: "{{ .Values.tracing }}"}
         config:
           litellm_settings:
             callbacks: [langfuse_otel]

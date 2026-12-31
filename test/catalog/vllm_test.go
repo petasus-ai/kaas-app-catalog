@@ -358,9 +358,9 @@ func TestVLLMEndsItsAnswers(t *testing.T) {
 		values, arg string
 		grace       int
 	}{
-		{"", "--shutdown-timeout=600", 635},
-		{"drainSeconds: 60", "--shutdown-timeout=60", 95},
-		{"drainSeconds: 0", "--shutdown-timeout=0", 35},
+		{"", "--shutdown-timeout=600", 670},
+		{"drainSeconds: 60", "--shutdown-timeout=60", 130},
+		{"drainSeconds: 0", "--shutdown-timeout=0", 70},
 	} {
 		objs, err := renderVLLM(t, tc.values)
 		if err != nil {
@@ -372,6 +372,10 @@ func TestVLLMEndsItsAnswers(t *testing.T) {
 		pod := at(t, one(t, objs, "Deployment"), "spec", "template", "spec")
 		if got := fmt.Sprint(at(t, pod, "terminationGracePeriodSeconds")); got != fmt.Sprint(tc.grace) {
 			t.Errorf("%q: the pod has %s seconds to go, not %d", tc.values, got, tc.grace)
+		}
+		// A gateway that asks the cluster's DNS for the pods sends requests here for up to 35 seconds more.
+		if got := fmt.Sprint(at(t, container(t, objs), "lifecycle", "preStop", "sleep", "seconds")); got != "40" {
+			t.Errorf("%q: vLLM is told to go after %s seconds", tc.values, got)
 		}
 		// As the process 1 a program does not hear SIGTERM until it asks for it: the download never does.
 		if at(t, pod, "shareProcessNamespace") != true {

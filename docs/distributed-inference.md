@@ -224,7 +224,7 @@ Ask for GPUs with a `ResourceClaimTemplate`, as the stack does. Dynamo's fronten
 let a proxy like the stack's ask for it, and close their other ports with NetworkPolicies like the stack's `model` and
 `model-api`. Dynamo's documents on
 [disaggregated serving](https://docs.nvidia.com/dynamo/) say what RDMA needs. RDMA takes the capability
-`IPC_LOCK`, which the restricted Pod Security profile forbids.
+`IPC_LOCK`, which the Pod Security levels `baseline` and `restricted` forbid.
 
 ## A cluster without the Internet
 

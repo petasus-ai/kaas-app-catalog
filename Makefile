@@ -5,7 +5,7 @@ ENVTEST_VERSION ?= v0.25.3
 CONTROLLER_GEN_VERSION ?= v0.20.1
 IMAGE ?= quay.io/edgestack/kaas-app-catalog:dev
 
-.PHONY: all build fmt vet generate vendor models check-engine check-lmcache check-apis icons apps test test-integration images check-images mirror litellm-image litellm-image-name package image verify-digests check
+.PHONY: all build fmt vet generate vendor models check-engine check-engine-dynamo check-lmcache check-apis icons apps test test-integration images check-images mirror litellm-image litellm-image-name package image verify-digests check
 
 all: check
 
@@ -52,6 +52,18 @@ check-engine:
 		-v $(CURDIR)/charts/vllm/files/check-model.py:/check-model.py:ro \
 		$(VLLM_IMAGE) -P /check-engine.py < /tmp/requests.json > /tmp/checks.yaml
 	mv /tmp/checks.yaml catalog/engines/vllm-$(VLLM_VERSION).yaml
+	cp catalog/engines/vllm-$(VLLM_VERSION).yaml charts/vllm/files/engine.yaml
+
+# The same of the vLLM that Dynamo's image has, for the chart dynamo-model. It runs in vLLM's own image of that version for
+# processors, a tenth of Dynamo's in size. Correct the version with another image of Dynamo.
+DYNAMO_VLLM = 0.35.0
+check-engine-dynamo:
+	go run ./hack/models -requests -version $(DYNAMO_VLLM) > /tmp/requests.json
+	docker run --rm -i --entrypoint python3 -v $(CURDIR)/hack/models/check-engine.py:/check-engine.py:ro \
+		-v $(CURDIR)/charts/dynamo-model/files/check-model.py:/check-model.py:ro \
+		docker.io/vllm/vllm-openai-cpu:v$(DYNAMO_VLLM) -P /check-engine.py < /tmp/requests.json > /tmp/checks.yaml
+	mv /tmp/checks.yaml catalog/engines/vllm-$(DYNAMO_VLLM).yaml
+	cp catalog/engines/vllm-$(DYNAMO_VLLM).yaml charts/dynamo-model/files/engine.yaml
 
 # The scripts of charts/lmcache, and those of charts/vllm for it, with the LMCache of the image. It needs Docker, not a GPU.
 check-lmcache:

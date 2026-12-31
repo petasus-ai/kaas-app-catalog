@@ -32,6 +32,10 @@ route:
 # it on while people make their accounts.
 signUp: false
 
+# How many days the traces are kept. A CronJob then deletes the older ones each night, for good: from ClickHouse,
+# and their files from the object storage. 0 keeps them until you delete them. Data sets, prompts and accounts stay.
+traceDays: 0
+
 # What Langfuse makes at its first start. What exists is left as it is, so a change here makes
 # another one beside it. The user's password and the project's keys are random, in the Secrets
 # <release> (key admin-password) and <release>-api-key (keys public-key and secret-key).

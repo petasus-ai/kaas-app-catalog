@@ -145,6 +145,106 @@ func TestAPassHasEveryCheck(t *testing.T) {
 	}
 }
 
+// measure gives the class a result of its test's settings. The numbers are made up.
+func measure(m *Model, p, c int, with, without float64) {
+	class := &m.Profiles[p].GPU.Classes[c]
+	class.Performance = []Performance{{Of: class.Test.Of, Date: "2026-12-31", EngineVersion: on.EngineVersion, Replicas: 1,
+		Workload: Workload{InputTokens: 16000, OutputTokens: 500}, Goal: Goal{TTFTMs: 2000, ITLMs: 40, Attainment: 0.95},
+		MaxRequestsPerSecond: with, WithoutRequestsPerSecond: without}}
+}
+
+func TestPerformanceHasItsConditions(t *testing.T) {
+	for name, c := range map[string]struct {
+		change  func(*Model, *Performance)
+		message string
+	}{
+		"all":                      {func(*Model, *Performance) {}, ""},
+		"no settings":              {func(_ *Model, r *Performance) { r.Of = "" }, "it needs of"},
+		"no date":                  {func(_ *Model, r *Performance) { r.Date = "" }, "it needs of"},
+		"no vLLM":                  {func(_ *Model, r *Performance) { r.EngineVersion = "" }, "it needs of"},
+		"no replicas":              {func(_ *Model, r *Performance) { r.Replicas = 0 }, "it needs of"},
+		"no output":                {func(_ *Model, r *Performance) { r.Workload.OutputTokens = 0 }, "workload needs"},
+		"more than it takes":       {func(_ *Model, r *Performance) { r.Workload.InputTokens = 32768 }, "the profile takes 32768"},
+		"no goal":                  {func(_ *Model, r *Performance) { r.Goal = Goal{} }, "goal needs"},
+		"percent":                  {func(_ *Model, r *Performance) { r.Goal.Attainment = 95 }, "a part of 1"},
+		"no number":                {func(_ *Model, r *Performance) { r.MaxRequestsPerSecond = 0 }, "is what was measured"},
+		"nothing to leave out":     {func(_ *Model, r *Performance) { r.WithoutRequestsPerSecond = 1 }, "nothing to leave out"},
+		"no gain to compare":       {func(m *Model, _ *Performance) { m.Profiles[0].Values.KVOffload = &KVOffload{SizeGiB: 64} }, "withoutRequestsPerSecond is missing"},
+		"no test":                  {func(m *Model, _ *Performance) { m.Profiles[0].GPU.Classes[0].Test = Test{Status: Pending} }, "whose test on this GPU has passed"},
+		"a profile that is not so": {func(m *Model, _ *Performance) { m.Profiles[0].Unavailable = "Later." }, "is unavailable, and has performance"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			m := parse(t, file)
+			pass(m, 0, 0)
+			measure(m, 0, 0, 4.6, 0)
+			c.change(m, &m.Profiles[0].GPU.Classes[0].Performance[0])
+			_, err := Parse([]byte(marshal(m)))
+			if c.message == "" && err != nil || c.message != "" && (err == nil || !strings.Contains(err.Error(), c.message)) {
+				t.Fatalf("got %v, not %q", err, c.message)
+			}
+		})
+	}
+}
+
+// The card has the numbers of the settings that the app has, and of no others.
+func TestTheCardHasThePerformance(t *testing.T) {
+	m := parse(t, file)
+	pass(m, 0, 0)
+	if card := m.card(on, m.Options(on)); strings.Contains(card, "erformance") {
+		t.Fatalf("nothing was measured, and the card is\n%s", card)
+	}
+	measure(m, 0, 0, 4.6, 0)
+	if card := m.card(on, m.Options(on)); !strings.Contains(card, "maxRequestsPerSecond: 4.6") || !strings.Contains(card, "inputTokens: 16000") {
+		t.Fatalf("the card is\n%s", card)
+	}
+	m.Profiles[0].GPU.Classes[0].Performance[0].Of = "another"
+	if card := m.card(on, m.Options(on)); strings.Contains(card, "erformance") {
+		t.Fatalf("the numbers of other settings are in the card\n%s", card)
+	}
+	m = parse(t, untestedFile)
+	pass(m, 0, 0)
+	measure(m, 0, 0, 4.6, 0)
+	m.Profiles[0].Values.MaxNumSeqs = 32
+	if card := m.card(on, m.Options(on)); strings.Contains(card, "erformance") {
+		t.Fatalf("a profile that waits for its test has numbers\n%s", card)
+	}
+}
+
+// What makes some loads slower is offered with a gain that was measured, on that GPU and of these settings.
+func TestAGainIsMeasured(t *testing.T) {
+	for name, c := range map[string]struct {
+		change func(*Model)
+		want   []string
+	}{
+		"not tested":   {func(*Model) {}, nil},
+		"not measured": {func(m *Model) { pass(m, 0, 0) }, nil},
+		"a gain":       {func(m *Model) { pass(m, 0, 0); measure(m, 0, 0, 4.6, 3.1) }, []string{"standard-h100-80gb"}},
+		"too little":   {func(m *Model) { pass(m, 0, 0); measure(m, 0, 0, 3.2, 3.1) }, nil},
+		"a loss":       {func(m *Model) { pass(m, 0, 0); measure(m, 0, 0, 2, 3.1) }, nil},
+		"of others": {func(m *Model) {
+			pass(m, 0, 0)
+			measure(m, 0, 0, 4.6, 3.1)
+			m.Profiles[0].GPU.Classes[0].Performance[0].Of = "another"
+		}, nil},
+	} {
+		for feature, with := range map[string]func(*Model){
+			"offload":     func(m *Model) { m.Profiles[0].Values.KVOffload = &KVOffload{SizeGiB: 64} },
+			"speculative": func(m *Model) { m.Profiles[0].Values.SpeculativeConfig = map[string]interface{}{"method": "mtp"} },
+		} {
+			for _, text := range []string{file, untestedFile} {
+				t.Run(name+" "+feature, func(t *testing.T) {
+					m := parse(t, text)
+					with(m)
+					c.change(m)
+					if got := usable(m, on); !reflect.DeepEqual(got, c.want) {
+						t.Fatalf("got %v, not %v", got, c.want)
+					}
+				})
+			}
+		}
+	}
+}
+
 // untestedFile is file with its profiles offered before their tests.
 var untestedFile = strings.Replace(file, "chartVersion: 1.0.0", "chartVersion: 0.1.0\nofferUntested: true", 1)
 

@@ -1,0 +1,46 @@
+# gpt-oss-safeguard-20b, which judges a text by a rule that a company wrote, for the guardrails
+# (docs/model-service-admin.md#guardrails). It reasons first, and so takes longer than a safety model.
+name: gpt-oss-safeguard-20b
+displayName: gpt-oss-safeguard-20b
+description: gpt-oss-safeguard-20b, the model of the guardrails that judges questions and answers by rules that a company writes.
+# Offered before its tests on a GPU, and named so in the App Store. 1.0.0, without offerUntested, comes
+# once every profile here has passed.
+chartVersion: 0.1.0
+offerUntested: true
+kind: chat
+icon: openai
+level: minimal
+contextLength: 131072
+source:
+  id: openai/gpt-oss-safeguard-20b
+  revision: 8a11e17b25c973a24099d4016bf2e17dd7ec1574
+  architecture: GptOssForCausalLM
+  weightsGB: 13.76
+license:
+  name: Apache-2.0
+  url: https://huggingface.co/openai/gpt-oss-safeguard-20b/blob/8a11e17b25c973a24099d4016bf2e17dd7ec1574/LICENSE
+  commercialUse: true
+requirements: {kubernetes: ">=1.34.0", nvidiaDriver: ">=580"}
+engines:
+  vllm:
+    minVersion: 0.35.0
+    extraArgs:
+    # The gateway reads the verdict from the answer, where the reasoning must not be.
+    - --reasoning-parser=openai_gptoss
+profiles:
+- intent: standard
+  engine: vllm
+  # A rule, a part of 12,000 characters of the text, and 2,048 tokens to reason and answer in.
+  values: {maxModelLen: 32768}
+  gpu:
+    podGroups: [{pods: 1, gpusPerPod: 1}]
+    # Estimated: 13.8 GB of weights and 1.6 GB for one request of 32,768 tokens.
+    minMemoryGB: 18
+    classes:
+    - name: mig-3g-40gb
+      deviceClass: mig.nvidia.com
+      selectors: ['device.attributes["gpu.nvidia.com"].profile == "3g.40gb"']
+      memoryGB: 40
+      test: {status: pending}
+    - deviceClass: h100-80gb.gpu.nvidia.com
+      test: {status: pending}

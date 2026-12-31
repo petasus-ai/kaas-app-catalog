@@ -38,6 +38,8 @@ PROGRAMS = {
         "/v1/models",
         "/v1/chat/completions",
         "/v1/embeddings",
+        # To have the judge of a model group rate the questions of a test. LiteLLM asks it alone, and keeps nothing.
+        "/auto_router/test_routing",
         # What the guardrails go by (petasus_guard.py), which is kept with the models.
         "/petasus/guardrails/policies",
         "/petasus/guardrails/status",

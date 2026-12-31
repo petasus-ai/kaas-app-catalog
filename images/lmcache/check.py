@@ -5,6 +5,7 @@ import contextlib
 import io
 import os
 import secrets
+import socket
 import sys
 import tempfile
 import time
@@ -16,6 +17,7 @@ import httpx
 
 import petasus_keeper as keeper
 import petasus_lmcache_start as start
+import petasus_metrics
 import petasus_redact
 import petasus_server
 import petasus_speed
@@ -195,6 +197,51 @@ class Server(unittest.TestCase):
             self.assertFalse(config.accepts_authorization_header("Bearer engine-key"))
             with self.assertRaises(ValueError):
                 HTTPAuthenticationConfig.from_sources(files[:1])
+
+
+class Metrics(unittest.TestCase):
+    def test_three_metrics_and_no_salt(self):
+        from lmcache.v1.mp_observability.config import ObservabilityConfig
+        from lmcache.v1.mp_observability.event import Event, EventType
+        from lmcache.v1.multiprocess import server
+
+        with contextlib.closing(socket.create_server(("127.0.0.1", 0))) as free:
+            port = free.getsockname()[1]
+        petasus_server.add_metrics(port)
+        # As with --disable-metrics.
+        bus = server.init_observability(ObservabilityConfig(metrics_enabled=False))
+        for salt, l1, l2 in ((A, 512, 256), (A, 0, 256), (B, 1024, 0)):
+            bus.publish(Event(EventType.MP_LOOKUP_PREFETCH_END, metadata={
+                "requested_tokens": 4096, "hit_tokens": l1 + l2, "l1_hit_tokens": l1, "l2_hit_tokens": l2, "model_name": "/models/m", "cache_salt": salt}))
+        about = {"request_id": 1, "adapter_index": 0, "l2_name": "fs"}
+        bus.publish(Event(EventType.L2_LOAD_TASK_SUBMITTED, metadata={**about, "total_bytes": 10**9}))
+        time.sleep(0.05)
+        bus.publish(Event(EventType.L2_LOAD_TASK_COMPLETED, metadata=about))
+        bus.stop()
+        text = httpx.get(f"http://127.0.0.1:{port}/metrics").text
+        for salt in (A, B):
+            self.assertNotIn(salt, text)
+            self.assertNotIn(salt[:16], text)
+        values = {}
+        for line in text.splitlines():
+            if not line.startswith("#"):
+                name, value = line.rsplit(" ", 1)
+                values[name] = float(value)
+        self.assertEqual({"lmcache_mp_lookup_hit_l1_tokens_total", "lmcache_mp_lookup_hit_l2_tokens_total", *(
+            f"lmcache_mp_l2_load_throughput_GB_per_second_{part}" for part in ("bucket", "sum", "count"))}, {name.split("{")[0] for name in values})
+
+        def of(tier, salt):
+            # The labels in any order, and those that OpenTelemetry adds.
+            return [v for n, v in values.items() if tier in n and f'share="{petasus_metrics.share(salt)}"' in n and 'model_name="/models/m"' in n]
+
+        self.assertEqual([[512.0], [512.0], [1024.0], [0.0]], [of("hit_l1", A), of("hit_l2", A), of("hit_l1", B), of("hit_l2", B)])
+        speed = [v for n, v in values.items() if "GB_per_second_sum" in n]
+        self.assertEqual(1, len(speed))
+        self.assertTrue(0 < speed[0] <= 20, speed)
+
+    def test_the_share_is_what_ks_apiserver_works_out(self):
+        self.assertEqual("49f8dd22c43a5a3a", petasus_metrics.share("a" * 64))
+        self.assertEqual("", petasus_metrics.share(""))
 
 
 class Redact(unittest.TestCase):

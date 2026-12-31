@@ -7,7 +7,7 @@ A way to run a model on a GPU is a **profile**. It gets into the app once it has
 that if the file has `offerUntested: true`. The App Store then says that it is not tested yet, and the app has a version below 1.0.0.
 
 [The steps](#the-steps) · [the file](#the-file) · [the engine's check](#the-engines-check) · [the APIs](#the-apis) · [the test](#the-test) ·
-[before the test](#before-the-test) · [a cluster without the GPU](#a-cluster-without-the-gpu) · [when a test counts no more](#when-a-test-counts-no-more)
+[performance](#performance) · [before the test](#before-the-test) · [a cluster without the GPU](#a-cluster-without-the-gpu) · [when a test counts no more](#when-a-test-counts-no-more)
 
 ## The steps
 
@@ -56,6 +56,12 @@ others another name. So `make check-engine` lets the vLLM of the chart's image r
 tokenizer and the arguments, at the commit, without the Internet and without the weights. CI does not run it. It checks that the
 file of the chart's vLLM has an answer for each profile as it is now, and that the answer is yes.
 
+It also writes, under `knows`, what this vLLM has: the architectures, those that take no adapters, the arguments and the parsers. The console
+reads that before a model gets another engine. So the same file goes into the app's package, as `charts/vllm/files/engine.yaml`.
+
+Dynamo's image has another vLLM. `make check-engine-dynamo` writes the same for the chart `dynamo-model`. It asks vLLM's own image of that version for
+processors, which is much smaller than Dynamo's. It is due with another image of Dynamo: correct `DYNAMO_VLLM` in the `Makefile` then.
+
 It does not say that the model fits on the GPU, or that its answers are any good.
 
 ## The APIs
@@ -94,6 +100,30 @@ It also notes the GPU, its driver, the memory in use and the time of the start.
 
 What is not the profile's is no result, and leaves the file as it is: a cluster or a gateway that does not answer, an app that
 Helm does not install, a pod that gets no GPU, an image or a download that does not come. It says what it was.
+
+## Performance
+
+How fast a profile is may stand beside its test. The App Store shows it with its conditions, and shows nothing where there is none. Only
+what a benchmark on that GPU has measured goes in, such as one of the console's **Benchmarks** tab. The numbers here are made up:
+
+```yaml
+    - deviceClass: h100-80gb.gpu.nvidia.com
+      test: {status: passed, of: 0123456789abcdef, ...}
+      performance:
+      - of: 0123456789abcdef            # the same as the test's
+        date: "2026-12-31"
+        engineVersion: 0.36.0
+        replicas: 1
+        workload: {inputTokens: 16000, outputTokens: 500}
+        goal: {ttftMs: 2000, itlMs: 40, attainment: 0.95}
+        maxRequestsPerSecond: 4.6
+        withoutRequestsPerSecond: 3.1   # only for a profile with something for speed
+```
+
+It is of the settings that the test was of. Once the test counts no more, neither do the numbers: they stay in the file, and the app has none.
+
+`kvOffload` and `speculativeConfig` make some loads faster and others slower. A profile with one of them is offered only
+when a measurement on that GPU, with the same load and goal, gives a tenth more requests than without it. `offerUntested` does not change that.
 
 ## Before the test
 

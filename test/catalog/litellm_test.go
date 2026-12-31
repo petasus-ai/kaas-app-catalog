@@ -130,6 +130,10 @@ num_retries: 2
 	if !reflect.DeepEqual(got, interface{}(want)) {
 		t.Errorf("the settings are %v, want %v", got, want)
 	}
+	untraced := settings("tracing: {enabled: false}\nconfig: {litellm_settings: {callbacks: [langfuse_otel, langfuse, other]}}")
+	if got := fmt.Sprint(at(t, untraced, "callbacks")); got != "[petasus_errors.handler petasus_hooks.handler petasus_media.handler petasus_guard.handler other prometheus]" {
+		t.Errorf("without tracing, the callbacks are %s", got)
+	}
 	off := "metrics: {enabled: false}"
 	if got, want := settings(off), parse(t, "callbacks: [petasus_errors.handler, petasus_hooks.handler, petasus_media.handler, petasus_guard.handler]"); !reflect.DeepEqual(got, interface{}(want)) {
 		t.Errorf("the settings without metrics are %v, want %v", got, want)
@@ -295,9 +299,9 @@ func TestLiteLLMPausesNoModelForAWrongCall(t *testing.T) {
 	if got := fmt.Sprint(at(t, policy(""), "allowed_fails_policy", "NotFoundErrorAllowedFails")); got != "1000000" && got != "1e+06" {
 		t.Errorf("%s answers of 404 pause a model", got)
 	}
-	// The settings of config go beside it.
+	// The settings of config go beside it, and beside the one that keeps a long request from a short model.
 	got := policy("config: {router_settings: {num_retries: 1}}")
-	if got["num_retries"] == nil || got["allowed_fails_policy"] == nil {
+	if got["num_retries"] == nil || got["allowed_fails_policy"] == nil || got["enable_pre_call_checks"] != true {
 		t.Errorf("router_settings is %v", got)
 	}
 }

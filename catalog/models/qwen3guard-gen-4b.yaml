@@ -1,0 +1,44 @@
+# Qwen3Guard-Gen 4B, the safety model of the guardrails (docs/model-service-admin.md#guardrails): the gateway asks it about
+# questions and answers. It says what is harmful, and is no model to chat with.
+name: qwen3guard-gen-4b
+displayName: Qwen3Guard-Gen 4B
+description: Qwen3Guard-Gen 4B, the safety model of the guardrails. It tells harmful content and jailbreak attempts in questions and answers.
+# Offered before its tests on a GPU, and named so in the App Store. 1.0.0, without offerUntested, comes
+# once every profile here has passed.
+chartVersion: 0.1.0
+offerUntested: true
+kind: chat
+icon: qwen
+level: minimal
+contextLength: 32768
+source:
+  id: Qwen/Qwen3Guard-Gen-4B
+  revision: 6ec42827da0c1ff11e7a49dc269d2e810d27e108
+  architecture: Qwen3ForCausalLM
+  weightsGB: 8.82
+license:
+  name: Apache-2.0
+  url: https://huggingface.co/Qwen/Qwen3Guard-Gen-4B/blob/6ec42827da0c1ff11e7a49dc269d2e810d27e108/LICENSE
+  commercialUse: true
+requirements: {kubernetes: ">=1.34.0", nvidiaDriver: ">=580"}
+engines:
+  vllm:
+    # No parsers: the gateway reads the verdict, "Safety: Unsafe", as the model writes it.
+    minVersion: 0.35.0
+profiles:
+- intent: standard
+  engine: vllm
+  # The gateway sends a question and a part of its answer, 12,000 characters each.
+  values: {maxModelLen: 32768}
+  gpu:
+    podGroups: [{pods: 1, gpusPerPod: 1}]
+    # Estimated: 8.8 GB of weights and 4.8 GB for one request of 32,768 tokens.
+    minMemoryGB: 16
+    classes:
+    - name: mig-2g-20gb
+      deviceClass: mig.nvidia.com
+      selectors: ['device.attributes["gpu.nvidia.com"].profile == "2g.20gb"']
+      memoryGB: 20
+      test: {status: pending}
+    - deviceClass: h100-80gb.gpu.nvidia.com
+      test: {status: pending}

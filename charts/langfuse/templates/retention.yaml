@@ -1,0 +1,85 @@
+{{- /*
+The traces that are older than traceDays are deleted each night (files/retention.js). Langfuse has a setting for it in
+its paid edition only. Without traceDays there is no such job, and nothing is deleted.
+*/ -}}
+{{- $days := int .Values.traceDays }}
+{{- if lt $days 0 }}
+{{- fail "traceDays is a number of days, or 0 to keep the traces" }}
+{{- end }}
+{{- if gt $days 0 }}
+{{- $name := printf "%s-retention" .Release.Name }}
+{{- $d := include "langfuse.databases" . | fromYaml }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "langfuse.labels" . | nindent 4 }}
+data:
+  retention.js: |
+    {{- .Files.Get "files/retention.js" | nindent 4 }}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "langfuse.labels" . | nindent 4 }}
+spec:
+  schedule: "17 18 * * *"
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  # One that was missed, as the cluster was off, may still run within the day.
+  startingDeadlineSeconds: 36000
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 14400
+      template:
+        metadata:
+          labels:
+            {{- include "langfuse.selectorLabels" (list . "retention") | nindent 12 }}
+        spec:
+          restartPolicy: Never
+          {{- include "langfuse.podSettings" . | nindent 10 }}
+          volumes:
+          - name: script
+            configMap:
+              name: {{ $name }}
+          {{- if $d.s3.caConfigMap }}
+          - name: s3-ca
+            configMap:
+              name: {{ $d.s3.caConfigMap | quote }}
+          {{- end }}
+          containers:
+          - name: retention
+            image: {{ .Values.workerImage.registry }}/{{ .Values.workerImage.repository }}:{{ .Values.workerImage.tag }}
+            imagePullPolicy: {{ .Values.workerImage.pullPolicy }}
+            command: [node, /etc/langfuse/retention/retention.js]
+            env:
+            {{- include "langfuse.env" . | nindent 12 }}
+            - name: TRACE_DAYS
+              value: {{ $days | quote }}
+            resources:
+              requests:
+                cpu: 50m
+                memory: 128Mi
+              limits:
+                memory: 512Mi
+            securityContext:
+              {{- include "langfuse.containerSecurityContext" . | nindent 14 }}
+              readOnlyRootFilesystem: true
+            volumeMounts:
+            - name: script
+              mountPath: /etc/langfuse/retention
+              readOnly: true
+            {{- if $d.s3.caConfigMap }}
+            - name: s3-ca
+              mountPath: /etc/langfuse/s3-ca
+              readOnly: true
+            {{- end }}
+{{- end }}

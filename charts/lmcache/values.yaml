@@ -60,6 +60,13 @@ coordinator:
     limits:
       memory: 4Gi
 
+# How much was read of the memory and of the volume, for the tab KV Cache of a model. Prometheus gets no name of a
+# workspace, and nothing that opens its files.
+metrics:
+  enabled: true
+  # The project of the cluster's Prometheus, which alone reaches the port.
+  prometheusProject: monitoring-system
+
 networkPolicy:
   # Projects whose models may use the servers. The model service opens them for the projects of the workspaces that
   # have a limit, by a policy of its own: this is for a cluster without it.

@@ -1,5 +1,9 @@
+{{- define "vllm.chart" -}}
+{{- printf "%s-%s" .Chart.Name .Chart.Version | replace "+" "_" | trunc 63 | trimSuffix "-" -}}
+{{- end }}
+
 {{- define "vllm.labels" -}}
-helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version | replace "+" "_" | trunc 63 | trimSuffix "-" }}
+helm.sh/chart: {{ include "vllm.chart" . }}
 {{ include "vllm.selectorLabels" . }}
 app.kubernetes.io/version: {{ .Chart.AppVersion | quote }}
 app.kubernetes.io/managed-by: {{ .Release.Service }}
@@ -364,6 +368,31 @@ take away the number it wrote before, and Kubernetes put 1 there. Called with a 
 {{- $live = dig "spec" "replicas" "" (lookup "apps/v1" "Deployment" .ns .name | default dict) | toString -}}
 {{- end -}}
 {{- $live | default (int .want | toString) -}}
+{{- end }}
+
+{{- /*
+The PriorityClass of a Deployment's pods: that of the values, or the platform's for model servers where the cluster
+has it. Another one starts the pods anew, so a Deployment that is there gets it with another version of this chart
+alone, and never while two versions run: no pod restarts by that. Called with a dict of Values, Chart, ns, name, marked.
+*/ -}}
+{{- define "vllm.priorityClass" -}}
+{{- $class := .Values.priorityClassName -}}
+{{- if not $class -}}
+{{- $platforms := "petasus-model-server" -}}
+{{- $classes := list -}}
+{{- range (lookup "scheduling.k8s.io/v1" "PriorityClass" "" "" | default dict).items -}}
+{{- $classes = append $classes .metadata.name -}}
+{{- end -}}
+{{- $live := lookup "apps/v1" "Deployment" .ns .name | default dict -}}
+{{- $same := eq (dig "metadata" "labels" "helm.sh/chart" "" $live) (include "vllm.chart" .) -}}
+{{- if has $platforms $classes -}}
+{{- $class = $platforms -}}
+{{- if and $live (or .marked $same) -}}
+{{- $class = eq (dig "spec" "template" "spec" "priorityClassName" "" $live) $platforms | ternary $platforms "" -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- $class -}}
 {{- end }}
 
 {{- /*

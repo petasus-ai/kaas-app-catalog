@@ -175,6 +175,8 @@ images:
   - registry.gitlab.com/gitlab-org/gitlab-runner:alpine-v19.7.0
   gpt-oss-120b-0.1.1:
   - quay.io/petasus-ai/catalog/vllm/vllm-openai:v0.36.0
+  gpt-oss-safeguard-20b-0.1.0:
+  - quay.io/petasus-ai/catalog/vllm/vllm-openai:v0.36.0
   grafana-1.0.1:
   - quay.io/petasus-ai/catalog/curlimages/curl:8.24.0
   - quay.io/petasus-ai/catalog/grafana/grafana:13.4.1-distroless
@@ -463,6 +465,8 @@ images:
   - quay.io/petasus-ai/catalog/vllm/vllm-openai:v0.36.0
   qwen3.8-27b-0.1.1:
   - quay.io/petasus-ai/catalog/vllm/vllm-openai:v0.36.0
+  qwen3guard-gen-4b-0.1.0:
+  - quay.io/petasus-ai/catalog/vllm/vllm-openai:v0.36.0
   rabbitmq-cluster-1.0.0:
   - quay.io/petasus-ai/catalog/library/rabbitmq:4.4.2-management
   rabbitmq-operator-1.0.1:
@@ -647,6 +651,7 @@ levels:
   gitlab-1.1.0: full
   gitlab-runner-1.0.0: full
   gpt-oss-120b-0.1.1: minimal
+  gpt-oss-safeguard-20b-0.1.0: minimal
   grafana-1.0.1: standard
   grove-1.0.0: standard
   influxdb3-core-1.0.1: standard
@@ -717,6 +722,7 @@ levels:
   qwen3-embedding-0.6b-0.1.1: minimal
   qwen3.5-9b-0.1.1: minimal
   qwen3.8-27b-0.1.1: minimal
+  qwen3guard-gen-4b-0.1.0: minimal
   rabbitmq-cluster-1.0.0: standard
   rabbitmq-operator-1.0.1: standard
   ragflow-1.1.0: standard

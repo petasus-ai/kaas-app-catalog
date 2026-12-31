@@ -42,7 +42,7 @@ profiles:
       test: {status: pending}
 - intent: long-context
   engine: vllm
-  unavailable: It comes with the offload of the KV cache to the node's memory.
+  unavailable: It keeps more of the KV cache, in the node's memory. That still has to be tested and measured on a GPU.
 - intent: many-users
   engine: dynamo
   unavailable: It comes with prefill and decode on GPUs of their own, once that is tested over RDMA.

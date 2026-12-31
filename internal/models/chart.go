@@ -397,6 +397,8 @@ func (m *Model) card(on On, options []Option) string {
 		if o.Untested {
 			// What another test found, of other settings, is not of this app.
 			p["test"] = Test{Status: Pending}
+		} else if measured := o.Class.measured(); len(measured) > 0 {
+			p["performance"] = measured
 		}
 		profiles = append(profiles, p)
 	}

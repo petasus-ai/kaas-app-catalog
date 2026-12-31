@@ -29,7 +29,8 @@ profiles:
   intent: long-context
   name: long-context
   title: Long documents and chats
-  unavailable: It comes with the offload of the KV cache to the node's memory.
+  unavailable: It keeps more of the KV cache, in the node's memory. That still has
+    to be tested and measured on a GPU.
 requirements:
   kubernetes: '>=1.34.0'
   nvidiaDriver: '>=580'
