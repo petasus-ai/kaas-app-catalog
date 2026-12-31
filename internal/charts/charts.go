@@ -380,7 +380,9 @@ type MirrorImage struct {
 	Image string `json:"image"`
 	// Digest is what the tag has to be (release/image-digests.yaml), to copy the image by.
 	Digest string `json:"digest,omitempty"`
-	Need   `json:",inline"`
+	// Rebuilt: its maker moves the tag all the time (release/rebuilt-images.yaml), so there is no digest.
+	Rebuilt bool `json:"rebuilt,omitempty"`
+	Need    `json:",inline"`
 }
 
 // Need is the least a cluster takes: a level, and whether it is with the GPU apps alone.
@@ -414,6 +416,7 @@ func (l *MirrorList) Marshal() ([]byte, error) {
 		"# A site needs an image when its level (the value level) is the image's or a later one, of\n" +
 		"# minimal, standard and full, and, with gpu, when gpu.enabled is on. Those of kept stay at their\n" +
 		"# registry, whatever the prefix: their licenses do not let a site be given a copy. digest is\n" +
-		"# what the tag has to be (release/image-digests.yaml): copy the image by it, under its tag.\n"
+		"# what the tag has to be (release/image-digests.yaml): copy the image by it, under its tag.\n" +
+		"# One that is rebuilt has none, as its maker moves the tag all the time: copy it by its tag.\n"
 	return append([]byte(header), data...), nil
 }

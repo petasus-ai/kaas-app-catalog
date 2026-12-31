@@ -1,7 +1,7 @@
 # The digest of each image the catalog names by its tag, as it was when the tag was first named here.
 # make images adds those of new images and never changes one that is here: to take what a tag was
 # moved to, once you know why it was, delete the line and run it again. make verify-digests asks the
-# registries whether each tag still has its digest.
+# registries whether each tag still has its digest. The images of release/rebuilt-images.yaml have none.
 images:
   container-registry.oracle.com/mysql/community-operator:26.10.0-2.3.2: sha256:f1716ecf5fcbd97485228569e530fb05cf1842163ff93f6ba76523f4f6618584
   container-registry.oracle.com/mysql/community-router:26.10.0: sha256:3de30bd493403d2cc87f0a1070686911ded03e473161c4c235bddfe03dfc0d3b
@@ -135,8 +135,6 @@ images:
   quay.io/brancz/kube-rbac-proxy:v0.18.0: sha256:754ab2a723c8fc7ea8e09ae1224f8af5be91849b8b2f2a3735c6237f1c534187
   quay.io/coreos/etcd:v3.5.37: sha256:ae63382fddf0714ca8a4918ff35af97f7aeb1506f2539b858d681b382e02588d
   quay.io/curl/curl:8.24.0: sha256:7e4453d5b75226300a567e6b7b865d8c0da503d1550bbf5cd57849d69c8d9d4c
-  quay.io/debezium/operator:3.8.0.Final: sha256:ba6757f67fbc4eb62763bc72e23fdabe8054e41a47a72b35ccbad77f48c0a867
-  quay.io/debezium/server:3.8.0.Final: sha256:4c5248bee4e840d6a16b5b23a9f87e68e655f589dac726839897c26b8c42199a
   quay.io/edgestack/postgres:18-alpine: sha256:cc6092fb2bf2a8f267f5a44c202610bb76ba10e891599ccdae23b73ae610dd9e
   quay.io/feastdev/feature-server:0.69.0: sha256:5e8df23c30c22124945e4a2b8aecd9deba2114ee88f692b21975a25b493cfd21
   quay.io/jupyter/scipy-notebook:2026-09-01: sha256:41e9176dc64072976c43c037f853ae9a95ca34aeb0170c58a1b304d62fbde486
@@ -280,7 +278,7 @@ images:
   registry.gitlab.com/gitlab-org/build/cng/certificates:v19.7.0: sha256:142ed567ff383c8abb9eb91a657aea952d3d8bad9943d5b750fd58042f582213
   registry.gitlab.com/gitlab-org/build/cng/gitaly:v19.7.0: sha256:0be7e8ae0e4cc26b4906b5863961848f4b3da3394b6f37059bb8765cac7e5d7f
   registry.gitlab.com/gitlab-org/build/cng/gitlab-base:v19.7.0: sha256:898ed9f8be2fd7e1067a72f85530e938aed6238f5d92c72281b4986e759ccc5e
-  registry.gitlab.com/gitlab-org/build/cng/gitlab-container-registry:v4.43.0-gitlab: sha256:1eb135f96c125c8a8e1231a047a4d6513df008eec294596d1da8693ce0498d5d
+  registry.gitlab.com/gitlab-org/build/cng/gitlab-container-registry:v4.43.0-gitlab: sha256:980a1cd1b445ffb520b1964c078267a219218f2880db76716cbeb2af46843f00
   registry.gitlab.com/gitlab-org/build/cng/gitlab-pages:v19.7.0: sha256:8121f66262be16fee2e5ec7d40a5c13cc6c3bd9b1c09f8ed5669c1fd78be1204
   registry.gitlab.com/gitlab-org/build/cng/gitlab-shell:v14.63.0: sha256:269374a3f5c1b571d7520fdb6cb79281d38a14af39e367aa27f9edd9e37f0583
   registry.gitlab.com/gitlab-org/build/cng/gitlab-sidekiq-ce:v19.7.0: sha256:e6a9af603123ca23028c529f719986c1842a891f99b2ae472fed83c401a6d517

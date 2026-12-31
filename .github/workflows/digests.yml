@@ -2,7 +2,8 @@ name: Digests
 
 # Asks the registries each day whether the tag of each of the catalog's images still has the digest of
 # release/image-digests.yaml. It fails for a tag that was moved to another image, or that is gone (README,
-# "Where the images come from"). It needs no login, as a cluster needs none.
+# "Where the images come from"), but for those that their maker builds again every night
+# (release/rebuilt-images.yaml), which only have to be there. It needs no login, as a cluster needs none.
 on:
   schedule:
     - cron: "17 21 * * *"

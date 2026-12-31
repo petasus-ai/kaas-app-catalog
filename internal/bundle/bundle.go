@@ -1,7 +1,7 @@
 // Package bundle makes and loads the patch bundle of a site without the Internet: the images that a release of the
 // catalog has and the one at the site does not, in one directory that a person carries over. The images are taken by
 // the digests of release/image-digests.yaml, as images.yaml of the add-on's chart gives them, and pushed at the
-// site only when they still have them.
+// site only when they still have them. One that is rebuilt (release/rebuilt-images.yaml) has the digest of the day.
 package bundle
 
 import (
@@ -80,7 +80,7 @@ func Changed(now *charts.MirrorList, site Site) ([]Entry, error) {
 		if !needs(m) || added[m.Image] {
 			continue
 		}
-		if m.Digest == "" {
+		if m.Digest == "" && !m.Rebuilt {
 			return nil, fmt.Errorf("%s has no digest: make images looks it up", m.Image)
 		}
 		if digest, there := has[m.Image]; there && digest == m.Digest {
@@ -106,7 +106,8 @@ func ReadMirrorList(file string) (*charts.MirrorList, error) {
 }
 
 // Write gets each image by its digest and puts it into the directory, with every platform it has. Layers that images
-// share are there once.
+// share are there once. An image without a digest is one that its maker builds again all the time: it is taken by its
+// tag, and the bundle lists the digest it had.
 func Write(ctx context.Context, dir string, entries []Entry, log func(string), options ...remote.Option) error {
 	if left, err := os.ReadDir(dir); err == nil && len(left) > 0 {
 		return fmt.Errorf("%s is not empty", dir)
@@ -116,8 +117,9 @@ func Write(ctx context.Context, dir string, entries []Entry, log func(string), o
 		return err
 	}
 	options = append(options, remote.WithContext(ctx))
+	entries = append([]Entry(nil), entries...)
 	for i, e := range entries {
-		ref, err := byDigest(e)
+		ref, err := source(e)
 		if err != nil {
 			return err
 		}
@@ -126,6 +128,7 @@ func Write(ctx context.Context, dir string, entries []Entry, log func(string), o
 		if err != nil {
 			return fmt.Errorf("%s: %w", ref, err)
 		}
+		entries[i].Digest = desc.Digest.String()
 		annotate := layout.WithAnnotations(map[string]string{refAnnotation: e.Image})
 		if desc.MediaType.IsIndex() {
 			var index v1.ImageIndex
@@ -149,10 +152,11 @@ func Write(ctx context.Context, dir string, entries []Entry, log func(string), o
 	return os.WriteFile(filepath.Join(dir, listFile), data, 0o644)
 }
 
-func byDigest(e Entry) (name.Digest, error) {
+// source is where to get the image: by its digest, or by its tag where it has none.
+func source(e Entry) (name.Reference, error) {
 	tag, err := name.NewTag(e.Image, name.StrictValidation)
-	if err != nil {
-		return name.Digest{}, err
+	if err != nil || e.Digest == "" {
+		return tag, err
 	}
 	return tag.Digest(e.Digest), nil
 }

@@ -5,6 +5,7 @@
 # minimal, standard and full, and, with gpu, when gpu.enabled is on. Those of kept stay at their
 # registry, whatever the prefix: their licenses do not let a site be given a copy. digest is
 # what the tag has to be (release/image-digests.yaml): copy the image by it, under its tag.
+# One that is rebuilt has none, as its maker moves the tag all the time: copy it by its tag.
 images:
 - digest: sha256:f1716ecf5fcbd97485228569e530fb05cf1842163ff93f6ba76523f4f6618584
   image: container-registry.oracle.com/mysql/community-operator:26.10.0-2.3.2
@@ -385,12 +386,12 @@ images:
 - digest: sha256:7e4453d5b75226300a567e6b7b865d8c0da503d1550bbf5cd57849d69c8d9d4c
   image: quay.io/curl/curl:8.24.0
   level: full
-- digest: sha256:ba6757f67fbc4eb62763bc72e23fdabe8054e41a47a72b35ccbad77f48c0a867
-  image: quay.io/debezium/operator:3.8.0.Final
+- image: quay.io/debezium/operator:3.8.0.Final
   level: full
-- digest: sha256:4c5248bee4e840d6a16b5b23a9f87e68e655f589dac726839897c26b8c42199a
-  image: quay.io/debezium/server:3.8.0.Final
+  rebuilt: true
+- image: quay.io/debezium/server:3.8.0.Final
   level: full
+  rebuilt: true
 - digest: sha256:cc6092fb2bf2a8f267f5a44c202610bb76ba10e891599ccdae23b73ae610dd9e
   image: quay.io/edgestack/postgres:18-alpine
   level: minimal
@@ -825,7 +826,7 @@ images:
 - digest: sha256:898ed9f8be2fd7e1067a72f85530e938aed6238f5d92c72281b4986e759ccc5e
   image: registry.gitlab.com/gitlab-org/build/cng/gitlab-base:v19.7.0
   level: full
-- digest: sha256:1eb135f96c125c8a8e1231a047a4d6513df008eec294596d1da8693ce0498d5d
+- digest: sha256:980a1cd1b445ffb520b1964c078267a219218f2880db76716cbeb2af46843f00
   image: registry.gitlab.com/gitlab-org/build/cng/gitlab-container-registry:v4.43.0-gitlab
   level: full
 - digest: sha256:8121f66262be16fee2e5ec7d40a5c13cc6c3bd9b1c09f8ed5669c1fd78be1204

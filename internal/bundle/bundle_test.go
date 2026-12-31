@@ -69,6 +69,41 @@ func TestChanged(t *testing.T) {
 	if _, err := Changed(now, Site{Level: "minimal"}); err == nil {
 		t.Error("an image without a digest is taken")
 	}
+	now.Images[0].Rebuilt = true
+	entries, err := Changed(now, Site{Level: "minimal"})
+	if err != nil || len(entries) != 2 || entries[0] != (Entry{Image: "quay.io/a/same:1"}) {
+		t.Errorf("one that is rebuilt: %v, %v", entries, err)
+	}
+}
+
+// An image that is rebuilt is taken by its tag, and the bundle has the digest that it had then.
+func TestABundleSaysWhatWasRebuilt(t *testing.T) {
+	net := network{}
+	host := net.add(t, "quay.io")
+	img, err := random.Image(64, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ref, err := name.ParseReference(host+"/a/nightly:1", name.StrictValidation)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := remote.Write(ref, img, remote.WithTransport(net)); err != nil {
+		t.Fatal(err)
+	}
+	entries := []Entry{{Image: "quay.io/a/nightly:1"}}
+	dir := filepath.Join(t.TempDir(), "bundle")
+	if err := Write(context.Background(), dir, entries, func(string) {}, remote.WithTransport(net)); err != nil {
+		t.Fatal(err)
+	}
+	list, err := Read(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, _ := img.Digest()
+	if len(list.Images) != 1 || list.Images[0].Digest != want.String() {
+		t.Errorf("got %v, want %s", list.Images, want)
+	}
 }
 
 // network has a registry behind each host, as a site's name has no port.

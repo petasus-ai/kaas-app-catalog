@@ -29,6 +29,8 @@ import (
 const (
 	// File is the list, from the repository's top.
 	File = "release/image-digests.yaml"
+	// RebuiltFile lists the images that have no digest there, by hand.
+	RebuiltFile = "release/rebuilt-images.yaml"
 	// Own is what the images begin with that this repository's workflows publish once a branch is
 	// pushed. They alone may be without a digest until then.
 	Own = "quay.io/petasus-ai/"
@@ -70,6 +72,62 @@ func Load(root string) (List, error) {
 	return f.Images, nil
 }
 
+// Rebuilt maps the repository of an image whose maker moves its tags all the time to the reason that it is taken by
+// its tag all the same.
+type Rebuilt map[string]string
+
+// LoadRebuilt reads RebuiltFile of the repository at root.
+func LoadRebuilt(root string) (Rebuilt, error) {
+	data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(RebuiltFile)))
+	if errors.Is(err, os.ErrNotExist) {
+		return Rebuilt{}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	f := struct {
+		Images Rebuilt `json:"images"`
+	}{}
+	if err := yaml.UnmarshalStrict(data, &f); err != nil {
+		return nil, fmt.Errorf("%s: %w", RebuiltFile, err)
+	}
+	for repository, why := range f.Images {
+		if why == "" {
+			return nil, fmt.Errorf("%s: %s does not say why", RebuiltFile, repository)
+		}
+	}
+	return f.Images, nil
+}
+
+// Has says whether the image, named by its tag, is of one of the repositories.
+func (r Rebuilt) Has(image string) bool {
+	i := strings.LastIndex(image, ":")
+	return i > 0 && !strings.Contains(image, "@") && r[image[:i]] != ""
+}
+
+// Split parts the images into those that have a digest and those that are rebuilt.
+func (r Rebuilt) Split(images []string) (pinned, rebuilt []string) {
+	for _, image := range images {
+		if r.Has(image) {
+			rebuilt = append(rebuilt, image)
+		} else {
+			pinned = append(pinned, image)
+		}
+	}
+	return pinned, rebuilt
+}
+
+// There says of each image that its registry does not have.
+func There(ctx context.Context, images []string, lookup Lookup) error {
+	var errs []error
+	for _, a := range ask(ctx, images, lookup) {
+		if a.err != nil {
+			errs = append(errs, fmt.Errorf("%s: %w", a.image, a.err))
+		}
+	}
+	return errors.Join(errs...)
+}
+
 // Marshal writes the list, with a header saying how it is made.
 func (l List) Marshal() ([]byte, error) {
 	data, err := yaml.Marshal(file{Images: l})
@@ -79,7 +137,7 @@ func (l List) Marshal() ([]byte, error) {
 	header := "# The digest of each image the catalog names by its tag, as it was when the tag was first named here.\n" +
 		"# make images adds those of new images and never changes one that is here: to take what a tag was\n" +
 		"# moved to, once you know why it was, delete the line and run it again. make verify-digests asks the\n" +
-		"# registries whether each tag still has its digest.\n"
+		"# registries whether each tag still has its digest. The images of release/rebuilt-images.yaml have none.\n"
 	return append([]byte(header), data...), nil
 }
 
