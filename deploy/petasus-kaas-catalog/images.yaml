@@ -733,10 +733,10 @@ images:
   level: minimal
 - digest: sha256:5e0b1de40791a7a2bd119af227c3c2315b05a99b7eeb20a4677d77aa3731300f
   image: quay.io/petasus-ai/catalog/velero/velero-plugin-for-aws:v1.14.5
-  level: full
+  level: minimal
 - digest: sha256:1eb07f2700777724a6f70498425f821e1ca0ad1a1321fd68c49cede5d739415e
   image: quay.io/petasus-ai/catalog/velero/velero:v1.18.2
-  level: full
+  level: minimal
 - digest: sha256:dc55bc493cfca98619e251b35d836d18cb8e118035dae746c8917b3ba8f4ae50
   gpu: true
   image: quay.io/petasus-ai/catalog/vllm/vllm-openai:v0.36.0

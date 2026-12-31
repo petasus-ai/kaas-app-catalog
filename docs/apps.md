@@ -206,7 +206,7 @@ uses an operator needs the operator there first, and the `admin` role in its pro
 | `juicefs-csi-driver` | JuiceFS CSI Driver, which gives pods volumes that many of them share, on every node at once, with the files in an S3 bucket and their names in a PostgreSQL or Valkey. | `full` | 1.0.0 | 0.34.0 | Apache-2.0, but for the client of JuiceFS Enterprise Edition in the driver's image, under Juicedata's own terms, which runs only with a token of that edition |
 | `object-storage` | The S3 storage of another app: SeaweedFS in the project, or a bucket of an S3 storage outside, by its address and a Secret with its keys. | `standard` | 1.0.0 | 4.59 | Apache-2.0 |
 | `seaweedfs` | SeaweedFS, an object store that speaks the S3 protocol, on one node, from the official image. | `standard` | 1.1.0 | 4.59 | Apache-2.0 |
-| `velero` | Velero, which backs up the Kubernetes objects of projects, and their volumes, to an S3 bucket outside the cluster, and restores them. | `full` | 1.0.0 | 1.18.2 | Apache-2.0 |
+| `velero` | Velero, which backs up the Kubernetes objects of projects, and their volumes, to an S3 bucket outside the cluster, and restores them. | `minimal` | 1.0.0 | 1.18.2 | Apache-2.0 |
 
 ## Web Server
 

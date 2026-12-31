@@ -560,6 +560,10 @@ func TestLevels(t *testing.T) {
 			}
 		}
 	}
+	// The console's page Backup is on a cluster of any level, and installs this chart.
+	if l := c.Levels.Charts["velero"]; l != level.Minimal {
+		t.Errorf("velero is of the level %s: a cluster below it has a page Backup that cannot install it", l)
+	}
 	for name := range c.Levels.Templates {
 		if !names[name] {
 			t.Errorf("levels.yaml has the template %s, which the catalog does not", name)

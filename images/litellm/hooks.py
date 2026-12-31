@@ -14,6 +14,7 @@ import subprocess
 import sys
 import threading
 import time
+import types
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 os.environ |= {"LITELLM_LOCAL_MODEL_COST_MAP": "True", "LITELLM_OFFLINE_MODE": "true", "LITELLM_TELEMETRY_DISABLED": "true"}
@@ -241,6 +242,27 @@ async def limits():
     for what, said, want in (("none", [{}, {}], None), ("one", [{}, end], end), ("one that has ended", [end, {}, {**end, "ended": True}], {**end, "ended": True})):
         hooks.entries = lambda name, said=said: [{"model_info": {"petasus_end": x}} for x in said]
         check(f"the end of a model of several entries: {what}", hooks.end_of("m"), want)
+    hooks.entries = lambda name: [{"litellm_params": {"kubernetes_pod_discovery": name == "pods"}}]
+
+    def named(call_type="acompletion", token="k", model="pods", **data):
+        data = {"model": model, "metadata": {}, **data}
+        hooks.keep_together(data, types.SimpleNamespace(token=token), call_type)
+        return data["metadata"].get("litellm_caller_session_id")
+
+    system, first = {"role": "system", "content": "Be short."}, {"role": "user", "content": "One city?"}
+    more = [{"role": "assistant", "content": "Seoul"}, {"role": "user", "content": "Another?"}]
+    one = named(messages=[system, first])
+    check("a conversation has a name, without its text", bool(one) and one.startswith("conversation-") and len(one) == 29, True)
+    check("it keeps the name as it grows", named(messages=[system, first, *more]), one)
+    check("so it does in the Responses API", named("aresponses", input=[first, *more], instructions="Be short."), named("aresponses", input=[first], instructions="Be short."))
+    for what, other in {"of another question": named(messages=[system, more[1]]), "of another system prompt": named(messages=[first]), "of another key": named(token="l", messages=[system, first]),
+                        "of Anthropic's API": named("anthropic_messages", system="Be long.", messages=[first])}.items():
+        check(f"a conversation {what} has another name", bool(other) and other != one, True)
+    for what, got in {"a prompt": named("atext_completion", prompt="One"), "an embedding": named("aembedding", input="One"), "a call without a user": named(messages=[system]), "a model with one pod": named(model="one", messages=[first])}.items():
+        check(f"{what} has no name", got, None)
+    data = {"model": "pods", "messages": [first], "metadata": {"litellm_caller_session_id": "mine"}}
+    hooks.keep_together(data, types.SimpleNamespace(token="k"), "acompletion")
+    check("the name that the caller gives stays", data["metadata"], {"litellm_caller_session_id": "mine"})
     hooks.entries = entries
 
     hooks.may_call, hooks.spent, hooks.end_of = may_call, spent, lambda name: None

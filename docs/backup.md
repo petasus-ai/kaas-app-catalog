@@ -27,23 +27,23 @@ may not start from them at all. Use its own way of backing up as well.
 
 ## Before you begin
 
-1. Make a project in the workspace `platform-services` for Velero, and let it run pods with root rights, which the node agent needs:
+1. Install Velero. In **Backup** > **Protection Status**, a platform administrator clicks **Install Velero**. The console installs the newest
+   version of the app `velero` into the project `velero` of the workspace `platform-services`, with the node agent that reads the volumes, and
+   makes the project if it is missing. The page shows how far it is, and the notice disappears when Velero runs. Leave the bucket alone: the
+   console sets it from the policy.
+
+   **Velero can read and change everything in the cluster**, and so can the members of its project. Invite only administrators to it.
+
+   If you install the app yourself, use a project of `platform-services`. If the page then says that Velero runs without its node agent, click
+   **Turn On Node Agent**. If a stack or Helm installed Velero, set `velero.deployNodeAgent: true` there, and let the project run pods with root
+   rights:
 
    ```sh
    kubectl label namespace <project> pod-security.kubernetes.io/enforce=privileged --overwrite
    ```
 
-   **It has to be a project of `platform-services`.** Velero can read and write everything in the cluster, so the console works with none
-   whose project other people are members of.
-2. Install the app `velero` there, with this in its values. Leave the bucket empty: the console sets it.
-
-   ```yaml
-   velero:
-     deployNodeAgent: true
-   ```
-
-3. For databases, `cloudnative-pg` has to be there. It is, if a stack with a PostgreSQL database is.
-4. Have a bucket in an S3 storage outside the cluster, with an access key that can read, write, list and delete. **A storage in the cluster is
+2. For databases, `cloudnative-pg` has to be there. It is, if a stack with a PostgreSQL database is.
+3. Have a bucket in an S3 storage outside the cluster, with an access key that can read, write, list and delete. **A storage in the cluster is
    lost with it.**
 
 ## Set it up
@@ -112,7 +112,7 @@ beside the old one, with the same passwords. Then change the app to the new addr
 
 ### Into a new cluster
 
-1. Install the platform, make a project for Velero and install `velero` and `cloudnative-pg`, as above. **Make no workspaces and users by hand** that
+1. Install the platform, click **Install Velero** in **Backup**, and install `cloudnative-pg`, as above. **Make no workspaces and users by hand** that
    the lost cluster had: they would be others than those of the backup, and would get nothing of theirs.
 2. In **Backup Storage**, add the storage with the directory of the lost cluster, and as **Read-only**, so that nothing there changes.
 3. Click **Add Recovery Key**, and enter the lost cluster's key.

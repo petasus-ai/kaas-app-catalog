@@ -198,7 +198,7 @@ Notes:
 | NATS | `standard` | `nats` | 1.0.1 | In the catalog. One server or three, with JetStream |
 | Pulsar | `full` | `pulsar` | 1.0.0 | In the catalog. Standalone by default |
 | Debezium | `full` | `debezium-operator` | 1.0.0 | In the catalog. Operator. Without its web console, whose images are for amd64 alone and which has no sign-in by itself |
-| Velero | `full` | `velero` | 1.0.0 | In the catalog. Backs up to S3; the volumes too with its node agent, which is off by default |
+| Velero | `minimal` | `velero` | 1.0.0 | In the catalog, on every cluster: the console's page Backup installs it. Backs up to S3; the volumes too with its node agent, which is off by default |
 
 ### Data and analytics
 

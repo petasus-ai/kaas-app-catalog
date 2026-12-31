@@ -750,7 +750,7 @@ levels:
   uptime-kuma-1.0.1: standard
   valkey-1.1.0: minimal
   valkey-cluster-1.0.1: standard
-  velero-1.0.0: full
+  velero-1.0.0: minimal
   vllm-1.5.0: minimal
   volcano-1.1.0: full
   weaviate-1.0.0: full
