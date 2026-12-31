@@ -18,7 +18,7 @@
 apiVersion: stacks.petasus.io/v1alpha1
 kind: StackTemplate
 metadata:
-  name: event-driven-app-1.0.3
+  name: event-driven-app-1.0.4
   annotations:
     # The color of its frame in the App Store, and its drawing, from catalog/icons (make icons).
     catalog.petasus.io/area: platform
@@ -27,7 +27,7 @@ metadata:
     catalog.petasus.io/requires: shared-gateway,crd:kafkas.kafka.strimzi.io,crd:clusters.postgresql.cnpg.io,crd:podmonitors.monitoring.coreos.com
 spec:
   name: event-driven-app
-  version: 1.0.3
+  version: 1.0.4
   state: Released
   displayName: Event-Driven App (Kafka, Temporal)
   description: >-
@@ -409,7 +409,7 @@ spec:
   - name: db
     helm:
       app: postgresql-cluster
-      version: 1.1.1
+      version: 1.1.2
       project: event-driven-app
       releaseName: temporal-db
       # Temporal has two databases: the workflows, and the list of them that people search.

@@ -9,7 +9,7 @@
 apiVersion: stacks.petasus.io/v1alpha1
 kind: StackTemplate
 metadata:
-  name: data-catalog-1.0.3
+  name: data-catalog-1.0.4
   annotations:
     # The color of its frame in the App Store, and its drawing, from catalog/icons (make icons).
     catalog.petasus.io/area: data
@@ -17,7 +17,7 @@ metadata:
     catalog.petasus.io/requires: shared-gateway,crd:clusters.postgresql.cnpg.io
 spec:
   name: data-catalog
-  version: 1.0.3
+  version: 1.0.4
   state: Released
   displayName: Data Catalog (DataHub, OpenSearch, Kafka)
   description: >-
@@ -93,7 +93,7 @@ spec:
   - name: db
     helm:
       app: postgresql-cluster
-      version: 1.1.1
+      version: 1.1.2
       project: data-catalog
       releaseName: datahub-db
       values: |

@@ -13,7 +13,7 @@
 apiVersion: stacks.petasus.io/v1alpha1
 kind: StackTemplate
 metadata:
-  name: rag-platform-1.0.4
+  name: rag-platform-1.0.5
   annotations:
     # The color of its frame in the App Store, and its drawing, from catalog/icons (make icons).
     catalog.petasus.io/area: ai
@@ -22,7 +22,7 @@ metadata:
     catalog.petasus.io/requires: shared-gateway,crd:clusters.postgresql.cnpg.io
 spec:
   name: rag-platform
-  version: 1.0.4
+  version: 1.0.5
   state: Released
   displayName: RAG Platform
   description: >-
@@ -157,7 +157,7 @@ spec:
   - name: db
     helm:
       app: postgresql-cluster
-      version: 1.1.1
+      version: 1.1.2
       project: rag-platform
       releaseName: dify-db
       # The second one is the plugin daemon's.

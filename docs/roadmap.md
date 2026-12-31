@@ -171,7 +171,7 @@ Notes:
 | PostgreSQL | `minimal` | `postgresql` | 1.1.0 | In the catalog |
 | Valkey (Redis-compatible) | `minimal` | `valkey` | 1.1.0 | In the catalog |
 | Valkey HA | `standard` | `valkey-cluster` | 1.0.1 | In the catalog. Chart of our own, with Valkey's Sentinel and HAProxy. Without an operator |
-| PostgreSQL HA | `standard` | `cloudnative-pg`, `postgresql-cluster` | 1.0.0, 1.1.1 | In the catalog. Operator |
+| PostgreSQL HA | `standard` | `cloudnative-pg`, `postgresql-cluster` | 1.0.0, 1.1.2 | In the catalog. Operator |
 | MySQL HA | `standard` | `mysql-operator`, `mysql-cluster` | 1.0.0, 1.1.0 | In the catalog. Operator |
 | MariaDB | `minimal` | `mariadb` | 1.2.0 | In the catalog |
 | MariaDB HA | `standard` | `mariadb-operator`, `mariadb-cluster` | 1.0.1, 1.1.0 | In the catalog. Operator |

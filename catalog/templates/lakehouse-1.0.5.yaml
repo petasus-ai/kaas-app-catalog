@@ -14,7 +14,7 @@
 apiVersion: stacks.petasus.io/v1alpha1
 kind: StackTemplate
 metadata:
-  name: lakehouse-1.0.4
+  name: lakehouse-1.0.5
   annotations:
     # The color of its frame in the App Store, and its drawing, from catalog/icons (make icons).
     catalog.petasus.io/area: data
@@ -23,7 +23,7 @@ metadata:
     catalog.petasus.io/requires: shared-gateway,crd:clusters.postgresql.cnpg.io
 spec:
   name: lakehouse
-  version: 1.0.4
+  version: 1.0.5
   state: Released
   displayName: Lakehouse
   description: >-
@@ -153,7 +153,7 @@ spec:
   - name: catalogdb
     helm:
       app: postgresql-cluster
-      version: 1.1.1
+      version: 1.1.2
       project: lakehouse
       releaseName: polaris-db
       values: |
@@ -168,7 +168,7 @@ spec:
   - name: metabasedb
     helm:
       app: postgresql-cluster
-      version: 1.1.1
+      version: 1.1.2
       project: lakehouse
       releaseName: metabase-db
       values: |

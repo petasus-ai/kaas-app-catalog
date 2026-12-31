@@ -18,7 +18,7 @@
 apiVersion: stacks.petasus.io/v1alpha1
 kind: StackTemplate
 metadata:
-  name: llm-gateway-1.0.13
+  name: llm-gateway-1.0.14
   annotations:
     # The color of its frame in the App Store, and its drawing, from catalog/icons (make icons).
     catalog.petasus.io/area: ai
@@ -26,7 +26,7 @@ metadata:
     catalog.petasus.io/requires: crd:clusters.postgresql.cnpg.io
 spec:
   name: llm-gateway
-  version: 1.0.13
+  version: 1.0.14
   state: Released
   displayName: LLM Gateway
   description: >-
@@ -507,7 +507,7 @@ spec:
   - name: gatewaydb
     helm:
       app: postgresql-cluster
-      version: 1.1.1
+      version: 1.1.2
       project: llm-gateway
       releaseName: litellm-db
       # The connections are for gatewayMax pods of LiteLLM, twice while an upgrade replaces them.
@@ -525,7 +525,7 @@ spec:
   - name: tracedb
     helm:
       app: postgresql-cluster
-      version: 1.1.1
+      version: 1.1.2
       project: llm-gateway
       releaseName: langfuse-db
       values: |
