@@ -1,4 +1,29 @@
 # Made by make models from catalog/models/qwen3-embedding-0.6b.yaml; do not edit it.
+apis:
+  date: "2026-12-31"
+  engineVersion: 0.36.0
+  gateway: v1.115.1-oss.3
+  paths:
+  - answers: false
+    path: /v1/chat/completions
+  - answers: false
+    path: /v1/responses
+  - answers: false
+    path: /v1/messages
+  - answers: false
+    path: /v1/completions
+  - answers: true
+    limits:
+      month: true
+      requests: true
+      tokens: true
+    path: /v1/embeddings
+  - answers: true
+    limits:
+      month: true
+      requests: true
+      tokens: false
+    path: /v1/rerank
 contextLength: 32768
 displayName: Qwen3 Embedding 0.6B
 engine:

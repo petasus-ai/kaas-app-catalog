@@ -1,0 +1,74 @@
+# Which of the gateway's APIs each model of catalog/models answers to: make check-apis. Do not edit it.
+# The models had random weights and a small part of their size, on a processor. hack/models/check-apis.py says
+# what that shows, and what only the test on a GPU does.
+engine: vllm
+version: 0.36.0
+gateway: v1.115.1-oss.3
+date: "2026-12-31"
+checks:
+- id: "skt/A.X-4.0-Light"
+  revision: "ba21c20ea1b31ded1ec3e2fb432335077dc4be98"
+  args: ["--max-model-len=16384", "--enable-auto-tool-choice", "--tool-call-parser=hermes"]
+  apis:
+  - path: /v1/chat/completions
+    answers: true
+    features: {"stream": true, "tools": true, "json": true}
+    limits: {"requests": true, "tokens": true, "month": true}
+  - path: /v1/responses
+    answers: true
+    features: {"stream": true, "tools": true, "json": true, "followUp": false}
+    limits: {"requests": true, "tokens": true, "month": true}
+  - path: /v1/messages
+    answers: true
+    features: {"stream": true, "json": true}
+    limits: {"requests": true, "tokens": true, "month": true}
+  - path: /v1/completions
+    answers: true
+    features: {"stream": true}
+    limits: {"requests": true, "tokens": true, "month": true}
+  - path: /v1/embeddings
+    answers: false
+  - path: /v1/rerank
+    answers: false
+- id: "openai/gpt-oss-120b"
+  revision: "b5c939de8f754692c1647ca79fbf85e8c1e70f8a"
+  args: ["--max-model-len=65536", "--enable-auto-tool-choice", "--tool-call-parser=openai", "--reasoning-parser=openai_gptoss"]
+  apis:
+  - path: /v1/chat/completions
+    answers: true
+    features: {"stream": true, "tools": true}
+    limits: {"requests": true, "tokens": true, "month": true}
+  - path: /v1/responses
+    answers: true
+    features: {"stream": true, "tools": true, "followUp": false}
+    limits: {"requests": true, "tokens": true, "month": true}
+  - path: /v1/messages
+    answers: true
+    features: {"stream": true}
+    limits: {"requests": true, "tokens": true, "month": true}
+  - path: /v1/completions
+    answers: true
+    features: {"stream": true}
+    limits: {"requests": true, "tokens": true, "month": true}
+  - path: /v1/embeddings
+    answers: false
+  - path: /v1/rerank
+    answers: false
+- id: "Qwen/Qwen3-Embedding-0.6B"
+  revision: "97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3"
+  args: ["--max-model-len=32768", "--runner=pooling"]
+  apis:
+  - path: /v1/chat/completions
+    answers: false
+  - path: /v1/responses
+    answers: false
+  - path: /v1/messages
+    answers: false
+  - path: /v1/completions
+    answers: false
+  - path: /v1/embeddings
+    answers: true
+    limits: {"requests": true, "tokens": true, "month": true}
+  - path: /v1/rerank
+    answers: true
+    limits: {"requests": true, "tokens": false, "month": true}

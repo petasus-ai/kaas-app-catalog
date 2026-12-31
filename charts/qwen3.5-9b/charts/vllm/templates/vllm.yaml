@@ -271,7 +271,14 @@ spec:
     apiVersion: apps/v1
     kind: Deployment
     name: {{ $deployment }}
-  minReplicas: {{ int $scaling.minReplicas }}
+  {{- /* In a time of a schedule the controller has set a higher one. With the values' one, for the seconds until it
+  sets it again, a model without load would lose pods that take long to start. */ -}}
+  {{- $least := int $scaling.minReplicas }}
+  {{- if $scaling.schedules }}
+  {{- $live := dig "spec" "minReplicas" 0 (lookup "autoscaling/v2" "HorizontalPodAutoscaler" .Release.Namespace .Release.Name | default dict) }}
+  {{- $least = min (max $least (int $live)) (int $scaling.maxReplicas) }}
+  {{- end }}
+  minReplicas: {{ $least }}
   maxReplicas: {{ int $scaling.maxReplicas }}
   metrics:
   - type: External
