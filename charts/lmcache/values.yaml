@@ -1,0 +1,76 @@
+# LMCache for the models of a cluster. NOT TESTED on a GPU yet. The page AI Storage of the model service writes these
+# values; what is changed here by hand it does not know of.
+
+# The image of charts/vllm: vLLM's own has the LMCache that vLLM works with.
+image:
+  registry: quay.io
+  repository: petasus-ai/catalog/vllm/vllm-openai
+  tag: v0.36.0
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# The volume with the cache: a claim of this project that every GPU node can mount (ReadWriteMany). It holds what
+# people asked the models, so nothing else mounts it, and no backup takes it: a lost cache is computed again.
+volume:
+  claim: ai-storage
+
+encryption:
+  # Every file is encrypted with AES-256-GCM, with a key for each workspace that comes from one master key, in the
+  # Secret <release>-master-key. Turn it off only where the storage encrypts by itself. A change empties the cache.
+  enabled: true
+  # A higher number makes a new master key. The cache of the old one is deleted.
+  keyVersion: 1
+
+server:
+  # GiB of the memory of each GPU node for the chunks that were used last. The rest is on the volume alone.
+  memoryGiB: 64
+  # How many files a server reads and writes at once.
+  workers: 8
+  # Beside memoryGiB, which is added to both memories.
+  resources:
+    requests:
+      cpu: "4"
+      memory: 8Gi
+    limits:
+      memory: 16Gi
+  # More arguments of `lmcache server`.
+  extraArgs: []
+
+# How a server reaches the GPUs of its node without taking one from the models. NOT TESTED yet.
+#   runtimeClass  by gpu.runtimeClass, which gives it all of them
+#   admin         by a ResourceClaim with adminAccess. The project needs the label
+#                 resource.kubernetes.io/admin-access: "true".
+#   none          no GPU, for a try without one
+gpu:
+  access: runtimeClass
+  runtimeClass: nvidia
+  deviceClass: gpu.nvidia.com
+
+coordinator:
+  # Seconds between two looks at the limits, and between two at the whole volume.
+  checkSeconds: 5
+  scanSeconds: 21600
+  # The part of a workspace's files that goes when it is over its limit, those not used for the longest time first.
+  evictionRatio: 0.1
+  # It holds the name of each file: about 1 GiB for a million, which are some 10 TB.
+  resources:
+    requests:
+      cpu: 500m
+      memory: 1Gi
+    limits:
+      memory: 4Gi
+
+networkPolicy:
+  # Projects whose models may use the servers. The model service opens them for the projects of the workspaces that
+  # have a limit, by a policy of its own: this is for a cluster without it.
+  modelProjects: []
+  # The project of the model service, which sets the limits.
+  platformProject: petasus-system
+
+# The nodes with GPUs. The coordinator runs there too, as they have the image.
+nodeSelector:
+  nvidia.com/gpu.present: "true"
+tolerations:
+- key: nvidia.com/gpu
+  operator: Exists
+  effect: NoSchedule

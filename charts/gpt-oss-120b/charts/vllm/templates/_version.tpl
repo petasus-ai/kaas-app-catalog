@@ -66,6 +66,14 @@ under the same name, and any app of the project may write there: only the weight
 {{- $serveArgs = append $serveArgs "--trust-remote-code" }}
 {{- end }}
 {{- $serveArgs = concat $serveArgs (include "vllm.argList" .Values.extraArgs | fromJsonArray) (include "vllm.pictureArgs" . | fromJsonArray) }}
+{{- /* The checks before vLLM starts have no server of AI storage, and do not ask for one. */ -}}
+{{- $checkArgs := list }}
+{{- range $serveArgs }}
+{{- if not (hasPrefix "--kv-transfer-config=" .) }}
+{{- $checkArgs = append $checkArgs . }}
+{{- end }}
+{{- end }}
+{{- $storage := .Values.kvOffload.storage.enabled }}
 {{- $approved := and $trust $download }}
 {{- $claim := include "vllm.claimName" . }}
 {{- $adapters := .Values.adapters }}
@@ -248,6 +256,9 @@ spec:
         {{- include "vllm.selectorLabels" . | nindent 8 }}
       annotations:
         checksum/files: {{ .Files.Get "files/petasus_draining.py" | sha256sum }}
+        {{- if $storage }}
+        checksum/storage-files: {{ printf "%s%s" (.Files.Get "files/petasus_lmcache.py") (.Files.Get "files/petasus_lmcache_start.py") | sha256sum }}
+        {{- end }}
     spec:
       # For the answers, for the 5 seconds before vLLM hears of it, and for the engine to end.
       terminationGracePeriodSeconds: {{ add (int .Values.drainSeconds) 35 }}
@@ -388,7 +399,7 @@ spec:
         args:
         - |
           {{- .Files.Get "files/check-model.py" | nindent 10 }}
-        {{- range $serveArgs }}
+        {{- range $checkArgs }}
         - {{ . | quote }}
         {{- end }}
         env:
@@ -418,7 +429,7 @@ spec:
         args:
         - |
           {{- .Files.Get "files/check-adapters.py" | nindent 10 }}
-        {{- range $serveArgs }}
+        {{- range $checkArgs }}
         - {{ . | quote }}
         {{- end }}
         env:
@@ -459,8 +470,12 @@ spec:
         # With the adapters that have passed the check before.
         command: [sh, -euc]
         args:
-        - exec vllm serve "$@" $(cat /home/vllm/adapters.args)
+        - exec {{ $storage | ternary "python3 -P /petasus/petasus_lmcache_start.py" "vllm serve" }} "$@" $(cat /home/vllm/adapters.args)
         - vllm
+        {{- else if $storage }}
+        # It starts vllm serve, without the AI storage when its server is not there.
+        command: [python3, -P, /petasus/petasus_lmcache_start.py]
+        args:
         {{- else }}
         command: [vllm, serve]
         args:
@@ -476,6 +491,9 @@ spec:
               key: api-key
         - name: PYTHONPATH
           value: /petasus
+        {{- with include "vllm.storageEnv" . }}
+        {{- . | nindent 8 }}
+        {{- end }}
         {{- include "vllm.engineEnv" . | nindent 8 }}
         ports:
         - name: http

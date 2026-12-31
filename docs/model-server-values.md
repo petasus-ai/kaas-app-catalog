@@ -80,7 +80,16 @@ sizes then have to be in Gi or Ti. The console checks before that the node and t
 
 `kvOffload.storage.enabled` keeps it on the cluster's AI storage as well, through the LMCache server of the pod's node at
 `storage.address`. `sizeGiB` does not count then, as that server has the memory. Without an address the chart refuses it.
-`storage.extraArgs` is for a model file, for what the model needs with it.
+`storage.extraArgs` is for a model file, for what the model needs with it. `storage.keySecret` is the Secret of the project with
+the server's key. The model service makes it for the workspaces that have room on the storage, and writes these values itself, by
+the switch in the console.
+
+The model answers without its AI storage too. vLLM starts without it when the server has not answered for three minutes, or did
+not take the model's KV cache at the last start: the log then has a line with `petasus_lmcache`, and the next start tries again.
+While the model runs and the server is gone, the model computes everything itself. A request waits 10 seconds at most for a storage that
+does not answer, and those of the next minute half a second.
+A request that does not come by the gateway has no salt of a workspace. What is stored for it only this one vLLM can read, and
+it is deleted within seconds.
 
 ## Several pods
 

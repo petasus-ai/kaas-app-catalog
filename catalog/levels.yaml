@@ -53,6 +53,7 @@ charts:
   kyverno-policies: standard
   label-studio: standard
   langfuse: standard
+  lmcache: standard
   mariadb-cluster: standard
   mariadb-operator: standard
   mattermost: standard

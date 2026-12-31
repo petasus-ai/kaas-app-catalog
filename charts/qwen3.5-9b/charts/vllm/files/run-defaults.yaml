@@ -17,6 +17,9 @@ kvOffload:
     enabled: false
     address: ""
     port: 5555
+    keySecret:
+      name: petasus-ai-storage
+      key: engine-key
     extraArgs: []
 imageInput:
   offered: false

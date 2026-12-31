@@ -130,6 +130,15 @@ metadata:
 data:
   petasus_draining.py: |
     {{- .Files.Get "files/petasus_draining.py" | nindent 4 }}
+  {{- range $running }}
+  {{- if .Values.kvOffload.storage.enabled }}
+  {{- range $file := list "petasus_lmcache.py" "petasus_lmcache_start.py" }}
+  {{ $file }}: |
+    {{- $.Files.Get (printf "files/%s" $file) | nindent 4 }}
+  {{- end }}
+  {{- break }}
+  {{- end }}
+  {{- end }}
 ---
 apiVersion: v1
 kind: Service

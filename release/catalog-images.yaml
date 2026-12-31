@@ -329,6 +329,8 @@ images:
   - ghcr.io/llm-d/llm-d-router-endpoint-picker:v1.1.0
   - quay.io/petasus-ai/catalog/envoyproxy/envoy:distroless-v1.40.2
   - quay.io/petasus-ai/catalog/vllm/vllm-openai:v0.36.0
+  lmcache-1.0.0:
+  - quay.io/petasus-ai/catalog/vllm/vllm-openai:v0.36.0
   mariadb-1.2.0:
   - quay.io/petasus-ai/catalog/library/mariadb:11.8.10
   - quay.io/prometheus/mysqld-exporter:v0.21.0
@@ -675,6 +677,7 @@ levels:
   librechat-1.0.0: full
   litellm-1.4.3: minimal
   llm-d-1.1.0: full
+  lmcache-1.0.0: standard
   mariadb-1.2.0: minimal
   mariadb-cluster-1.1.0: standard
   mariadb-operator-1.0.1: standard

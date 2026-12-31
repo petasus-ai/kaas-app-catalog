@@ -5,7 +5,7 @@ ENVTEST_VERSION ?= v0.25.3
 CONTROLLER_GEN_VERSION ?= v0.20.1
 IMAGE ?= quay.io/edgestack/kaas-app-catalog:dev
 
-.PHONY: all build fmt vet generate vendor models check-engine check-apis icons apps test test-integration images check-images mirror litellm-image litellm-image-name package image verify-digests check
+.PHONY: all build fmt vet generate vendor models check-engine check-lmcache check-apis icons apps test test-integration images check-images mirror litellm-image litellm-image-name package image verify-digests check
 
 all: check
 
@@ -52,6 +52,11 @@ check-engine:
 		-v $(CURDIR)/charts/vllm/files/check-model.py:/check-model.py:ro \
 		$(VLLM_IMAGE) -P /check-engine.py < /tmp/requests.json > /tmp/checks.yaml
 	mv /tmp/checks.yaml catalog/engines/vllm-$(VLLM_VERSION).yaml
+
+# The scripts of charts/lmcache, and those of charts/vllm for it, with the LMCache of the image. It needs Docker, not a GPU.
+check-lmcache:
+	docker run --rm -i --network none --entrypoint python3 -e PYTHONPATH=/lmcache:/vllm -e LMCACHE_TRACK_USAGE=false \
+		-v $(CURDIR)/charts/lmcache/files:/lmcache:ro -v $(CURDIR)/charts/vllm/files:/vllm:ro $(VLLM_IMAGE) -P - < images/lmcache/check.py
 
 # Which of the gateway's APIs the models of catalog/models answer to, into catalog/apis, on a processor and without
 # their weights. It needs Docker, 14 GB of memory, and Hugging Face, and for the models with linear attention (Qwen3.5

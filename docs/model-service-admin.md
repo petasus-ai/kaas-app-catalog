@@ -15,6 +15,7 @@ done in the console. For some steps you need `kubectl` on your computer.
 |---|---|
 | Cluster > **Model Services** > **Status** | The state of the service, and what needs an action |
 | Cluster > **Model Services** > **Model Management** | The models of all projects, the approval list, the approvals of single models and of their own code, and the external API connections |
+| Cluster > **Model Services** > **AI Storage** | [The shared storage for the KV caches of the models](#ai-storage-for-the-kv-cache) |
 | Cluster > **Model Services** > **Settings** | Starting the service, its public address, and its components |
 | Cluster > **Nodes** > **GPU Nodes** | Where the GPUs are used, what is free, and [broken GPUs](#when-a-gpu-breaks) |
 | Cluster > **Cluster Settings** > **Resource Unit Prices** | What a CPU, memory, a GPU and storage cost |
@@ -319,6 +320,67 @@ they add up to. That is an estimate. **Edit** checks each change before it can b
 - **Savings by API Key** needs the additional argument `--enable-prompt-tokens-details`, by which vLLM tells it with every answer. It counts from
   then on.
 - A part of the cache in the node's memory, and images as input, cannot be turned on yet: no model has been tested with them on a GPU.
+- **AI Storage Offload** keeps the cache on the [AI storage](#ai-storage-for-the-kv-cache), once an administrator has turned that on and has given the
+  workspace a limit. A model uses either the node's memory or the AI storage.
+
+### AI storage for the KV cache
+
+What a model has computed of an input is lost when it falls out of the GPU's memory or the pod restarts. The AI storage keeps it on a volume that
+all GPU nodes share: a model then reads what it, or another pod of it, has computed before. That helps with long inputs that come again, such as documents, long
+instructions and long chats. **It has not been tested with a GPU or RDMA yet**, and is off until you turn it on. Compare the time to the first
+token of a model before and after.
+
+**What it needs**
+
+- A gateway that sends a salt for each workspace with each call. The LLM Gateway of this catalog does; the page says so where an older one runs.
+- A volume in a project of the workspace `platform-services`: `ReadWriteMany`, with a file system, bound, and mounted by nothing else. NFS and
+  Lustre are meant to work, but neither has been tested yet. User 2000 has to be able to write to it.
+- A volume that is fast. Each GPU node has to read 2.8 GB/s while all of them read, or the model computes the cache as fast as it reads it. You can
+  set less, down to 1.4 GB/s.
+- **A volume that no backup takes**, neither one of Kubernetes nor snapshots of the storage device: it holds what people asked, and a backup keeps
+  that after it is deleted here. A lost cache is only computed again.
+- 64 GiB of memory on each GPU node for LMCache, and a runtime class `nvidia`. Both can be changed in the settings of the app `lmcache`, once it is installed.
+
+**Set it up** on **Model Services** > **AI Storage** of the cluster. Only an administrator of the platform sees this page.
+
+1. Click **Set Up AI Storage** and select the volume. A volume that cannot be used says why. The app `lmcache` is installed in the volume's project, with your rights.
+2. All GPU nodes write to the volume and read from it for the speed test. The slowest node counts.
+3. Click **Add Workspace** for each workspace that may use it, and set its limit. A workspace without a limit keeps nothing.
+4. Click **Turn On**. It can be clicked once the volume has passed.
+5. Whoever may change a model turns it on for that model, on its **KV Cache** tab. The model's pods start again.
+
+**What is deleted, and when**
+
+| When | What goes |
+|---|---|
+| A workspace reaches its limit | Its own entries that were used least recently, never those of others |
+| Nobody has used an entry for the **Retention Period**, 30 days at first | That entry. The period is one for all workspaces |
+| The limit of a workspace is removed, or the workspace is deleted | All of its cache |
+| You turn the AI storage off, select another volume, change the encryption or the key | All of the cache |
+| You delete the AI storage | All of the cache, and the app. The volume stays |
+
+If LMCache does not answer for 10 minutes while a cache is to be deleted, the work goes on without it, and the page names the volume on which files are left. Delete that volume.
+
+**Who can read what**
+
+- Files are encrypted with AES-256-GCM, with a key for each workspace. The master key is in the Secret `lmcache-master-key` of the volume's
+  project, so let only administrators into that project.
+- **The names of the files are not encrypted.** Each has the model's name and the salt of the workspace. Whoever has the salt and can call a
+  model's server past the gateway can find out what the workspace has asked. So keep others from listing the files too: export the share to the
+  GPU nodes alone, and let nobody browse it on the storage device.
+- Turn the encryption off only if the storage device encrypts the volume itself.
+- A workspace finds only its own cache. It cannot tell from a faster answer what another one has asked. Within a workspace, all keys share it.
+- A workspace sees how much of its limit it uses, on the **KV Cache** tab, and nothing of others.
+- Network policies let only LMCache's own pods, the platform and the projects of workspaces with a limit reach it, each with a key. Your network plugin has to enforce them.
+- If the page says that other pods mount the volume, find out who made them: they can read or delete the files.
+- After somebody who could read the master key has left, use **Change Encryption Key**.
+
+**If it does not answer, the models go on.** They compute what they cannot read. When a server stops while requests run, the first of them can take
+up to half a minute longer. A model that starts meanwhile waits for three minutes at most, runs without the AI storage, and tries again at
+its next start.
+
+A speed test that fails later only warns: it does not turn off what runs. The limits are of the volume's space. When the page says that they
+exceed the file system, lower them or expand the volume. An upgrade of the app `lmcache` is made on the app's page, as for other apps.
 
 ## How a model gets registered
 

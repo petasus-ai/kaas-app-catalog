@@ -32,6 +32,7 @@ appCategory:
   wordpress: "CMS"
   vllm: "AI/ML"
   litellm: "AI/ML"
+  lmcache: "AI/ML"
   open-webui: "AI/ML"
 
   ollama: "AI/ML"
