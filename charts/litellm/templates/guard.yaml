@@ -1,0 +1,22 @@
+{{- /*
+The database of the guardrails (files/petasus_guard.py), beside LiteLLM's on the same server and with the same owner,
+where that server is a cluster of CloudNativePG. LiteLLM's own schema stays as its migrations make it. The database
+stays when the release goes, as LiteLLM's does.
+*/ -}}
+{{- with .Values.guardrails }}
+{{- if and .enabled .cluster }}
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: {{ $.Release.Name }}-guardrails
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    {{- include "litellm.labels" $ | nindent 4 }}
+spec:
+  name: {{ .database | quote }}
+  owner: {{ $.Values.database.user | quote }}
+  cluster:
+    name: {{ .cluster | quote }}
+  databaseReclaimPolicy: retain
+{{- end }}
+{{- end }}

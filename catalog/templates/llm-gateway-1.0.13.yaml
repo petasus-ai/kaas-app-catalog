@@ -228,7 +228,7 @@ spec:
     type: integer
     default: 4
     minimum: 1
-    # What the 200 connections of gatewaydb are enough for, by the rule of the chart litellm.
+    # What the 220 connections of gatewaydb are enough for, by the rule of the chart litellm.
     maximum: 9
     label: {en: Maximum gateway replicas, ko: 게이트웨이 최대 복제본, zh: 网关最大副本数, tc: 閘道最多複本數, ja: ゲートウェイの最大レプリカ数}
     description:
@@ -473,7 +473,7 @@ spec:
         auth: {database: litellm, username: litellm}
         instances: "{{ .Values.dbReplicas }}"
         persistence: {size: "{{ .Values.gatewayDbStorage }}"}
-        parameters: {max_connections: "200"}
+        parameters: {max_connections: "220"}
     outputs:
     - {name: host, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: llm-gateway, name: litellm-db-connection, jsonPath: .data.host}}
     - {name: port, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: llm-gateway, name: litellm-db-connection, jsonPath: .data.port}}
@@ -641,7 +641,9 @@ spec:
           name: "{{ .Outputs.gatewaydb.database }}"
           user: "{{ .Outputs.gatewaydb.username }}"
           passwordSecret: {name: "{{ .Outputs.gatewaydb.passwordSecret }}"}
-          maxConnections: 200
+          maxConnections: 220
+        # What the platform's rules for questions and answers are kept in, and what they find.
+        guardrails: {enabled: true, cluster: litellm-db}
         valkey:
           host: "{{ .Outputs.valkey.host }}"
           port: "{{ .Outputs.valkey.port }}"

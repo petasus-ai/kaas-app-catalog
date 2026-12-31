@@ -181,7 +181,7 @@ func TestLLMGatewayPods(t *testing.T) {
 				}
 			}
 		}
-		if pods != tc.want || connections != "200" {
+		if pods != tc.want || connections != "220" {
 			t.Errorf("%v: %s pods, want %s; a database with %s connections", tc.samples, pods, tc.want, connections)
 		}
 	}

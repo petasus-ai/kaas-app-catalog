@@ -29,7 +29,7 @@ key and the management key, which go with the release, as new ones take their pl
 {{- end }}
 {{- /* While an upgrade replaces the pods, all the old ones may be ending their answers beside the new
 ones, each with its connections. 10 are for the migrations, the metrics and PostgreSQL's own. */}}
-{{- $room := div (sub (int .Values.database.maxConnections) 10) (mul 2 (int .Values.database.poolLimit)) }}
+{{- $room := div (sub (int .Values.database.maxConnections) 10) (mul 2 (add (int .Values.database.poolLimit) (ternary 1 0 .Values.guardrails.enabled))) }}
 {{- if gt (int $scale.maxReplicas) (int $room) }}
 {{- fail (printf "autoscaling.maxReplicas is %d, and the database has connections for %d: give fewer, or raise PostgreSQL's max_connections and then database.maxConnections" (int $scale.maxReplicas) (int $room)) }}
 {{- end }}
@@ -390,6 +390,11 @@ spec:
               name: {{ $name }}
               key: cache-salt-key
         {{- include "litellm.databaseEnv" . | nindent 8 }}
+        {{- if .Values.guardrails.enabled }}
+        # files/petasus_guard.py checks nothing without it.
+        - name: PETASUS_GUARD_DATABASE
+          value: {{ .Values.guardrails.database | quote }}
+        {{- end }}
         # The init container has done it.
         - name: DISABLE_SCHEMA_UPDATE
           value: "true"

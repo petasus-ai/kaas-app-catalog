@@ -62,7 +62,7 @@ use a model could keep it from all others. No number of them pauses it now. What
 {{- /* The callbacks of files/petasus_*.py, one by one in their order, before those of config, which would take
 the place of a list here: petasus_hooks takes the workspace's salt out of what a logger such as Langfuse gets. */}}
 {{- $settings := $config.litellm_settings | default dict }}
-{{- $callbacks := list "petasus_errors.handler" "petasus_hooks.handler" "petasus_media.handler" }}
+{{- $callbacks := list "petasus_errors.handler" "petasus_hooks.handler" "petasus_media.handler" "petasus_guard.handler" }}
 {{- $callbacks = concat $callbacks ($settings.callbacks | default list) }}
 {{- if .Values.metrics.enabled }}
 {{- $callbacks = append $callbacks "prometheus" }}

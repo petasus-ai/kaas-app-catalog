@@ -16,6 +16,7 @@ done in the console. For some steps you need `kubectl` on your computer.
 | Cluster > **Model Services** > **Status** | The state of the service, and what needs an action |
 | Cluster > **Model Services** > **Model Management** | The models of all projects, the approval list, the approvals of single models and of their own code, and the external API connections |
 | Cluster > **Model Services** > **AI Storage** | [The shared storage for the KV caches of the models](#ai-storage-for-the-kv-cache) |
+| Cluster > **Model Services** > **Guardrails** | What is looked for in questions and answers, what is done with it, and what was found |
 | Cluster > **Model Services** > **Settings** | Starting the service, its public address, and its components |
 | Cluster > **Nodes** > **GPU Nodes** | Where the GPUs are used, what is free, and [broken GPUs](#when-a-gpu-breaks) |
 | Cluster > **Cluster Settings** > **Resource Unit Prices** | What a CPU, memory, a GPU and storage cost |
@@ -564,6 +565,60 @@ upgraded deletes its rows older than that, too.** To keep it for longer, without
 
 Langfuse has each call as well, by default without the questions and answers. With **Leave out questions and answers** (`hideMessages`) turned
 off in the stack's settings, it stores their text too, except that of the Playground.
+
+## Guardrails
+
+The gateway can look into questions, answers and tool calls for personal information, secrets and words that must not pass. It is set in
+**Model Services** > **Guardrails** of the cluster, by the administrator of the platform. Workspaces do not see it.
+
+**From the start it only records.** The common policy looks for resident registration numbers, card numbers, API keys, phone numbers and email
+addresses in every call, and lets them pass. See for some days what is found under **Detections**, and then mask or block what must not pass.
+
+| Action | What happens |
+|---|---|
+| **Record Only** | The call goes on as it is. |
+| **Mask** | A label such as `[Card number]` takes the place of what was found. The model, or the caller, gets the label. |
+| **Block** | The call ends with an error. A blocked question never reaches the model. |
+
+Each rule has its action for the question, the answer and the tool call. Besides the common policy, you can make policies for workspaces, for
+model services and for the models of external APIs. **They can only be stricter:** where several apply, the strictest action counts. If
+[another model answers in place of the one asked for](#model-groups), the policies of both count.
+
+- **An exception is of one policy.** It does not take anything out of another one's rules.
+- **Custom patterns need an end,** such as `{1,20}`, and have 200 characters at most. `*`, `+`, `^`, `$` and `\b` are refused, so that no pattern can
+  keep the gateway busy.
+- **A streamed answer is held back piece by piece,** every 200 tokens by default, so a number that is cut in two is found. What has gone out
+  cannot be taken back: a stream that is blocked in the middle ends with an error. **Check Whole Answer** sends nothing before all is checked, and the
+  first token comes as late as the last.
+- **A change reaches every gateway within about 10 seconds.** The page says how many have it. A stream goes on by the policies it began with.
+- **A key can be blocked for a while** after repeated attempts to get around the rules. It needs the safety model. The block ends by itself, and
+  there is no button that ends it earlier.
+
+**What was found is stored only masked,** with the time, the rule, the workspace, the key and the model, for 90 days. Change it, up to 1,825 days, in
+**Check Settings**. The words around it are stored only with **Store Surrounding Text**, with all that was found in them masked. What you try
+under **Test** is stored nowhere.
+
+### Safety model and company policy
+
+Two more checks ask a model: the safety model (Qwen3Guard-Gen) for harmful content and jailbreaks, and the judgment of the company's own rules
+(gpt-oss-safeguard). **Both are off, and we have not tested them with the real models,** only with a stand-in for them. Each needs a GPU: install the model as
+any other, and select it in **Check Settings**. Each policy says what happens when that model fails: the call passes and that is recorded, or it is blocked.
+
+### What is not checked
+
+- **Images, audio and files**, and what a model says in a sound. Only text is checked.
+- **Names and addresses.** They have no form that a pattern could find.
+- **Text that is spread over several messages.** Each is checked by itself.
+- **The benchmark**, which asks the model's server and not the gateway. The Playground and batches go through the gateway, and are checked.
+
+While there is a policy, the gateway refuses what it cannot check: WebSockets, and APIs of LiteLLM that it does not know. Token IDs in place of a text are
+refused where a policy masks or blocks in the question.
+
+If the check itself fails, the call is refused, and not let through. **One case is different: without the database `guardrails` nothing is checked,** and the
+page says so. An LLM Gateway from before 1.0.13 has no guardrails.
+
+We measured the time that the patterns add, with LiteLLM and two gateways: 5 ms at most for a question of 700 characters, about 24 ms for one of 28,000,
+and 25 to 65 ms over a whole stream of about 90 pieces. A check by a model adds the time of that model.
 
 ## See how the models do
 
@@ -1183,7 +1238,7 @@ set it up. The model service needs two policies:
 
 | Policy | What to choose | What it keeps |
 |---|---|---|
-| **PostgreSQL databases** | The project `llm-gateway` under **Projects with All Databases** | `litellm-db`: the keys, the teams, the limits, what is used, the models added by hand. `langfuse-db`: Langfuse's accounts. |
+| **PostgreSQL databases** | The project `llm-gateway` under **Projects with All Databases** | `litellm-db`: the keys, the teams, the limits, what is used, the models added by hand, and in the database `guardrails` what the [guardrails](#guardrails) found. `langfuse-db`: Langfuse's accounts. |
 | **Projects and cluster** | The project `llm-gateway` and those with models, or **All projects**, and the cluster-scoped objects | The Secrets, such as `litellm`, whose `salt-key` the providers' keys in the database are encrypted with. The apps of the models. The approval list, the prices, the approvals of models' own code, and what each project used and cost. |
 
 **Download the recovery key**, and keep it outside the cluster. The Secrets are encrypted with it. Without them the database is there again, but
@@ -1407,6 +1462,7 @@ The workspace `platform-services` stays: it cannot be deleted.
   cannot be compared.
 - **No upload or download of batch files in the console,** and no order between batch jobs and other calls.
 - **Each app downloads its model.** There is no store of models for the whole cluster.
+- **No guardrails set by a workspace**, and no export of what they found as a file.
 - **No backup by itself.** You make the policies, once for each cluster.
 
 ## Troubleshooting
@@ -1434,6 +1490,7 @@ The workspace `platform-services` stays: it cannot be deleted.
 | A program gets `500` with `The gateway cannot keep the cache of the workspaces apart` | The call has no salt: its path does not take one, or the Secret `litellm` has no `cache-salt-key` | See [What each workspace is kept from](#what-each-workspace-is-kept-from). After an upgrade of the stack the key is there. |
 | Another model answers than the one that was called | The limit of the key is used up, or the model was retired | The header `x-petasus-replaced` says which. |
 | A coding tool talks about a change, and does not make it | vLLM has no parser for the model's calls of tools, or the wrong one | See [Coding tools](#coding-tools). |
+| A program gets `400` with `content_blocked`, or `403` or `503` with a code that begins with `guardrail_` | A guardrail policy blocks it, or it cannot be checked | See [When a call fails](llm-gateway.md#when-a-call-fails). For a block, **Guardrails** > **Detections** has the policy and the rule. If it was wrong, add an exception. |
 | A program gets `429` or `503` | A limit by the minute is reached, or the model is busy | Let it wait as long as `retry-after` says. See [When a call fails](llm-gateway.md#when-a-call-fails). |
 | An app of a model is starting for long | The model downloads or loads. For that, the platform gives it up to 4 hours. | `kubectl logs -n <project> <pod> --all-containers`. An app whose pod waits for a GPU, or fails again and again, is shown as not ready after 15 minutes. |
 | A limit never stops a program | Its model has no price, as one added by hand can have | Set the prices in LiteLLM. |

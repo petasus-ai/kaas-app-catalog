@@ -105,6 +105,8 @@ litellm-image:
 	docker run --rm -i --network none -v "$(CURDIR)/charts/litellm/files:/plugin:ro" --entrypoint python $(LITELLM_IMAGE) - < images/litellm/errors.py
 	docker run --rm -i --network none -v "$(CURDIR)/charts/litellm/files:/plugin:ro" --entrypoint python $(LITELLM_IMAGE) - < images/litellm/media.py
 	docker run --rm -i --network none -v "$(CURDIR)/charts/litellm/files:/plugin:ro" --entrypoint python $(LITELLM_IMAGE) - < images/litellm/hooks.py
+	docker run --rm -i --network none -v "$(CURDIR)/charts/litellm/files:/plugin:ro" --entrypoint python $(LITELLM_IMAGE) - < images/litellm/guard_scan.py
+	docker run --rm -i --network none -v "$(CURDIR)/charts/litellm/files:/plugin:ro" --entrypoint python $(LITELLM_IMAGE) - < images/litellm/guard.py
 
 # The charts as the image carries them, into dist/charts.
 package:
