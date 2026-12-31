@@ -279,7 +279,8 @@ the checks found. The GPUs are an estimate from the files. The license is what t
 the model, for all projects or for some, or reject it with a reason.
 
 - **An approval is for one commit of one repository, or one digest of an image.** Another one is another model, with an approval of its own.
-- **Nobody approves a model they asked for**, or one they installed when nobody asked. So a platform with one administrator needs a second one.
+- **Nobody approves a model they asked for**, or one they installed when nobody asked, unless the policy allows it:
+  see **One administrator** below.
 - **A model on a volume** can change after the approval, and so can an app that does not say which model it runs. Neither can be approved
   unless the policy allows **Models with Changeable Files**. Such an approval is for one project.
 - **An app with [LoRA adapters](#lora-adapters)** counts as one with changeable files, with its model. The approval is for the app, and covers
@@ -287,13 +288,35 @@ the model, for all projects or for some, or reject it with a reason.
 - **Withdraw Approval** stops the offer within a minute. The model's app is not stopped.
 - **The next review.** An approval can have a day on which you want to look at the model again. The approval holds after it too. The alert
   `ModelReviewDue` tells you a week before and on the day, and the list marks the model. **Approve Again** at the model sets a new day, and
-  the model is offered all the while. Nobody does it for a model they asked for.
+  the model is offered all the while. For a model that you asked for yourself, the same rule holds as for its approval.
 - **Who asked hears of the answer** by the alert `ModelApprovalDecided`, if they have turned on [their own alerts](#alerts-to-the-people-they-concern).
   The reason is only in the console, at the model in the project.
 - **The base model** is the one the model's page names. If the platform has read that one too, the page says whether both have the same architecture
   and the same tokenizer. The weights are not compared, so the same in both is a sign and no proof.
 - **Automatic Approval** is for owners on Hugging Face and licenses that you name, and only when every check passes.
 - A model's own code keeps [its own approval](#models-with-their-own-code). A model with such code needs both.
+
+**One administrator.** A platform with one administrator has nobody else to approve what that administrator asked for or installed. Turn on
+**Approval of Own Requests** in the **Approval Policy** for it. It is off by default, and only a platform administrator can change it.
+
+- The setting is about every approval in this section: of models that you requested or registered yourself, and of apps that you installed yourself,
+  such as one with a model on a volume or with LoRA adapters. The review of apps for the App Store and the approval of a model's own code have no
+  such rule, and the setting changes nothing there.
+- You have to give a reason. The approval is marked as **Approved own request** in the history of the model, and with `own` in the records of
+  approvals. The audit log has it too, and who turned the setting on or off.
+- The other conditions of the policy still hold. The API server checks the setting as well, so an approval past the console is refused too.
+- After you turn it off, what was approved stays approved. To approve such a model again needs another administrator.
+- Before you restore a backup that has such approvals, turn the setting on if the policy in the backup has it off. Otherwise the restore counts
+  those approvals as failed, and you approve the models again.
+
+**Deleting a model.** **Delete** at a model in **Approvals** removes its requests, its decisions and its trial runs. The files of the model, the audit
+log and the records that were already exported stay. Approvals that were not exported yet are then only in the audit log. If the model was rejected
+for good, it can be asked for again.
+
+- A model in use is not deleted, and the message names what uses it: an app, also one that is stopped, an app that can go back to it or is just
+  changing its version, a benchmark, or a trial run. So deleting stops no model.
+- A model of the App Store is not deleted. The console compares the repository and the commit with those of the newest version in the store.
+- The approval of a model's own code is another one, and stays.
 
 **What it does not hold back:** the policy decides what the gateway offers, not what runs. The controller reads the model from the pods of the app.
 Who may create any workload in a project can write a pod that names an approved model and serves another. And the hashes are those of the files
@@ -414,7 +437,7 @@ starts LMCache again, and what was in its memory is lost.
 | Nobody has used an entry for the **Retention Period**, 30 days at first | That entry. The period is one for all workspaces |
 | The limit of a workspace is removed, or the workspace is deleted | All of its cache |
 | You turn the AI storage off, select another volume, change the encryption or the key | All of the cache |
-| You delete the AI storage | All of the cache, and the app. The volume stays |
+| You delete the AI storage | All of the cache, and the app. The volume stays, and so do the Secrets `lmcache-keys` and `lmcache-master-key` in its project, for an AI storage that you set up again. Delete them by hand if you will not |
 
 If LMCache does not answer for 10 minutes while a cache is to be deleted, the work goes on without it, and the page names the volume on which files are left. Delete that volume.
 
@@ -851,6 +874,7 @@ Statistics** then shows the cost of a cluster, a workspace, a project and a work
 - **Choose the currency first.** Changing it later deletes all prices and budgets. Only months that are closed keep their costs.
 - The first price of a thing counts from the first day of the month it is set in. Each later one counts from the day you choose, today or
   later. Days are in Korean time.
+- **A price in effect can be canceled until a month in which it applied is closed.** See [Take back a price](#take-back-a-price).
 - What has no price is not in the sum, and the page names it.
 - Each full hour counts, and in it what runs for a part costs that part. The hour that runs now is not there yet.
 
@@ -865,13 +889,40 @@ The statistics have two views:
   whole month, until the month is closed.
 - Projects and workspaces that are deleted stay in the months in which they used something.
 - **Hours without records are named, not counted as 0.** After the installation or an upgrade the platform reads back what the monitoring still
-  has. Older hours of that month stay without records, and so do hours in which the monitoring did not run.
+  has. For that month the pages say since when there are records, and nothing is known of the hours before. Hours after that in which the
+  monitoring did not run are named as missing.
 - **The two views count a project the same way, and a total differently.** In Monthly Cost a cluster and a workspace cost what their projects
   cost together. Recent Usage measures them as a whole: for a cluster it takes what all its nodes used, with their operating system, if that is
   more than the pods requested. So its total of a cluster can be higher. What is charged to somebody is the one of Monthly Cost.
 - **Set a price for traffic with care.** A pod on the network of its node counts all the traffic of the node, and a node has several of them, such
   as `kube-proxy` and the node exporter. The projects `kube-system` and `monitoring-system` so have more traffic than there was. Projects of users
   are right: their pods have networks of their own.
+
+### Take back a price
+
+**Cancel Current Price** is at the price of the CPU and the memory, of a node group, of a GPU, of a storage class and of traffic, and in
+**Price History**. It takes the right that setting a price takes.
+
+- **Until when.** As long as no month in which the price applied is closed. After that the action is locked and names the closed month. A
+  month is closed a few minutes to seven days after it ends, see [Closed months](#closed-months). A closed month never changes.
+- **What applies then.** From the day on which the price began, the price before it. If there was none, the thing has no price, and it is not
+  in the sum. A node group whose only price is canceled is removed: its nodes cost what all other nodes do, for the hours already counted too.
+- **What is counted again.** All costs of the months that are not closed. The platform stores what was used and works out the cost when
+  somebody looks, so **Monthly Cost** follows at once, and the costs of model services and keys within half a minute.
+- **A new price** counts from today or later. Only if the thing has no other price left, it counts from the first day of the month.
+- A scheduled price is canceled in **Price History**. The two rules of **How Costs Are Counted** cannot be taken back once they apply: set the
+  other choice from today.
+- The audit records say who canceled which price, from which day it was and who had set it.
+
+**Budgets.** What is used of a budget is worked out anew within five minutes.
+
+- A message that `WorkspaceBudgetNear` or `WorkspaceBudgetReached` already sent is not called back. If the share is below the limit now, the alert
+  ends in the list of alerts. With the settings of the installer no message says that it ended, so tell the workspace.
+- From above 100% to between 80% and 100%, `WorkspaceBudgetReached` ends and `WorkspaceBudgetNear` begins, with a message of its own.
+- If the share is still above the same limit, the alert goes on. If it rises above the limit again, it alerts again.
+
+**Files that were already sent or downloaded keep the old costs**: the exports of usage, and a CSV of a month that was not closed. Send the
+export again: it replaces the file.
 
 ### Prices by group of nodes, and two rules
 
@@ -951,7 +1002,7 @@ After its end, a month is closed: what each project used, the prices and the cos
 that file. A later change of a price, a budget or the currency does not change it any more.
 
 - **When.** A few minutes after the month ends, if there are records of all its hours. If hours are missing, after 3 days, and at the latest after
-  7 days. Correct the prices of a month before it ends. If the store of the files does not work, the month stays open until it does.
+  7 days. [Take a wrong price back](#take-back-a-price) before that. If the store of the files does not work, the month stays open until it does.
 - **Download CSV** in **Monthly Cost** gives the month of a cluster, or of one workspace, with a line for each day, project and resource. Whoever
   sees the month may download it. A month that is not closed yet has `-not-closed` in the name of its file.
 - The columns have the names of the [FOCUS specification](https://focus.finops.org/), and our own begin with `x_`. The file does not conform to
@@ -1149,7 +1200,9 @@ cache only between calls of one salt.
 
 A model with several pods, or with automatic replicas, gets the calls of one conversation in the same pod, whose cache has its beginning. Nothing has to
 be set for it; the app `vllm` has to be 1.5.0 or later. A program says which calls are of one conversation with the header `x-litellm-session-id`. Without it,
-the calls of a key stay together. If that pod does not answer, another one does. While the version of the model changes, calls go to any pod.
+the gateway knows a conversation by how it begins: the system prompt and the first message of the user. A new conversation goes to the pod with the fewest calls.
+A program that begins every call with the same examples, before the question itself, sends them all to one pod: let it give each call a header of its own.
+Embeddings, and calls of `/v1/completions`, go to all pods in turn. If the pod of a conversation does not answer, another one does. While the version of the model changes, calls go to any pod.
 
 ### Coding tools
 

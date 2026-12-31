@@ -11,6 +11,8 @@ charts:
   open-webui: minimal
   postgresql: minimal
   valkey: minimal
+  # The console's page Backup, which every cluster has, installs it.
+  velero: minimal
   vllm: minimal
   web-app: minimal
   wordpress: minimal
@@ -141,7 +143,6 @@ charts:
   selenium-grid: full
   signoz: full
   skypilot: full
-  velero: full
   volcano: full
   weaviate: full
   yugabyte: full

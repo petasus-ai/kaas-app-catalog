@@ -4,8 +4,8 @@
 #   the salt        vLLM lets calls with the same cache_salt share its KV cache, and a part of a prompt that is in
 #                   the cache is answered sooner. So each workspace has a salt of its own, and learns nothing of
 #                   what others have asked. What the caller sends of the kind is taken away.
-#   the replica     Calls of one conversation, or of one key where the caller names none, go to the same pod of a
-#                   model with several, whose cache has the beginning.
+#   the replica     Calls of one conversation go to the same pod of a model with several, whose cache has the
+#                   beginning. Where the caller names no conversation, it is known by how it begins.
 #   the limit       A key whose tokens of the month are used up may go on with a smaller model for some more, where
 #                   its workspace has chosen that (petasus_overflow in the key's metadata).
 #   the end         A model that has ended is answered by its successor, or refused with the successor's name
@@ -25,6 +25,7 @@
 import email.utils
 import hashlib
 import hmac
+import json
 import os
 import secrets
 from datetime import datetime
@@ -293,16 +294,35 @@ def longer(data):
 # The replica
 
 
-def keep_together(data, auth):
-    """Calls of a model with several pods that name no session have one for each key. LiteLLM sends a session to
-    the same pod until an hour has passed without a call, and all gateways to the same one."""
+def beginning(data):
+    """What a conversation has in each of its calls: all up to the first thing that the user says. None for a call
+    that is no conversation, or of which that cannot be told, as a plain prompt."""
+    said = data.get("messages") or data.get("input")
+    if isinstance(said, list):
+        first = next((n for n, m in enumerate(said) if isinstance(m, dict) and m.get("role") == "user"), None)
+        said = None if first is None else said[: first + 1]
+    if not said:
+        return None
+    return json.dumps([data.get("system"), data.get("instructions"), said], sort_keys=True, default=str)
+
+
+def keep_together(data, auth, call_type):
+    """Names the conversation of a call to a model with several pods, where the caller does not. LiteLLM sends a
+    conversation to the same pod until an hour has passed without a call, and all gateways to the same one. A new
+    one goes to the pod with the fewest calls, and so does a call without a name. The calls of a key are not kept
+    together: an application with one key would never use more than one pod."""
     from litellm.constants import CALLER_SESSION_ID_METADATA_KEY
     from litellm.router_utils.kubernetes_pod_discovery import KubernetesPodDiscovery
 
-    if not auth.token or not any((e.get("litellm_params") or {}).get("kubernetes_pod_discovery") is True for e in entries(data.get("model"))):
+    if call_type not in TEXT or not any((e.get("litellm_params") or {}).get("kubernetes_pod_discovery") is True for e in entries(data.get("model"))):
         return
     if KubernetesPodDiscovery._session_id(data) is None:
-        metadata(data)[CALLER_SESSION_ID_METADATA_KEY] = "key-" + hashlib.sha256(auth.token.encode()).hexdigest()[:16]
+        start = beginning(data)
+        if start is not None:
+            # LiteLLM writes the name in its log of calls: nobody may find out from it what was asked.
+            secret = (KEY or secrets.token_hex(16)).encode()
+            name = hmac.new(secret, f"{auth.token}\0{start}".encode("utf-8", "surrogatepass"), hashlib.sha256)
+            metadata(data)[CALLER_SESSION_ID_METADATA_KEY] = "conversation-" + name.hexdigest()[:16]
 
 
 class Hooks(CustomLogger):
@@ -326,7 +346,7 @@ class Hooks(CustomLogger):
             except Exception:
                 warn("a call that is too long for one model goes to no other")
             try:
-                keep_together(data, user_api_key_dict)
+                keep_together(data, user_api_key_dict, call_type)
             except Exception:
                 warn("a call goes to any pod of its model")
         return data
