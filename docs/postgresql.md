@@ -84,12 +84,16 @@ A change needs the primary: use its name in place of `files-db-1`.
 
 ## Backups
 
-**The stacks make no backup.** Three servers are not one: what is deleted by mistake is deleted on all
+**The stacks make no backup by themselves.** Three servers are not one: what is deleted by mistake is deleted on all
 three at once.
 
-The app `postgresql-cluster`, which makes these databases, can back up to an S3 store outside the
-cluster, all the time, and restore the database as it was at any moment kept. To turn it on, copy the
-template, and add this to the values of the database's task:
+The console backs up the databases of a project to an S3 store outside the cluster, all the time, and restores
+a database as it was at any moment kept: make a policy in **Cluster Settings** > **Backup**, with the method
+**PostgreSQL databases** and the stack's project. [Backup and Restore](backup.md) says how. Nothing in the stack
+changes for it, and its servers restart once, one after another.
+
+On a platform without that page, the app `postgresql-cluster`, which makes these databases, can do the same. To turn
+it on, copy the template, and add this to the values of the database's task:
 
 ```yaml
 backup:
@@ -99,8 +103,10 @@ backup:
   secret: backup-s3                  # a Secret of the project, with the keys accessKey and secretKey
 ```
 
-The comments of the app's values say more, and how to restore. A backup of the database alone is not
-enough for a stack that has files elsewhere too: the stack's guide says what belongs together.
+The comments of the app's values say more, and how to restore. Use one of the two for a database, not both.
+
+A backup of the database alone is not enough for a stack that has files elsewhere too: the stack's guide says
+what belongs together.
 
 ## After you delete the stack
 
