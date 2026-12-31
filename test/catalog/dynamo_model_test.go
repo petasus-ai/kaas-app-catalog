@@ -4,10 +4,15 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
+	"helm.sh/helm/v3/pkg/chartutil"
+	"sigs.k8s.io/yaml"
+
 	"github.com/petasus-ai/kaas-app-catalog/internal/charts"
+	"github.com/petasus-ai/kaas-app-catalog/internal/models"
 )
 
 // renderDynamo renders dynamo-model as the release m in the project p.
@@ -232,6 +237,72 @@ func TestDynamoModelCheck(t *testing.T) {
 	image := mustDynamo(t, "model: {image: 'r.example.com/m:1'}")
 	if at(t, component(t, image, "decode"), "podTemplate", "spec", "initContainers") != nil {
 		t.Error("an init container with nothing to do")
+	}
+}
+
+// What the console installs a model of the catalog with where it is to be spread over several workers.
+func TestDynamoRunsTheModelsOfTheCatalog(t *testing.T) {
+	t.Parallel()
+	all, err := models.Load(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(filepath.Join(root, "charts", "dynamo-model", filepath.FromSlash(models.EngineFile)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	engine := &models.EngineChecks{}
+	if err := yaml.Unmarshal(data, engine); err != nil {
+		t.Fatal(err)
+	}
+	found := 0
+	for _, m := range all {
+		if _, ok := m.Engines[models.Distributed]; !ok {
+			continue
+		}
+		found++
+		text, err := os.ReadFile(filepath.Join(root, "charts", m.Name, "values.yaml"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var values struct {
+			Distributed map[string]interface{} `json:"distributed"`
+		}
+		if err := yaml.Unmarshal(text, &values); err != nil {
+			t.Fatal(err)
+		}
+		for _, more := range []string{
+			"{topology: disaggregated, prefill: {replicas: 2}, decode: {replicas: 4}, rdma: {deviceClass: dranet-rdma}}",
+			"{topology: aggregated, multinode: {nodeCount: 2}, gpu: {count: 8}, persistence: {sharedStorageClass: fast}}",
+		} {
+			out, err := yaml.Marshal(chartutil.CoalesceTables(parse(t, more), values.Distributed))
+			if err != nil {
+				t.Fatal(err)
+			}
+			objs := mustDynamo(t, string(out))
+			if got := at(t, named(objs, "ConfigMap", "m-connection"), "metadata", "labels", "models.petasus.io/register"); got != "true" {
+				t.Errorf("%s: the gateway does not find it: %v", m.Name, got)
+			}
+		}
+		// Whether its vLLM runs the model, and has the arguments that are vLLM's own.
+		if !slices.ContainsFunc(engine.Checks, func(c models.EngineCheck) bool {
+			return c.ID == m.Source.ID && c.Revision == m.Source.Revision && c.Supported
+		}) {
+			t.Errorf("the vLLM of Dynamo was not asked of %s, or does not run it: make check-engine-dynamo", m.Name)
+		}
+		for _, arg := range m.Engines[models.Distributed].ExtraArgs {
+			name, value, _ := strings.Cut(arg, "=")
+			switch {
+			case strings.HasPrefix(name, "--dyn-"):
+			case !slices.Contains(engine.Knows.Arguments, name):
+				t.Errorf("%s: the vLLM of Dynamo has no %s", m.Name, name)
+			case name == "--reasoning-parser" && !slices.Contains(engine.Knows.ReasoningParsers, value):
+				t.Errorf("%s: the vLLM of Dynamo has no parser %s", m.Name, value)
+			}
+		}
+	}
+	if found == 0 {
+		t.Error("no model has Dynamo's settings")
 	}
 }
 

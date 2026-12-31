@@ -36,6 +36,7 @@ Steps 1 to 4 can go in alone, and CI then checks that vLLM knows the model. The 
 | `engines.vllm.minVersion` | The lowest vLLM known to run the model |
 | `engines.vllm.extraArgs` | The arguments of `vllm serve` for every profile, each as `--name=value`. Other settings of a profile may be here too, such as `startupMinutes`. What is [a value of the chart](model-server-values.md) is not an argument here: `maxNumSeqs`, not `--max-num-seqs` |
 | `engines.vllm.imageInput.offered` | `true` once the model has passed its test with pictures. Users can then turn them on |
+| `engines.dynamo` | For a chat model that may be spread over several workers with the app `dynamo-model`: `minVersion`, the lowest Dynamo known to run it, and `extraArgs`. Dynamo has [names of its own](https://docs.nvidia.com/dynamo/) for the parsers, `--dyn-tool-call-parser` and `--dyn-reasoning-parser`. They go into the app's values under `distributed`, for the console alone |
 | `profiles[].intent` | `standard`, `long-context` or `many-users` |
 | `profiles[].unavailable` | Why nobody can have the profile yet, in a sentence for users. It needs no GPU and no test |
 | `profiles[].values.maxModelLen` | The most tokens of a request and its answer together |

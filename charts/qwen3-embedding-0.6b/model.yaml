@@ -27,7 +27,7 @@ apis:
 contextLength: 32768
 displayName: Qwen3 Embedding 0.6B
 engine:
-  chart: 1.5.0
+  chart: 1.6.0
   name: vllm
   version: 0.36.0
 kind: embedding

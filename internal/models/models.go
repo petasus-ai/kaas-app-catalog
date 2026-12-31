@@ -30,6 +30,8 @@ const (
 	// Engine is the one engine the apps run, the chart charts/vllm. Another's profiles may be in a
 	// model file, with the reason why they cannot be had.
 	Engine = "vllm"
+	// Distributed is the engine of the app dynamo-model, which spreads a model over several workers.
+	Distributed = "dynamo"
 )
 
 // Model is a model file.
@@ -363,6 +365,11 @@ func (m *Model) check() error {
 			no("engines.%s.kvOffload: it is a profile's, as its size goes with the GPU's", name)
 		}
 		bad = append(bad, e.check("engines."+name)...)
+		if rest := e.Settings; name == Distributed {
+			if rest.ExtraArgs = nil; m.Kind != "chat" || !reflect.DeepEqual(rest, Settings{}) {
+				no("engines.%s has minVersion and extraArgs, for a model of the kind chat: the app dynamo-model takes no more", name)
+			}
+		}
 	}
 	if len(m.Profiles) == 0 {
 		no("it has no profiles")

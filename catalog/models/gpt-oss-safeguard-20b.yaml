@@ -5,7 +5,7 @@ displayName: gpt-oss-safeguard-20b
 description: gpt-oss-safeguard-20b, the model of the guardrails that judges questions and answers by rules that a company writes.
 # Offered before its tests on a GPU, and named so in the App Store. 1.0.0, without offerUntested, comes
 # once every profile here has passed.
-chartVersion: 0.1.0
+chartVersion: 0.1.1
 offerUntested: true
 kind: chat
 icon: openai

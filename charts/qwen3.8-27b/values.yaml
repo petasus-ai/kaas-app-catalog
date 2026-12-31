@@ -51,3 +51,23 @@ vllm:
       gpu:
         deviceClass: h100-80gb.gpu.nvidia.com
       maxModelLen: 65536
+
+# Not this app's: the values with which the console installs the app dynamo-model instead, where the model is to be
+# spread over several workers. Not tested on a GPU yet.
+distributed:
+  apiKeySecret:
+    name: petasus-model-key
+  extraArgs:
+  - --dyn-tool-call-parser=qwen3_coder
+  - --dyn-reasoning-parser=qwen3
+  - --reasoning-parser=qwen3
+  - --language-model-only
+  gateway:
+    register: true
+  model:
+    id: Qwen/Qwen3.8-27B-FP8
+    revision: c3a462cc3d38cf351f3b26cbd763469eeb74ef81
+  networkPolicy:
+    sameProject: false
+  persistence:
+    size: 40Gi

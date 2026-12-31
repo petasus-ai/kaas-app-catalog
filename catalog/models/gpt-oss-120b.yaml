@@ -4,7 +4,7 @@ displayName: gpt-oss-120b
 description: gpt-oss-120b, OpenAI's open language model for work that needs reasoning and tools.
 # Offered before its tests on a GPU, and named so in the App Store. 1.0.0, without offerUntested, comes
 # once every profile here has passed.
-chartVersion: 0.1.1
+chartVersion: 0.1.2
 offerUntested: true
 kind: chat
 icon: openai
@@ -26,6 +26,14 @@ engines:
     extraArgs:
     - --enable-auto-tool-choice
     - --tool-call-parser=openai
+    - --reasoning-parser=openai_gptoss
+  # Of the vLLM in Dynamo's image: the app dynamo-model spreads the model over several workers with these. The names of the
+  # parsers are Dynamo's own; vLLM's --reasoning-parser is for answers in a given form.
+  dynamo:
+    minVersion: 1.8.0
+    extraArgs:
+    - --dyn-tool-call-parser=harmony
+    - --dyn-reasoning-parser=gpt_oss
     - --reasoning-parser=openai_gptoss
 profiles:
 - intent: standard

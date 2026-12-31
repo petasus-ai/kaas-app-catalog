@@ -169,6 +169,11 @@ podTemplate:
           exit 0
         fi
         rm -f "$dir/.downloaded"
+        {{- if $values.model.progress }}
+        python3 -P - "$dir" "$@" <<'PROGRESS' &
+        {{- .root.Files.Get "files/download-progress.py" | trim | nindent 8 }}
+        PROGRESS
+        {{- end }}
         hf download "$MODEL_ID" --revision "$MODEL_REVISION" --local-dir "$dir" "$@"
         echo "$want" > "$dir/.downloaded"
       - download

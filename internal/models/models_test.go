@@ -591,3 +591,47 @@ func TestASizeRoundsAHalfUp(t *testing.T) {
 		}
 	}
 }
+
+// Dynamo's settings are for the console, beside the values of the app itself.
+func TestDistributedValues(t *testing.T) {
+	const dynamo = "  dynamo: {minVersion: 1.8.0, extraArgs: [--dyn-tool-call-parser=hermes]}\nprofiles:"
+	with := strings.Replace(file, "profiles:", dynamo, 1)
+	for name, c := range map[string]struct {
+		text string
+		want map[string]interface{}
+	}{
+		"without": {text: file},
+		"with": {text: with, want: map[string]interface{}{
+			"model":         map[string]interface{}{"id": "o/M-1B", "revision": "0123456789abcdef0123456789abcdef01234567"},
+			"persistence":   map[string]interface{}{"size": "40Gi"},
+			"extraArgs":     []interface{}{"--dyn-tool-call-parser=hermes"},
+			"gateway":       map[string]interface{}{"register": true},
+			"networkPolicy": map[string]interface{}{"sameProject": false},
+			"apiKeySecret":  map[string]interface{}{"name": KeySecret},
+		}},
+	} {
+		m := parse(t, c.text)
+		pass(m, 0, 0)
+		files, err := m.Files(on, m.Options(on), "data:image/svg+xml;base64,AA==")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var values struct {
+			Distributed map[string]interface{} `json:"distributed"`
+		}
+		if err := yaml.Unmarshal([]byte(files["values.yaml"]), &values); err != nil {
+			t.Fatal(err)
+		}
+		if !reflect.DeepEqual(values.Distributed, c.want) {
+			t.Errorf("%s: %v", name, values.Distributed)
+		}
+	}
+	for _, text := range []string{
+		strings.Replace(with, "minVersion: 1.8.0,", "minVersion: 1.8.0, maxNumSeqs: 8,", 1),
+		strings.Replace(with, "kind: chat", "kind: embedding", 1),
+	} {
+		if _, err := Parse([]byte(text)); err == nil || !strings.Contains(err.Error(), "engines.dynamo has") {
+			t.Errorf("%v", err)
+		}
+	}
+}

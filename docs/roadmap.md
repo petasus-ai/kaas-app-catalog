@@ -115,14 +115,14 @@ Notes:
 
 | App | Level | Charts | Version | Notes |
 |---|---|---|---|---|
-| vLLM | `minimal` | `vllm` | 1.5.0 | In the catalog. GPU |
+| vLLM | `minimal` | `vllm` | 1.6.0 | In the catalog. GPU |
 | LiteLLM gateway | `minimal` | `litellm` | 1.4.3 | In the catalog. The official image without its enterprise code, and it follows no redirects of models and has no pass-throughs (`images/litellm`) |
 | Open WebUI | `minimal` | `open-webui` | 1.0.0 | In the catalog. Its name and logo may not be changed |
 | Ollama | `standard` | `ollama` | 1.0.1 | In the catalog. GPU, but runs without one |
 | Ray | `standard` | `kuberay-operator`, `ray-cluster` | 1.0.0, 1.1.0 | In the catalog. Operator. GPU, but runs without one |
 | KAI Scheduler | `standard` | `kai-scheduler` | 1.2.0 | In the catalog. GPU |
 | Grove | `standard` | `grove` | 1.0.0 | In the catalog. GPU, Beta |
-| NVIDIA Dynamo | `standard` | `dynamo`, `dynamo-model` | 1.0.1, 1.2.0 | In the catalog. GPU, Operator |
+| NVIDIA Dynamo | `standard` | `dynamo`, `dynamo-model` | 1.0.1, 1.3.0 | In the catalog. GPU, Operator |
 | KServe | `standard` | `kserve-crd`, `kserve-resources` | 1.0.0 | In the catalog. Operator. Makes its own certificate, so it needs no cert-manager |
 | llm-d | `full` | `llm-d` | 1.1.0 | In the catalog. GPU. One chart: vLLM servers and llm-d's router. Two of the three charts of the project need Bitnami's, and the third is no longer kept up |
 | KubeAI | `full` | `kubeai` | 1.1.0 | In the catalog. GPU, Operator. No sign-in |

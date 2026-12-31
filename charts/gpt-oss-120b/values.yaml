@@ -55,3 +55,22 @@ vllm:
       gpu:
         deviceClass: h100-80gb.gpu.nvidia.com
       maxModelLen: 65536
+
+# Not this app's: the values with which the console installs the app dynamo-model instead, where the model is to be
+# spread over several workers. Not tested on a GPU yet.
+distributed:
+  apiKeySecret:
+    name: petasus-model-key
+  extraArgs:
+  - --dyn-tool-call-parser=harmony
+  - --dyn-reasoning-parser=gpt_oss
+  - --reasoning-parser=openai_gptoss
+  gateway:
+    register: true
+  model:
+    id: openai/gpt-oss-120b
+    revision: b5c939de8f754692c1647ca79fbf85e8c1e70f8a
+  networkPolicy:
+    sameProject: false
+  persistence:
+    size: 70Gi

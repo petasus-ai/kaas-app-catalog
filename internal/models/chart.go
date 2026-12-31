@@ -267,7 +267,31 @@ vllm:
 		indent(marshal(map[string]interface{}{
 			"modelDefaults": m.Engines[Engine].Settings.toMap(),
 			"profiles":      profiles,
-		}), "  ")
+		}), "  ") + m.distributed()
+}
+
+// distributed are the values with which the app dynamo-model spreads the model over several workers, "" for a model
+// that has no settings of that engine. The model's own app has no use for them: the console installs the other app with
+// them, and adds how the model is spread and on which GPU.
+func (m *Model) distributed() string {
+	e, ok := m.Engines[Distributed]
+	if !ok {
+		return ""
+	}
+	model := object{"id": m.Source.ID, "revision": m.Source.Revision}
+	if m.Source.TokenRequired {
+		model["tokenSecret"] = object{"name": "", "key": "token"}
+	}
+	return "\n# Not this app's: the values with which the console installs the app dynamo-model instead, where the model is to be\n" +
+		"# spread over several workers. Not tested on a GPU yet.\n" +
+		marshal(object{"distributed": object{
+			"model":         model,
+			"persistence":   object{"size": m.volumeSize()},
+			"extraArgs":     e.ExtraArgs,
+			"gateway":       object{"register": true},
+			"networkPolicy": object{"sameProject": false},
+			"apiKeySecret":  object{"name": KeySecret},
+		}})
 }
 
 func indent(s, by string) string {
