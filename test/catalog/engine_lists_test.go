@@ -67,7 +67,9 @@ func TestEachEngineBringsItsList(t *testing.T) {
 	if err := yaml.Unmarshal(data, list); err != nil {
 		t.Fatal(err)
 	}
-	if !slices.ContainsFunc(list.Checks, func(c models.EngineCheck) bool { return c.ID == first.ID && c.Revision == first.Revision && c.Supported }) {
+	if !slices.ContainsFunc(list.Checks, func(c models.EngineCheck) bool {
+		return c.ID == first.ID && c.Revision == first.Revision && c.Supported
+	}) {
 		t.Errorf("the vLLM of Dynamo was not asked of %s@%s, or does not run it: make check-engine-dynamo", first.ID, first.Revision)
 	}
 }
