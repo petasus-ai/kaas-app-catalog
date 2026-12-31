@@ -53,7 +53,7 @@ autoscaling:
   # On different nodes, where there are enough.
   minReplicas: 2
   # The database has to take them all twice, as each may be ending its answers beside its successor:
-  # (database.maxConnections - 10) / database.poolLimit / 2 at most.
+  # (database.maxConnections - 10) / database.poolLimit / 2 at most, with guardrails / (poolLimit + 1) / 2.
   maxReplicas: 4
   # What a pod should use on average. It can use one CPU at most, and that is what it runs out of: about 20
   # short answers a second need it all, or 1000 pieces of streamed text.
@@ -99,6 +99,18 @@ management:
 # limits.
 requestLog:
   days: 30
+
+# The guardrails: LiteLLM checks what is asked and answered by the policies that the platform gives it with the
+# registration key (petasus/guardrails/policies), and records, masks or refuses what they find. Without a policy
+# nothing is checked. The policies and the log of what was found are in a database of their own on the same server,
+# with the same user, so that LiteLLM's schema stays as it is. Off, or until the database is there, nothing is
+# checked either. Each pod opens one more connection for it.
+guardrails:
+  enabled: false
+  database: guardrails
+  # The cluster of CloudNativePG in this project that the database is made in. Empty: you have made it, and it
+  # belongs to database.user.
+  cluster: ""
 
 # LiteLLM's metrics, for the cluster's monitoring and its dashboards: requests, tokens, spending and
 # response times, by model, team and key. The chart makes a ServiceMonitor where the cluster knows that

@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -121,7 +122,7 @@ func TestLiteLLMMetricsCallbacks(t *testing.T) {
 	}
 	got := settings("config: {litellm_settings: {num_retries: 2, callbacks: [langfuse_otel]}}")
 	want := parse(t, `
-callbacks: [petasus_errors.handler, petasus_hooks.handler, petasus_media.handler, langfuse_otel, prometheus]
+callbacks: [petasus_errors.handler, petasus_hooks.handler, petasus_media.handler, petasus_guard.handler, langfuse_otel, prometheus]
 service_callback: [prometheus_system]
 prometheus_initialize_budget_metrics: true
 num_retries: 2
@@ -130,7 +131,7 @@ num_retries: 2
 		t.Errorf("the settings are %v, want %v", got, want)
 	}
 	off := "metrics: {enabled: false}"
-	if got, want := settings(off), parse(t, "callbacks: [petasus_errors.handler, petasus_hooks.handler, petasus_media.handler]"); !reflect.DeepEqual(got, interface{}(want)) {
+	if got, want := settings(off), parse(t, "callbacks: [petasus_errors.handler, petasus_hooks.handler, petasus_media.handler, petasus_guard.handler]"); !reflect.DeepEqual(got, interface{}(want)) {
 		t.Errorf("the settings without metrics are %v, want %v", got, want)
 	}
 	if named(renderLiteLLM(t, off), "Secret", "gw-metrics-key") != nil {
@@ -255,6 +256,12 @@ func TestLiteLLMPlugins(t *testing.T) {
 		}
 	}
 	paths, err := filepath.Glob("../../charts/litellm/files/petasus_*.py")
+	// A part of another one, which imports it.
+	const part = "petasus_guard_scan.py"
+	if !strings.Contains(files["petasus_guard.py"].(string), "\nimport petasus_guard_scan as scan") || !strings.Contains(string(volumes), "path: "+part) {
+		t.Errorf("petasus_guard.py does not find %s", part)
+	}
+	paths = slices.DeleteFunc(paths, func(p string) bool { return filepath.Base(p) == part })
 	if err != nil || len(paths) < 2 || len(paths) != len(inList) {
 		t.Fatalf("the files are %v, and the callbacks %v (%v)", paths, inList, err)
 	}
@@ -488,6 +495,36 @@ func TestLiteLLMAutoscalingRefuses(t *testing.T) {
 		_, err := charts.Render(load(t).Charts["litellm"], "gw", "p", parse(t, text))
 		if want == "" && err != nil || want != "" && (err == nil || !strings.Contains(err.Error(), want)) {
 			t.Errorf("%s: %v, want %q", text, err, want)
+		}
+	}
+}
+
+// The guardrails have a database of their own beside LiteLLM's, and each pod a connection for it.
+func TestLiteLLMGuardrails(t *testing.T) {
+	const on = "guardrails: {enabled: true, cluster: gw-db}\n"
+	db := one(t, renderLiteLLM(t, on), "Database")
+	want := parse(t, "{name: guardrails, owner: litellm, cluster: {name: gw-db}, databaseReclaimPolicy: retain}")
+	if got := at(t, db, "spec"); !reflect.DeepEqual(got, interface{}(want)) {
+		t.Errorf("the database is %v, want %v", got, want)
+	}
+	name := func(text string) bool {
+		y, err := yaml.Marshal(at(t, one(t, renderLiteLLM(t, text), "Deployment"), "spec", "template", "spec", "containers"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return strings.Contains(string(y), "name: PETASUS_GUARD_DATABASE")
+	}
+	if !name(on) || name("") {
+		t.Errorf("LiteLLM knows the database: %v with the guardrails, %v without", name(on), name(""))
+	}
+	const nine = "valkey: {host: v}\nautoscaling: {enabled: true, maxReplicas: 9}\n"
+	for text, fits := range map[string]bool{
+		nine + "database: {maxConnections: 200}":      true,
+		nine + on + "database: {maxConnections: 200}": false,
+		nine + on + "database: {maxConnections: 220}": true,
+	} {
+		if _, err := charts.Render(load(t).Charts["litellm"], "gw", "p", parse(t, text)); (err == nil) != fits {
+			t.Errorf("%s\nfits: %v (%v), want %v", text, err == nil, err, fits)
 		}
 	}
 }

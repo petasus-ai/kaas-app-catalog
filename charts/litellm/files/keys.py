@@ -38,6 +38,9 @@ PROGRAMS = {
         "/v1/models",
         "/v1/chat/completions",
         "/v1/embeddings",
+        # What the guardrails go by (petasus_guard.py), which is kept with the models.
+        "/petasus/guardrails/policies",
+        "/petasus/guardrails/status",
     ], "/v1/models"),
     # LiteLLM lets only an administrator set what a key may call, and make teams. A key of an administrator can
     # make another with more rights, so these routes keep the program to its work, and are no wall against
@@ -54,6 +57,12 @@ PROGRAMS = {
         "/team/daily/activity",
         # The log of calls. A key without this route reads its own calls there, and is not refused.
         "/spend/logs/v2",
+        # The log of what the guardrails found, and the trial of a text.
+        "/petasus/guardrails/status",
+        "/petasus/guardrails/findings",
+        "/petasus/guardrails/summary",
+        "/petasus/guardrails/report",
+        "/petasus/guardrails/test",
         "/key/generate",
         "/key/update",
         "/key/delete",
