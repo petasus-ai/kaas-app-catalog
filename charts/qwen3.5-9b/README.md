@@ -21,7 +21,7 @@ measured. It may not fit, or be slow. From version 1.0.0 on, every profile of th
 
 Not offered yet:
 
-- Long documents and chats: It comes with the offload of the KV cache to the node's memory.
+- Long documents and chats: It keeps more of the KV cache, in the node's memory. That still has to be tested and measured on a GPU.
 
 ## Use it
 

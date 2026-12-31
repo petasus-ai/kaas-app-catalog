@@ -253,12 +253,13 @@ versions:
     values: {}
 
 # A second Service, <release>-pods, whose name gives the address of each pod, for a gateway that sends
-# a conversation to the same pod.
+# a conversation to the same pod. With several pods, or autoscaling, it is there by itself. true: with one too.
 headlessService:
   enabled: false
 
-# The PriorityClass of the pods. It has to exist. A model that starts again then gets its GPUs before
-# apps that wait. A change starts the pods anew. Empty: the cluster's default.
+# The PriorityClass of the pods. It has to exist. A model that starts again is then placed before apps
+# that wait. A change starts the pods anew. Empty: petasus-model-server, which the platform brings, for new
+# pods of a cluster that has it.
 priorityClassName: ""
 
 # The Secret with the key that the API asks for, under api-key. Empty: one of the app's own, named

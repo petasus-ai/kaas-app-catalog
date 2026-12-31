@@ -1,0 +1,48 @@
+# Made by make models from catalog/models/gpt-oss-safeguard-20b.yaml; do not edit it.
+contextLength: 131072
+displayName: gpt-oss-safeguard-20b
+engine:
+  chart: 1.5.0
+  name: vllm
+  version: 0.36.0
+kind: chat
+license:
+  commercialUse: true
+  name: Apache-2.0
+  url: https://huggingface.co/openai/gpt-oss-safeguard-20b/blob/8a11e17b25c973a24099d4016bf2e17dd7ec1574/LICENSE
+name: gpt-oss-safeguard-20b
+profiles:
+- engine: vllm
+  gpu:
+    deviceClass: mig.nvidia.com
+    minMemoryGB: 18
+    podGroups:
+    - gpusPerPod: 1
+      pods: 1
+  intent: standard
+  maxModelLen: 32768
+  name: standard-mig-3g-40gb
+  test:
+    status: pending
+  title: 'Standard: 1 × MIG 3g.40gb, up to 32,768 tokens (not tested yet)'
+- engine: vllm
+  gpu:
+    deviceClass: h100-80gb.gpu.nvidia.com
+    minMemoryGB: 18
+    podGroups:
+    - gpusPerPod: 1
+      pods: 1
+  intent: standard
+  maxModelLen: 32768
+  name: standard-h100-80gb
+  test:
+    status: pending
+  title: 'Standard: 1 × H100 80GB, up to 32,768 tokens (not tested yet)'
+requirements:
+  kubernetes: '>=1.34.0'
+  nvidiaDriver: '>=580'
+source:
+  architecture: GptOssForCausalLM
+  id: openai/gpt-oss-safeguard-20b
+  revision: 8a11e17b25c973a24099d4016bf2e17dd7ec1574
+  weightsGB: 13.76

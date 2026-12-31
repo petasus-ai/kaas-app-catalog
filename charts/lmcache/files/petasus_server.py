@@ -4,6 +4,7 @@ import functools
 import os
 import sys
 
+import petasus_metrics
 import petasus_redact
 import petasus_speed
 
@@ -46,6 +47,22 @@ def patch():
     ManagementModule.clear = keep
 
 
+def add_metrics(port):
+    """LMCache's own are off (--disable-metrics), as they have the salts in them."""
+    from lmcache.v1.multiprocess import server
+
+    init = server.init_observability
+
+    @functools.wraps(init)
+    def with_metrics(*args, **kwargs):
+        bus = init(*args, **kwargs)
+        petasus_metrics.count(bus)
+        petasus_metrics.serve(port)
+        return bus
+
+    server.init_observability = with_metrics
+
+
 def add_speed_test():
     """The coordinator asks for it at the HTTP port, with its key."""
     from fastapi import HTTPException
@@ -74,6 +91,8 @@ def main():
     for name in ("LMCACHE_API_KEY", "LMCACHE_API_KEY_FILE"):
         os.environ.pop(name, None)
     patch()
+    if os.environ.get("PETASUS_METRICS_PORT"):
+        add_metrics(int(os.environ["PETASUS_METRICS_PORT"]))
     add_speed_test()
     from lmcache.cli.main import main as lmcache
 

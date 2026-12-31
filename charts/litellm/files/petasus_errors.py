@@ -9,6 +9,9 @@
 #                      LiteLLM pauses it after failures.
 #   422, error.limit   a limit of the month is used up: key, member (the person in the workspace), or workspace. So is
 #                      a call that is too long for the smaller model that answers after a key's limit.
+#   400                the call is too long for each model that may answer it. LiteLLM's words are left out, as they
+#                      name its settings, and a length that is not the model's (max_input_tokens). Those of the
+#                      model's server stay, which have the lengths.
 #   all                error.litellm_call_id and the header x-litellm-call-id: the number in the log of calls.
 #                      In an answer that has begun, the error's own frame has the number.
 #
@@ -18,6 +21,7 @@
 import contextvars
 import json
 import math
+import re
 
 from litellm.integrations.custom_logger import CustomLogger
 
@@ -76,8 +80,15 @@ def asked_to_wait(errors):
     return SOON
 
 
+def server_says(error):
+    """The words of a model's server in LiteLLM's of a call that is too long, or nothing."""
+    found = re.search(r'(?:Exception - |")([^\n"{}]*maximum context length[^\n"{}]*)', str(error))
+    return found.group(1).strip()[:500] if found else ""
+
+
 def verdict(error, replaced=None):
-    """What to change in the answer: status, wait, text and limit, each only where it is to change. replaced is why
+    """What to change in the answer: status, wait, text and limit, each only where it is to change, and words in the
+    place of LiteLLM's. replaced is why
     petasus_hooks let another model answer than the one that was asked for."""
     import litellm
     from fastapi import HTTPException
@@ -90,7 +101,9 @@ def verdict(error, replaced=None):
     if replaced == "limit" and isinstance(error, litellm.ContextWindowExceededError):
         # The model that was asked for may have taken it.
         text = "The usage limit of the API key is used up, and the request is too long for the smaller model that answers since."
-        return {"status": 422, "limit": "key", "text": text}
+        return {"status": 422, "limit": "key", "text": text, "words": server_says(error)}
+    if isinstance(error, litellm.ContextWindowExceededError):
+        return {"text": "The request is too long for the model. Shorten it, or ask for a shorter answer.", "words": server_says(error)}
     if isinstance(error, (HTTPException, ProxyException)):
         # LiteLLM's own answer, of its limits by the minute too.
         return {}
@@ -112,7 +125,8 @@ def changed(body, note, status):
         error = body
     if note.get("text") and isinstance(error.get("message"), str):
         # LiteLLM's words stay: they say what the model's server answered.
-        error["message"] = f"{note['text']} ({error['message']})"
+        words = note.get("words", error["message"])
+        error["message"] = f"{note['text']} ({words})" if words else note["text"]
     if note.get("limit"):
         error["limit"] = note["limit"]
     if note.get("status"):

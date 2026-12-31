@@ -54,7 +54,12 @@ class Server(BaseHTTPRequestHandler):
         if self.path.endswith("/messages"):
             answer = {"id": "msg_a", "type": "message", "role": "assistant", "model": "m", "content": [{"type": "text", "text": "pong"}],
                       "stop_reason": "end_turn", "usage": {"input_tokens": 1, "output_tokens": 1}}
-        if asked["model"] == "broken":
+        if "response_format" in asked:
+            # The question of how hard a question is.
+            answer["choices"][0]["message"]["content"] = json.dumps({"tier": "REASONING" if "hard" in json.dumps(asked["messages"][1:]) else "SIMPLE"})
+        elif asked["model"] in ("short", "long") and len(data) > {"short": 5000, "long": 50000}[asked["model"]]:
+            status, answer = 400, {"object": "error", "message": f"This model's maximum context length is {asked['model']}.", "type": "BadRequestError", "code": 400}
+        elif asked["model"] == "broken":
             status, answer = 400, {"error": {"message": "said the server", "code": 400}}
         body = json.dumps(answer).encode()
         self.send_response(status)
@@ -97,8 +102,15 @@ def gateway(name, plugin, test, key=KEY):
               entry("ending", petasus_end={"at": "2099-03-31T15:00:00Z", "replacement": "small", "answer": True, "ended": False}),
               entry("ended", petasus_end={"at": "2026-03-31T15:00:00Z", "replacement": "small", "answer": False, "ended": True}),
               entry("moved", petasus_end={"at": "2026-03-31T15:00:00Z", "replacement": "small", "answer": True, "ended": True})]
+    models += [entry("short", max_input_tokens=1000), entry("long", max_input_tokens=10000)]
+    for name, small, large in (("auto", "short", "long"), ("auto-long", "long", "short"), ("judge-only", "short", "short")):
+        models.append({"model_name": name, "litellm_params": {
+            "model": "auto_router/complexity_router", "complexity_router_default_model": large, "complexity_router_config": {
+                "tiers": {"SIMPLE": small, "MEDIUM": small, "COMPLEX": large, "REASONING": large}, "classifier_type": "llm",
+                "classifier_llm_config": {"model": small, "timeout_ms": 5000}, "classifier_fallback": "default_model", "session_affinity": True,
+                "max_tokens_from_tier_model": False, "context_compaction": False}}})
     with open(folder + "/config.yaml", "w") as f:
-        json.dump({"model_list": models, "litellm_settings": {"callbacks": ["petasus_hooks.handler", "logger.handler"]}, "general_settings": {"master_key": "sk-hooks"}}, f)
+        json.dump({"model_list": models, "litellm_settings": {"callbacks": ["petasus_hooks.handler", "logger.handler"]}, "router_settings": {"enable_pre_call_checks": True}, "general_settings": {"master_key": "sk-hooks"}}, f)
     log = open(folder + "/log", "w+")
     run = subprocess.Popen(["litellm", "--port", "4000", "--config", folder + "/config.yaml"], stdout=log, stderr=log, env={**os.environ, "PETASUS_CACHE_SALT_KEY": key})
     try:
@@ -162,6 +174,30 @@ def whole():
         status, headers, _ = ask(path, {**APIS[path], "model": "ending"})
         check(f"{path}: a model that will end", (status, [s[2]["model"] for s in sent], headers.get("x-petasus-model"), headers.get("sunset"), headers.get("x-petasus-successor-model")),
               (200, ["ending"], None, "Tue, 31 Mar 2099 15:00:00 GMT", "small"))
+    # Two models by how hard the question is. A word here is a token, and about six letters. What is too long for the
+    # small model cannot be judged either, and the default answers.
+    for path, shape in {"/v1/chat/completions": lambda text: {"messages": [{"role": "user", "content": text}]}, "/v1/responses": lambda text: {"input": text},
+                        "/v1/messages": lambda text: {"messages": [{"role": "user", "content": text}], "max_tokens": 5}}.items():
+        for name, words, first, want in (
+            ("auto", 10, "easy", ("short", None)), ("auto", 10, "hard", ("long", None)),
+            ("auto", 1000, "easy", ("long", "length")), ("auto", 3000, "easy", ("long", None)), ("auto", 1000, "hard", ("long", None)),
+            ("auto-long", 1000, "hard", ("long", "length")), ("auto-long", 1000, "easy", ("long", None)),
+            ("judge-only", 1000, "easy", (None, None)), ("auto", 60000, "easy", (None, None)), ("auto", 60000, "hard", (None, None)),
+        ):
+            status, headers, answer = ask(path, {**shape(first + " words" * words), "model": name, "context_window_fallbacks": [{"short": ["other"]}]})
+            got = [s[2] for s in sent if "response_format" not in s[2]]
+            check(f"{path}, {name}, {words} {first} words", (status, got[-1]["model"] if status == 200 else None, headers.get("x-petasus-replaced")), (200 if want[0] else 400, *want))
+            if want[1]:
+                check(f"{path}, {name}, {words} words: the names", (headers.get("x-petasus-model"), headers.get("x-petasus-asked-model")), (want[0], name))
+            check(f"{path}, {name}, {words} words: what the server gets", any("fallback" in k for g in got for k in g), False)
+    # The test of the choice, as the console's registration controller asks for it (pkg/modelregistrar/choicetests.go).
+    config = {"tiers": dict.fromkeys(("SIMPLE", "MEDIUM", "COMPLEX", "REASONING"), "long"), "classifier_type": "llm", "classifier_llm_config": {"model": "short", "timeout_ms": 2000},
+              "classifier_fallback": "default_model", "session_affinity": True, "max_tokens_from_tier_model": False, "context_compaction": False}
+    for text, cause, tier in (("easy words", "llm_classifier", "SIMPLE"), ("hard words", "llm_classifier", "REASONING"), ("easy" + " words" * 3000, "default_model_fallback", None)):
+        status, _, answer = ask("/auto_router/test_routing", {"prompt": text, "router_name": "team/auto", "complexity_router_config": config, "default_model": "long"})
+        decision = answer.get("routing_decision") or {}
+        check(f"a question of a test, {text[:10]}", (status, decision.get("cause"), decision.get("tier") if tier else None), (200, cause, tier))
+        check(f"a question of a test, {text[:10]}: no model answers", [s[2]["model"] for s in sent if "response_format" not in s[2]], [])
     time.sleep(3)
     with open("/tmp/logged") as f:
         logged = f.read()

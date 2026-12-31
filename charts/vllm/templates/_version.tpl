@@ -261,7 +261,7 @@ spec:
         {{- end }}
     spec:
       # For the answers, for the 5 seconds before vLLM hears of it, and for the engine to end.
-      terminationGracePeriodSeconds: {{ add (int .Values.drainSeconds) 35 }}
+      terminationGracePeriodSeconds: {{ add (int .Values.drainSeconds) 70 }}
       # The containers' programs are then not the process 1, which does not hear that it has to go
       # while it downloads or starts, and would stay for all of that time.
       shareProcessNamespace: true
@@ -279,7 +279,7 @@ spec:
         fsGroupChangePolicy: OnRootMismatch
         seccompProfile:
           type: RuntimeDefault
-      {{- with .Values.priorityClassName }}
+      {{- with .PriorityClass }}
       priorityClassName: {{ . }}
       {{- end }}
       {{- with .Values.imagePullSecrets }}
@@ -498,11 +498,12 @@ spec:
         ports:
         - name: http
           containerPort: 8000
-        # The Service sends requests here for a moment after the pod has to go.
+        # Requests still come here for a moment after the pod has to go. A gateway that asks for the pods by
+        # name keeps the addresses the longest: 30 seconds in the cluster's DNS, and 5 of its own.
         lifecycle:
           preStop:
             sleep:
-              seconds: 5
+              seconds: 40
         # vLLM says after 20 seconds that its engine does not answer. A busy one answers between two
         # steps, and does no work for it. An engine that hangs ends no answers: it has 30 seconds to
         # go, and not those of drainSeconds.

@@ -112,6 +112,10 @@ guardrails:
   # belongs to database.user.
   cluster: ""
 
+# Off, LiteLLM sends no traces of the calls to Langfuse, whatever callbacks config names. What Langfuse has stays.
+tracing:
+  enabled: true
+
 # LiteLLM's metrics, for the cluster's monitoring and its dashboards: requests, tokens, spending and
 # response times, by model, team and key. The chart makes a ServiceMonitor where the cluster knows that
 # kind; where monitoring comes later, the next upgrade does. /metrics asks for a key, as the metrics

@@ -26,15 +26,19 @@ import (
 	"github.com/petasus-ai/kaas-app-catalog/internal/models"
 )
 
+// dynamoChart is the chart with Dynamo's image, which has a vLLM of its own.
+const dynamoChart = "dynamo-model"
+
 func main() {
 	try := flag.String("try", "", "a directory for the apps with untested profiles")
 	requests := flag.Bool("requests", false, "print what the engine is to be asked")
+	version := flag.String("version", "", "with -requests, the version of the engine in the image of another chart, dynamo-model")
 	apis := flag.Bool("apis", false, "print the models to ask through the gateway")
 	flag.Parse()
 	var err error
 	switch {
 	case *requests:
-		err = printRequests()
+		err = printRequests(*version)
 	case *apis:
 		err = printAPIRequests()
 	case *try != "":
@@ -48,7 +52,7 @@ func main() {
 	}
 }
 
-func printRequests() error {
+func printRequests(version string) error {
 	all, err := models.Load(".")
 	if err != nil {
 		return err
@@ -57,8 +61,18 @@ func printRequests() error {
 	if err != nil {
 		return err
 	}
+	asked := models.EngineRequests(all)
+	if version == "" {
+		version = on.EngineVersion
+	} else {
+		first, err := models.FirstModel(".", dynamoChart)
+		if err != nil {
+			return err
+		}
+		asked = append(asked, first)
+	}
 	return json.NewEncoder(os.Stdout).Encode(map[string]interface{}{
-		"engine": models.Engine, "version": on.EngineVersion, "requests": models.EngineRequests(all)})
+		"engine": models.Engine, "version": version, "requests": asked})
 }
 
 func printAPIRequests() error {

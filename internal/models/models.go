@@ -168,7 +168,43 @@ type Class struct {
 	Name      string   `json:"name,omitempty"`
 	MemoryGB  int      `json:"memoryGB,omitempty"`
 	Test      Test     `json:"test"`
+	// Performance is what was measured of the profile's speed on this GPU. Most have none, and none is shown then.
+	Performance []Performance `json:"performance,omitempty"`
 }
+
+// Performance is one result of a benchmark, with all that it depends on: a number without that says nothing.
+type Performance struct {
+	// Of is that of the test: the numbers are of the very settings that passed it, and count no longer than it does.
+	Of   string `json:"of"`
+	Date string `json:"date"`
+	// EngineVersion is vLLM's, and Replicas how many pods shared the load.
+	EngineVersion string   `json:"engineVersion"`
+	Replicas      int      `json:"replicas"`
+	Workload      Workload `json:"workload"`
+	Goal          Goal     `json:"goal"`
+	// MaxRequestsPerSecond is the most that kept the goal.
+	MaxRequestsPerSecond float64 `json:"maxRequestsPerSecond"`
+	// WithoutRequestsPerSecond is the same without what the profile has for speed (gains), on the same GPUs and
+	// with the same load and goal.
+	WithoutRequestsPerSecond float64 `json:"withoutRequestsPerSecond,omitempty"`
+}
+
+// Workload is what each request of a benchmark was.
+type Workload struct {
+	InputTokens  int `json:"inputTokens"`
+	OutputTokens int `json:"outputTokens"`
+}
+
+// Goal is what a request had to keep: the time to its first token and between two. Attainment is the part of
+// the requests that did.
+type Goal struct {
+	TTFTMs     int     `json:"ttftMs"`
+	ITLMs      int     `json:"itlMs"`
+	Attainment float64 `json:"attainment"`
+}
+
+// leastGain is what a profile has to be faster by. A benchmark finds the most requests to a tenth, so less is no gain.
+const leastGain = 0.1
 
 // The results of a test. Only Passed puts a profile into an app.
 const (
@@ -347,6 +383,9 @@ func (m *Model) check() error {
 				if c.Test.Status == Passed {
 					no("%s is unavailable, and has a test that passed", where)
 				}
+				if len(c.Performance) > 0 {
+					no("%s is unavailable, and has performance", where)
+				}
 			}
 			continue
 		}
@@ -407,6 +446,14 @@ func (m *Model) checkProfile(p *Profile, where string) []error {
 		if err := c.Test.check(m.Kind); err != nil {
 			no("%s: %v", name, err)
 		}
+		if len(c.Performance) > 0 && (m.Kind != "chat" || c.Test.Status != Passed) {
+			no("%s: performance is of a chat model whose test on this GPU has passed", name)
+		}
+		for j := range c.Performance {
+			if err := c.Performance[j].check(m.gains(p) != "", p.Values.MaxModelLen); err != nil {
+				no("%s.performance[%d]: %v", name, j, err)
+			}
+		}
 	}
 	return bad
 }
@@ -454,6 +501,58 @@ func (s *Settings) check(where string) []error {
 		}
 	}
 	return bad
+}
+
+// gains is what the profile has to be faster, and what may as well make it slower: it is offered with a
+// measurement of the gain alone. "" for a profile that has nothing of the kind.
+func (m *Model) gains(p *Profile) string {
+	switch {
+	case p.Values.KVOffload != nil:
+		return "the KV cache in the node's memory"
+	case len(p.Values.SpeculativeConfig) > 0 || len(m.Engines[p.Engine].SpeculativeConfig) > 0:
+		return "speculative decoding"
+	}
+	return ""
+}
+
+func (r *Performance) check(gains bool, longest int) error {
+	switch {
+	case r.Of == "" || !datePattern.MatchString(r.Date) || r.EngineVersion == "" || r.Replicas < 1:
+		return fmt.Errorf("it needs of, which is that of the test, date, engineVersion and replicas")
+	case r.Workload.InputTokens < 1 || r.Workload.OutputTokens < 1:
+		return fmt.Errorf("workload needs inputTokens and outputTokens")
+	case r.Workload.InputTokens+r.Workload.OutputTokens > longest:
+		return fmt.Errorf("workload has %d tokens, and the profile takes %d", r.Workload.InputTokens+r.Workload.OutputTokens, longest)
+	case r.Goal.TTFTMs < 1 || r.Goal.ITLMs < 1 || r.Goal.Attainment <= 0 || r.Goal.Attainment > 1:
+		return fmt.Errorf("goal needs ttftMs, itlMs and attainment, a part of 1")
+	case r.MaxRequestsPerSecond <= 0 || r.WithoutRequestsPerSecond < 0:
+		return fmt.Errorf("maxRequestsPerSecond is what was measured, over 0")
+	case gains && r.WithoutRequestsPerSecond == 0:
+		return fmt.Errorf("withoutRequestsPerSecond is missing: the profile is for speed, so measure it without that too")
+	case !gains && r.WithoutRequestsPerSecond != 0:
+		return fmt.Errorf("withoutRequestsPerSecond: the profile has nothing to leave out")
+	}
+	return nil
+}
+
+// measured are the class's results that are of what its test was of.
+func (c *Class) measured() []Performance {
+	var out []Performance
+	for _, r := range c.Performance {
+		if r.Of == c.Test.Of && r.EngineVersion == c.Test.EngineVersion {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
+func (c *Class) gained() bool {
+	for _, r := range c.measured() {
+		if r.MaxRequestsPerSecond >= r.WithoutRequestsPerSecond*(1+leastGain) {
+			return true
+		}
+	}
+	return false
 }
 
 func (t *Test) check(kind string) error {
@@ -561,13 +660,16 @@ func (m *Model) Usable(p *Profile, c *Class, on On) string {
 	case c.Test.Of != m.Digest(p, c, on):
 		return fmt.Sprintf("the test of %s was of other settings, or of another vLLM or chart (vLLM %s, chart %s): test it again",
 			c.Test.Date, c.Test.EngineVersion, c.Test.Chart)
+	case m.gains(p) != "" && !c.gained():
+		return "no measurement on this GPU shows that it is faster with " + m.gains(p)
 	}
 	return ""
 }
 
-// waits says whether the profile has no test that counts for the class, and none that failed.
+// waits says whether the profile has no test that counts for the class, and none that failed. One whose gain
+// has to be measured is not offered before that, so it does not count here.
 func (m *Model) waits(p *Profile, c *Class, on On) bool {
-	return p.Unavailable == "" && c.Test.Status != Failed && m.Usable(p, c, on) != ""
+	return p.Unavailable == "" && m.gains(p) == "" && c.Test.Status != Failed && m.Usable(p, c, on) != ""
 }
 
 // marshal writes YAML with two spaces and no line folded.

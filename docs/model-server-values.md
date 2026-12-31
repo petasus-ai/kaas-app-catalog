@@ -6,13 +6,16 @@ may set, what the chart does with it, and what they can read back. The comments 
 
 An app of one model wraps this chart. There all values are under `vllm`.
 
+`files/engine.yaml` in the package says what the chart's vLLM has: architectures, arguments and parsers. The console reads it before a model gets another
+engine. It is a copy that [`make check-engine`](authoring-models.md#the-engines-check) writes, and no value of the chart.
+
 [What an upgrade restarts](#what-an-upgrade-restarts) · [engine settings](#engine-settings) · [refused arguments](#refused-arguments) ·
-[the KV cache](#the-kv-cache) · [several pods](#several-pods) · [autoscaling](#autoscaling) · [the volume](#the-volume) ·
+[the KV cache](#the-kv-cache) · [several pods](#several-pods) · [priority](#the-priority-of-the-pods) · [autoscaling](#autoscaling) · [the volume](#the-volume) ·
 [adapters](#adapters) · [two versions](#two-versions) · [what to read back](#what-to-read-back) · [not tested](#not-tested)
 
 ## What an upgrade restarts
 
-With every new value left alone, the pods of 1.5.0 are those of 1.4.0 to the byte, so the upgrade restarts nothing.
+The upgrade to 1.5.0 starts every model anew.
 
 | Changed | Pods |
 |---|---|
@@ -105,7 +108,18 @@ Leaving the field out would not do: Helm would take away the number it wrote bef
 With the server-side apply of Helm 4 an upgrade stops with a conflict when it writes another number than the one that another
 program has set, so there `keepReplicas` is a must. The platform has Helm 3.
 
-`headlessService.enabled` makes the Service `<release>-pods`, whose name gives the address of each ready pod.
+With more than one pod, or with `autoscaling` that allows more, there is the Service `<release>-pods` too, whose name gives the address
+of each ready pod. The gateway goes by it, to keep the calls of one conversation at one pod. When there is one pod again the
+Service stays, as the gateway still asks for it for a moment; `podsURL` goes. `headlessService.enabled` has both with one pod as well.
+
+A pod that has to go takes requests for 40 more seconds (`preStop`), and for `drainSeconds` it ends the answers it has begun: a
+gateway may know the address of a pod for 35 seconds longer than the pod is ready.
+
+## The priority of the pods
+
+With `priorityClassName` empty the pods get the PriorityClass `petasus-model-server`, if the cluster has it. The platform brings it. Another
+class starts the pods anew, so a model that is there without it gets it with the next version of this chart, or by the value. Whoever
+installs with `helm` and without the right to list PriorityClasses gets an error; in the console everybody may.
 
 ## Autoscaling
 
@@ -243,7 +257,7 @@ they say something:
 |---|---|
 | `versions` | With `other.enabled` or the slot `b`. A JSON list: `slot`, `current`, `deployment`, `service`, `baseURL` and `model` of each |
 | `adapters` | With adapters. A JSON list of the names wanted. Which are served, vLLM's `/v1/models` says |
-| `podsURL` | With `headlessService.enabled`, `http://<release>-pods.<project>.svc:8000/v1` |
+| `podsURL` | With several pods, `autoscaling` or `headlessService.enabled`, `http://<release>-pods.<project>.svc:8000/v1` |
 
 ## Not tested
 

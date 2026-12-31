@@ -10,6 +10,8 @@
 #                   its workspace has chosen that (petasus_overflow in the key's metadata).
 #   the end         A model that has ended is answered by its successor, or refused with the successor's name
 #                   (petasus_end in its model_info).
+#   the length      Of the two models that a name chooses between by how hard the question is, one answers what is
+#                   too long for the other.
 #
 # Where a part fails:
 #   the salt        The call is refused. It never goes to a vLLM server without one.
@@ -17,6 +19,7 @@
 #   the limit       The model that was asked for answers: LiteLLM's own budget still ends the key's calls. But a
 #                   smaller model that the key may not call, or of which that cannot be found out, never answers.
 #   the end         The call goes to the entry of the model, which leads nowhere once it has ended.
+#   the length      The call is refused as too long.
 #
 # It keeps nothing between calls, so any number of gateways may run. No salt and no text goes to a log.
 import email.utils
@@ -39,9 +42,10 @@ SALTED = {"acompletion", "atext_completion", "aresponses", "anthropic_messages",
 # Those that a smaller model can answer.
 TEXT = {"acompletion", "atext_completion", "aresponses", "anthropic_messages"}
 # Where the notes for the headers of the answer are, in the metadata of the call.
-ASKED, WHY = "petasus_asked_model", "petasus_replaced"
+ASKED, WHY, PAIR = "petasus_asked_model", "petasus_replaced", "petasus_pair"
 REMOVED = "removed: it has the salt of the workspace's cache"
-FALLBACKS = ("fallbacks", "context_window_fallbacks", "content_policy_fallbacks")
+LONG = "context_window_fallbacks"
+FALLBACKS = ("fallbacks", LONG, "content_policy_fallbacks")
 
 
 def warn(what):
@@ -258,6 +262,34 @@ async def over_limit(data, auth, call_type):
     replace(data, model, "limit")
 
 
+def by_length(data):
+    """Where LiteLLM chooses between two models by how hard the question is, each takes what is too long for the
+    other. LiteLLM itself goes only from an easier level to a harder one, and the small model may be the longer."""
+    for e in entries(data.get("model")):
+        config = (e.get("litellm_params") or {}).get("complexity_router_config")
+        if not isinstance(config, dict):
+            continue
+        models = sorted({m for m in (config.get("tiers") or {}).values() if isinstance(m, str)})
+        data.pop(LONG, None)
+        if len(models) == 2:
+            metadata(data)[PAIR] = models
+            data[LONG] = [{models[0]: [models[1]]}, {models[1]: [models[0]]}]
+        return
+
+
+def longer(data):
+    """The model that has answered in the place of the one that was chosen for the question, or None. LiteLLM goes
+    from the one to the other only where the call is too long, unless the caller has asked for more."""
+    meta = metadata(data)
+    chosen = (meta.get("routing_decision") or {}).get("routed_model")
+    # The entry that the call was sent to last. An answer of Anthropic's API has it nowhere else.
+    details = getattr(data.get("litellm_logging_obj"), "model_call_details", None) or {}
+    number = ((details.get("litellm_params") or {}).get("model_info") or {}).get("id")
+    if not number or chosen not in meta.get(PAIR, ()):
+        return None
+    return next((m for m in meta[PAIR] if m != chosen and any((e.get("model_info") or {}).get("id") == number for e in entries(m))), None)
+
+
 # The replica
 
 
@@ -282,12 +314,17 @@ class Hooks(CustomLogger):
                 if isinstance(notes, dict):
                     notes.pop(ASKED, None)
                     notes.pop(WHY, None)
+                    notes.pop(PAIR, None)
         for part in parts(data):
             # The name of a picture in vLLM's cache: another workspace's could be asked for by it.
             part.pop("uuid", None)
         if data.get("model"):
             await ended(data, user_api_key_dict)
             await over_limit(data, user_api_key_dict, call_type)
+            try:
+                by_length(data)
+            except Exception:
+                warn("a call that is too long for one model goes to no other")
             try:
                 keep_together(data, user_api_key_dict)
             except Exception:
@@ -321,6 +358,9 @@ class Hooks(CustomLogger):
             headers, meta = {}, metadata(data)
             if meta.get(ASKED):
                 headers = {"x-petasus-model": data["model"], "x-petasus-asked-model": meta[ASKED], "x-petasus-replaced": meta[WHY]}
+            other = longer(data)
+            if other:
+                headers = {"x-petasus-model": other, "x-petasus-asked-model": meta.get(ASKED) or data["model"], "x-petasus-replaced": "length"}
             model = meta.get(ASKED) or data.get("model")
             end = end_of(model)
             if end is not None:

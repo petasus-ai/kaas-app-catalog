@@ -59,11 +59,12 @@ func renderChartOn(t *testing.T, ch *chart.Chart, text string, install bool, obj
 		{Version: "v1", Resource: "persistentvolumeclaims"}:                         "PersistentVolumeClaimList",
 		{Group: "apps", Version: "v1", Resource: "deployments"}:                     "DeploymentList",
 		{Group: "autoscaling", Version: "v2", Resource: "horizontalpodautoscalers"}: "HorizontalPodAutoscalerList",
+		{Version: "v1", Resource: "services"}:                                       "ServiceList",
 		{Group: "scheduling.k8s.io", Version: "v1", Resource: "priorityclasses"}:    "PriorityClassList",
 	}, have...)
 	caps := chartutil.DefaultCapabilities.Copy()
 	caps.APIVersions = append(append(chartutil.VersionSet{}, caps.APIVersions...),
-		"monitoring.coreos.com/v1/ServiceMonitor", "monitoring.coreos.com/v1/PrometheusRule")
+		"monitoring.coreos.com/v1/ServiceMonitor", "monitoring.coreos.com/v1/PodMonitor", "monitoring.coreos.com/v1/PrometheusRule")
 	vals, err := chartutil.ToRenderValues(ch, parse(t, text),
 		chartutil.ReleaseOptions{Name: "m", Namespace: "p", IsInstall: install, IsUpgrade: !install}, caps)
 	if err != nil {
@@ -103,14 +104,13 @@ func argsOf(t *testing.T, objs []charts.Object, deployment string) []string {
 	return out
 }
 
-// An upgrade from vllm 1.4.0 restarts no model: these are the sums of its pods. A new image, or a change that is
-// meant, gives other sums: then every model that runs starts again at the upgrade, and docs/model-server-values.md
-// has to say so.
-func TestVLLMPodsAreThoseOf140(t *testing.T) {
+// These are the sums of the pods of vllm 1.5.0. Once that is released, a change that gives other sums has every
+// model that runs start again at the upgrade, and docs/model-server-values.md has to say so.
+func TestVLLMPodsAreThoseOf150(t *testing.T) {
 	for text, want := range map[string]string{
-		"": "4a5b3c151661783f11991b1155a782ee493fa63cdd054532b4c172cecff24d76",
-		"model: {id: zai/Own, trustRemoteCode: true, revision: " + commit + "}": "da7811877d45aed50e98d58503c3df3b44bc4e2953460ab10cd53680405932a1",
-		"model: {image: 'h.example/m/q:1'}\ngpu: {request: extended, count: 4}": "880dd60b21bd69634c13be0e5e0a93a947d8b17b613b39ac26e48d3d312dbe72",
+		"": "a657aca7b15d8db8ce52b3583ab2524b8f705aa9fa19f9a167de60e886f3aafe",
+		"model: {id: zai/Own, trustRemoteCode: true, revision: " + commit + "}": "1cdda0920b81ba96e1f652094c337819ae3afb55e0ec9eb6b6844a14abe44f6a",
+		"model: {image: 'h.example/m/q:1'}\ngpu: {request: extended, count: 4}": "9af774c9289a76a85811b376affe64fa7fb1ba4139bde4fea9dfb404c556990d",
 	} {
 		got := fmt.Sprintf("%x", sha256.Sum256([]byte(podTemplate(t, rendered(t, text), "m"))))
 		if got != want {
@@ -243,15 +243,78 @@ func TestVLLMMarksTheVolume(t *testing.T) {
 }
 
 func TestVLLMPriorityClass(t *testing.T) {
-	const class = "apiVersion: scheduling.k8s.io/v1\nkind: PriorityClass\nmetadata: {name: inference}\nvalue: 100"
-	if got := at(t, named(rendered(t, "priorityClassName: inference", class), "Deployment", "m"), "spec", "template", "spec", "priorityClassName"); got != "inference" {
-		t.Errorf("the class is %v", got)
+	class := func(name string) string {
+		return "apiVersion: scheduling.k8s.io/v1\nkind: PriorityClass\nmetadata: {name: " + name + "}\nvalue: 100"
 	}
-	if _, err := renderOn(t, "priorityClassName: other", false, class); err == nil || !strings.Contains(err.Error(), "no PriorityClass other") {
+	live := func(name, chart, class string) string {
+		return "apiVersion: apps/v1\nkind: Deployment\nmetadata: {name: " + name + ", namespace: p, labels: {helm.sh/chart: " + chart + "}}\n" +
+			"spec: {replicas: 1, template: {spec: {priorityClassName: '" + class + "'}}}"
+	}
+	const platforms, two = "petasus-model-server", "versions: {other: {enabled: true}}"
+	now := "vllm-" + vllm(t).Metadata.Version
+	for _, tc := range []struct {
+		what, values string
+		have         []string
+		m, b         interface{}
+	}{
+		{"one of the values", "priorityClassName: inference", []string{class("inference"), class(platforms)}, "inference", nil},
+		// Who may not read the classes sees none.
+		{"one that cannot be seen", "priorityClassName: other", nil, "other", nil},
+		{"a cluster without the platform's", "", []string{class("inference")}, nil, nil},
+		{"an install", "", []string{class(platforms)}, platforms, nil},
+		{"the next change of a model that has none", "replicas: 1", []string{class(platforms), live("m", now, "")}, nil, nil},
+		{"the next change of one that has it", "replicas: 1", []string{class(platforms), live("m", now, platforms)}, platforms, nil},
+		{"an upgrade, which starts the pods anew", "", []string{class(platforms), live("m", "vllm-1.3.0", "")}, platforms, nil},
+		{"a class that is gone, which new pods could not have", "", []string{class("inference"), live("m", now, platforms)}, nil, nil},
+		{"a new version beside one that has none", two, []string{class(platforms), live("m", "vllm-1.4.0", "")}, nil, platforms},
+	} {
+		objs := rendered(t, tc.values, tc.have...)
+		if got := at(t, named(objs, "Deployment", "m"), "spec", "template", "spec", "priorityClassName"); got != tc.m {
+			t.Errorf("%s: the class is %v, want %v", tc.what, got, tc.m)
+		}
+		if b := named(objs, "Deployment", "m-b"); b != nil {
+			if got := at(t, b, "spec", "template", "spec", "priorityClassName"); got != tc.b {
+				t.Errorf("%s: the class of the new version is %v, want %v", tc.what, got, tc.b)
+			}
+		}
+	}
+	if _, err := renderOn(t, "priorityClassName: other", false, class("inference")); err == nil || !strings.Contains(err.Error(), "no PriorityClass other") {
 		t.Errorf("a class that is not there: %v", err)
 	}
-	// Who may not read the classes sees none.
-	rendered(t, "priorityClassName: other")
+}
+
+// A gateway keeps the calls of one conversation at one pod by the Service of the pods. It is there with several pods,
+// and stays with one again until the gateway goes by the other one.
+func TestVLLMServiceOfThePods(t *testing.T) {
+	const shared = "persistence: {sharedStorageClass: fast}\n"
+	service := func(app string) string {
+		return "apiVersion: v1\nkind: Service\nmetadata: {name: m-pods, namespace: p, labels: {app.kubernetes.io/instance: " + app + "}}"
+	}
+	for _, tc := range []struct {
+		values         string
+		have           []string
+		service, named bool
+	}{
+		{"", nil, false, false},
+		{"headlessService: {enabled: true}", nil, true, true},
+		{shared + "replicas: 2", nil, true, true},
+		{shared + "autoscaling: {enabled: true}", nil, true, true},
+		{"autoscaling: {enabled: true, maxReplicas: 1}", nil, false, false},
+		{shared + "keepReplicas: true", []string{"apiVersion: apps/v1\nkind: Deployment\nmetadata: {name: m, namespace: p}\nspec: {replicas: 2}"}, true, true},
+		{"", []string{service("m")}, true, false},
+		{"", []string{service("another")}, false, false},
+		{shared + "replicas: 2\nversions: {slot: b, other: {enabled: true}}", nil, true, true},
+	} {
+		objs := rendered(t, tc.values, tc.have...)
+		svc := named(objs, "Service", "m-pods")
+		if (svc != nil) != tc.service {
+			t.Errorf("%q with %v: the Service of the pods: %v", tc.values, tc.have, svc)
+		}
+		address := at(t, named(objs, "ConfigMap", "m-connection"), "data", "podsURL")
+		if (address == "http://m-pods.p.svc:8000/v1") != tc.named || !tc.named && address != nil {
+			t.Errorf("%q with %v: podsURL is %v", tc.values, tc.have, address)
+		}
+	}
 }
 
 func TestVLLMEngineSettings(t *testing.T) {

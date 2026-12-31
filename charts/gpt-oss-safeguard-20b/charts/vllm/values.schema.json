@@ -1,0 +1,457 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "vLLM",
+  "description": "The values of charts/vllm that are checked here; the templates check the others. docs/model-server-values.md explains them.",
+  "type": "object",
+  "properties": {
+    "maxNumSeqs": {
+      "$ref": "#/definitions/engine/properties/maxNumSeqs"
+    },
+    "maxNumBatchedTokens": {
+      "$ref": "#/definitions/engine/properties/maxNumBatchedTokens"
+    },
+    "gpuMemoryUtilization": {
+      "$ref": "#/definitions/engine/properties/gpuMemoryUtilization"
+    },
+    "speculativeConfig": {
+      "$ref": "#/definitions/engine/properties/speculativeConfig"
+    },
+    "kvOffload": {
+      "$ref": "#/definitions/engine/properties/kvOffload"
+    },
+    "imageInput": {
+      "$ref": "#/definitions/engine/properties/imageInput"
+    },
+    "weightLoading": {
+      "$ref": "#/definitions/engine/properties/weightLoading"
+    },
+    "profiles": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/definitions/engine"
+      }
+    },
+    "modelDefaults": {
+      "$ref": "#/definitions/engine"
+    },
+    "overrides": {
+      "$ref": "#/definitions/engine"
+    },
+    "persistence": {
+      "type": "object",
+      "properties": {
+        "sharedStorageClass": {
+          "type": "string",
+          "pattern": "^([a-z0-9]([a-z0-9.-]*[a-z0-9])?)?$"
+        },
+        "allowOtherModel": {
+          "type": "boolean"
+        },
+        "perRevision": {
+          "type": "boolean"
+        }
+      }
+    },
+    "adapters": {
+      "type": "object",
+      "properties": {
+        "list": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "maxLength": 63,
+                "pattern": "^[A-Za-z0-9]([A-Za-z0-9._-]*[A-Za-z0-9])?$",
+                "description": "Its name in the API."
+              },
+              "path": {
+                "type": "string",
+                "maxLength": 512,
+                "pattern": "^[A-Za-z0-9_@][A-Za-z0-9._@-]*(/[A-Za-z0-9_@][A-Za-z0-9._@-]*)*$",
+                "description": "Its directory on the volume."
+              },
+              "baseModel": {
+                "type": "string",
+                "maxLength": 512,
+                "description": "The base model as its adapter_config.json says it, where that is not model.id."
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "path"
+            ]
+          },
+          "maxItems": 30
+        },
+        "claim": {
+          "type": "string"
+        },
+        "maxRank": {
+          "enum": [
+            1,
+            8,
+            16,
+            32,
+            64,
+            128,
+            256,
+            320,
+            512
+          ]
+        },
+        "maxLoras": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "replicas": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "How many pods serve the model."
+    },
+    "keepReplicas": {
+      "type": "boolean"
+    },
+    "autoscaling": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "minReplicas": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "maxReplicas": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "waitingPerReplica": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "scaleUp": {
+          "type": "object",
+          "properties": {
+            "afterSeconds": {
+              "type": "integer",
+              "minimum": 15,
+              "maximum": 1800
+            },
+            "pods": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "additionalProperties": false
+        },
+        "scaleDown": {
+          "type": "object",
+          "properties": {
+            "afterSeconds": {
+              "type": "integer",
+              "minimum": 15,
+              "maximum": 1800
+            },
+            "pods": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "additionalProperties": false
+        },
+        "timeZone": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+)*$"
+        },
+        "schedules": {
+          "type": "array",
+          "maxItems": 50,
+          "items": {
+            "type": "object",
+            "properties": {
+              "days": {
+                "type": "string",
+                "pattern": "^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)(-(Mon|Tue|Wed|Thu|Fri|Sat|Sun))?(,(Mon|Tue|Wed|Thu|Fri|Sat|Sun)(-(Mon|Tue|Wed|Thu|Fri|Sat|Sun))?)*$"
+              },
+              "from": {
+                "type": "string",
+                "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+              },
+              "to": {
+                "type": "string",
+                "pattern": "^(([01][0-9]|2[0-3]):[0-5][0-9]|24:00)$"
+              },
+              "minReplicas": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "days",
+              "from",
+              "to",
+              "minReplicas"
+            ]
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "versions": {
+      "type": "object",
+      "properties": {
+        "slot": {
+          "enum": [
+            "a",
+            "b"
+          ]
+        },
+        "other": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "replicas": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "values": {
+              "$ref": "#/definitions/other"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "headlessService": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "priorityClassName": {
+      "type": "string",
+      "pattern": "^([a-z0-9]([a-z0-9.-]*[a-z0-9])?)?$"
+    }
+  },
+  "definitions": {
+    "engine": {
+      "type": "object",
+      "properties": {
+        "maxNumSeqs": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "--max-num-seqs. 0: vLLM's own choice."
+        },
+        "maxNumBatchedTokens": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "--max-num-batched-tokens. 0: vLLM's own choice."
+        },
+        "gpuMemoryUtilization": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "--gpu-memory-utilization. 0: vLLM's own choice."
+        },
+        "speculativeConfig": {
+          "type": "object",
+          "description": "--speculative-config. Empty: off.",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "enum": [
+                "ngram"
+              ]
+            },
+            "num_speculative_tokens": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 64
+            },
+            "prompt_lookup_max": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "prompt_lookup_min": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "dependencies": {
+            "method": [
+              "method",
+              "num_speculative_tokens"
+            ],
+            "num_speculative_tokens": [
+              "method",
+              "num_speculative_tokens"
+            ],
+            "prompt_lookup_max": [
+              "method",
+              "num_speculative_tokens"
+            ],
+            "prompt_lookup_min": [
+              "method",
+              "num_speculative_tokens"
+            ]
+          }
+        },
+        "kvOffload": {
+          "type": "object",
+          "description": "The KV cache beyond the GPU's memory. Not tested on a GPU yet.",
+          "properties": {
+            "sizeGiB": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "GiB of the node's memory for each pod. 0: off."
+            },
+            "storage": {
+              "type": "object",
+              "description": "The cluster's AI storage, through LMCache.",
+              "properties": {
+                "enabled": {
+                  "type": "boolean"
+                },
+                "address": {
+                  "type": "string",
+                  "pattern": "^(tcp://[a-z0-9.-]+)?$"
+                },
+                "port": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 65535
+                },
+                "keySecret": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "key": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "extraArgs": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
+        "imageInput": {
+          "type": "object",
+          "description": "Pictures in a chat. Not tested yet.",
+          "properties": {
+            "offered": {
+              "type": "boolean"
+            },
+            "enabled": {
+              "type": "boolean"
+            },
+            "maxImages": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "additionalProperties": false
+        },
+        "weightLoading": {
+          "type": "object",
+          "description": "How vLLM reads the weights. Not tested on a GPU yet.",
+          "properties": {
+            "streamer": {
+              "type": "boolean"
+            },
+            "concurrency": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "additionalProperties": false
+        }
+      }
+    },
+    "other": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "image": {},
+        "imagePullSecrets": {},
+        "model": {},
+        "persistence": {
+          "$ref": "#/properties/persistence"
+        },
+        "gpu": {},
+        "maxModelLen": {},
+        "maxNumSeqs": {
+          "$ref": "#/properties/maxNumSeqs"
+        },
+        "maxNumBatchedTokens": {
+          "$ref": "#/properties/maxNumBatchedTokens"
+        },
+        "gpuMemoryUtilization": {
+          "$ref": "#/properties/gpuMemoryUtilization"
+        },
+        "speculativeConfig": {
+          "$ref": "#/properties/speculativeConfig"
+        },
+        "kvOffload": {
+          "$ref": "#/properties/kvOffload"
+        },
+        "imageInput": {
+          "$ref": "#/properties/imageInput"
+        },
+        "weightLoading": {
+          "$ref": "#/properties/weightLoading"
+        },
+        "extraArgs": {},
+        "extraEnv": {},
+        "startupMinutes": {},
+        "drainSeconds": {},
+        "healthPath": {},
+        "shmSize": {},
+        "resources": {},
+        "profile": {},
+        "profiles": {
+          "$ref": "#/properties/profiles"
+        },
+        "modelDefaults": {
+          "$ref": "#/properties/modelDefaults"
+        },
+        "overrides": {
+          "$ref": "#/properties/overrides"
+        },
+        "adapters": {
+          "$ref": "#/properties/adapters"
+        },
+        "nodeSelector": {},
+        "tolerations": {},
+        "priorityClassName": {
+          "$ref": "#/properties/priorityClassName"
+        }
+      }
+    }
+  }
+}

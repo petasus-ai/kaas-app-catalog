@@ -40,6 +40,14 @@ docs/model-server-values.md of the catalog says what the values do.
 {{- $running = append $running $other }}
 {{- end }}
 {{- $marked := or (gt (len $running) 1) (eq $slot "b") }}
+{{- range $running }}
+{{- $_ := set . "PriorityClass" (include "vllm.priorityClass" (dict "Values" .Values "Chart" .Chart "ns" .Release.Namespace "name" (include "vllm.fullname" .) "marked" $marked)) }}
+{{- end }}
+{{- /* The gateway asks for the pods by a name of their own when there are several, or may be. The Service of that name
+stays when there is one again: the gateway takes a moment to go back to the other one. */ -}}
+{{- $byPod := or .Values.headlessService.enabled $current.Several (gt (int $current.Replicas) 1) }}
+{{- $podsService := dig "metadata" "labels" "app.kubernetes.io/instance" "" (lookup "v1" "Service" .Release.Namespace (printf "%s-pods" .Release.Name) | default dict) }}
+{{- $podsService = or $byPod (eq $podsService .Release.Name) }}
 {{- /* Which models each claim of the chart holds, and that the versions do not write over one another's. */ -}}
 {{- $holds := dict }}
 {{- $revisions := dict }}
@@ -116,7 +124,7 @@ data:
   {{- end }}
   adapters: {{ toJson $names | quote }}
   {{- end }}
-  {{- if .Values.headlessService.enabled }}
+  {{- if $byPod }}
   podsURL: {{ printf "http://%s-pods.%s.svc:8000/v1" $name .Release.Namespace | quote }}
   {{- end }}
 ---
@@ -155,7 +163,7 @@ spec:
   - name: http
     port: 8000
     targetPort: http
-{{- if .Values.headlessService.enabled }}
+{{- if $podsService }}
 ---
 # The name of this one gives the address of each pod that is ready. Its labels are not those that
 # <release>-metrics looks for: each metric would count twice.

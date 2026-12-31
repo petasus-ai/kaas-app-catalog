@@ -21,7 +21,24 @@ type EngineChecks struct {
 	Engine  string        `json:"engine"`
 	Version string        `json:"version"`
 	Checks  []EngineCheck `json:"checks"`
+	Knows   EngineKnows   `json:"knows"`
 }
+
+// EngineKnows are the names that the engine has, for the platform's checks of a model that is not in the catalog.
+// The file is in the package of each chart with that engine, as EngineFile.
+type EngineKnows struct {
+	Architectures []string `json:"architectures"`
+	// WithoutAdapters are those of Architectures that take no LoRA adapter.
+	WithoutAdapters []string `json:"withoutAdapters"`
+	// Transformers are the architectures of that library which are not the engine's own. It runs many with it.
+	Transformers     []string `json:"transformers"`
+	Arguments        []string `json:"arguments"`
+	ToolCallParsers  []string `json:"toolCallParsers"`
+	ReasoningParsers []string `json:"reasoningParsers"`
+}
+
+// EngineFile is a copy of the engine's file in a chart, for ks-apiserver to read in the app's package.
+const EngineFile = "files/engine.yaml"
 
 // EngineRequest is a model with the arguments of a profile, to ask the engine of.
 type EngineRequest struct {
@@ -62,6 +79,24 @@ func EngineRequests(all []*Model) []EngineRequest {
 		}
 	}
 	return out
+}
+
+// FirstModel is the model that a chart runs by its own values, to ask an engine of.
+func FirstModel(root, chart string) (EngineRequest, error) {
+	data, err := os.ReadFile(filepath.Join(root, "charts", chart, "values.yaml"))
+	if err != nil {
+		return EngineRequest{}, err
+	}
+	var values struct {
+		Model struct {
+			ID       string `json:"id"`
+			Revision string `json:"revision"`
+		} `json:"model"`
+	}
+	if err := yaml.Unmarshal(data, &values); err != nil {
+		return EngineRequest{}, err
+	}
+	return EngineRequest{ID: values.Model.ID, Revision: values.Model.Revision, Args: []string{}}, nil
 }
 
 // LoadEngine reads the checks of the engine at the version.

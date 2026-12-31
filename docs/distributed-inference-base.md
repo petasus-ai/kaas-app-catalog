@@ -87,10 +87,20 @@ also need that model's device class.
    | `persistence.size` | The volume for the model's files, `40Gi` by default |
    | `persistence.sharedStorageClass` | For workers on several nodes, a storage class with ReadWriteMany |
    | `gpu.count`, `gpu.deviceClass` | GPUs per worker, and which |
+   | `placement.nodes` | The only servers that the workers may run on, by name. Without it, any with free GPUs |
    | `topology`, `prefill.replicas`, `decode.replicas`, `worker.replicas` | [How the model is spread](#how-the-model-is-spread) |
    | `extraArgs` | How the model writes tool calls and its reasoning. The default is for Qwen3. |
 
 3. Leave `queue.name` at `dynamo`, the queue the base makes. It has no limit; the project's quota has.
+
+The console's form checks the cluster before the install, and refuses what cannot run:
+
+- a model whose architecture the vLLM in Dynamo's image does not have. This is an older vLLM than that of the app **vllm**. What
+  nobody can tell is a warning: set `model.check` to `true` then, and the worker asks its vLLM before it loads the model
+- RDMA with `rdma.ipcLock`, in a project whose Pod Security level is `baseline` or `restricted`: both forbid the capability
+- any model while the cluster has dynamic MIG: KAI Scheduler gives out no GPU then
+- more than one MIG device for a worker: vLLM splits no model over them
+- too few GPUs, in the cluster or on the servers of `placement.nodes`
 
 The app installs at once, and the model comes later: it waits for its GPUs, pulls an image of 11 GB, downloads the model and
 loads it. With `qwen3` as the app's name:
@@ -156,8 +166,9 @@ With `router.mode` at `kv`, a question goes to the worker that has its beginning
 **Not tested by us, for want of the hardware**, and off by default: RDMA (`rdma.deviceClass`), and a worker over several nodes
 (`multinode.nodeCount`, with `persistence.sharedStorageClass` or `model.image`).
 
-The number of workers may change at any time. To change `topology` or `multinode.nodeCount`, delete the app and install it again
-under the same name: the model's files stay on their volume. Nothing changes the number of workers by itself. An install with values
+The number of workers may change at any time, with **Edit Workers** on the page of the model in the console, or in the values. To change
+`topology` or `multinode.nodeCount`, delete the app and install it again under the same name: the model's files stay on their volume. Nothing
+changes the number of workers by itself. An install with values
 that do not work together fails, and its message says which.
 
 With `model.check` at `true`, each worker first asks its vLLM whether it can run the model, and says so if not. To turn it on for a

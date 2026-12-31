@@ -29,6 +29,14 @@ class Server(BaseHTTPRequestHandler):
     def do_POST(self):
         asked = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)))
         model = asked["model"]
+        if model == "short" and len(json.dumps(asked)) > 5000:
+            body = json.dumps({"error": {"message": "This model's maximum context length is 1000 tokens. Shorten it.", "code": 400}}).encode()
+            self.send_response(400)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
         if model in ("429", "503", "500", "400"):
             body = json.dumps({"error": {"message": "said the server", "code": int(model)}}).encode()
             self.send_response(int(model))
@@ -73,11 +81,12 @@ def gateway(plugin, test):
     models = [
         {"model_name": m, "litellm_params": {"model": "hosted_vllm/" + m, "api_key": "sk-model", "num_retries": 0,
                                               "api_base": f"http://127.0.0.1:{1 if m == 'gone' else model.server_port}/v1"}}
-        for m in ("429", "503", "500", "400", "gone", "breaks")
+        for m in ("429", "503", "500", "400", "gone", "breaks", "short")
     ]
+    models[-1]["model_info"] = {"max_input_tokens": 2000}
     with open(folder + "/config.yaml", "w") as f:
         json.dump({"model_list": models, "litellm_settings": {"callbacks": ["petasus_errors.handler"]},
-                   "general_settings": {"master_key": "sk-errors", "include_call_id_in_error_body": True}}, f)
+                   "router_settings": {"enable_pre_call_checks": True}, "general_settings": {"master_key": "sk-errors", "include_call_id_in_error_body": True}}, f)
     log = open(folder + "/log", "w+")
     run = subprocess.Popen(["litellm", "--port", "4000", "--config", folder + "/config.yaml"], stdout=log, stderr=log)
     try:
@@ -135,6 +144,15 @@ def whole():
         got, headers, text = ask("POST", path, {**body, "model": "breaks", "stream": True})
         check(f"{path}, breaks off", got, 200)
         check(f"{path}, breaks off, number", text.count(headers[NUMBER]), 1)
+    # Too long, as the model's server says, or LiteLLM before it asks it.
+    for path, body in {"/v1/chat/completions": lambda text: {"messages": [{"role": "user", "content": text}]}, "/v1/responses": lambda text: {"input": text},
+                       "/v1/messages": lambda text: {"messages": [{"role": "user", "content": text}], "max_tokens": 5}}.items():
+        for words, more in ((1500, " (This model's maximum context length is 1000 tokens. Shorten it.)"), (9000, "")):
+            for stream in (False, True):
+                got, headers, text = ask("POST", path, {**body(" word" * words), "model": "short", "stream": stream})
+                error = json.loads(text)["error"]
+                check(f"{path}, too long, {words}, stream {stream}", (got, error["message"], error["type"], error.get("litellm_call_id")),
+                      (400, "The request is too long for the model. Shorten it, or ask for a shorter answer." + more, "invalid_request_error", headers.get(NUMBER) or "one"))
     got, headers, text = ask("POST", "/v1/chat/completions", {"messages": chat, "model": "429"}, key="sk-other")
     check("an unknown key", (got >= 400, json.loads(text)["error"].get("litellm_call_id")), (True, headers.get(NUMBER) or "one"))
 
@@ -179,11 +197,11 @@ async def limits():
         check(f"the limit of a {kind}", (status, headers.get(NUMBER), body["litellm_call_id"], body.get("limit"), body["type"], headers.get("retry-after")),
               (422, "number-1", "number-1", limit, "budget_exceeded", None))
         check(f"LiteLLM's words for a {kind}", "Budget has been exceeded! Of=x" in body["message"], True)
-    long = litellm.ContextWindowExceededError("too long, said the server", "small", "hosted_vllm")
+    long = litellm.ContextWindowExceededError("Hosted_vllmException - the maximum context length, said the server\nmodel=small", "small", "hosted_vllm")
     for why, want in (("limit", (422, "key")), ("ended", (400, None)), (None, (400, None))):
         status, _, body = await told(long, lambda e: proxy_server.ProxyException(message=e.message, type="invalid_request_error", param=None, code=400), {"petasus_replaced": why})
-        check(f"too long for a model that answers for another, {why}", (status, body.get("limit"), body["type"], body["code"], "said the server" in body["message"]),
-              (*want, "invalid_request_error", str(want[0]), True))
+        check(f"too long for a model that answers for another, {why}", (status, body.get("limit"), body["type"], body["code"], body["message"].partition(" (")[2]),
+              (*want, "invalid_request_error", str(want[0]), "the maximum context length, said the server)"))
     error = ProxyRateLimitError("Rate limit exceeded for api_key: x", {"retry-after": "42", "rate_limited_by": "api_key"})
     status, headers, body = await told(error, lambda e: proxy_exception_from_http_exception(e, {}))
     check("a limit by the minute", (status, headers["retry-after"], headers["rate_limited_by"], headers.get(NUMBER), body["litellm_call_id"], body["message"]),
