@@ -49,3 +49,20 @@ vllm:
       gpu:
         deviceClass: h100-80gb.gpu.nvidia.com
       maxModelLen: 16384
+
+# Not this app's: the values with which the console installs the app dynamo-model instead, where the model is to be
+# spread over several workers. Not tested on a GPU yet.
+distributed:
+  apiKeySecret:
+    name: petasus-model-key
+  extraArgs:
+  - --dyn-tool-call-parser=hermes
+  gateway:
+    register: true
+  model:
+    id: skt/A.X-4.0-Light
+    revision: ba21c20ea1b31ded1ec3e2fb432335077dc4be98
+  networkPolicy:
+    sameProject: false
+  persistence:
+    size: 20Gi

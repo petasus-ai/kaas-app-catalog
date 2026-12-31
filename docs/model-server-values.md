@@ -15,7 +15,7 @@ engine. It is a copy that [`make check-engine`](authoring-models.md#the-engines-
 
 ## What an upgrade restarts
 
-The upgrade to 1.5.0 starts every model anew.
+The upgrade to 1.5.0 starts every model anew. The one from 1.5.0 to 1.6.0 starts none.
 
 | Changed | Pods |
 |---|---|
@@ -159,6 +159,10 @@ Whether the metric arrives, and whether the quota has room for `maxReplicas`, th
 | `sharedStorageClass: fast` | `<release>-models-fast` | ReadWriteMany | `<id>@<revision>` |
 | `existingClaim` | that one | | `<id>` |
 | `existingClaim`, `perRevision: true` | that one | | `<id>@<revision>` |
+
+With `model.progress`, from version 1.6.0 on, the log of the init container `download` says every few seconds how far the download
+is, `downloaded 19327352832 of 33145678901 bytes`. The console turns it on at an install and shows it. It is off by itself, as a
+change of it starts the pods anew.
 
 On a shared volume the first pod downloads the model, and the others wait for it. Each revision has its own directory, so that a pod
 with the old values can still start while a change runs. The chart deletes none.

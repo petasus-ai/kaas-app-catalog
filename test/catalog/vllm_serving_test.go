@@ -104,8 +104,8 @@ func argsOf(t *testing.T, objs []charts.Object, deployment string) []string {
 	return out
 }
 
-// These are the sums of the pods of vllm 1.5.0. Once that is released, a change that gives other sums has every
-// model that runs start again at the upgrade, and docs/model-server-values.md has to say so.
+// These are the sums of the pods of vllm 1.5.0, which 1.6.0 has too. A change that gives other sums has every model that runs
+// start again at the upgrade, and docs/model-server-values.md has to say so.
 func TestVLLMPodsAreThoseOf150(t *testing.T) {
 	t.Parallel()
 	for text, want := range map[string]string{

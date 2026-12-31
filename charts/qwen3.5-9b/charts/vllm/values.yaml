@@ -34,6 +34,11 @@ model:
     name: ""
     key: token
 
+  # Whether the init container's log says every few seconds how much of the model is there, for the console to
+  # show: downloaded 19327352832 of 33145678901 bytes. Off, as turning it on makes the pods of a model that runs
+  # start again, and load the model again.
+  progress: false
+
   # From an image instead, for a closed site: an OCI image that holds the model's files, mounted
   # read-only as an image volume (Kubernetes 1.35 and containerd 2.1 or later on the nodes). It is
   # the user's own image, given whole, such as harbor.example.com/models/qwen3-8b:1; the

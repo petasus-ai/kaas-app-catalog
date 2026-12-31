@@ -328,6 +328,9 @@ spec:
           {{- if $approved }}
           if [ "$(cat "$dir/.downloaded" 2>/dev/null)" != "$want" ]; then
             rm -f "$dir/.downloaded"
+            {{- if .Values.model.progress }}
+            {{- include "vllm.downloadProgress" . | nindent 10 }}
+            {{- end }}
             hf download "$MODEL_ID" --revision "$MODEL_REVISION" --local-dir "$dir" "$@"
             echo "$want" > "$dir/.downloaded"
           fi
@@ -345,6 +348,9 @@ spec:
             exit 0
           fi
           rm -f "$dir/.downloaded"
+          {{- if .Values.model.progress }}
+          {{- include "vllm.downloadProgress" . | nindent 10 }}
+          {{- end }}
           hf download "$MODEL_ID" --revision "$MODEL_REVISION" --local-dir "$dir" "$@"
           echo "$want" > "$dir/.downloaded"
           {{- end }}
@@ -604,4 +610,14 @@ spec:
           {{- else }}
           sizeLimit: {{ .Values.shmSize }}
           {{- end }}
+{{- end }}
+
+{{- /*
+The script beside the download that says how far it is, from the shell's standard input: the arguments are the
+download's own.
+*/ -}}
+{{- define "vllm.downloadProgress" -}}
+python3 -P - "$dir" "$@" <<'PROGRESS' &
+{{ .Files.Get "files/download-progress.py" | trim }}
+PROGRESS
 {{- end }}
