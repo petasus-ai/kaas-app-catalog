@@ -65,7 +65,7 @@ def gateway(plugin, test):
     with open("/plugin/petasus_errors.py") as f:
         text = f.read()
     if plugin != "whole":
-        old = {"callback": "def verdict(error):", "middleware": "def changed(body, note, status):", "install": "def install():"}[plugin]
+        old = {"callback": "def verdict(error, replaced=None):", "middleware": "def changed(body, note, status):", "install": "def install():"}[plugin]
         assert text.count(old) == 1, old
         text = text.replace(old, old + "\n    raise ValueError('broken')\n")
     with open(folder + "/petasus_errors.py", "w") as f:
@@ -158,9 +158,9 @@ async def limits():
     sys.path.insert(0, "/plugin")
     import petasus_errors
 
-    async def told(error, answer):
+    async def told(error, answer, metadata=None):
         async def app(scope, receive, send):
-            await petasus_errors.handler.async_post_call_failure_hook({"litellm_call_id": "number-1"}, error, None)
+            await petasus_errors.handler.async_post_call_failure_hook({"litellm_call_id": "number-1", "metadata": metadata}, error, None)
             response = await proxy_server.openai_exception_handler(Request(scope), answer(error))
             await response(scope, receive, send)
 
@@ -179,6 +179,11 @@ async def limits():
         check(f"the limit of a {kind}", (status, headers.get(NUMBER), body["litellm_call_id"], body.get("limit"), body["type"], headers.get("retry-after")),
               (422, "number-1", "number-1", limit, "budget_exceeded", None))
         check(f"LiteLLM's words for a {kind}", "Budget has been exceeded! Of=x" in body["message"], True)
+    long = litellm.ContextWindowExceededError("too long, said the server", "small", "hosted_vllm")
+    for why, want in (("limit", (422, "key")), ("ended", (400, None)), (None, (400, None))):
+        status, _, body = await told(long, lambda e: proxy_server.ProxyException(message=e.message, type="invalid_request_error", param=None, code=400), {"petasus_replaced": why})
+        check(f"too long for a model that answers for another, {why}", (status, body.get("limit"), body["type"], body["code"], "said the server" in body["message"]),
+              (*want, "invalid_request_error", str(want[0]), True))
     error = ProxyRateLimitError("Rate limit exceeded for api_key: x", {"retry-after": "42", "rate_limited_by": "api_key"})
     status, headers, body = await told(error, lambda e: proxy_exception_from_http_exception(e, {}))
     check("a limit by the minute", (status, headers["retry-after"], headers["rate_limited_by"], headers.get(NUMBER), body["litellm_call_id"], body["message"]),

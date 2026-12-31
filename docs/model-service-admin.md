@@ -397,6 +397,8 @@ sees these pages of every workspace, but asks no model and has no keys.
   Limits**. A platform administrator does so for every workspace on the page of the user in **Access Control**. Enter the username, and choose
   whether the keys of apps go too. For about two minutes nobody can make a key for them. Who did it, when and why is kept in **Revocation
   History**. Disable the user as well, or they can make new keys afterwards.
+- **A key can have an end.** Its calls are refused from then on. Seven days before, and on the last day, its owner can have an alert, and so do the
+  channels of the platform.
 - **To replace a key** without a break, use **Replace Key**: the new key works beside the old one until you revoke that.
 - **Do not hand out the key in the Secret `litellm-api-key`.** It has no limit and may use every model. It is for a first test.
 
@@ -441,6 +443,36 @@ itself. Of the limits by the minute, only the one in requests holds for a rerank
   [Set budgets](llm-gateway.md#set-budgets).
 - **Usage** shows days in UTC, and new calls after about two minutes. The figures on **Status** are of the model servers instead: the
   controller's test calls are among them.
+
+### A smaller model after the limit
+
+By default the calls of a key are refused when its tokens of the month are used up. Whoever manages the keys of the workspace can have another model
+answer instead, in the limits of a key under **When the Monthly Limit Is Reached**: a model of the key's own list, and how many **Additional
+Tokens** it may use. Give the key two models or more for that, and a monthly limit.
+
+- **The program is told.** Each such answer has the header `x-petasus-model` with the model that answered, `x-petasus-asked-model` with the one that was
+  called, and `x-petasus-replaced: limit`. The **Request Log** has both names.
+- **Only the limit of the key counts for it.** When that of the member or of the workspace is used up, the calls are refused.
+- Only questions in text move to the other model. Embeddings, pictures and the like get `422`, as do all calls once the additional tokens are used up.
+- A conversation that is too long for the smaller model gets `400`.
+- If the gateway cannot find out what the key has used, the model that was called answers. The additional tokens are the end in any case.
+
+### Requests for a higher limit
+
+People without the right to raise a limit ask for it on **API Keys** with **Request Limit Increase**: the new limit, from when, and why. There is one
+request at a time for each limit.
+
+| Limit | Who decides |
+|---|---|
+| Of a key, or of all keys of a member | Whoever has **Model Service Management** in the workspace, in the tab **Limit Increase Requests** of **API Keys** |
+| Of the workspace, where a platform administrator set it | A platform administrator, in **Model Services** > **Model Management** > **Limit Increase Requests** |
+
+**A limit that a platform administrator sets for a workspace is a ceiling.** Its own administrators can lower it, but not raise it or take it off.
+A limit they set themselves they can change without asking.
+
+Who decides can approve less than was asked for, and leaves a comment. An approved limit holds within a minute, or from the first day of the next month if
+that was asked for. While the gateway does not answer, the request says that the limit is not applied yet, and it is tried again. The requests are kept for
+400 days, as `ModelLimitRequest` in Kubernetes.
 
 ### Keys that are not of a workspace
 
@@ -501,13 +533,17 @@ Groups**:
 | `ModelKVCacheFull` | The requests of a model have filled 95% of its KV cache for 10 minutes: more of them wait, or are computed again. See [below](#engine-settings-and-the-kv-cache) |
 | `ModelTokenLimitNear` | 80% of a limit for the month is used |
 | `ModelTokenLimitReached` | A limit for the month is used up |
+| `ModelKeyExpiresSoon` | A key ends in seven days, and again on its last day |
+| `ModelLimitRequested`, `WorkspaceLimitRequested` | Someone asks for a higher limit of a key or a member, or of a workspace |
+| `ModelLimitDecided` | Such a request was approved or rejected |
+| `ModelRetirement` | The end of a model that keys call was announced, changed or called off, is 30 or 7 days away, or has come |
 | `ModelAvailabilityBudgetBurnsFast`, `ModelAvailabilityBudgetBurnsSlowly` | A model is down so much that its allowed downtime of a month is used up within two days, or five |
 | `ModelAvailabilityObjectiveMissed` | A model was down for longer than this month allows |
 | `ModelFirstTokenBudgetBurnsFast`, `ModelFirstTokenBudgetBurnsSlowly` | So many answers begin too late that the target of the month is missed within two days, or five |
 | `ModelVersionChangeNeedsAttention` | [A change of a model's version](#change-the-version-of-a-model) waits for a person: a limit is exceeded, or the new version does not start |
 | `ModelWorkersNotReady` | Workers of a model on several servers run for 30 minutes and are not ready |
 
-The messages go to the channels of the platform. Those of the two for limits, and of [the budgets](#a-budget-for-a-workspace), can go to the
+The messages go to the channels of the platform. Those for limits, keys, requests and the end of models, and of [the budgets](#a-budget-for-a-workspace), can go to the
 people they concern as well: see below. The last five rules measure against the [service level](#service-levels) of each model.
 
 Too few replicas of a model on one server are told by the platform's own rules, such as `KubeDeploymentReplicasMismatch`.
@@ -526,7 +562,7 @@ menu of their name, **User Settings** > **Notification Channels**, or from the b
 
 | Alert | Who can get it |
 |---|---|
-| Monthly token limits | The owner of the key; the member, for a member's own limit; the administrators of the workspace, for all its limits |
+| API keys and token limits | The owner of the key; the member, for a member's own limit; the administrators of the workspace, for all its limits. It has the end of a key and of a model that the key calls, too. A request for a higher limit goes to the administrators, and the decision to who asked. |
 | Workspace budgets | The administrators of the workspace |
 
 An administrator here is someone with the role `<workspace>-admin`. A role of your own does not count, whatever it allows.
@@ -850,6 +886,36 @@ In **Resource Unit Prices** > **Budgets**, set what a workspace may cost in a mo
 - It counts from the month in which you set it, and each month starts at 0. Past months keep the budget they had.
 - A limit in tokens is another thing: it stops the calls of a key. See [Limits in tokens](#limits-in-tokens).
 
+## How many replicas a model has
+
+Set it on the tab **Capacity** of the model's page. It needs the app `vllm` 1.5.0 or later, and the right to change the apps of the project.
+
+| | |
+|---|---|
+| **Manual** | The number that you set |
+| **Automatic** | Between a minimum and a maximum, by the requests that wait. At the times of the **Schedule** the minimum is higher. It is never below 1 |
+
+Before a change can be saved, the console checks it for the most replicas it allows: the quotas of the project and the workspace, the GPUs
+of the cluster, and whether several pods can read the model. A model on a volume of one node needs a storage class with ReadWriteMany first.
+
+A replica is added within one to two minutes after more requests wait than the settings allow, and answers after its start. No further one
+is added until then. The tab shows how long the last start took, and on what. It is shortest where the model is on a shared volume or in an image, as nothing is downloaded then.
+
+**What it goes by.** The app makes the metric `hpa_vllm_load` in the platform's Prometheus, and the platform's Prometheus Adapter gives it to the
+autoscaler. Nothing has to be set in either. To see it for a model:
+
+```sh
+kubectl get --raw "/apis/external.metrics.k8s.io/v1beta1/namespaces/<project>/hpa_vllm_load?labelSelector=service%3D<app>"
+kubectl describe hpa <app> -n <project>
+```
+
+With no value the number of replicas stays as it is: a model that is not measured is not taken for one without load. The schedule works all the same.
+
+**The schedule** is applied by `model-registrar`, every 15 seconds. It changes the `minReplicas` of autoscalers with the label
+`models.petasus.io/autoscaling`, and a policy of the cluster refuses it any other change. While it does not run, the last minimum stays.
+
+**Parallel Weight Loading** reads the weights with several threads at once. It is off, and was not tested on GPUs.
+
 ## What a client can call
 
 | Address | For |
@@ -874,6 +940,46 @@ the status `400`, for every model: a model's server would open it from inside th
 What a model answers to depends on the model: one of the kind `embedding` does not chat. The page of a model in the App Store lists it under
 **API Compatibility**, with the limits of a key that hold, if the model was tried. None of the catalog's models has the paths for content, audio and images. The keys that you make may call more paths inside the cluster.
 [What is public](llm-gateway.md#what-is-public) has the details.
+
+### What each workspace is kept from
+
+vLLM keeps the beginnings of the prompts it has seen, its KV cache, and answers the same beginning sooner. If workspaces shared that, one could find out
+by the time to the first token what another has asked. So the gateway gives every call to a vLLM server the salt of its workspace, and vLLM shares its
+cache only between calls of one salt.
+
+- **It cannot be turned off or chosen by a program.** The gateway takes `cache_salt`, `kv_transfer_params` and the header `x-tenant-id` out of every call.
+- **A call that cannot have a salt is refused** with the status `500`. The salts are made from `cache-salt-key` in the Secret `litellm`. With another
+  key there the caches start empty, and nothing else is lost.
+- vLLM takes no salt with `/v1/rerank`, `/v1/moderations`, `/v1/audio/speech`, `/v1/audio/transcriptions`, `/v1/images/edits` and
+  `/v1/responses/compact`. So **these calls to a vLLM server are refused.** Where the workspaces that use such a model may share its cache, or it has none,
+  allow it for a model that you [added in LiteLLM itself](#add-a-model-in-litellm-itself): `"petasus_shared_cache": true` in its `model_info`.
+- A vLLM server that you add by hand has to have the provider **Hosted VLLM**, `hosted_vllm/<model>`. With the provider OpenAI LiteLLM does not
+  know what it is, and it gets no salt.
+
+A model with several pods gets the calls of one conversation in the same pod, whose cache has its beginning. A program says which calls are of one
+conversation with the header `x-litellm-session-id`. Without it, the calls of a key stay together. If that pod does not answer, another one does.
+
+### Coding tools
+
+The page of a key has under **Connection** what to enter in Claude Code, Codex and OpenCode. The model has to be able to call tools:
+
+- **vLLM needs the tool call parser of the model's family** in `extraArgs`, such as `--enable-auto-tool-choice --tool-call-parser qwen3_coder`. The models
+  of the App Store have it. Without it the calls of tools come as plain text, and the coding tool does nothing with them.
+- **Give it a long context, 64K tokens or more.** Before a word of the person, Claude Code sends about 12,000 tokens, Codex 9,000 and OpenCode 8,000.
+  The settings on the page name the length of the model, as its server says it. Where the server says none, they leave it out: Claude Code then takes
+  the model for one of a million tokens. Set `CLAUDE_CODE_MAX_CONTEXT_TOKENS` yourself then.
+- A coding tool sends many calls. Give its key a monthly limit, and one by the minute.
+- What the tool asks the person for, such as the right to run a command, is the tool's matter. The gateway does not see files, only what the tool sends.
+
+| Tool | Tested with | Path | Reading and editing a file |
+|---|---|---|---|
+| Claude Code | 2.1.358 | `/v1/messages` | Worked on 2026-12-31 |
+| Codex | 0.180.0 | `/v1/responses` | Worked on 2026-12-31 |
+| OpenCode | 1.19.6 | `/v1/chat/completions` | Worked on 2026-12-31 |
+
+We ran each with the settings of the page through the gateway's image `v1.115.1-oss.3`. **A stand-in answered in the place of the model**, one that calls
+the tools it is offered. How well a real model does it has not been tested: try it with yours first. Codex warns that it has no metadata for the
+model, which is harmless.
 
 ## Batch inference
 
@@ -1069,6 +1175,8 @@ Do one part at a time, and wait until it is **Healthy** and the models are `Read
 | A model | [**Versions** of the model](#change-the-version-of-a-model), or upgrade the app | With **Versions**, calls go on. With an upgrade of the app, or a change of its values, **the model is away** until the new pod has loaded it, from minutes to an hour. |
 | The console | As the platform's own guide says | Calls go on. While `model-registrar` is replaced, no model is added or taken away. **Open and save each workspace role you made**: it keeps the rules it had when it was saved, and new pages can need new ones. |
 
+At an upgrade of the app a model with [more replicas](#how-many-replicas-a-model-has) stays: its pods are replaced one after another.
+
 ## Change the version of a model
 
 Open the model in **Model Services**, then **Versions**. It has each version that ran: the engine, the model, its revision and its settings. The 10
@@ -1096,7 +1204,8 @@ Where every model needs an approval, a version whose model has none is refused b
 requests from then on, the old one gets its pods back, and the page says why. Approve the model, and the change goes on, or roll back.
 
 What can go wrong keeps the old version serving: a new version that does not start, or that its engine does not support, gets no requests. If the gateway is away, the
-parts stay as they are. While a change runs, the console refuses an upgrade of the app, and a stop. If someone changes the app past the console, with
+parts stay as they are. While a change runs, the console refuses an upgrade of the app, a stop, and another number of replicas. Autoscaling and its
+schedule wait: the pods stay as many as they were at the start. After the change they go on for the version that is left. If someone changes the app past the console, with
 `helm` or `kubectl`, the change ends, and the page says so. The pods of the second version may be left then, with their GPUs: the next change takes them away, also one
 that you roll back.
 
@@ -1120,6 +1229,36 @@ Question sets and answers are people's text, so they are kept apart:
 Both are Secrets of the platform's own project. They are in no log, event, metric or audit record. The questions go to both versions directly, past the gateway, so
 they are in its log of requests neither, and count for no limit.
 
+## Retire a model
+
+People build programs on a model. Before you take it away, announce it: open the model in **Model Services** > **Services** of its workspace and click
+**Retire Model**. Whoever may install apps in the model's project can do that.
+
+1. Choose the **Retirement Date**. While keys call the model, it is 60 days from now or later, and can only be postponed afterwards. If no key called it in the
+   last seven days, any day from tomorrow will do.
+2. Choose the **Replacement Model**, if there is one: a model or a model group that the workspace may call.
+3. Choose what happens to **Calls After Retirement**. The replacement answers them for 30 days by default, or they are refused at once.
+
+The page lists the keys that call the model, and how often. Of keys that you may not see, it gives the number.
+
+| When | What happens |
+|---|---|
+| From the announcement | The model answers as before. Each answer has the date in the header `sunset` and the replacement in `x-petasus-successor-model`. The people in charge of the keys, and the administrators of their workspaces, can have [an alert](#alerts-to-the-people-they-concern): at once, 30 and 7 days before, and at the end. New keys cannot have the model, except those of a person whose key has it already. |
+| On the date, never before | The gateway sends the model no more calls. The replacement answers, with the headers `x-petasus-model` and `x-petasus-replaced: ended`, but only for keys that may call it. |
+| After the days you chose, or without a replacement | The calls get the status `410` with the type `model_ended` and the name of the replacement |
+
+- **Delete the app afterwards.** It runs on and holds its GPUs until you do. Its name stays taken, so that old programs are told what to call.
+- **Cancel Retirement** calls it off, also after the date. The people are told that too.
+- **A model of embeddings is never replaced by itself.** What another model makes does not fit the vectors in a store: they have to be made again.
+- **The [adapters](#lora-adapters) of the model retire with it**, on the same date. The keys that call them count for the notice, and their people are told
+  by the name of the adapter. The replacement never answers calls of an adapter, as it was not tuned for that task: they get the status `410` with the
+  name of the replacement. An adapter cannot be a replacement.
+- To delete the app before the date takes the model away at once. The console says so first.
+- **Where every model needs an approval, the replacement needs one too.** If it loses its approval, the calls of the retired model are refused.
+- **A change of the model's version that is still under way on the date goes back by itself.** Neither version gets calls then.
+
+In Kubernetes it is a `ModelRetirement` of the app's name, which only the console writes.
+
 ## Stop a model for a while
 
 To give the GPUs to something else and keep the model's files:
@@ -1129,7 +1268,8 @@ kubectl scale deployment <app> -n <project> --replicas=0
 ```
 
 The model takes no new call, and the pod goes when the answers it has begun are out, after ten minutes at most. Its phase is `Stopped`. It stays registered,
-and calls to it fail. Start it with `--replicas=1`. An upgrade of the app, or a change of its values, starts it too.
+and calls to it fail. Autoscaling and its schedule leave a stopped model alone. Start it with `--replicas=1`. An upgrade of the app, or a change of its values, starts it too,
+unless its replicas are automatic.
 
 Before you drain a node, look which models run on it. They stop the same way, and start on another node only if it has free GPUs of the kind, and if the
 volume can move there:
@@ -1197,8 +1337,7 @@ The workspace `platform-services` stays: it cannot be deleted.
 
 ## What is not possible yet
 
-- **One pod for a model.** It does not grow with the calls. A second app of the same model is a second model,
-  with a name of its own.
+- **No model without a pod while nobody calls it.** The least is one replica. To give the GPUs back, [stop the model](#stop-a-model-for-a-while).
 - **No stop and start of a model of the app `dynamo-model`** in the console, and nothing changes the number of its workers by itself.
 - **No import of models on a volume that run only with code of their own**, and no adapters for a model that runs such code.
 - **Adapters cannot be added while a model runs.** Each change starts it again.
@@ -1220,6 +1359,7 @@ The workspace `platform-services` stays: it cannot be deleted.
 | Somebody does not see **Model Services** in the workspace | Their role has no permission for it, or was saved before an upgrade | See [Keys and limits](#keys-and-limits). |
 | The pod of a model stays `Pending` | No free GPU of that kind, no volume, or a quota that refuses the GPU | `kubectl describe pod -n <project> -l app.kubernetes.io/instance=<app>`. Where the quota limits GPUs by model, set `gpu.deviceClass` to that model's class. |
 | A model stays in preparation with the reason `GPUNotPrepared` | The node has the GPU, but its GPU driver does not get it ready for the pod | The message names the node and what the driver said. Look at the pods of the GPU driver on that node. The node tries again by itself. |
+| A model does not get more replicas while requests wait | The quota, the GPUs or the maximum, or its requests are not measured | The tab **Capacity** says which. For the last one see [How many replicas a model has](#how-many-replicas-a-model-has). |
 | There is no pod at all | The project's quota refuses it, such as for its memory | `kubectl describe replicaset -n <project> -l app.kubernetes.io/instance=<app>` |
 | A program gets `401` | The key is wrong or deleted | Give it a new one. |
 | A key is **Blocked** | Its person is disabled, has left the workspace or may not use models, or its service account is gone | The page of the key says which, and when it is deleted. Select another person or service account, or give the person their role back. |
@@ -1228,6 +1368,10 @@ The workspace `platform-services` stays: it cannot be deleted.
 | A program gets `403` with `Virtual key is not allowed to call this route` | It uses the key of `litellm-api-key` for another path | See [What a client can call](#what-a-client-can-call). |
 | A program gets an error that names the model | The name is not `<project>/<app>`, or the key may not use the model | Ask `/v1/models` with the same key: it lists what the key may use. |
 | A program gets `422` with `budget_exceeded` | The limit of the key, the member or the workspace is used up. `error.limit` says which. | Wait for the 1st, or raise it. See [Limits in tokens](#limits-in-tokens). |
+| A program gets `410` with `model_ended` | The model was retired | Call the model that the message names. See [Retire a model](#retire-a-model). |
+| A program gets `500` with `The gateway cannot keep the cache of the workspaces apart` | The call has no salt: its path does not take one, or the Secret `litellm` has no `cache-salt-key` | See [What each workspace is kept from](#what-each-workspace-is-kept-from). After an upgrade of the stack the key is there. |
+| Another model answers than the one that was called | The limit of the key is used up, or the model was retired | The header `x-petasus-replaced` says which. |
+| A coding tool talks about a change, and does not make it | vLLM has no parser for the model's calls of tools, or the wrong one | See [Coding tools](#coding-tools). |
 | A program gets `429` or `503` | A limit by the minute is reached, or the model is busy | Let it wait as long as `retry-after` says. See [When a call fails](llm-gateway.md#when-a-call-fails). |
 | An app of a model is starting for long | The model downloads or loads. For that, the platform gives it up to 4 hours. | `kubectl logs -n <project> <pod> --all-containers`. An app whose pod waits for a GPU, or fails again and again, is shown as not ready after 15 minutes. |
 | A limit never stops a program | Its model has no price, as one added by hand can have | Set the prices in LiteLLM. |

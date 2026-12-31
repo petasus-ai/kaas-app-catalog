@@ -7,7 +7,8 @@
 #   429, retry-after   a limit by the minute, of the key or its team. LiteLLM's own, unchanged.
 #   503, retry-after   the model takes no calls for now: its server is busy, restarts or is not there, or
 #                      LiteLLM pauses it after failures.
-#   422, error.limit   a limit of the month is used up: key, member (the person in the workspace), or workspace.
+#   422, error.limit   a limit of the month is used up: key, member (the person in the workspace), or workspace. So is
+#                      a call that is too long for the smaller model that answers after a key's limit.
 #   all                error.litellm_call_id and the header x-litellm-call-id: the number in the log of calls.
 #                      In an answer that has begun, the error's own frame has the number.
 #
@@ -75,8 +76,9 @@ def asked_to_wait(errors):
     return SOON
 
 
-def verdict(error):
-    """What to change in the answer: status, wait, text and limit, each only where it is to change."""
+def verdict(error, replaced=None):
+    """What to change in the answer: status, wait, text and limit, each only where it is to change. replaced is why
+    petasus_hooks let another model answer than the one that was asked for."""
     import litellm
     from fastapi import HTTPException
     from litellm.proxy._types import ProxyException
@@ -85,6 +87,10 @@ def verdict(error):
     if isinstance(error, litellm.BudgetExceededError):
         name, words = LIMITS.get(str(error.entity_type), (None, "the API key or of what it belongs to"))
         return {"limit": name, "text": f"The usage limit of {words} is used up. Raise the limit, or wait until it starts again."}
+    if replaced == "limit" and isinstance(error, litellm.ContextWindowExceededError):
+        # The model that was asked for may have taken it.
+        text = "The usage limit of the API key is used up, and the request is too long for the smaller model that answers since."
+        return {"status": 422, "limit": "key", "text": text}
     if isinstance(error, (HTTPException, ProxyException)):
         # LiteLLM's own answer, of its limits by the minute too.
         return {}
@@ -112,9 +118,10 @@ def changed(body, note, status):
     if note.get("status"):
         if "code" in error:
             error["code"] = type(error["code"])(status) if isinstance(error["code"], (int, str)) else str(status)
-            error["type"] = error["type"] if error is body else "service_unavailable_error"
+            if error is not body:
+                error["type"] = "service_unavailable_error" if status == 503 else "invalid_request_error"
         elif body.get("type") == "error":
-            error["type"] = "overloaded_error"  # Anthropic's API
+            error["type"] = "overloaded_error" if status == 503 else "invalid_request_error"  # Anthropic's API
     if note.get("number"):
         error["litellm_call_id"] = note["number"]
     return body
@@ -241,7 +248,8 @@ class Errors(CustomLogger):
             # As LiteLLM takes a number of the caller's too.
             if isinstance(number, str) and 0 < len(number) <= 200 and number.isascii() and number.isprintable():
                 note["number"] = number
-            note.update(verdict(original_exception))
+            whys = [request_data[m].get("petasus_replaced") for m in ("litellm_metadata", "metadata") if isinstance(request_data.get(m), dict)]
+            note.update(verdict(original_exception, next(filter(None, whys), None)))
         except Exception:
             warn("an error is not looked at")
 

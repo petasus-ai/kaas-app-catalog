@@ -74,6 +74,8 @@ jobs:
         run: docker run --rm -i --network none -v "$PWD/charts/litellm/files:/plugin:ro" --entrypoint python "$IMAGE" - < images/litellm/errors.py
       - name: Test that no address in a call reaches a model's server
         run: docker run --rm -i --network none -v "$PWD/charts/litellm/files:/plugin:ro" --entrypoint python "$IMAGE" - < images/litellm/media.py
+      - name: Test the salt of a workspace, and which model answers
+        run: docker run --rm -i --network none -v "$PWD/charts/litellm/files:/plugin:ro" --entrypoint python "$IMAGE" - < images/litellm/hooks.py
       - name: Log in to Quay
         uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4
         with:
