@@ -70,6 +70,8 @@ jobs:
         run: docker run --rm -i --network none --entrypoint python "$IMAGE" - < images/litellm/redirects.py
       - name: Test that it has no pass-throughs
         run: docker run --rm -i --network none --entrypoint python "$IMAGE" - < images/litellm/passthroughs.py
+      - name: Test what it tells the caller of a call that failed
+        run: docker run --rm -i --network none -v "$PWD/charts/litellm/files:/plugin:ro" --entrypoint python "$IMAGE" - < images/litellm/errors.py
       - name: Log in to Quay
         uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4
         with:

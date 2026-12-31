@@ -185,6 +185,9 @@ each day, and `image.yml` before a release, whether each tag still has its diges
 moved, find out why, test the new image, delete its line and run `make images`. An image that a push of
 this repository publishes, at `quay.io/petasus-ai`, gets its digest from a second `make images` after that push.
 
+**Patches.** [docs/patches.md](docs/patches.md) has the deadlines for a vulnerability, and how a site without the Internet
+gets a release: `hack/patch-bundle` puts the images it does not have yet into one directory, by their digests.
+
 The charts name the tag alone, on purpose. A mirror may take fewer platforms of an image than it has, and
 the index in the mirror then has another digest: a pod that asked for the first one would find no image. So a cluster
 that pulls from the images' own registries takes what the tag is that day, and the daily check is what tells.

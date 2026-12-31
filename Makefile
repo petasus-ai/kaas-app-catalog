@@ -88,6 +88,7 @@ litellm-image:
 	images/litellm/compare.sh $(LITELLM_IMAGE)
 	docker run --rm -i --network none --entrypoint python $(LITELLM_IMAGE) - < images/litellm/redirects.py
 	docker run --rm -i --network none --entrypoint python $(LITELLM_IMAGE) - < images/litellm/passthroughs.py
+	docker run --rm -i --network none -v "$(CURDIR)/charts/litellm/files:/plugin:ro" --entrypoint python $(LITELLM_IMAGE) - < images/litellm/errors.py
 
 # The charts as the image carries them, into dist/charts.
 package:

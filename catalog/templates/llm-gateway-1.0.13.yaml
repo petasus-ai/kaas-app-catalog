@@ -315,6 +315,26 @@ spec:
       ja: >-
         キー、予算、使用量を保存するLiteLLMのPostgreSQLサーバーごとのボリュームの容量です（例: 8Gi）。ストレージクラスが
         ボリュームの拡張に対応していれば後から増やせますが、減らすことはできません。
+  - name: traceDbStorage
+    type: string
+    default: 8Gi
+    pattern: '^[1-9][0-9]*Gi$'
+    label: {en: Langfuse database volume capacity, ko: Langfuse 데이터베이스 볼륨 용량, zh: Langfuse 数据库卷容量, tc: Langfuse 資料庫磁碟區容量, ja: Langfuseのデータベースのボリューム容量}
+    description:
+      en: >-
+        Capacity of the volume of each PostgreSQL server of Langfuse, which holds its accounts, projects and
+        settings, such as 8Gi. The traces are in ClickHouse. You can make it larger later, if the storage class
+        can expand volumes, but never smaller.
+      ko: >-
+        계정, 프로젝트, 설정을 저장하는 Langfuse의 PostgreSQL 서버마다 사용할 볼륨의 용량입니다(예: 8Gi). 트레이스는 ClickHouse에
+        저장됩니다. 스토리지 클래스가 볼륨 확장을 지원하면 나중에 늘릴 수 있지만, 줄일 수는 없습니다.
+      zh: >-
+        存放账号、项目和设置的 Langfuse 的每台 PostgreSQL 服务器的卷容量，例如 8Gi。追踪数据存放在 ClickHouse 中。如果存储类支持扩展卷，之后可以增大，但不能减小。
+      tc: >-
+        存放帳號、專案和設定的 Langfuse 的每台 PostgreSQL 伺服器的磁碟區容量，例如 8Gi。追蹤資料存放在 ClickHouse 中。如果儲存類別支援擴充磁碟區，之後可以增大，但不能縮小。
+      ja: >-
+        アカウント、プロジェクト、設定を保存するLangfuseのPostgreSQLサーバーごとのボリュームの容量です（例: 8Gi）。トレースはClickHouseに
+        保存されます。ストレージクラスがボリュームの拡張に対応していれば後から増やせますが、減らすことはできません。
   - name: valkeyReplicas
     type: integer
     default: 3
@@ -467,6 +487,7 @@ spec:
       values: |
         auth: {database: langfuse, username: langfuse}
         instances: "{{ .Values.dbReplicas }}"
+        persistence: {size: "{{ .Values.traceDbStorage }}"}
     outputs:
     - {name: host, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: llm-gateway, name: langfuse-db-connection, jsonPath: .data.host}}
     - {name: port, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: llm-gateway, name: langfuse-db-connection, jsonPath: .data.port}}

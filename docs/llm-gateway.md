@@ -53,6 +53,7 @@ stack's PostgreSQL: see [The database of a stack](postgresql.md#before-the-first
    | `traceStorage` | Trace volume capacity | `20Gi` by default. It counts at the first install only: a later change does not resize the volume. |
    | `dbReplicas` | Database replicas | `3` by default, or `1`, for each of the two databases. You can change it later. See [One server or three](postgresql.md#one-server-or-three). |
    | `gatewayDbStorage` | Gateway database volume capacity | `8Gi` by default, for each server of LiteLLM's database. You can make it larger later, if the storage class allows it, but never smaller. See [Give LiteLLM's database more space](#give-litellms-database-more-space). |
+   | `traceDbStorage` | Langfuse database volume capacity | `8Gi` by default, for each server of Langfuse's database, which holds its accounts and settings, not the traces. It grows in the same way. |
    | `valkeyReplicas` | Valkey replicas | `3` by default, or `1`. You can change it later. See [One Valkey or three](#one-valkey-or-three). |
    | `builtInStorage` | Built-in S3 storage | On by default. Off, the stack uses the bucket that the next five name. See [Use an S3 storage of your own](#use-an-s3-storage-of-your-own). |
    | `s3Endpoint`, `s3Region`, `s3Bucket`, `s3Secret`, `s3CaConfigMap` | External S3 endpoint, region, bucket, key Secret, CA certificate | They count only with `builtInStorage` off. |
@@ -195,6 +196,23 @@ server's words, which may repeat a part of the question. Every hour LiteLLM dele
 those from before an upgrade to version 1.0.12 too. For another number of days, copy the template and set
 `requestLog.days` of the task `litellm`; `0` keeps them all. The usage by day and the limits do not come from
 this log and stay.
+
+## When a call fails
+
+The status tells a program what to do:
+
+| Status | What it means | What to do |
+|---|---|---|
+| `429` with `retry-after` | The key or its team has reached a limit of calls or tokens by the minute | Wait as many seconds as `retry-after` says, or raise the limit |
+| `503` with `retry-after` | The model takes no calls for now: it is busy, it restarts, or LiteLLM pauses it after failures | Wait as many seconds as `retry-after` says |
+| `422` with the type `budget_exceeded` | A budget is spent. `error.limit` names whose: `key`, `member` for the person in the team, or `workspace` for the team | Raise it, or wait until it starts again |
+
+The error of a call has its number as `error.litellm_call_id`, and every answer has it in the header `x-litellm-call-id`. The log of
+calls finds the call by it. A stream that breaks off has the number in its last event.
+
+LiteLLM alone answers `429` for a busy model too. A small callback of the chart tells the two apart. It changes only the answers of
+calls that failed, and never lets a call past a limit. If it fails itself, the answer goes out as LiteLLM wrote it, and LiteLLM's
+log says `petasus_errors`.
 
 ## Set budgets
 
@@ -339,8 +357,11 @@ Then change `gatewayDbStorage` to the larger number. The volumes grow while the 
 is refused, and so is a larger one where the storage class cannot expand volumes: the task `gatewaydb` fails, the database goes on
 unchanged, and entering the old number ends the failure.
 
-The capacity is for this database alone. That of Langfuse's database, of Valkey and of the S3 storage is fixed at 8, 2 and 10 GiB:
-for another, copy the template before the first install. The S3 storage can also be [one of your own](#use-an-s3-storage-of-your-own).
+Langfuse's database has a capacity of its own, `traceDbStorage`, which grows in the same way.
+
+The volumes of ClickHouse, Valkey and the S3 storage keep the capacity of the first install, whatever the stack says later. To
+give one more, expand the volume itself under **Storage** > **Persistent Volume Claims**, where the storage class can expand
+volumes: the pod goes on, and an upgrade of the stack leaves the volume as it is. The S3 storage can also be [one of your own](#use-an-s3-storage-of-your-own).
 
 ## Record questions and answers
 
@@ -411,7 +432,7 @@ upgrade keeps it at one.
   limit or a budget for about a minute. In our test under load, none of 3,351 calls failed.
 - **Some traces are missing.** Langfuse refuses new ones in those seconds. The calls are still in LiteLLM's own records.
 - **It needs 4 GiB more storage**, for the volumes of the two new servers, and about 0.4 GiB more memory requested.
-- `gatewayDbStorage` is new too. Keep its default, `8Gi`, which is what the database has.
+- `gatewayDbStorage` and `traceDbStorage` are new too. Keep their default, `8Gi`, which is what the databases have.
 
 ## Upgrade from 1.0.7 or older
 

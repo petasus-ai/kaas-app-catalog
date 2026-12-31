@@ -23,6 +23,9 @@ keywords:
 - inference
 - gpu
 annotations:
+  # A first start pulls the image, downloads the model and loads it. The console calls the app not
+  # ready after this time, in place of 15 minutes; as the Deployment's progressDeadlineSeconds.
+  catalog.petasus.io/ready-timeout: 4h
   # The licenses of what it installs, for docs/apps.md.
   catalog.petasus.io/license: "Apache-2.0; the image holds NVIDIA's CUDA libraries, under NVIDIA's terms"
   # The image is over 10 GB, and nothing here runs without a GPU: only a site with GPUs has it.
