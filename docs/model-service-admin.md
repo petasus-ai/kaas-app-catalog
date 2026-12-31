@@ -385,6 +385,22 @@ upgraded deletes its rows older than that, too.**
 Langfuse has each call as well, by default without the questions and answers. With **Leave out questions and answers** (`hideMessages`) turned
 off in the stack's settings, it stores their text too, except that of the Playground.
 
+## See how the models do
+
+| Where | What it shows |
+|---|---|
+| **Overview** of the cluster, with **Customize Layout** > the preset **Inference** | Tokens per second and their forecast, the time to the first token and the services below their target, the use of the GPUs, the KV cache, failed calls, costs and what to do next, in twenty widgets |
+| **Model Services** > **Status** of the cluster | The gateway, what needs action, and which workspaces use which models on which GPUs |
+| **Model Services** > **Status** of a workspace | The same for the models of its projects: the last 24 hours, the targets and the GPUs of each project |
+| **Model Services** > **Services** > **GPU Placement** of a workspace | The nodes its models run on, GPU by GPU |
+
+- **The numbers come from Prometheus**, so they need monitoring (`features.lma`) and go back as far as it keeps them: seven days by default. A widget
+  without data says so and shows no estimate in its place.
+- **The time to the first token is that of streamed calls**, measured at the gateway. Other calls have none.
+- **Costs are those of [the prices you set](#what-it-costs)**, and only administrators see them.
+- **A workspace sees only the nodes on which its own models hold GPUs.** What else is on them is shown as other workloads, without a name.
+- **A layout is kept in the browser** of the one who made it.
+
 ## Alerts
 
 With monitoring on (`features.lma` of the platform), the cluster has the rule group `model-services` in **Monitoring & Alerting** > **Rule
@@ -402,9 +418,15 @@ Groups**:
 | `ModelAvailabilityBudgetBurnsFast`, `ModelAvailabilityBudgetBurnsSlowly` | A model is down so much that its allowed downtime of a month is used up within two days, or five |
 | `ModelAvailabilityObjectiveMissed` | A model was down for longer than this month allows |
 | `ModelFirstTokenBudgetBurnsFast`, `ModelFirstTokenBudgetBurnsSlowly` | So many answers begin too late that the target of the month is missed within two days, or five |
+| `ModelWorkersNotReady` | Workers of a model on several servers run for 30 minutes and are not ready |
 
 The messages go to the channels of the platform. Those of the two for limits, and of [the budgets](#a-budget-for-a-workspace), can go to the
 people they concern as well: see below. The last five rules measure against the [service level](#service-levels) of each model.
+
+Too few replicas of a model on one server are told by the platform's own rules, such as `KubeDeploymentReplicasMismatch`.
+
+Before you save a rule with an expression of its own, **Check with Past Data** in its form says how many alerts it would have sent in the last seven
+days, or in as much of them as Prometheus has.
 
 An upgrade of the platform brings new rules and changes of these, as of every built-in group. What you have changed stays: a threshold, with its
 time and its text, a severity, a rule or the group turned off, a rule deleted, and rules of your own. A rule whose condition you have changed gets
