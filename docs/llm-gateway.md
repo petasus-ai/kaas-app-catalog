@@ -146,8 +146,9 @@ Delete the model `echo` in LiteLLM under **Model Management** when you no longer
 In LiteLLM, open **Model Management** and click **Add Model**. Choose the provider, and enter the
 model's name and the provider's key. LiteLLM keeps the key encrypted in its database.
 
-For a model server in the cluster that speaks OpenAI's API, such as vLLM, enter its address in the
-cluster as the API base, for example `http://vllm.llm-chat.svc:8000/v1`. A NetworkPolicy of its
+For a model server in the cluster that speaks OpenAI's API, enter its address in the
+cluster as the API base, for example `http://vllm.llm-chat.svc:8000/v1`. **For vLLM choose the provider Hosted VLLM, not OpenAI**: only then the gateway
+[keeps the caches of the teams apart](model-service-admin.md#what-each-workspace-is-kept-from). A NetworkPolicy of its
 project may have to let the project `llm-gateway` in. The vLLM of the template `llm-chat` does
 not. One you install as the app `vllm` lets it in with `gateway.register: true` in its values.
 
@@ -210,6 +211,8 @@ The status tells a program what to do:
 | `429` with `retry-after` | The key or its team has reached a limit of calls or tokens by the minute | Wait as many seconds as `retry-after` says, or raise the limit |
 | `503` with `retry-after` | The model takes no calls for now: it is busy, it restarts, or LiteLLM pauses it after failures | Wait as many seconds as `retry-after` says |
 | `400` with `have to be inside the request` | An image, a video, audio or a file is given by an address, which the model's server would open from inside the cluster | Send it in the request, as a `data:` URL |
+| `410` with the type `model_ended` | The model was retired. The message names the one to call instead | Call that one |
+| `500` with `cannot keep the cache of the workspaces apart` | The path takes no cache salt, or the Secret `litellm` has no `cache-salt-key` | See [What each workspace is kept from](model-service-admin.md#what-each-workspace-is-kept-from) |
 | `422` with the type `budget_exceeded` | A budget is spent. `error.limit` names whose: `key`, `member` for the person in the team, or `workspace` for the team | Raise it, or wait until it starts again |
 
 The error of a call has its number as `error.litellm_call_id`, and every answer has it in the header `x-litellm-call-id`. The log of

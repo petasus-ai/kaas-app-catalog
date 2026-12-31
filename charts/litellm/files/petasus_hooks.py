@@ -1,0 +1,336 @@
+# What the gateway does to a call before a model's server gets it. LiteLLM loads it as a callback, after
+# petasus_errors and before what looks at the texts, as it settles which model answers.
+#
+#   the salt        vLLM lets calls with the same cache_salt share its KV cache, and a part of a prompt that is in
+#                   the cache is answered sooner. So each workspace has a salt of its own, and learns nothing of
+#                   what others have asked. What the caller sends of the kind is taken away.
+#   the replica     Calls of one conversation, or of one key where the caller names none, go to the same pod of a
+#                   model with several, whose cache has the beginning.
+#   the limit       A key whose tokens of the month are used up may go on with a smaller model for some more, where
+#                   its workspace has chosen that (petasus_overflow in the key's metadata).
+#   the end         A model that has ended is answered by its successor, or refused with the successor's name
+#                   (petasus_end in its model_info).
+#
+# Where a part fails:
+#   the salt        The call is refused. It never goes to a vLLM server without one.
+#   the replica     Any pod answers, only slower.
+#   the limit       The model that was asked for answers: LiteLLM's own budget still ends the key's calls. But a
+#                   smaller model that the key may not call, or of which that cannot be found out, never answers.
+#   the end         The call goes to the entry of the model, which leads nowhere once it has ended.
+#
+# It keeps nothing between calls, so any number of gateways may run. No salt and no text goes to a log.
+import email.utils
+import hashlib
+import hmac
+import os
+import secrets
+from datetime import datetime
+
+from litellm.integrations.custom_logger import CustomLogger
+
+KEY = os.environ.get("PETASUS_CACHE_SALT_KEY", "")
+SALT, TENANT, VLLM = "cache_salt", "x-tenant-id", "hosted_vllm"
+# What vLLM hands to the part that moves its KV cache between servers and stores: settings of LMCache, and the
+# addresses of other servers. None of it is a caller's to say.
+TRANSFER = "kv_transfer_params"
+# The APIs that carry a salt to vLLM, by LiteLLM's names. A vLLM server gets no call of another one, but for a
+# model whose administrator says that it may share its cache (petasus_shared_cache in its model_info).
+SALTED = {"acompletion", "atext_completion", "aresponses", "anthropic_messages", "aembedding", "aimage_generation"}
+# Those that a smaller model can answer.
+TEXT = {"acompletion", "atext_completion", "aresponses", "anthropic_messages"}
+# Where the notes for the headers of the answer are, in the metadata of the call.
+ASKED, WHY = "petasus_asked_model", "petasus_replaced"
+REMOVED = "removed: it has the salt of the workspace's cache"
+FALLBACKS = ("fallbacks", "context_window_fallbacks", "content_policy_fallbacks")
+
+
+def warn(what):
+    try:
+        from litellm._logging import verbose_proxy_logger
+
+        verbose_proxy_logger.warning("petasus_hooks: %s", what, exc_info=True)
+    except Exception:
+        pass
+
+
+def metadata(data):
+    """LiteLLM's own metadata of a call, which has the key and the team. Where a caller may give some too, it is
+    under metadata, and LiteLLM's under litellm_metadata."""
+    for name in ("litellm_metadata", "metadata"):
+        if isinstance(data.get(name), dict):
+            return data[name]
+    return {}
+
+
+# The salt
+
+
+def cleaned(data):
+    """Takes away what a caller says of the cache and of the tenant, in each place that LiteLLM passes on."""
+    for body in (data, data.get("extra_body")):
+        if not isinstance(body, dict):
+            continue
+        body.pop(SALT, None)
+        body.pop(TRANSFER, None)
+        extra = body.get("vllm_xargs")
+        if isinstance(extra, dict) and TRANSFER in extra:
+            # vLLM keeps both in one place.
+            body["vllm_xargs"] = {k: v for k, v in extra.items() if k != TRANSFER}
+        ext = body.get("nvext")
+        if isinstance(ext, dict):
+            # Dynamo's, which it takes before cache_salt.
+            if SALT in ext:
+                body["nvext"] = {k: v for k, v in ext.items() if k != SALT}
+        elif ext is not None:
+            del body["nvext"]
+    specific = data.get("provider_specific_header")
+    for holder, name in ((data, "extra_headers"), (data, "headers"), (specific, "extra_headers")):
+        headers = holder.get(name) if isinstance(holder, dict) else None
+        if isinstance(headers, dict) and any(str(k).lower() == TENANT for k in headers):
+            holder[name] = {k: v for k, v in headers.items() if str(k).lower() != TENANT}
+
+
+def parts(data):
+    """The parts of the messages that are not plain text, one by one."""
+    todo = [data.get("messages"), data.get("input")]
+    while todo:
+        value = todo.pop()
+        if isinstance(value, list):
+            todo += [v for v in value if isinstance(v, (dict, list))]
+        elif isinstance(value, dict):
+            yield value
+            todo += [v for v in (value.get("content"), value.get("output")) if isinstance(v, list)]
+
+
+def salt_of(meta):
+    """The salt of the workspace, or of a key that belongs to none. Nobody can compute it without KEY. A call of
+    which neither is known shares its cache with no other.
+
+    The console's controller computes the same, to find what a workspace has in the store of the KV cache: with
+    another way to a salt it would take all of it for that of nobody. images/litellm/hooks.py has a fixed pair."""
+    if len(KEY) < 32:
+        raise RuntimeError("PETASUS_CACHE_SALT_KEY is missing or too short")
+    team, key = meta.get("user_api_key_team_id"), meta.get("user_api_key_hash")
+    if team:
+        who = f"team {team}"
+    elif key:
+        who = f"key {key}"
+    else:
+        return secrets.token_hex(32)
+    return hmac.new(KEY.encode(), who.encode(), hashlib.sha256).hexdigest()
+
+
+def salted(kwargs, call_type):
+    """Gives a sending to a vLLM server its salt. It returns what LiteLLM is to send."""
+    cleaned(kwargs)
+    if kwargs.get("custom_llm_provider") != VLLM and not str(kwargs.get("model") or "").startswith(VLLM + "/"):
+        return kwargs
+    kind = getattr(call_type, "value", call_type)
+    if kind not in SALTED:
+        info = kwargs.get("model_info")
+        if isinstance(info, dict) and info.get("petasus_shared_cache") is True:
+            return kwargs
+        raise RuntimeError(f"a call of {kind} carries no salt")
+    body = kwargs.get("extra_body")
+    return {**kwargs, "extra_body": {**(body if isinstance(body, dict) else {}), SALT: salt_of(metadata(kwargs))}}
+
+
+def forget(kwargs):
+    """Takes the salt out of what LiteLLM gives to its loggers: Langfuse would keep it with each trace. The call is
+    over by then, and these parts were made for it alone, so they are changed where they are: some loggers get
+    copies that share them."""
+    args = kwargs.get("additional_args")
+    body = args.get("complete_input_dict") if isinstance(args, dict) else None
+    if isinstance(body, str) and SALT in body:
+        args["complete_input_dict"] = REMOVED
+    params = kwargs.get("optional_params")
+    raw = kwargs.get("raw_request_typed_dict")
+    for holder in (kwargs, params, body, raw.get("raw_request_body") if isinstance(raw, dict) else None):
+        for part in (holder, holder.get("extra_body")) if isinstance(holder, dict) else ():
+            if isinstance(part, dict):
+                part.pop(SALT, None)
+
+
+# The model
+
+
+def entries(model):
+    """LiteLLM's entries of a model."""
+    from litellm.proxy.proxy_server import llm_router
+
+    if llm_router is None or not isinstance(model, str):
+        return ()
+    return llm_router.registry().deployments(model, source="named") or ()
+
+
+def end_of(model):
+    """What the platform has written on a model that ends, or None. While the version of a model changes it has several
+    entries, and they are not written at once: it has ended when one of them says so."""
+    ends = [end for e in entries(model) if isinstance(end := (e.get("model_info") or {}).get("petasus_end"), dict) and end.get("at")]
+    return next((end for end in ends if end.get("ended") is True), ends[0] if ends else None)
+
+
+async def may_call(model, auth):
+    from litellm.proxy.auth.fallback_model_access import is_model_authorized_for_token
+    from litellm.proxy.proxy_server import llm_router
+
+    return bool(entries(model)) and await is_model_authorized_for_token(model=model, valid_token=auth, llm_router=llm_router)
+
+
+def replace(data, model, why):
+    meta = metadata(data)
+    meta.setdefault(ASKED, data.get("model"))
+    meta[WHY] = why
+    # For the log of calls, which keeps nothing else of the metadata.
+    if isinstance(meta.get("spend_logs_metadata"), dict) or meta.get("spend_logs_metadata") is None:
+        meta["spend_logs_metadata"] = {**(meta.get("spend_logs_metadata") or {}), ASKED: meta[ASKED], WHY: why}
+    data["model"] = model
+    # The caller's own choices of another model were made for the first one, and may lead back to it.
+    for name in FALLBACKS:
+        data.pop(name, None)
+
+
+async def ended(data, auth):
+    """A model that has ended: another answers, or nobody."""
+    from litellm.proxy._types import ProxyException
+
+    first = data.get("model")
+    model, seen = first, set()
+    while True:
+        end = end_of(model)
+        if end is None or end.get("ended") is not True:
+            break
+        seen.add(model)
+        successor = end.get("replacement")
+        if end.get("answer") is True and successor and successor not in seen and await may_call(successor, auth):
+            model = successor
+            continue
+        text = f"The model {first} ended at {end.get('at')}."
+        if successor:
+            text += f" Call {successor} instead."
+        raise ProxyException(message=text, type="model_ended", param="model", code=410)
+    if model != first:
+        replace(data, model, "ended")
+
+
+async def spent(auth):
+    """What the key has used, in all gateways, without what this call holds of it until it ends."""
+    from litellm.proxy.proxy_server import get_current_spend
+
+    spend = await get_current_spend(counter_key=f"spend:key:{auth.token}", fallback_spend=auth.spend or 0.0)
+    held = auth.budget_reservation if isinstance(getattr(auth, "budget_reservation", None), dict) else {}
+    return spend - float(held.get("reserved_cost") or 0.0)
+
+
+async def over_limit(data, auth, call_type):
+    """A key whose tokens of the month are used up, and that may go on with a smaller model."""
+    import litellm
+
+    more = (auth.metadata or {}).get("petasus_overflow")
+    if not isinstance(more, dict):
+        return
+    limit = more.get("from")
+    if not isinstance(limit, (int, float)) or isinstance(limit, bool):
+        return
+    try:
+        used = await spent(auth)
+    except Exception:
+        warn("the use of a key is not known, and the model that was asked for answers")
+        return
+    if used < limit:
+        return
+
+    def refuse(why):
+        raise litellm.BudgetExceededError(current_cost=used, max_budget=limit, message=why, entity_type="key", entity_id=auth.key_alias)
+
+    model = more.get("model")
+    if call_type not in TEXT:
+        refuse("The smaller model of the API key answers only questions in text")
+    if any(p.get("type") not in (None, "text", "input_text", "output_text", "message", "thinking", "redacted_thinking", "reasoning",
+                                 "tool_use", "tool_result", "function_call", "function_call_output", "custom_tool_call", "custom_tool_call_output")
+           for p in parts(data)):
+        refuse("The smaller model of the API key answers only questions in text")
+    if model == data.get("model"):
+        return
+    end = end_of(model)
+    if (end is not None and end.get("ended") is True) or not await may_call(model, auth):
+        refuse(f"The API key may not call its smaller model {model}")
+    replace(data, model, "limit")
+
+
+# The replica
+
+
+def keep_together(data, auth):
+    """Calls of a model with several pods that name no session have one for each key. LiteLLM sends a session to
+    the same pod until an hour has passed without a call, and all gateways to the same one."""
+    from litellm.constants import CALLER_SESSION_ID_METADATA_KEY
+    from litellm.router_utils.kubernetes_pod_discovery import KubernetesPodDiscovery
+
+    if not auth.token or not any((e.get("litellm_params") or {}).get("kubernetes_pod_discovery") is True for e in entries(data.get("model"))):
+        return
+    if KubernetesPodDiscovery._session_id(data) is None:
+        metadata(data)[CALLER_SESSION_ID_METADATA_KEY] = "key-" + hashlib.sha256(auth.token.encode()).hexdigest()[:16]
+
+
+class Hooks(CustomLogger):
+    async def async_pre_call_hook(self, user_api_key_dict, cache, data, call_type):
+        """Once for each call, before LiteLLM chooses where it goes."""
+        cleaned(data)
+        for name in ("metadata", "litellm_metadata"):
+            for notes in (data.get(name), (data.get(name) or {}).get("spend_logs_metadata") if isinstance(data.get(name), dict) else None):
+                if isinstance(notes, dict):
+                    notes.pop(ASKED, None)
+                    notes.pop(WHY, None)
+        for part in parts(data):
+            # The name of a picture in vLLM's cache: another workspace's could be asked for by it.
+            part.pop("uuid", None)
+        if data.get("model"):
+            await ended(data, user_api_key_dict)
+            await over_limit(data, user_api_key_dict, call_type)
+            try:
+                keep_together(data, user_api_key_dict)
+            except Exception:
+                warn("a call goes to any pod of its model")
+        return data
+
+    async def async_pre_call_deployment_hook(self, kwargs, call_type):
+        """Before each sending: the first, one again, and one to another model."""
+        from litellm.proxy._types import ProxyException
+
+        try:
+            return salted(kwargs, call_type)
+        except Exception as e:
+            warn("a call is refused, as it has no salt")
+            raise ProxyException(message=f"The gateway cannot keep the cache of the workspaces apart, and does not send the call: {e}.",
+                                 type="internal_server_error", param=None, code=500) from None
+
+    async def async_logging_hook(self, kwargs, result, call_type):
+        """Before any logger hears of a call that went well."""
+        forget(kwargs)
+        return kwargs, result
+
+    async def async_log_failure_event(self, kwargs, response_obj, start_time, end_time):
+        """The same for one that failed. LiteLLM has no hook before the loggers here, so this one has to be in the
+        list of callbacks before them."""
+        forget(kwargs)
+
+    async def async_post_call_response_headers_hook(self, data, user_api_key_dict, response, request_headers=None, litellm_call_info=None):
+        """Tells the caller which model answered in the place of another, and when a model ends."""
+        try:
+            headers, meta = {}, metadata(data)
+            if meta.get(ASKED):
+                headers = {"x-petasus-model": data["model"], "x-petasus-asked-model": meta[ASKED], "x-petasus-replaced": meta[WHY]}
+            model = meta.get(ASKED) or data.get("model")
+            end = end_of(model)
+            if end is not None:
+                headers["sunset"] = email.utils.format_datetime(datetime.fromisoformat(end["at"].replace("Z", "+00:00")), usegmt=True)
+                if end.get("replacement"):
+                    headers["x-petasus-successor-model"] = end["replacement"]
+            return {k: v for k, v in headers.items() if isinstance(v, str) and v.isascii() and v.isprintable()}
+        except Exception:
+            warn("an answer goes without its headers")
+            return None
+
+
+handler = Hooks()

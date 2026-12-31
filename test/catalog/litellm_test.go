@@ -121,7 +121,7 @@ func TestLiteLLMMetricsCallbacks(t *testing.T) {
 	}
 	got := settings("config: {litellm_settings: {num_retries: 2, callbacks: [langfuse_otel]}}")
 	want := parse(t, `
-callbacks: [langfuse_otel, petasus_errors.handler, petasus_media.handler, prometheus]
+callbacks: [petasus_errors.handler, petasus_hooks.handler, petasus_media.handler, langfuse_otel, prometheus]
 service_callback: [prometheus_system]
 prometheus_initialize_budget_metrics: true
 num_retries: 2
@@ -130,7 +130,7 @@ num_retries: 2
 		t.Errorf("the settings are %v, want %v", got, want)
 	}
 	off := "metrics: {enabled: false}"
-	if got, want := settings(off), parse(t, "callbacks: [petasus_errors.handler, petasus_media.handler]"); !reflect.DeepEqual(got, interface{}(want)) {
+	if got, want := settings(off), parse(t, "callbacks: [petasus_errors.handler, petasus_hooks.handler, petasus_media.handler]"); !reflect.DeepEqual(got, interface{}(want)) {
 		t.Errorf("the settings without metrics are %v, want %v", got, want)
 	}
 	if named(renderLiteLLM(t, off), "Secret", "gw-metrics-key") != nil {
@@ -234,25 +234,47 @@ func TestLiteLLMManagementKey(t *testing.T) {
 	}
 }
 
-// The callback that tells callers what to do is where LiteLLM looks for it, beside its configuration, and an error has
-// the number of its call. images/litellm/errors.py tests what it does.
-func TestLiteLLMErrors(t *testing.T) {
+// Each callback of the chart is where LiteLLM looks for it, beside its configuration, and is in its list, or the gateway
+// would start without one. An error has the number of its call. images/litellm/errors.py and hooks.py test what they do.
+func TestLiteLLMPlugins(t *testing.T) {
 	objs := renderLiteLLM(t, "")
-	files := at(t, named(objs, "ConfigMap", "gw"), "data")
+	files := at(t, named(objs, "ConfigMap", "gw"), "data").(map[string]interface{})
 	config := parse(t, at(t, files, "config.yaml").(string))
 	if got := at(t, config, "general_settings", "include_call_id_in_error_body"); got != true {
 		t.Errorf("include_call_id_in_error_body is %v", got)
 	}
-	plugin, _ := at(t, files, "petasus_errors.py").(string)
-	if !strings.Contains(plugin, "\nhandler = Errors()\n") {
-		t.Errorf("the callback petasus_errors.handler is not in\n%s", plugin)
-	}
-	volumes, err := yaml.Marshal(at(t, one(t, objs, "Deployment"), "spec", "template", "spec", "volumes"))
+	pod := at(t, one(t, objs, "Deployment"), "spec", "template", "spec")
+	volumes, err := yaml.Marshal(at(t, pod, "volumes"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(volumes), "path: petasus_errors.py") {
-		t.Errorf("the pod does not get the callback: %s", volumes)
+	inList := map[string]bool{}
+	for _, c := range at(t, config, "litellm_settings", "callbacks").([]interface{}) {
+		if name, ours := strings.CutPrefix(c.(string), "petasus_"); ours {
+			inList["petasus_"+strings.TrimSuffix(name, ".handler")+".py"] = true
+		}
+	}
+	paths, err := filepath.Glob("../../charts/litellm/files/petasus_*.py")
+	if err != nil || len(paths) < 2 || len(paths) != len(inList) {
+		t.Fatalf("the files are %v, and the callbacks %v (%v)", paths, inList, err)
+	}
+	for _, p := range paths {
+		name := filepath.Base(p)
+		if plugin, _ := files[name].(string); !strings.Contains(plugin, "\nhandler = ") {
+			t.Errorf("no handler in %s:\n%s", name, plugin)
+		}
+		if !inList[name] || !strings.Contains(string(volumes), "path: "+name) {
+			t.Errorf("LiteLLM does not load %s: callbacks %v, volumes %s", name, inList, volumes)
+		}
+	}
+	// Without the key of the salts, no vLLM server gets a call.
+	env, err := yaml.Marshal(at(t, pod, "containers"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	key, _ := at(t, named(objs, "Secret", "gw"), "stringData", "cache-salt-key").(string)
+	if len(key) != 64 || !strings.Contains(string(env), "key: cache-salt-key") {
+		t.Errorf("the key of the salts has %d characters, and the container has %s", len(key), env)
 	}
 }
 

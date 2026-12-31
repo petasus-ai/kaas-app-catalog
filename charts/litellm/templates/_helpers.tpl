@@ -59,9 +59,11 @@ use a model could keep it from all others. No number of them pauses it now. What
 */}}
 {{- $router := dict "allowed_fails_policy" (dict "NotFoundErrorAllowedFails" 1000000) }}
 {{- $config := mergeOverwrite (dict "model_list" $models "general_settings" $general "router_settings" $router) (deepCopy .Values.config) }}
-{{- /* Beside the callbacks of config, which would take the place of a list here. */}}
+{{- /* The callbacks of files/petasus_*.py, one by one in their order, before those of config, which would take
+the place of a list here: petasus_hooks takes the workspace's salt out of what a logger such as Langfuse gets. */}}
 {{- $settings := $config.litellm_settings | default dict }}
-{{- $callbacks := concat ($settings.callbacks | default list) (list "petasus_errors.handler" "petasus_media.handler") }}
+{{- $callbacks := list "petasus_errors.handler" "petasus_hooks.handler" "petasus_media.handler" }}
+{{- $callbacks = concat $callbacks ($settings.callbacks | default list) }}
 {{- if .Values.metrics.enabled }}
 {{- $callbacks = append $callbacks "prometheus" }}
 {{- $_ := set $settings "service_callback" (append ($settings.service_callback | default list) "prometheus_system" | uniq) }}

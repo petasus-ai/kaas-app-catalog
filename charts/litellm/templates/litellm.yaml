@@ -5,7 +5,8 @@ key and the management key, which go with the release, as new ones take their pl
 
   <release>          master-key: the administrator's, for the admin page (/ui, user admin) and the
                      whole API. salt-key: what LiteLLM encrypts keys in its database with; with
-                     another one it cannot read them.
+                     another one it cannot read them. cache-salt-key: what files/petasus_hooks.py makes each
+                     workspace's cache salt of. Without it, no vLLM server gets a call.
   <release>-api-key  api-key: the clients', which may call the models only, by the paths of route.paths. The Job
                      makes it.
   <release>-metrics-key
@@ -47,6 +48,7 @@ stringData:
   # LiteLLM takes only keys that start with sk-.
   master-key: {{ include "litellm.keep" (list . $name "master-key" (printf "sk-%s" (randAlphaNum 40))) | quote }}
   salt-key: {{ include "litellm.keep" (list . $name "salt-key" (printf "sk-%s" (randAlphaNum 40))) | quote }}
+  cache-salt-key: {{ include "litellm.keep" (list . $name "cache-salt-key" (randAlphaNum 64)) | quote }}
 ---
 apiVersion: v1
 kind: Secret
@@ -137,10 +139,10 @@ data:
     {{- include "litellm.config" . | nindent 4 }}
   keys.py: |
     {{- .Files.Get "files/keys.py" | nindent 4 }}
-  petasus_errors.py: |
-    {{- .Files.Get "files/petasus_errors.py" | nindent 4 }}
-  petasus_media.py: |
-    {{- .Files.Get "files/petasus_media.py" | nindent 4 }}
+  {{- range $path, $file := .Files.Glob "files/petasus_*.py" }}
+  {{ base $path }}: |
+    {{- $file | toString | nindent 4 }}
+  {{- end }}
 {{- with .Values.route }}
 {{- if .hostname }}
 ---
@@ -334,7 +336,7 @@ spec:
       labels:
         {{- include "litellm.selectorLabels" . | nindent 8 }}
       annotations:
-        checksum/config: {{ printf "%s%s%s" (include "litellm.config" .) (.Files.Get "files/petasus_errors.py") (.Files.Get "files/petasus_media.py") | sha256sum }}
+        checksum/config: {{ printf "%s%s" (include "litellm.config" .) ((.Files.Glob "files/petasus_*.py").AsConfig) | sha256sum }}
     spec:
       {{- include "litellm.podSettings" . | nindent 6 }}
       {{- if $scale.enabled }}
@@ -382,6 +384,11 @@ spec:
             secretKeyRef:
               name: {{ $name }}
               key: salt-key
+        - name: PETASUS_CACHE_SALT_KEY
+          valueFrom:
+            secretKeyRef:
+              name: {{ $name }}
+              key: cache-salt-key
         {{- include "litellm.databaseEnv" . | nindent 8 }}
         # The init container has done it.
         - name: DISABLE_SCHEMA_UPDATE
@@ -474,9 +481,10 @@ spec:
           name: {{ $name }}
           items:
           - {key: config.yaml, path: config.yaml}
-          # LiteLLM looks for them beside its configuration.
-          - {key: petasus_errors.py, path: petasus_errors.py}
-          - {key: petasus_media.py, path: petasus_media.py}
+          # LiteLLM looks for its callbacks beside its configuration.
+          {{- range $path, $_ := .Files.Glob "files/petasus_*.py" }}
+          - {key: {{ base $path }}, path: {{ base $path }}}
+          {{- end }}
 ---
 # The keys, made in LiteLLM once it answers. A Job cannot change, so each revision of the release has
 # its own, and Helm deletes the one before.
