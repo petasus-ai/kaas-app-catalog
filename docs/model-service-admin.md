@@ -16,6 +16,7 @@ done in the console. For some steps you need `kubectl` on your computer.
 | Cluster > **Model Services** > **Status** | The state of the service, and what needs an action |
 | Cluster > **Model Services** > **Model Management** | The models of all projects, the approval list, the approvals of single models and of their own code, and the external API connections |
 | Cluster > **Model Services** > **Settings** | Starting the service, its public address, and its components |
+| Cluster > **Nodes** > **GPU Nodes** | Where the GPUs are used, what is free, and [broken GPUs](#when-a-gpu-breaks) |
 | Cluster > **Cluster Settings** > **Resource Unit Prices** | What a CPU, memory, a GPU and storage cost |
 | Cluster > **Cluster Settings** > **Backup** | The backups of the databases, the keys and the settings, and their restore |
 | Workspace > **Model Services** | For the people who use models: **Status**, **Playground**, **API Keys**, **Services**, **Request Log**, **Usage** and **Usage Limits** |
@@ -1136,6 +1137,42 @@ volume can move there:
 ```sh
 kubectl get pods -A -o wide --field-selector spec.nodeName=<node> -l app.kubernetes.io/name=vllm
 ```
+
+## When a GPU breaks
+
+**Nodes** > **GPU Nodes** of the cluster finds broken GPUs, whatever runs on them, and tells the channels of the platform. It needs the GPU
+operator's metrics and monitoring (`features.lma`). Without monitoring it finds only a GPU that its driver no longer publishes and a node that is
+not ready, and shows them on the page alone.
+
+| What counts as a fault | At first |
+|---|---|
+| **Lost GPU** | No answer for 30 seconds |
+| **XID Error** | One of the numbers that mean a broken GPU, such as 79 or 95 |
+| **Uncorrectable ECC Error** | One since the driver started |
+| **Row Remapping Failure** | Any |
+| **GPU Node Not Ready** | 5 minutes |
+| **High GPU Temperature** | Above 85°C for 5 minutes |
+
+The tab **Settings** changes these, and turns each on or off. It keeps them in the cluster's `GPUHealthPolicy`, which only the console may write. How
+severe an alert is belongs to the rule group `gpu-nodes`, which works as the other built-in groups do. Two more of its rules tell of GPUs that are held
+and not used, and of few free GPUs.
+
+A fault raises an alert, and nothing else happens by itself. The node's page then leads through the rest:
+
+1. **Isolate** the GPU or its whole node. New work goes to other GPUs, and what runs goes on. A cluster that serves no `DeviceTaintRule` of
+   `resource.k8s.io` can isolate only the whole node, and that keeps new pods without a GPU away too.
+2. **Pod Eviction** ends the pods that still hold the GPU. The dialog lists each of them, and says which are created again. It needs an approval.
+3. **Node Restart** needs an approval of its own. It is off until you turn it on in the settings.
+4. **Return to Use** after the repair.
+
+An approval is for the pods that were listed and for this fault, once. When another pod or another fault comes before it begins, it is void. The page
+keeps who approved what.
+
+**Automatic Isolation** can be turned on for each kind of fault. It isolates and never ends a pod. It is off at first.
+
+None of this was tested on a real GPU: the faults were played by stand-in metrics and a stand-in driver. The automatic isolation and the restart are
+marked so in the console. Where NVSentinel runs with its own draining or restarting, it acts without an approval: the settings name it, and nodes cannot
+be restarted from the page.
 
 ## Delete it, and what stays
 
