@@ -35,6 +35,12 @@ model:
   # The directory in the image with the model's config.json.
   imagePath: /models
 
+  # Before a worker starts, an init container asks the vLLM in the image whether it supports the
+  # model's architecture, loads its tokenizer and can make a prompt of a chat. If not, the worker stops
+  # there, and the container's termination message says why. Off, as turning it on makes the workers of a
+  # model that runs start again, and load the model again.
+  check: false
+
 # The model's volume, one for the frontend and all workers. An upgrade makes it larger where its storage
 # class allows that, and never smaller. A model used before stays on it, so size it for each one you
 # keep.
@@ -61,13 +67,49 @@ gpu:
   # device.attributes["gpu.nvidia.com"].profile == "3g.90gb".
   selectors: []
 
-# How many workers read the prompts, and how many write the answers.
+# How the model runs:
+#   disaggregated  some workers read the prompts (prefill), others write the answers (decode). It pays with long
+#                  prompts of many users at once, and only where the KV cache goes from one to the other by RDMA.
+#   aggregated     each worker does both. One worker, or more of them for more users.
+# Dynamo does not change one into the other: delete the app, and install it again under the same name. The
+# model's files stay on their volume.
+topology: disaggregated
+# The workers, with disaggregated:
 prefill:
   replicas: 1
 decode:
   replicas: 1
+# and with aggregated:
+worker:
+  replicas: 1
+
+# Not tested by us, for want of the hardware: a model too large for one node. Each worker of aggregated runs over
+# this many nodes, with gpu.count GPUs on each (--pipeline-parallel-size). It needs persistence.sharedStorageClass
+# or model.image. It cannot be changed later either.
+multinode:
+  nodeCount: 1
+
+# The nodes that the workers may run on, by name. Empty: any.
+placement:
+  nodes: []
+
+# Which worker gets a question: the next one (round-robin), or one that has its beginning in the cache (kv).
+router:
+  mode: round-robin
+
+# Not tested by us, for want of the hardware: the KV cache goes from worker to worker by RDMA, past the CPUs.
+# Without it, it goes by TCP, and a long prompt can take longer than the workers wait for it.
+rdma:
+  # The network card of each worker, by its DeviceClass, such as dranet-rdma. Empty: none.
+  deviceClass: ""
+  count: 1
+  # The capability IPC_LOCK, for nodes with a limit on locked memory. The project has to be of the Pod Security
+  # level privileged, which an administrator sets: better to lift the limit (memlock) on the nodes.
+  ipcLock: false
 
 # More arguments of every worker, of vLLM or of Dynamo's own: a list, or one string split at its spaces.
+# Those that the values above set are refused, and with disaggregated --kv-offloading-size too: with it the KV
+# cache no longer gets from prefill to decode, and nothing says so.
 # These are for Qwen3: they tell Dynamo how the model writes a tool call and its reasoning. Another
 # family of models has its own.
 extraArgs: --dyn-tool-call-parser hermes --dyn-reasoning-parser qwen3
@@ -82,9 +124,31 @@ queue:
 # A priority class of KAI Scheduler: other pods do not push these out.
 priorityClassName: inference
 
-# Let in only the pods of the app's own project: Dynamo's frontend and workers ask for no key.
+# The Secret with the key that the API asks for, under api-key. Empty: one of the app's own, named as the
+# release. Apps that name the same one share its key: the first makes the Secret, and it stays when they are
+# deleted. A second key, under api-key-previous, is let in too: with it the key changes without a lost call.
+# Both are taken from the Secret within about a minute, without a restart.
+apiKeySecret:
+  name: ""
+
+# The cluster's model gateway, LiteLLM of the stack LLM Gateway.
+gateway:
+  # Offer the model to it: the network policy lets the gateway in, and the platform, and the
+  # ConfigMap <release>-connection gets the label models.petasus.io/register. A platform that
+  # registers models finds it by that, and adds the model once it answers; on another, add the
+  # model in LiteLLM yourself.
+  register: false
+  # The gateway's project.
+  project: llm-gateway
+
+# Who reaches the model. Dynamo's frontend and workers ask each other for no key, so only they reach their
+# ports; the port that asks for the key is open to the app's own project, and with gateway.register to the
+# gateway. Off, any pod of the cluster can give the workers work without a key.
 networkPolicy:
   enabled: true
+  # Off, the app's own project is kept out too, so that the gateway is the only way to the model,
+  # with its keys and limits.
+  sameProject: true
 
 # The metrics of the frontend, with the router in it, and of the workers, for the cluster's monitoring
 # and its dashboards. The chart makes a PodMonitor for each
@@ -104,14 +168,35 @@ resources:
     memory: 8Gi
   limits:
     memory: 48Gi
-# Of the frontend, and of each download.
+# How long the frontend's pod may still write the answers it has begun, when it has to go for an upgrade or a
+# node's maintenance. It takes no new call meanwhile, and goes as soon as the last answer is out. A worker has
+# 60 seconds, and so has the frontend when the app is deleted.
+drainSeconds: 600
+
+# Of the frontend, and of each download: a change of the resources makes the workers start again too.
 frontend:
+  # Each has the port that asks for the key. With two or more, one can go and the API stays.
+  replicas: 1
   resources:
     requests:
       cpu: 500m
       memory: 1Gi
     limits:
       memory: 8Gi
+
+# What asks for the key, beside the frontend: HAProxy.
+keyProxy:
+  image:
+    registry: quay.io
+    repository: petasus-ai/catalog/library/haproxy
+    tag: 3.4.11-alpine
+    pullPolicy: IfNotPresent
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      memory: 256Mi
 
 # Two short Jobs run kubectl at a time that Helm does not wait for:
 #   started  after the install, until Dynamo's operator has given the deployment a status. Without one

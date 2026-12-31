@@ -87,7 +87,7 @@ also need that model's device class.
    | `persistence.size` | The volume for the model's files, `40Gi` by default |
    | `persistence.sharedStorageClass` | For workers on several nodes, a storage class with ReadWriteMany |
    | `gpu.count`, `gpu.deviceClass` | GPUs per worker, and which |
-   | `prefill.replicas`, `decode.replicas` | The workers of each kind |
+   | `topology`, `prefill.replicas`, `decode.replicas`, `worker.replicas` | [How the model is spread](#how-the-model-is-spread) |
    | `extraArgs` | How the model writes tool calls and its reasoning. The default is for Qwen3. |
 
 3. Leave `queue.name` at `dynamo`, the queue the base makes. It has no limit; the project's quota has.
@@ -101,37 +101,67 @@ kubectl get pods -n <project> -l nvidia.com/dynamo-graph-deployment-name=qwen3
 ```
 
 The model answers when the `DynamoGraphDeployment` is ready. Its address is in the ConfigMap `qwen3-connection`:
-`http://qwen3-frontend.<project>.svc:8000/v1`.
+`http://qwen3.<project>.svc:8000/v1`.
 
-**The model asks for no key**, so only pods of its own project reach it. To put it behind the stack
-[LLM Gateway](llm-gateway.md), let that project in with one more NetworkPolicy, and do not turn off the app's own:
+To put it behind the stack [LLM Gateway](llm-gateway.md), set `gateway.register` to `true`. The app then lets the gateway in, and
+the platform adds the model there with its key: see [How a model gets registered](model-service-admin.md#how-a-model-gets-registered). The gateway
+reaches it with `limitEgress` on too.
 
-```yaml
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata:
-  name: qwen3-from-llm-gateway
-spec:
-  podSelector:
-    matchLabels:
-      nvidia.com/dynamo-graph-deployment-name: qwen3
-      nvidia.com/dynamo-component-type: frontend
-  policyTypes: [Ingress]
-  ingress:
-  - from:
-    - namespaceSelector:
-        matchLabels:
-          kubernetes.io/metadata.name: llm-gateway
-      podSelector:
-        matchLabels:
-          app.kubernetes.io/name: litellm
-    ports:
-    - port: 8000
+### The model's key
+
+A call needs the key in the Secret `qwen3`, under `api-key`, or in the Secret that `apiKeySecret.name` names:
+
+```sh
+KEY=$(kubectl get secret qwen3 -n <project> -o jsonpath='{.data.api-key}' | base64 -d)
+curl http://qwen3.<project>.svc:8000/v1/models -H "Authorization: Bearer $KEY"
 ```
 
-Then add the model in LiteLLM by its address: see [Add your models](llm-gateway.md#add-your-models). With `limitEgress` on, the
-gateway reaches no model of Dynamo until you allow it
-([Allow the cluster's models only](llm-gateway.md#allow-the-clusters-models-only)).
+| Port | What it is | Who reaches it |
+|---|---|---|
+| 8000 of the frontend | The API, only the paths under `/v1`, with the key | The app's project; with `gateway.register`, the gateway and the platform |
+| 8081 of the frontend, 9090 of a worker | Health and metrics. A worker's port asks for no key. | The model's own pods, and the cluster's Prometheus |
+| The others | Dynamo's own, between the workers. They ask for no key. | The model's own pods |
+
+**Two things keep the workers closed: the NetworkPolicies, and who may work in the project.** Do not set `networkPolicy.enabled` to
+`false`, and check that the cluster's network plugin enforces NetworkPolicies. A user who may create pods in the project can
+make one that passes for the model's own, and a user who may read its Secrets has the key.
+
+To change the key without a lost call, let both in for a while:
+
+1. Put the old key under `api-key-previous` and the new one under `api-key`, in one step. The proxy takes both within about
+   a minute and a half, without a restart.
+2. Give the new key to the programs. For a model that the platform registered it does this by itself.
+3. Remove `api-key-previous`. Calls with the old key get 401 from then on; an answer that is being written is finished.
+
+```sh
+NEW=sk-$(openssl rand -hex 24)
+kubectl patch secret qwen3 -n <project> --type merge \
+  -p "{\"stringData\":{\"api-key\":\"$NEW\",\"api-key-previous\":\"$KEY\"}}"
+kubectl patch secret qwen3 -n <project> --type json -p '[{"op":"remove","path":"/data/api-key-previous"}]'   # step 3
+```
+
+**From version 1.1.0 of the app**, where a model asked for no key: the upgrade leaves the workers alone and replaces the frontend.
+The address `qwen3-frontend` asks for the key too from then on, and with one frontend the API is down until the new pod is ready.
+Delete a NetworkPolicy and an entry in LiteLLM that you made by hand for the gateway, and set `gateway.register`.
+
+### How the model is spread
+
+| `topology` | What runs | When |
+|---|---|---|
+| `disaggregated` | `prefill.replicas` workers read the prompts, `decode.replicas` write the answers | Long prompts of many users, with RDMA between the workers |
+| `aggregated` | `worker.replicas` workers, each of which does both | All else: one worker, or more for more users |
+
+With `router.mode` at `kv`, a question goes to the worker that has its beginning in its cache.
+
+**Not tested by us, for want of the hardware**, and off by default: RDMA (`rdma.deviceClass`), and a worker over several nodes
+(`multinode.nodeCount`, with `persistence.sharedStorageClass` or `model.image`).
+
+The number of workers may change at any time. To change `topology` or `multinode.nodeCount`, delete the app and install it again
+under the same name: the model's files stay on their volume. Nothing changes the number of workers by itself. An install with values
+that do not work together fails, and its message says which.
+
+With `model.check` at `true`, each worker first asks its vLLM whether it can run the model, and says so if not. To turn it on for a
+model that runs restarts its workers.
 
 Prefill sends its work to decode over the ordinary pod network. For what that means for long prompts, and for RDMA, see
 [When to use it](distributed-inference.md#when-to-use-it) and

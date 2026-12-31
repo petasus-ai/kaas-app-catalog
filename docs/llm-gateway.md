@@ -166,8 +166,8 @@ does not know, set the prices with the model, or the cost is 0.
 
 ## Allow the cluster's models only
 
-With `limitEgress` on, LiteLLM can connect to the project `llm-gateway` and to the model servers of the app
-`vllm` in any project, and nowhere else. Models of outside providers, and other model servers in the
+With `limitEgress` on, LiteLLM can connect to the project `llm-gateway` and to the model servers of the apps
+`vllm` and `dynamo-model` in any project, and nowhere else. Models of outside providers, and other model servers in the
 cluster, then answer with an error. It works only on a cluster whose network enforces NetworkPolicies.
 
 Models outside that the console offers go on. They are called through the platform's relay, which lets a workspace use only what an

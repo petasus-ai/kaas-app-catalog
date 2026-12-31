@@ -5,10 +5,26 @@ an image volume. The claim stays when the release goes (keep): installed again u
 the same project, the workers start from the model it has, without a download.
 */ -}}
 {{- $name := .Release.Name }}
-{{- if lt (int .Values.gpu.count) 1 }}
-{{- fail "gpu.count is 1 or more" }}
+{{- include "dynamo-model.refuse" . }}
+{{- $keySecret := include "dynamo-model.keySecret" . }}
+{{- $haproxy := include "dynamo-model.haproxy" . }}
+{{- if include "dynamo-model.makesKeySecret" . }}
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $keySecret }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "dynamo-model.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  api-key: {{ include "dynamo-model.apiKey" . | quote }}
 {{- end }}
-# How to connect: what a stack's next task reads as outputs. The API asks for no key.
+---
+# How to connect, without the key: what a stack's next task reads as outputs (an output cannot
+# read a Secret), the key's Secret by its name.
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -16,9 +32,45 @@ metadata:
   namespace: {{ .Release.Namespace }}
   labels:
     {{- include "dynamo-model.labels" . | nindent 4 }}
+    {{- if .Values.gateway.register }}
+    # By this label the platform finds the model, to add it to the cluster's gateway.
+    models.petasus.io/register: "true"
+    {{- end }}
 data:
-  baseURL: {{ printf "http://%s-frontend.%s.svc:8000/v1" $name .Release.Namespace | quote }}
+  baseURL: {{ printf "http://%s.%s.svc:8000/v1" $name .Release.Namespace | quote }}
   model: {{ .Values.model.id | quote }}
+  apiKeySecret: {{ $keySecret | quote }}
+  kind: chat
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-key-proxy
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "dynamo-model.labels" . | nindent 4 }}
+data:
+  haproxy.cfg: |
+    {{- $haproxy | nindent 4 }}
+  key-proxy.sh: |
+    {{- .Files.Get "files/key-proxy.sh" | nindent 4 }}
+---
+# Dynamo makes a Service of its own, <release>-frontend, which leads to the same port. By this one's
+# selector the platform sees that it belongs to the app.
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "dynamo-model.labels" . | nindent 4 }}
+spec:
+  selector:
+    {{- include "dynamo-model.frontendLabels" . | nindent 4 }}
+  ports:
+  - name: http
+    port: 8000
+    targetPort: http
 {{- if not .Values.model.image }}
 ---
 apiVersion: v1
@@ -70,16 +122,68 @@ spec:
       nvidia.com/dynamo-graph-deployment-name: {{ $name }}
   policyTypes: [Ingress]
   ingress:
+  # The frontend and the workers among themselves, at ports that change: they ask each other for no key.
   - from:
-    - podSelector: {}
-    {{- if .Values.metrics.enabled }}
-    - namespaceSelector:
+    - podSelector:
         matchLabels:
-          kubernetes.io/metadata.name: {{ .Values.metrics.prometheusProject }}
-      podSelector:
-        matchLabels:
-          app.kubernetes.io/name: prometheus
-    {{- end }}
+          nvidia.com/dynamo-graph-deployment-name: {{ $name }}
+  {{- if .Values.metrics.enabled }}
+  # The metrics of the frontend, and of the workers.
+  - from:
+    - {{ include "dynamo-model.peer" (list .Values.metrics.prometheusProject "prometheus") | nindent 6 | trim }}
+    ports:
+    - port: metrics
+    - port: system
+  {{- end }}
+---
+{{- $from := list }}
+{{- if .Values.networkPolicy.sameProject }}
+{{- $from = append $from (dict "podSelector" dict) }}
+{{- end }}
+{{- if .Values.gateway.register }}
+{{- $from = append $from (include "dynamo-model.peer" (list .Values.gateway.project "litellm") | fromYaml) }}
+{{- /* Only the platform runs pods there: the one that registers models is among them. */}}
+{{- $from = append $from (include "dynamo-model.peer" (list "petasus-system" "") | fromYaml) }}
+{{- end }}
+# Who gets to the port that asks for the key.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}-api
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "dynamo-model.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      nvidia.com/dynamo-graph-deployment-name: {{ $name }}
+      nvidia.com/dynamo-component-type: frontend
+  policyTypes: [Ingress]
+  {{- /* A rule without peers would let everyone in: with nobody to let in, there is no rule. */}}
+  {{- if $from }}
+  ingress:
+  - from:
+      {{- toYaml $from | nindent 6 }}
+    ports:
+    - port: http
+  {{- else }}
+  ingress: []
+  {{- end }}
+{{- end }}
+{{- if gt (int .Values.frontend.replicas) 1 }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ $name }}-frontend
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "dynamo-model.labels" . | nindent 4 }}
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      {{- include "dynamo-model.frontendLabels" . | nindent 6 }}
 {{- end }}
 {{- if .Values.queue.create }}
 ---
@@ -130,19 +234,76 @@ spec:
   # It has the model's volume too: it reads the tokenizer from it, at the workers' path.
   - name: frontend
     type: frontend
-    replicas: 1
+    replicas: {{ int .Values.frontend.replicas }}
     podTemplate:
+      metadata:
+        labels:
+          app.kubernetes.io/instance: {{ $name }}
+        annotations:
+          checksum/key-proxy: {{ printf "%s%s" $haproxy (.Files.Get "files/key-proxy.sh") | sha256sum }}
       spec:
         {{- include "dynamo-model.podSpec" . | nindent 8 }}
+        - name: key-proxy
+          configMap:
+            name: {{ $name }}-key-proxy
+        - name: keys
+          secret:
+            secretName: {{ $keySecret }}
+            defaultMode: 0440
+        - name: key-proxy-run
+          emptyDir:
+            medium: Memory
+            sizeLimit: 1Mi
+        # For the answers it still writes, for the seconds before it hears of the end, and to end.
+        terminationGracePeriodSeconds: {{ add (int .Values.drainSeconds) 35 }}
         containers:
+        - {{ include "dynamo-model.keyProxy" . | nindent 10 | trim }}
         - name: main
           image: {{ include "dynamo-model.image" . }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
+          # Only the proxy beside it gets to it.
+          env:
+          - name: DYN_HTTP_HOST
+            value: 127.0.0.1
+          - name: DYN_HTTP_PORT
+            value: "8001"
+          - name: DYN_HTTP_GRACEFUL_SHUTDOWN_TIMEOUT_SECS
+            value: {{ int .Values.drainSeconds | quote }}
+          - name: DYN_ROUTER_MODE
+            value: {{ .Values.router.mode }}
+          # Named, or Dynamo takes the port of the proxy for it.
+          ports:
+          - name: loopback
+            containerPort: 8001
+          # Through the proxy, as the kubelet does not get to 127.0.0.1 in a pod.
+          startupProbe:
+            httpGet: {path: /live, port: 8081}
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 30
+          readinessProbe:
+            httpGet: {path: /health, port: 8081}
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet: {path: /live, port: 8081}
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 6
+          # It takes calls until the proxy takes none any more.
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 10
           resources:
             {{- toYaml .Values.frontend.resources | nindent 12 }}
           securityContext:
             {{- include "dynamo-model.containerSecurityContext" . | nindent 12 }}
           volumeMounts:
           {{- include "dynamo-model.modelMount" . | nindent 10 }}
+  {{- if eq .Values.topology "aggregated" }}
+  - {{ include "dynamo-model.worker" (dict "root" . "kind" "worker") | nindent 4 | trim }}
+  {{- else }}
   - {{ include "dynamo-model.worker" (dict "root" . "kind" "prefill" "role" "kv_producer") | nindent 4 | trim }}
   - {{ include "dynamo-model.worker" (dict "root" . "kind" "decode" "role" "kv_consumer") | nindent 4 | trim }}
+  {{- end }}

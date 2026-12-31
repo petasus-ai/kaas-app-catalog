@@ -70,7 +70,7 @@ Of the parameters of LLM Gateway, look at these two before people use it, in **G
 | Parameter | Why it matters here |
 |---|---|
 | `budgetTimezone` | The months of the limits begin at midnight in this time zone. |
-| `limitEgress` | On, LiteLLM reaches the models of the app `vllm` in any project, the [external API connections](#external-api-connections), and nothing else: no provider outside by itself, and no model of Dynamo. See [Allow the cluster's models only](llm-gateway.md#allow-the-clusters-models-only). |
+| `limitEgress` | On, LiteLLM reaches the models of the apps `vllm` and `dynamo-model` in any project, the [external API connections](#external-api-connections), and nothing else: no provider outside by itself. See [Allow the cluster's models only](llm-gateway.md#allow-the-clusters-models-only). |
 
 ### Change the settings later
 
@@ -174,8 +174,8 @@ curl http://litellm.llm-gateway.svc:4000/v1/chat/completions \
   -d '{"model": "ml-team/qwen3", "messages": [{"role": "user", "content": "Hello"}]}'
 ```
 
-A model that needs several servers is the app `dynamo-model`. **It is not registered by itself**, and asks for no key: let the gateway in and add the
-model by hand, as [Install a model](distributed-inference-base.md#install-a-model) says there.
+A model that is spread over several workers is the app `dynamo-model`. From its version 1.2.0 on it has a key and is registered as a model
+of the app `vllm` is, with `gateway.register` at `true`: see [Install a model](distributed-inference-base.md#install-a-model).
 
 To add a model to the catalog itself, with settings tested on a GPU, see [Adding a model](authoring-models.md).
 
@@ -561,6 +561,78 @@ The statistics have two views:
   as `kube-proxy` and the node exporter. The projects `kube-system` and `monitoring-system` so have more traffic than there was. Projects of users
   are right: their pods have networks of their own.
 
+### Prices by group of nodes, and two rules
+
+**Resource Unit Prices** > **CPU and Memory** has a table of node groups. A group is a name, the labels that its nodes carry, and a price of
+a core and of a GiB of memory. A node that several groups have is in the first; one that is in none has the price of all other nodes.
+
+- The price of a new group counts from today. Each later one counts from the day you choose, today or later.
+- A group that you remove no longer counts from now on. What was counted before stays.
+- An hour is counted by the labels that the nodes have when it is counted, a few minutes after it ends.
+
+**Calculation Basis** > **How Costs Are Counted** has two rules. A change counts from the day you choose, today or later:
+
+| Rule | Choices |
+|---|---|
+| **Pods with GPUs**: their CPU and memory | **In the GPU price**, or **Separate** at the price of the node. A cluster that gets its first prices starts with the first, and one that had prices before the upgrade keeps the second. |
+| **Unallocated Resources**: GPUs, CPU and memory that no pod asked for | **Shown separately** from the cost, or **Shared by the workspaces**, each by its part of the day's cost. A share counts toward the workspace's budget. |
+
+**Monthly Cost** of a cluster shows the cost of its model services, the cost of unallocated resources, and how the GPU hours divide between model
+services, other pods and nobody. A workspace sees only its own share. **Recent Usage** does not have the shares.
+
+### What each model service and key costs
+
+**Model Services** > **Usage and Cost** of a workspace shows what its model services cost, for up to 92 days: by service, API key, department and tag, with a
+comparison and a forecast for the month. It needs the monitoring of the cluster, and unit prices.
+
+- **A service costs what its pods hold**: their GPUs, CPU and memory, for as long as they have them.
+- **Idle cost is a part of it.** GPUs that are held and answer nothing cost the same. That part is shown as idle cost and not put on any key. An hour
+  in which the model told nothing of itself counts as idle.
+- The rest is divided by the tokens of the calls, input and output alike. Calls without an API key, those of the platform and those of other
+  workspaces have lines of their own. So the lines of a service add up to its cost.
+- Days are in Korean time. The tab **Calls** counts in days of UTC, as the gateway does, so the two can differ at the start and the end of a period.
+- **Names, departments and tags are those of now**, for past days too.
+- A member without the permission to see all keys sees only what the calls of their own keys cost.
+- The use by key is kept for 13 months. With very many services and keys it can be less, and the newest months stay. It is not in the closing files.
+
+Before an install, the settings of a model show the estimated monthly cost of each profile, at the prices of today. What has no price says so.
+
+### Usage for other systems
+
+In **Usage and Cost**, someone who manages the model services of the workspace can give the numbers to an accounting system in two ways.
+
+**Cost tags** divide the costs in your own way, such as by cost center. Add a tag with its values in the tab **API**, and set the tags of each key
+there. A key needs none.
+
+**The API** takes a usage key, which begins with `ksuk_`, is shown once and ends after a year at the latest. It reads the usage of its workspace, or of
+one tag's value, and opens nothing else: no model and no other page.
+
+```sh
+curl "https://<console>/kapis/usage.petasus.io/v1/costs?from=2026-12-01&to=2026-12-31&groupBy=service,key" \
+  -H "Authorization: Bearer $USAGE_KEY"
+```
+
+| Parameter | Value |
+|---|---|
+| `from`, `to` | Days in Korean time, both included, at most 92. By default from the 1st of the month until today. |
+| `groupBy` | One to four of `service`, `key`, `department` and `tag:<name>`. By default `service,key`. |
+| `daily` | `true` for lines of each day |
+| `format` | `json` or `csv` |
+
+`/kapis/usage.petasus.io/v1/tokens` takes the same and leaves out the costs. A key may ask 60 times a minute. **Replace Key** makes a new
+one and ends the old one at once.
+
+**Exports** send the same lines as files to an S3 storage, each day at 02:00 or on the 1st of the
+month at 03:00.
+
+- A platform administrator opens an object storage for it first, with the use for usage exports. The workspace sees its name, and neither the address
+  nor the key.
+- The file of a day or a month has one name. Sending it again replaces it, so nothing is counted twice.
+- A file waits up to a day for hours without records. It then goes without them and says so, and goes again when they come within a week.
+- A file that cannot be sent is tried again every half hour, and the rule `UsageExportFailed` in the rule group `usage-exports` alerts. The tab
+  **Exports** has the reason. While the gateway is away no file is sent, as only the gateway has the names of the keys.
+- The files of days can differ from the file of the month by some millionths, as each is rounded by itself.
+
 ### Closed months
 
 After its end, a month is closed: what each project used, the prices and the costs are written to a file, and **Monthly Cost** shows the month from
@@ -902,7 +974,7 @@ The workspace `platform-services` stays: it cannot be deleted.
 - **No approval of a single model.** You approve a project with all its models.
 - **One pod for a model.** It does not grow with the calls, and it is away while the pod is replaced. A second app of the same model is a second model,
   with a name of its own.
-- **Models of the app `dynamo-model` are not registered by themselves.**
+- **No stop and start of a model of the app `dynamo-model`** in the console, and nothing changes the number of its workers by itself.
 - **No import of adapters**, and none of models on a volume that run only with code of their own.
 - **Each app downloads its model.** There is no store of models for the whole cluster.
 - **No backup without a version of the template of your own.**
@@ -933,6 +1005,8 @@ The workspace `platform-services` stays: it cannot be deleted.
 | A change of a registered model on LiteLLM's page is gone | The controller puts back what the app says | Change the app. |
 | `only the registration controller writes a ModelService` | Somebody tried to change one | Change the model's app. |
 | `the console writes the ModelGateway`, or `the ResourcePriceList` | Somebody used `kubectl apply` or `kubectl edit` | Change it in the console. For an emergency, see [Behind the page](#behind-the-page). |
+| **Usage and Cost** shows only the calls and no costs | The cluster has no monitoring (`features.lma`), or its platform is older than the page | Turn the monitoring on, or upgrade the platform of that cluster. |
+| A program gets `401` or `403` from the usage API | The usage key has ended or is revoked, or it asks for another path | Make a new key in **Usage and Cost** > **API**. |
 | Somebody gets no alerts of their own | A channel or an alert is off, they are in no workspace, or alerts are not installed (`features.lma`) | **User Settings** > **Notification Channels** says which. Have them send a test message there. Then see `kubectl logs -n petasus-system deploy/model-registrar`. |
 | An app is not installed or changed: `the app runs code that a model brings` | It turns on `--trust-remote-code`, and nobody approved that model at that commit. Older apps can have it in `extraArgs`. | Take it out of the values, or have the code approved. See [Models with their own code](#models-with-their-own-code). |
 | `is built in and cannot be deleted` | `platform-services` holds what the cluster shares | Delete the single stacks in it. |

@@ -27,6 +27,9 @@ rules:
   resources: [dynamographdeployments]
   resourceNames: [{{ .Release.Name | quote }}]
   verbs: [get, list, watch, delete]
+- apiGroups: [""]
+  resources: [pods]
+  verbs: [get, list, delete]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
@@ -45,10 +48,18 @@ subjects:
 - kind: ServiceAccount
   name: {{ $name }}
   namespace: {{ .Release.Namespace }}
-{{- /* In the foreground: the deployment is gone only when all that was made from it is, the pods last. */}}
+{{- /* In the foreground: the deployment is gone only when all that was made from it is, the pods last. The
+  frontend has drainSeconds for the answers it has begun, longer than this Job waits. The workers that write
+  them are gone after 60 seconds, so it gets no more either. */}}
+{{- $delete := list "delete" $deployment "--cascade=foreground" "--ignore-not-found" }}
+{{- $frontends := printf "--selector=nvidia.com/dynamo-graph-deployment-name=%s,nvidia.com/dynamo-component-type=frontend" .Release.Name }}
 {{- range $job := list
-  (dict "name" "started" "hook" "post-install" "args" (list "wait" $deployment "--for=jsonpath={.status.conditions}" $timeout))
-  (dict "name" "cleanup" "hook" "pre-delete" "args" (list "delete" $deployment "--cascade=foreground" "--ignore-not-found" $timeout)) }}
+  (dict "name" "started" "hook" "post-install" "steps" (list
+    (list "wait" $deployment "--for=jsonpath={.status.conditions}" $timeout)))
+  (dict "name" "cleanup" "hook" "pre-delete" "steps" (list
+    (append $delete "--wait=false")
+    (list "delete" "pods" $frontends "--grace-period=60" "--ignore-not-found" "--wait=false")
+    (append $delete $timeout))) }}
 ---
 apiVersion: batch/v1
 kind: Job
@@ -75,16 +86,26 @@ spec:
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
       {{- end }}
+      {{- range $i, $args := $job.steps }}
+      {{- $last := eq (add1 $i) (len $job.steps) }}
+      {{- if $last }}
       containers:
       - name: kubectl
+      {{- else }}
+      {{- if eq $i 0 }}
+      initContainers:
+      {{- end }}
+      - name: step-{{ add1 $i }}
+      {{- end }}
         image: {{ $j.image.registry }}/{{ $j.image.repository }}:{{ $j.image.tag }}
         args:
         - --namespace={{ $.Release.Namespace }}
-        {{- range $job.args }}
+        {{- range $args }}
         - {{ . | quote }}
         {{- end }}
         securityContext:
           {{- include "dynamo-model.containerSecurityContext" $ | nindent 10 }}
         resources:
           {{- toYaml $j.resources | nindent 10 }}
+      {{- end }}
 {{- end }}

@@ -197,6 +197,11 @@ spec:
       podSelector:
         matchExpressions:
         - {key: app.kubernetes.io/name, operator: In, values: [vllm, vllm-b]}
+    # A model on Dynamo (the app dynamo-model): its frontend, which asks for the key.
+    - namespaceSelector: {}
+      podSelector:
+        matchLabels:
+          nvidia.com/dynamo-component-type: frontend
     ports:
     - port: 8000
   # The platform's relay to the models outside that its administrators allow. Nothing else outside can be

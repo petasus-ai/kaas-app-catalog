@@ -36,5 +36,34 @@ sentinel parallel-syncs main 1
 $keep
 EOF
 mv "$CONF.new" "$CONF"
+
+# Sentinel can run in circles for ever, with a whole core, while it answers and does its work. It happens after it
+# connects to a pod that its Service does not know yet: kube-proxy refuses the first packet with an ICMP error and
+# lets the second through. Linux keeps the error on the connection, epoll reports it without end, and Sentinel
+# (libvalkey, in 9.2.2) neither reads it nor gives the connection up. It needs 1 % of a core, so from 20 % on it is
+# told its passwords again: that closes its connections, to the servers and to the other Sentinels, and it makes
+# new ones within a second or two. It does not start again, and forgets nothing. While a Service has no pod at
+# all it may not help, so the next time is a minute later.
+# A release of Valkey with a newer libvalkey needs none of this (valkey-io/valkey#4766).
+ticks() { awk '{print $14 + $15}' /proc/1/stat; } # Sentinel is process 1; 100 ticks are a second of a core
+unstick() {
+  wait=10 before=$(ticks)
+  while sleep $wait; do
+    now=$(ticks)
+    if [ $((now - before)) -lt $((20 * wait)) ]; then
+      wait=10
+    else
+      echo "Sentinel used $(((now - before) / wait)) % of a core: it connects anew"
+      timeout 5 valkey-cli -p 26379 >/dev/null <<EOF || true
+sentinel config set sentinel-pass $VALKEYCLI_AUTH
+sentinel set main auth-pass $VALKEYCLI_AUTH
+EOF
+      wait=60 now=$(ticks)
+    fi
+    before=$now
+  done
+}
+
 echo "watching the main server $primary"
+unstick &
 exec valkey-sentinel "$CONF"

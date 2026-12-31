@@ -18,13 +18,16 @@ spec:
     matchExpressions:
     - {key: nvidia.com/dynamo-component-type, operator: In, values: [frontend]}
   podMetricsEndpoints:
-  - port: http
+  - port: metrics
     path: /metrics
     interval: 30s
     honorLabels: true
     relabelings:
     - sourceLabels: [__meta_kubernetes_pod_label_nvidia_com_dynamo_namespace]
       targetLabel: dynamo_namespace
+    # By it the platform finds what callers see of the model, as of a model of the app vllm.
+    - replacement: {{ .Release.Name }}
+      targetLabel: service
 ---
 apiVersion: monitoring.coreos.com/v1
 kind: PodMonitor
@@ -47,4 +50,7 @@ spec:
     relabelings:
     - sourceLabels: [__meta_kubernetes_pod_label_nvidia_com_dynamo_component_type]
       targetLabel: dynamo_component_type
+    # Not as service: a worker's times are not those that callers see.
+    - replacement: {{ .Release.Name }}
+      targetLabel: dynamo_graph
 {{- end }}

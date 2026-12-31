@@ -112,8 +112,9 @@ images:
   - nvcr.io/nvidia/ai-dynamo/kubernetes-operator:1.8.0
   - quay.io/petasus-ai/catalog/alpine/kubectl:1.37.4
   - quay.io/petasus-ai/catalog/library/python:3.12.16-slim
-  dynamo-model-1.1.0:
+  dynamo-model-1.2.0:
   - nvcr.io/nvidia/ai-dynamo/vllm-runtime:1.8.0
+  - quay.io/petasus-ai/catalog/library/haproxy:3.4.11-alpine
   - registry.k8s.io/kubectl:v1.37.4
   erp-analytics-1.0.2:
   - quay.io/petasus-ai/catalog/library/mariadb:11.8.10
@@ -559,7 +560,7 @@ images:
   valkey-1.1.0:
   - quay.io/oliver006/redis_exporter:v1.100.0
   - quay.io/petasus-ai/catalog/valkey/valkey:9.2.2-alpine
-  valkey-cluster-1.0.0:
+  valkey-cluster-1.0.1:
   - quay.io/oliver006/redis_exporter:v1.100.0
   - quay.io/petasus-ai/catalog/library/haproxy:3.4.11-alpine
   - quay.io/petasus-ai/catalog/valkey/valkey:9.2.2-alpine
@@ -628,7 +629,7 @@ levels:
   dependency-track-1.1.0: full
   dify-1.1.0: standard
   dynamo-1.0.1: standard
-  dynamo-model-1.1.0: standard
+  dynamo-model-1.2.0: standard
   erp-analytics-1.0.2: standard
   erpnext-1.1.0: standard
   event-driven-app-1.0.3: standard
@@ -739,7 +740,7 @@ levels:
   trivy-operator-1.0.0: standard
   uptime-kuma-1.0.1: standard
   valkey-1.1.0: minimal
-  valkey-cluster-1.0.0: standard
+  valkey-cluster-1.0.1: standard
   velero-1.0.0: full
   vllm-1.5.0: minimal
   volcano-1.1.0: full

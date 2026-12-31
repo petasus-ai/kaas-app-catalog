@@ -1,7 +1,7 @@
 # The distributed inference example: one language model on many GPUs, with NVIDIA Dynamo. Separate
 # workers read the prompts (prefill) and write the answers (decode), Grove runs them as one unit, and
-# KAI Scheduler gives them their GPUs together; LiteLLM stands in front, as Dynamo's frontend has no
-# keys. Then a route on the cluster's shared Gateway. sync-templates (internal/templates) makes it once
+# KAI Scheduler gives them their GPUs together; LiteLLM stands in front, with a key for each
+# program. Then a route on the cluster's shared Gateway. sync-templates (internal/templates) makes it once
 # the cluster has the Gateway and the catalog's GPU switch is on, the placeholders filled from the
 # Gateway (${ROUTE_DOMAIN}, ${ROUTE_SCHEME}) and the import (${IMAGE_REGISTRY}), released and
 # labelled built-in. A released version never changes: a fix is a new file, the next version.
@@ -339,7 +339,7 @@ spec:
     timeout: 2h
     helm:
       app: dynamo-model
-      version: 1.1.0
+      version: 1.2.0
       project: distributed-inference
       releaseName: model
       # A queue belongs to the cluster, so it has the project's name.
@@ -361,6 +361,7 @@ spec:
     outputs:
     - {name: baseURL, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: distributed-inference, name: model-connection, jsonPath: .data.baseURL}}
     - {name: model, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: distributed-inference, name: model-connection, jsonPath: .data.model}}
+    - {name: apiKeySecret, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: distributed-inference, name: model-connection, jsonPath: .data.apiKeySecret}}
   - name: litellm
     dependsOn: [gatewaydb, model]
     helm:
@@ -372,6 +373,7 @@ spec:
         models:
         - name: "{{ .Outputs.model.model }}"
           baseURL: "{{ .Outputs.model.baseURL }}"
+          apiKeySecret: {name: "{{ .Outputs.model.apiKeySecret }}"}
         database:
           host: "{{ .Outputs.gatewaydb.host }}"
           port: "{{ .Outputs.gatewaydb.port }}"

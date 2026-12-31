@@ -10,8 +10,8 @@ Dynamo, and gives programs an API with keys for it:
 - **KAI Scheduler** gives them their GPUs together: until there are GPUs for one worker of each kind,
   none starts and none holds a GPU.
 - **LiteLLM** is the gateway in front: an OpenAI-compatible API, with its own keys and limits, on a
-  route of the cluster's shared gateway. Dynamo's frontend asks for no key, so only pods of the
-  project `distributed-inference` reach it.
+  route of the cluster's shared gateway. The model itself asks for a key too, which LiteLLM has: see
+  [The model's own key](#the-models-own-key).
 - A **PostgreSQL** database serves LiteLLM.
 
 A cluster takes one, in the project `distributed-inference`. Dynamo, Grove and KAI Scheduler serve the
@@ -143,6 +143,16 @@ kubectl port-forward -n distributed-inference svc/litellm 4000
 The master key can do everything in LiteLLM. Do not give it to programs. Never delete the Secret
 `litellm`: its salt key reads what LiteLLM has encrypted in its database.
 
+## The model's own key
+
+From version 1.0.12 of the template on, the model asks for a key of its own, in the Secret
+`distributed-inference/model`, under `api-key`. LiteLLM uses it, and programs do not need it. A small proxy in the
+frontend's pod, HAProxy, checks it. For what is open to whom, and how to change the key, see
+[The model's key](distributed-inference-base.md#the-models-key).
+
+At the change from an older version, the stack first updates the model and then LiteLLM. The workers run on. The API is
+down while the frontend's one pod is replaced, and answers 401 from then until LiteLLM has the key. Choose a quiet hour.
+
 ## See the parts work together
 
 One resource describes the whole model, and Dynamo makes the rest from it:
@@ -199,17 +209,20 @@ API is down until the new one has loaded the model.
 ## Run your own deployment
 
 Dynamo, Grove and KAI Scheduler serve every project. Write a `DynamoGraphDeployment` in a project of
-yours, with what this stack leaves out: RDMA devices, one worker over several nodes, or a planner that
-changes the number of workers. For another model like the stack's, without these, install the app
-`dynamo-model`: see [Install a model](distributed-inference-base.md#install-a-model). To write your own, begin with the stack's:
+yours, with what the catalog leaves out, such as a planner that changes the number of workers. For another
+model like the stack's, install the app `dynamo-model`: see
+[Install a model](distributed-inference-base.md#install-a-model). It has values for RDMA devices and for one worker over
+several nodes too, which we have not tested: see
+[How the model is spread](distributed-inference-base.md#how-the-model-is-spread). To write your own, begin with the stack's:
 
 ```sh
 kubectl get dynamographdeployment model -n distributed-inference -o yaml
 ```
 
 Name its queue in the annotation `nvidia.com/kai-scheduler-queue`; without one it is the queue `dynamo`.
-Ask for GPUs with a `ResourceClaimTemplate`, as the stack does. Protect its frontend, which asks for
-no key, with a NetworkPolicy like the stack's `model`. Dynamo's documents on
+Ask for GPUs with a `ResourceClaimTemplate`, as the stack does. Dynamo's frontend and workers ask for no key:
+let a proxy like the stack's ask for it, and close their other ports with NetworkPolicies like the stack's `model` and
+`model-api`. Dynamo's documents on
 [disaggregated serving](https://docs.nvidia.com/dynamo/) say what RDMA needs. RDMA takes the capability
 `IPC_LOCK`, which the restricted Pod Security profile forbids.
 
