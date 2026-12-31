@@ -17,6 +17,7 @@ done in the console. For some steps you need `kubectl` on your computer.
 | Cluster > **Model Services** > **Model Management** | The models of all projects, the approval list, the approval of models' own code, and the external API connections |
 | Cluster > **Model Services** > **Settings** | Starting the service, its public address, and its components |
 | Cluster > **Cluster Settings** > **Resource Unit Prices** | What a CPU, memory, a GPU and storage cost |
+| Cluster > **Cluster Settings** > **Backup** | The backups of the databases, the keys and the settings, and their restore |
 | Workspace > **Model Services** | For the people who use models: **Status**, **Playground**, **API Keys**, **Services**, **Request Log**, **Usage** and **Usage Limits** |
 | App Store > **Models** | The models to install, and **Import Model** for others |
 
@@ -840,82 +841,54 @@ LiteLLM must reach the provider. With `limitEgress` on it does not, until you
 
 ## Back up
 
-**Nothing is backed up until you set it up.** What there is to keep:
+**Nothing is backed up until you set it up.** The console does it, in **Cluster Settings** > **Backup**: [Backup and Restore](backup.md) says how to
+set it up. The model service needs two policies:
 
-| What | What it holds | How to keep it |
+| Policy | What to choose | What it keeps |
 |---|---|---|
-| The database `litellm-db` | The keys, the teams, the limits, what is used, the models added by hand | A backup to an S3 store, below |
-| The Secret `litellm` | The master key, and the `salt-key` that the providers' keys in the database are encrypted with | A copy in a safe place. **Without the `salt-key`, the providers' keys in a backup cannot be read.** |
-| The Secrets `litellm-api-key`, `langfuse` and `langfuse-api-key` | The first keys of the gateway and of Langfuse, and what Langfuse encrypts with | A copy in a safe place |
-| The `ModelGateway` and the `ResourcePriceList` | The approval list and the public address; the prices | `kubectl get modelgateway,resourcepricelist default -o yaml`, in a file. Do it again after a change. |
-| The `ModelServiceObjective`s and `ModelServiceReport`s | The targets and planned maintenance of the models, and their monthly reports | `kubectl get modelserviceobjectives -A -o yaml` and `kubectl get modelservicereports -o yaml`, in files. Closed reports are among the closing files too. |
-| The `ModelCodeApproval`s | Which models may run their own code | `kubectl get modelcodeapprovals -o yaml`, in a file |
-| The records: changes, keys, approvals, the log of calls | Who did what, for years | [Record Retention](record-retention.md) in an S3 storage |
-| The closing files of the months | What each project used and cost, for the retention period | An [external S3 storage](#closing-files-in-an-external-s3-storage), or the CSV of each month |
-| The database `langfuse-db`, and the volumes of ClickHouse and SeaweedFS | The traces and Langfuse's accounts | Only if you need them. The three belong together, and the catalog has no backup for the two volumes. With [an S3 storage of your own](llm-gateway.md#use-an-s3-storage-of-your-own), its bucket takes the place of SeaweedFS's volume. |
+| **PostgreSQL databases** | The project `llm-gateway` under **Projects with All Databases** | `litellm-db`: the keys, the teams, the limits, what is used, the models added by hand. `langfuse-db`: Langfuse's accounts. |
+| **Projects and cluster** | The project `llm-gateway` and those with models, or **All projects**, and the cluster-scoped objects | The Secrets, such as `litellm`, whose `salt-key` the providers' keys in the database are encrypted with. The apps of the models. The approval list, the prices, the approvals of models' own code, and what each project used and cost. |
 
-The `ModelService`s need no backup: the controller makes them again from the apps. Nor do the models' files, which can be downloaded again.
+**Download the recovery key**, and keep it outside the cluster. The Secrets are encrypted with it. Without them the database is there again, but
+the providers' keys in it cannot be read, and the master key is another.
 
-To back up LiteLLM's database, you need an S3 store outside the cluster, with a bucket.
+These are left out, or need more:
 
-1. Make a Secret with the store's key:
+- The files of the models are downloaded again.
+- The traces, in ClickHouse and SeaweedFS, are backed up as files while they are written, and may not fit together after a restore. With
+  [an S3 storage of your own](llm-gateway.md#use-an-s3-storage-of-your-own), its bucket takes the place of SeaweedFS's volume.
+- The closing files of the months can also go to an [external S3 storage](#closing-files-in-an-external-s3-storage), for the retention period.
+- Who did what, and the log of calls, are kept for years by [Record Retention](record-retention.md), in an S3 storage.
 
-   ```sh
-   kubectl create secret generic backup-s3 -n llm-gateway --from-literal=accessKey=... --from-literal=secretKey=...
-   ```
-
-2. In **App Store Management > Stack Templates**, open the version of `llm-gateway` that your stack has, and click **Edit as New Version**. Give it a
-   version between this one and the catalog's next, such as `1.0.13-backup.1` after `1.0.12`.
-3. In the task `gatewaydb`, add this to the values:
-
-   ```yaml
-   backup:
-     enabled: true
-     endpoint: https://s3.example.com   # empty for AWS
-     region: us-east-1
-     bucket: backups                    # it must be there already
-     secret: backup-s3
-     schedule: "0 0 2 * * *"            # 2:00 every night, UTC. The first number is the seconds.
-     retention: 14d
-   ```
-
-4. Click **Check**, then **Release**. Open the stack, click **Edit Parameters**, choose the new version, and save.
-
-The servers of the database restart one after another. The first whole copy comes at the next time of the schedule: until then there is nothing to
-restore. See that it came:
+A platform without the page **Backup** backs up the database alone, with a [version of the template of your own](postgresql.md#backups). Keep the
+Secrets `litellm`, `litellm-api-key`, `langfuse` and `langfuse-api-key` in a safe place then, and the approval list and the prices in a file:
 
 ```sh
-kubectl get backups.postgresql.cnpg.io -n llm-gateway
+kubectl get modelgateway,resourcepricelist default -o yaml
 ```
-
-**A later version from the catalog does not have your change.** Make it again in a new version of that one before you upgrade, or the backups stop.
 
 ## Restore
 
-A backup is always restored into a new database beside the old one, which stays as it is. **We have not tried these steps as a whole:** try them on
-a test cluster before you need them.
+**The cluster is lost:** restore the whole backup into a new cluster, as [Into a new cluster](backup.md#into-a-new-cluster) says. The keys that people have
+go on working. Point the public address to the new cluster. The models start when they have been downloaded again. What was made in the last
+minutes before the loss is gone.
 
-1. Make a new version of the template, as above. The task `gatewaydb` cannot get another release name, so put a new task in its place, with
-   the name `restoreddb`: a copy of `gatewaydb` with the release name `litellm-db-2`, and `litellm-db-2-connection` in place of
-   `litellm-db-connection` in its outputs. Keep its `backup`, and add:
+**Something in the database was deleted or changed by mistake:** restore the database to a moment before it.
 
-   ```yaml
-   restore:
-     from: litellm-db
-     targetTime: "2026-01-31 14:00:00+00"   # leave it out for the last moment there is
+1. In **Backup** > **Backups and Restores**, click **Restore Database**. Choose `llm-gateway/litellm-db`, the moment, and a name such as `litellm-db-2`.
+   It is made beside the old one, which stays as it is and goes on.
+2. Look into it, and copy back what you miss:
+
+   ```sh
+   kubectl exec -it -n llm-gateway litellm-db-2-1 -c postgres -- psql litellm
    ```
 
-2. In the task `litellm`, write `restoreddb` in place of `gatewaydb`, in `dependsOn` and in the values under `database`.
-3. **Check** and **Release** it, and change the stack to it with **Edit Parameters**.
-4. When all is well, delete the old database: see [After you delete the stack](postgresql.md#after-you-delete-the-stack). It runs on until then.
+3. Delete it when you are done: `kubectl delete clusters.postgresql.cnpg.io litellm-db-2 -n llm-gateway`.
 
-What was made after the moment you restored is gone: keys, teams, models added by hand, and what was used. The controller's key comes back
-within five minutes, and the cluster's models after that, without your help. **Keys that somebody revoked after that moment work again**: revoke
-them again. Those of a person whose keys were all revoked at once are revoked again by themselves.
-
-**On a new cluster**, make the project `llm-gateway` and the Secrets of the table first, with the labels and annotations they had, and then
-install the stack from the version with `restore`. Then start the service in **Model Services** > **Settings**, and approve the projects again
-after the file you kept. The prices are set again on their page, and models' own code is asked for and approved again.
+To put the restored database in the place of the old one, change the host in the task `litellm` in a version of the template of your own. What was made
+after the moment you restored is gone then: keys, teams, models added by hand, and what was used. The controller's key comes back within five
+minutes, and the cluster's models after that, without your help. **Keys that somebody revoked after that moment work again**: revoke them again.
+Those of a person whose keys were all revoked at once are revoked again by themselves. We have not tried that exchange as a whole.
 
 ## Upgrade
 
@@ -923,7 +896,7 @@ Do one part at a time, and wait until it is **Healthy** and the models are `Read
 
 | What | How | What people notice |
 |---|---|---|
-| LLM Gateway | Open the stack, click **Edit Parameters**, and choose the new version. First read the parts "Upgrade from" of [its guide](llm-gateway.md), and [make your own changes again](#back-up). | Calls go on: the pods of LiteLLM are replaced one after another, and each ends its answers first. |
+| LLM Gateway | Open the stack, click **Edit Parameters**, and choose the new version. First read the parts "Upgrade from" of [its guide](llm-gateway.md), and make your own changes to the template again, if you have any. | Calls go on: the pods of LiteLLM are replaced one after another, and each ends its answers first. |
 | A model | Upgrade the app to the new version, or change its values | **The model is away** until the new pod has loaded it, from minutes to an hour. Do it when few people use it. |
 | The console | As the platform's own guide says | Calls go on. While `model-registrar` is replaced, no model is added or taken away. **Open and save each workspace role you made**: it keeps the rules it had when it was saved, and new pages can need new ones. |
 
@@ -977,7 +950,7 @@ The workspace `platform-services` stays: it cannot be deleted.
 - **No stop and start of a model of the app `dynamo-model`** in the console, and nothing changes the number of its workers by itself.
 - **No import of adapters**, and none of models on a volume that run only with code of their own.
 - **Each app downloads its model.** There is no store of models for the whole cluster.
-- **No backup without a version of the template of your own.**
+- **No backup by itself.** You make the policies, once for each cluster.
 
 ## Troubleshooting
 
