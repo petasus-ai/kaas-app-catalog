@@ -374,7 +374,8 @@ tokens count toward the person's limits.
 
 The **Request Log** has each call with its time, model, key, result, tokens and duration, but never what was asked or answered. It is kept for
 30 days: change `requestLog.days` of LiteLLM for another time, as [the guide of the gateway](llm-gateway.md#the-log-of-calls) says. **An older gateway that is
-upgraded deletes its rows older than that, too.**
+upgraded deletes its rows older than that, too.** To keep it for longer, without questions and answers, copy it out of the cluster with
+[Record Retention](record-retention.md).
 
 - **To find a call that failed,** search for its request number. The program has it in the error as `error.litellm_call_id`, and with every answer
   in the header `x-litellm-call-id`.
@@ -777,6 +778,7 @@ LiteLLM must reach the provider. With `limitEgress` on it does not, until you
 | The `ModelGateway` and the `ResourcePriceList` | The approval list and the public address; the prices | `kubectl get modelgateway,resourcepricelist default -o yaml`, in a file. Do it again after a change. |
 | The `ModelServiceObjective`s and `ModelServiceReport`s | The targets and planned maintenance of the models, and their monthly reports | `kubectl get modelserviceobjectives -A -o yaml` and `kubectl get modelservicereports -o yaml`, in files. Closed reports are among the closing files too. |
 | The `ModelCodeApproval`s | Which models may run their own code | `kubectl get modelcodeapprovals -o yaml`, in a file |
+| The records: changes, keys, approvals, the log of calls | Who did what, for years | [Record Retention](record-retention.md) in an S3 storage |
 | The closing files of the months | What each project used and cost, for the retention period | An [external S3 storage](#closing-files-in-an-external-s3-storage), or the CSV of each month |
 | The database `langfuse-db`, and the volumes of ClickHouse and SeaweedFS | The traces and Langfuse's accounts | Only if you need them. The three belong together, and the catalog has no backup for the two volumes. With [an S3 storage of your own](llm-gateway.md#use-an-s3-storage-of-your-own), its bucket takes the place of SeaweedFS's volume. |
 
