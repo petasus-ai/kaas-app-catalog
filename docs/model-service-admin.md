@@ -14,7 +14,7 @@ done in the console. For some steps you need `kubectl` on your computer.
 | Where in the console | What it is for |
 |---|---|
 | Cluster > **Model Services** > **Status** | The state of the service, and what needs an action |
-| Cluster > **Model Services** > **Model Management** | The models of all projects, the approval list, and the approval of models' own code |
+| Cluster > **Model Services** > **Model Management** | The models of all projects, the approval list, the approval of models' own code, and the external API connections |
 | Cluster > **Model Services** > **Settings** | Starting the service, its public address, and its components |
 | Cluster > **Cluster Settings** > **Resource Unit Prices** | What a CPU, memory, a GPU and storage cost |
 | Workspace > **Model Services** | For the people who use models: **Status**, **Playground**, **API Keys**, **Services**, **Request Log**, **Usage** and **Usage Limits** |
@@ -70,7 +70,7 @@ Of the parameters of LLM Gateway, look at these two before people use it, in **G
 | Parameter | Why it matters here |
 |---|---|
 | `budgetTimezone` | The months of the limits begin at midnight in this time zone. |
-| `limitEgress` | On, LiteLLM reaches the models of the app `vllm` in any project, and nothing else: no provider outside, and no model of Dynamo. See [Allow the cluster's models only](llm-gateway.md#allow-the-clusters-models-only). |
+| `limitEgress` | On, LiteLLM reaches the models of the app `vllm` in any project, the [external API connections](#external-api-connections), and nothing else: no provider outside by itself, and no model of Dynamo. See [Allow the cluster's models only](llm-gateway.md#allow-the-clusters-models-only). |
 
 ### Change the settings later
 
@@ -715,9 +715,46 @@ the status `400`, for every model: a model's server would open it from inside th
 What a model answers to depends on the model: one of the kind `embedding` does not chat. The keys that you make may call more paths inside the cluster.
 [What is public](llm-gateway.md#what-is-public) has the details.
 
-## Add a model from outside
+## Model groups
 
-A model of a provider, such as OpenAI or Anthropic, or a server outside the cluster is added by hand, and the approval list has no say in it:
+A model group is one name that several models of a project answer, such as `chat-prod/support-chat`. A program calls the name, and the models behind it can
+be changed without a change to the program. Who may install apps in the project makes one, in the workspace under **Model Services** >
+**Services** > **Create Model Group**, or in Kubernetes as a `ModelRoute`.
+
+- **By order:** the first model answers. When it fails, the next one does.
+- **By share:** the calls are shared out by percent. The box below lets the others take over the calls of one that fails. Without it, a call may be tried
+  again on the same model, and fail.
+- **By difficulty:** a small model judges how hard a question is. **Judge Only** records that, and the large model answers everything. **On** is locked: how
+  well the judging does on Korean questions has not been measured. Judging uses tokens of the caller.
+- An answer that has begun is not moved to another model: if it breaks off, the program has to ask again.
+- A key that may use only selected models needs the group's name in its list. A group never reaches a model of another project.
+
+## External API connections
+
+A model group can also have models of a provider outside, with an API like OpenAI's. **What people ask those models leaves the company.** None can be
+used until you add a connection under **Model Services** > **Model Management** > **External API Connections**:
+
+1. Enter the address, such as `https://api.openai.com/v1`, and the key, and click **Test Connection**. The address has to be on the Internet, with `https`.
+   The console never shows the key again, and neither LiteLLM nor any workspace gets it.
+2. Enter the models by the provider's names for them, and select the workspaces that may use them.
+3. Set **Monthly Tokens** if there is to be a limit. It is for all workspaces together, and works with a delay of some minutes: what runs or arrives in
+   that time is over the limit. Set a limit at the provider too.
+
+The workspaces then find the models when they make a model group. A group with one says so, as do the Playground and each request in the **Request Log**
+that such a model answered. A request that an external model failed to answer, and one of the cluster's then did, is not marked there, but its
+question left the company too.
+
+- **Block Calls** stops the calls to a provider within a minute, for all workspaces.
+- What the provider charges is not in the console's costs. See the provider's bill.
+- The calls leave from the pods of `model-egress` in `petasus-system`. Where a firewall is in the way, let these reach the provider on port 443. A proxy
+  for outgoing calls is not supported.
+- To have no other way out of LiteLLM, turn on `limitEgress` of the stack.
+- A workspace that is deleted and made again with the same name may use what the old one could. Take its name out of the connection when you delete it.
+
+## Add a model in LiteLLM itself
+
+A program outside every workspace can use a model that you add by hand, such as one of a provider whose API is not like OpenAI's, or a server outside
+the cluster. Neither the approval list nor the external API connections have a say in it:
 
 1. In LiteLLM, open **Model Management**, and click **Add Model**. Choose the provider, and enter the model's name and the provider's key.
 2. Give it a name without a `/`, such as `gpt-large`. Names of the form `<project>/<app>` are for the cluster's models. Do not add a model

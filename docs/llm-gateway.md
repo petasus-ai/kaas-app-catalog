@@ -170,6 +170,10 @@ With `limitEgress` on, LiteLLM can connect to the project `llm-gateway` and to t
 `vllm` in any project, and nowhere else. Models of outside providers, and other model servers in the
 cluster, then answer with an error. It works only on a cluster whose network enforces NetworkPolicies.
 
+Models outside that the console offers go on. They are called through the platform's relay, which lets a workspace use only what an
+administrator allows it: see [External API connections](model-service-admin.md#external-api-connections). So turn `limitEgress` on where
+that has to be the only way out.
+
 To allow one more address, copy the template and add it to `networkPolicy.egress.rules` of the task
 `litellm`.
 

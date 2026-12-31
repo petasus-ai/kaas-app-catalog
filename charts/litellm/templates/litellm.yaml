@@ -199,6 +199,17 @@ spec:
         - {key: app.kubernetes.io/name, operator: In, values: [vllm, vllm-b]}
     ports:
     - port: 8000
+  # The platform's relay to the models outside that its administrators allow. Nothing else outside can be
+  # reached then, whatever address a model has.
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: petasus-system
+      podSelector:
+        matchLabels:
+          app: model-egress
+    ports:
+    - port: 8080
   {{- with .rules }}
   {{- toYaml . | nindent 2 }}
   {{- end }}
