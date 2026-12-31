@@ -789,6 +789,89 @@ the status `400`, for every model: a model's server would open it from inside th
 What a model answers to depends on the model: one of the kind `embedding` does not chat. The keys that you make may call more paths inside the cluster.
 [What is public](llm-gateway.md#what-is-public) has the details.
 
+## Batch inference
+
+In the workspace under **Model Services** > **Batch Inference**, a person has a model answer a file of requests in the background, such as
+over night. The file is on a volume of a project, and the results are written beside it. A page cannot upload or download it: people use the
+volume as they do now, such as from a notebook.
+
+**The file** has one request in each line, in the format of the OpenAI Batch API. The model is the one chosen for the job, under the name that
+programs call:
+
+```json
+{"custom_id": "q-1", "method": "POST", "url": "/v1/chat/completions", "body": {"model": "rag/chat", "messages": [{"role": "user", "content": "Hello"}], "max_tokens": 200}}
+```
+
+- `url` is `/v1/chat/completions`, `/v1/completions`, `/v1/responses` or `/v1/embeddings`. Every `custom_id` is there once. An answer cannot be a stream.
+- A file has up to 100,000 requests and 1 GiB, and a line up to 8 MiB.
+- Before the first request, the file is checked. With one wrong line nothing is sent, and the page names the first wrong lines.
+- **Set `max_tokens`.** The check estimates the tokens from it. If fewer are left in the month, the job waits until its creator says to start anyway.
+
+**The results** are two files, `<file>.<job>-<id>.results.jsonl` and `<file>.<job>-<id>.errors.jsonl`. They have the lines of the OpenAI Batch
+API, in the order in which the answers came: match them by `custom_id`. After 30 days, or the time chosen for the job, the job and these two
+files are deleted. The file of requests stays.
+
+### Who may do it, and whose tokens it uses
+
+| To | A person needs |
+|---|---|
+| See the jobs of a project | The right to see its workloads |
+| Make, stop and delete one | The right to create Jobs, and to read volumes and secrets, in the project, as the roles `operator` and `admin` have |
+| Make and start one | Also **Model Service Use** in the workspace |
+
+- **Only the person who made a job starts it again,** as it uses their limits.
+- **The tokens count toward that person,** and toward the workspace. For each run the console makes a key for the job, which shows in **API Keys**
+  as `batch-<project>-<job>-…` and is revoked at the end. A person can choose a key of their own in a Secret of the project instead, such as one with
+  a limit by the minute. A key of somebody else is refused.
+- **Questions and answers are in the files alone:** not in the log of the pod, the events or the console. So who may read the volume may read them.
+- **For a request that failed, the gateway keeps the words of the model server** as the reason. Some servers repeat a part of the question in it.
+
+### What it does to the others who use the model
+
+A job sends 4 requests at once unless its creator chooses otherwise, up to 32. When the model or the gateway answers that it is busy (`429` or
+`503`), the job sends fewer, and waits as long as it is told. It does not go before or behind other calls, as the model server treats them all the same: for a large
+file, have people choose hours at night.
+
+A pod that is lost, such as with its node, is replaced, and goes on after the last answer that is in the file. Requests that were on their way are asked
+again, at most as many as are sent at once.
+
+### What you need for it
+
+- **The image `model-runner`** of the platform's chart (`image.model_runner_repo`). It runs in the projects of the people, so every node must be able to
+  pull it without a pull secret. In a cluster without the internet, put it in the registry that the nodes use.
+- **Room in the quota of the project** for one pod of 50m CPU and 128 MiB, with limits of 1 CPU and 1 GiB.
+- **A network policy that lets the project reach the gateway,** if the project has rules for outgoing traffic.
+- The pod is not root, and passes Pod Security `restricted`. It runs as user and group 65532. Where the files of a volume belong to somebody else and the storage does
+  not change that, as with NFS, a person enters the IDs of that user in the job.
+
+## Benchmarks
+
+On the page of a model (**Model Services** > **Services** > the model > **Benchmarks**) a person measures how many requests a second it answers
+within a goal, such as the first token within 2 seconds and 40 ms between tokens. The goal is kept when 95 of 100 requests stay within both,
+and at most one of 100 fails. The number of requests at once goes up until the goal is missed, and then the limit is searched to within 10%.
+
+| Run on | What happens | What can be measured |
+|---|---|---|
+| Separate copy | The app is installed once more under another name, and deleted at the end with its volume. It needs the GPUs of one configuration, and downloads the model again. Nobody else's calls get slower | The current configuration, and up to three others, one after the other |
+| Running service | Nothing is installed, and the people who use the model wait longer. It stops when their first token takes more than three times the goal for a minute | The current configuration |
+
+- **It needs an app with the chart `vllm`,** for a chat model. Other configurations need version 1.5.0 of that chart or later in the app.
+- **It takes a while:** about 15 minutes for each kind of requests and configuration, and the time that a copy takes to start.
+- **A copy is not registered with the gateway,** is not in the list of models, and does not count toward anybody's tokens. It is an app in the
+  project while it runs, and it counts toward the project's quota.
+- **The numbers of a model without a GPU are not shown.** They say nothing of a model's speed.
+- A copy that Helm cannot delete, such as when its creator lost the right to it, gives its GPUs back all the same. The page then says that the app
+  is still there.
+
+| To | A person needs in the project |
+|---|---|
+| See the benchmarks | The right to see its workloads |
+| Measure with a copy | The right to install apps, to create Jobs, and to read Secrets |
+| Measure the running service | The right to change its workloads, to create Jobs, and to read Secrets |
+
+The pod that measures is that of [batch inference](#what-you-need-for-it), with the same image. It asks the model server itself, not the gateway. While it
+measures, a network policy lets it in, and only it.
+
 ## Model groups
 
 A model group is one name that several models of a project answer, such as `chat-prod/support-chat`. A program calls the name, and the models behind it can
@@ -949,6 +1032,9 @@ The workspace `platform-services` stays: it cannot be deleted.
   with a name of its own.
 - **No stop and start of a model of the app `dynamo-model`** in the console, and nothing changes the number of its workers by itself.
 - **No import of adapters**, and none of models on a volume that run only with code of their own.
+- **A benchmark does not change the app.** Set the configuration that was best in the app's settings. Distributed inference and the KV cache outside the GPU
+  cannot be compared.
+- **No upload or download of batch files in the console,** and no order between batch jobs and other calls.
 - **Each app downloads its model.** There is no store of models for the whole cluster.
 - **No backup by itself.** You make the policies, once for each cluster.
 
@@ -975,6 +1061,10 @@ The workspace `platform-services` stays: it cannot be deleted.
 | A program gets `429` or `503` | A limit by the minute is reached, or the model is busy | Let it wait as long as `retry-after` says. See [When a call fails](llm-gateway.md#when-a-call-fails). |
 | An app of a model is starting for long | The model downloads or loads. For that, the platform gives it up to 4 hours. | `kubectl logs -n <project> <pod> --all-containers`. An app whose pod waits for a GPU, or fails again and again, is shown as not ready after 15 minutes. |
 | A limit never stops a program | Its model has no price, as one added by hand can have | Set the prices in LiteLLM. |
+| A batch job waits with **The project does not accept the pod of the job** | A quota or a policy of the project refuses it | The page shows what Kubernetes said. The job tries again every minute. |
+| A batch job waits with **The image of the job could not be pulled** | The nodes cannot pull `model-runner` | See [What you need for it](#what-you-need-for-it). |
+| A batch job stopped with **The volume is full** | The answers need room beside the file | Make room or expand the volume, then **Resume**: no answer is lost or asked twice. |
+| A benchmark waits, and its copy does not start | No GPU is free, or the quota of the project is used up | The page says which. It gives up after 15 minutes, and deletes the copy. |
 | A change of a registered model on LiteLLM's page is gone | The controller puts back what the app says | Change the app. |
 | `only the registration controller writes a ModelService` | Somebody tried to change one | Change the model's app. |
 | `the console writes the ModelGateway`, or `the ResourcePriceList` | Somebody used `kubectl apply` or `kubectl edit` | Change it in the console. For an emergency, see [Behind the page](#behind-the-page). |
