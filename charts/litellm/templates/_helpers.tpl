@@ -38,6 +38,11 @@ values: MODEL_<n>_API_KEY is the key of the n-th model's server.
 {{- $models = append $models (dict "model_name" $m.name "litellm_params" $params) }}
 {{- end }}
 {{- $general := dict "master_key" "os.environ/LITELLM_MASTER_KEY" "store_model_in_db" true "database_connection_pool_limit" (int .Values.database.poolLimit) }}
+{{- if gt (int .Values.requestLog.days) 0 }}
+{{- $_ := set $general "maximum_spend_logs_retention_period" (printf "%dd" (int .Values.requestLog.days)) }}
+{{- /* A run deletes 500 000 rows at most: once a day, which is LiteLLM's own choice, six calls a second would outgrow it. */}}
+{{- $_ := set $general "maximum_spend_logs_retention_interval" "1h" }}
+{{- end }}
 {{- with .Values.valkey }}
 {{- if .host }}
 {{- $redis := dict "host" .host "port" (int .port) }}

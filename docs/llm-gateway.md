@@ -182,6 +182,18 @@ Any program that lets you set OpenAI's address and key works with them. Give eac
 its own under **Virtual Keys**, with its models, its budget and its limits: the traces and the
 spending can then be told apart.
 
+Where the platform has the model service, people make the keys for the cluster's models in the console instead: see
+[Keys and limits](model-service-admin.md#keys-and-limits).
+
+## The log of calls
+
+LiteLLM keeps a row for each call: when it was, with which key, of which model, the tokens it used, how long it
+took and why it failed. The questions and answers are not in it, but the reason of a failure has the model
+server's words, which may repeat a part of the question. Every hour LiteLLM deletes the rows older than 30 days,
+those from before an upgrade to version 1.0.12 too. For another number of days, copy the template and set
+`requestLog.days` of the task `litellm`; `0` keeps them all. The usage by day and the limits do not come from
+this log and stay.
+
 ## Set budgets
 
 A key or a team can have a budget in dollars for each day, week or month. When it is spent, LiteLLM refuses

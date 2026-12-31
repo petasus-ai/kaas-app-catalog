@@ -121,6 +121,8 @@ data:
   managementKeySecret: {{ printf "%s-management-key" $name | quote }}
   # What the keys that the program makes are to call, and nothing else.
   apiPaths: {{ include "litellm.apiPaths" . | quote }}
+  # The days the log of calls goes back, 0 for no end. The key may read it.
+  requestLogDays: {{ int .Values.requestLog.days | quote }}
   {{- end }}
 ---
 apiVersion: v1
@@ -362,6 +364,9 @@ spec:
         {{- include "litellm.databaseEnv" . | nindent 8 }}
         # The init container has done it.
         - name: DISABLE_SCHEMA_UPDATE
+          value: "true"
+        # A failed call's row in the log of calls has no stack trace, some kilobytes that a key reads of its own calls.
+        - name: LITELLM_SUPPRESS_SPEND_LOG_TRACEBACKS
           value: "true"
         {{- include "litellm.offlineEnv" . | nindent 8 }}
         {{- with .Values.valkey }}
