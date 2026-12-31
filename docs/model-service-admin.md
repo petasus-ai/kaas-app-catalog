@@ -8,12 +8,21 @@ limit for each program. It is made of parts of this catalog and of the console:
 - The **registration controller** of the platform, `model-registrar`, finds the models, tests them, and adds them to LiteLLM.
 - An **approval list**, the `ModelGateway`, says whose models it may add.
 
-This page is for the administrator of a cluster who installs the model service and runs it. You need the `cluster-admin` role, and
-`kubectl` on your computer: the console has no pages for the models, the keys or the usage yet.
+This page is for the administrator of a cluster who installs the model service and runs it. You need the `cluster-admin` role. Most of it is
+done in the console. For some steps you need `kubectl` on your computer.
+
+| Where in the console | What it is for |
+|---|---|
+| Cluster > **Model Services** > **Status** | The state of the service, and what needs an action |
+| Cluster > **Model Services** > **Model Management** | The models of all projects, and the approval list |
+| Cluster > **Model Services** > **Settings** | Starting the service, its public address, and its components |
+| Cluster > **Cluster Settings** > **Resource Unit Prices** | What a CPU, memory, a GPU and storage cost |
+| Workspace > **Model Services** | For the people who use models: **Status**, **Playground**, **API Keys**, **Services**, **Request Log**, **Usage** and **Usage Limits** |
+| App Store > **Models** | The models to install, and **Import Model** for others |
 
 ## Before you begin
 
-The platform must have the registration controller. An older console has none:
+The platform must have the registration controller. An older platform has neither it nor the pages above:
 
 ```sh
 kubectl get crd modelgateways.models.petasus.io modelservices.models.petasus.io
@@ -31,8 +40,10 @@ The models need NVIDIA GPUs, given out by the NVIDIA DRA driver, and a GPU drive
 |---|---|---|---|
 | 1 | The app `cloudnative-pg` | `cloudnative-pg` | It runs the databases of the gateway. Without it, the template of the gateway is not in the App Store. See [Before the first of these stacks](postgresql.md#before-the-first-of-these-stacks). |
 | 2 | The stack **LLM Gateway** | `llm-gateway` | The address, the keys and the limits. See [its guide](llm-gateway.md#install). |
-| 3 | The `ModelGateway` | none | It opens the gateway to the models of the projects you name. See [The approval list](#the-approval-list). |
+| 3 | **Start Model Service**, in **Model Services** > **Settings** | none | It opens the gateway to the models of the projects you choose. See [The approval list](#the-approval-list). |
 | 4, if you need it | The stack **Distributed Inference Base** | `distributed-inference-base` | Only for models that one server cannot serve well. See [When a cluster needs it](distributed-inference-base.md#when-a-cluster-needs-it). |
+
+The page **Model Services** > **Settings** shows the first three steps, which of them are done, and what to do next.
 
 **Choose the workspace `platform-services` for all of them.** The platform makes this workspace for what is installed once in a cluster and
 used by all. It cannot be deleted. That matters: deleting a workspace deletes its projects, and with the project `llm-gateway` would go
@@ -52,34 +63,34 @@ Of the parameters of LLM Gateway, look at these two before you install it:
 
 ## The approval list
 
-The `ModelGateway` says whose models the gateway offers. There is one in a cluster, with the name `default`. Without it, no model is
-registered. Make it after the stack LLM Gateway is **Healthy**. Save this as `model-gateway.yaml`:
-
-```yaml
-apiVersion: models.petasus.io/v1alpha1
-kind: ModelGateway
-metadata:
-  name: default
-spec:
-  # The stack's output publicApiURL. Leave the line out if the API is not public.
-  publicURL: https://llm-gateway.example.com/litellm/v1
-  projects:
-  - name: ml-team
-```
-
-```sh
-kubectl apply -f model-gateway.yaml
-kubectl describe modelgateway default
-```
+The gateway offers the models of the projects you approve, and no others. When the stack LLM Gateway is **Healthy**, open **Model Services** >
+**Settings**, and click **Start Model Service**:
 
 | Field | What it is |
 |---|---|
-| `publicURL` | The address that people outside the cluster call. It must begin with `https://` and end in `/v1`: leave it out where the gateway has only `http`. |
-| `projects` | The projects whose models are registered, up to 1,000. An empty list approves none. |
-| `allProjects` | `true` approves every project. Leave `projects` out then: the two cannot be set together. |
-| `litellm.project`, `litellm.name` | Which LiteLLM is the gateway: `llm-gateway` and `litellm` by default, as the stack makes it. |
+| **Public Address** | The address that people outside the cluster call: the stack's output `publicApiURL`, which the form offers. It must begin with `https://` and end in `/v1`. Leave it empty where the gateway has only `http`. The address is opened by the stack, not here: this is what people are shown. |
+| **Approval Scope** | The projects you select, up to 1,000, or every project, also those made later |
 
-The condition `Ready` in the output says whether the controller can use the gateway:
+Later, change the address on the same page, and the projects in **Model Management** > **Projects**. A change takes effect within a minute.
+
+| State of a project | What it means | What to do |
+|---|---|---|
+| **Approved** | Its models are offered | Nothing |
+| **Waiting for Approval** | It has models that nobody can call yet | **Approve Project**, if they shall be offered |
+| **Recreated** | The project you approved was deleted, and there is another with its name, perhaps of other people. Its models are not offered. | See whose it is, and then **Approve Recreated Project** |
+| **Deleted** | There is no such project any more | **Withdraw Approval** takes the name off the list |
+
+**Withdraw Approval** stops the offer of all models of a project. The models themselves run on, and keep their GPUs.
+
+An approval is for a whole project, not for one model. Whoever may install apps in an approved project can offer a model to everyone who has a
+key for it.
+
+If the project `llm-gateway` was made again, the page **Status** asks you to **Confirm Project**. No model is registered until you do.
+
+### Behind the page
+
+The list is the `ModelGateway` with the name `default`. Read it with `kubectl describe modelgateway default`. Its condition `Ready` says
+whether the controller can use the gateway:
 
 | Reason | What it means | What to do |
 |---|---|---|
@@ -87,63 +98,57 @@ The condition `Ready` in the output says whether the controller can use the gate
 | `GatewayUnreachable` | LiteLLM does not answer, or its project is not the one it was | See the pods: `kubectl get pods -n llm-gateway`. The message says if it is about the project. |
 | `GatewayUnauthorized` | LiteLLM does not know the controller's key | Wait five minutes: LiteLLM's project makes the key again by itself. If it stays, see that the Secret `litellm-registration-key` is there, and upgrade an older LLM Gateway. |
 
-**A name stands for one project.** The controller keeps the ID of the project it first finds under a name, in `status.projects`. A project that is
-deleted and made again under the same name is another project, perhaps of other people, and is not approved. If you mean the new one,
-give its ID:
+**Change it in the console only.** The console checks each change, and writes down which project a name stood for. For this reason the cluster
+refuses `kubectl apply` and `kubectl edit` of a `ModelGateway`, a `ModelService` and a `ResourcePriceList`, also for administrators. If the
+console does not work and you cannot wait, an administrator can write as the console:
 
 ```sh
-kubectl get namespace ml-team -o jsonpath='{.metadata.uid}'; echo
+kubectl edit modelgateway default --as=system:serviceaccount:petasus-system:kubesphere
 ```
-
-```yaml
-  projects:
-  - name: ml-team
-    uid: 0b9f6a52-6f0c-4b57-9a35-0c1f6d3f7a11
-```
-
-The same is true for the gateway's own project: if you made the `ModelGateway` before the project `llm-gateway`, or made that project again,
-write its ID in `spec.litellm.uid`.
-
-**To take a project off**, delete its line and apply the file. The gateway stops offering its models within a minute. The models themselves run on,
-and keep their GPUs.
-
-An approval is for a whole project, not for one model. Whoever may install apps in an
-approved project can offer a model to everyone who has a key for it.
 
 ## Install a model
 
 You need a project with room in its quota for the GPUs, and its name on the approval list.
 
-1. In the App Store, open the app **vllm**, and install it in the project. The app's name there, such as `qwen3`, is part of the name that people
-   call.
-2. Change these values:
+**A model of the App Store.** Open **App Store** > **Models**, choose the model, and click **Install**. Choose the project, then what the model
+is for and the GPU. The page checks first whether the model runs there: free GPUs, the quota, the storage. The models marked as not tested on a
+GPU have settings that were calculated, not measured.
 
-   | Value | What it is |
-   |---|---|
-   | `gateway.register` | `true`. It is `false` by default, and the model is not offered then. |
-   | `networkPolicy.sameProject` | `false`, so that nobody goes past the gateway and its limits. With `true`, the pods of the project also reach the model directly. |
-   | `model.id` | The model, by its name on Hugging Face |
-   | `model.kind` | `chat`, or `embedding` |
-   | `model.tokenSecret.name` | A Secret of the project with a token, for a model that asks for one |
-   | `model.image` | An image with the model's files, for a cluster without the Internet. It needs Kubernetes 1.35 or later. |
-   | `persistence.size` | The volume for the model's files, `40Gi` by default |
-   | `gpu.count`, `gpu.deviceClass` | How many GPUs, all of one node, and which, such as `h100-80gb.gpu.nvidia.com`. Where a quota limits GPUs by model, the default `gpu.nvidia.com` is refused. |
-   | `maxModelLen` | The longest request with its answer, in tokens. `auto` takes what the GPU's memory holds. |
-   | `extraArgs` | How the model writes tool calls and its reasoning. The default is for Qwen3: change it for another model. |
+**Another model.** Click **Import Model** on the same shelf. It takes a model of Hugging Face, the files in a volume of the project, or an
+image with the files. Before the installation a Job in the project reads the model's files, for up to 20 minutes, and says whether the engine
+can serve the model. These are refused:
 
-3. Wait until the model is `Ready`. The first start downloads the model, which can take long:
+- Models that bring program code of their own
+- Adapters, such as LoRA, without the model they belong to
+- Models that are neither for chat nor for embeddings, such as those for translation or speech
+- Files that are not in the format safetensors
 
-   ```sh
-   kubectl get modelservice -A
-   ```
+The need of GPU memory is an estimate there. The Job needs a way to Hugging Face, or to the address you give for it.
 
-4. Call it by the name in the column `Call name`, `<project>/<app>`. With a key in `$KEY`, from a pod of the cluster:
+**With all values.** Open the app **vllm** in the App Store, and install it in the project with these values:
 
-   ```sh
-   curl http://litellm.llm-gateway.svc:4000/v1/chat/completions \
-     -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
-     -d '{"model": "ml-team/qwen3", "messages": [{"role": "user", "content": "Hello"}]}'
-   ```
+| Value | What it is |
+|---|---|
+| `gateway.register` | `true`. It is `false` by default, and the model is not offered then. |
+| `networkPolicy.sameProject` | `false`, so that nobody goes past the gateway and its limits. With `true`, the pods of the project also reach the model directly. |
+| `model.id` | The model, by its name on Hugging Face |
+| `model.kind` | `chat`, or `embedding` |
+| `model.tokenSecret.name` | A Secret of the project with a token, for a model that asks for one |
+| `model.image` | An image with the model's files, for a cluster without the Internet. It needs Kubernetes 1.35 or later. |
+| `persistence.size` | The volume for the model's files, `40Gi` by default |
+| `gpu.count`, `gpu.deviceClass` | How many GPUs, all of one node, and which, such as `h100-80gb.gpu.nvidia.com`. Where a quota limits GPUs by model, the default `gpu.nvidia.com` is refused. |
+| `maxModelLen` | The longest request with its answer, in tokens. `auto` takes what the GPU's memory holds. |
+| `extraArgs` | How the model writes tool calls and its reasoning. The default is for Qwen3: change it for another model. |
+
+Then wait until the state of the model is **Running**, in the workspace under **Model Services** > **Services**. The first start downloads the
+model, which can take long. The page of the model has its address, its name for calls, `<project>/<app>`, and an example. With a key in `$KEY`,
+from a pod of the cluster:
+
+```sh
+curl http://litellm.llm-gateway.svc:4000/v1/chat/completions \
+  -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
+  -d '{"model": "ml-team/qwen3", "messages": [{"role": "user", "content": "Hello"}]}'
+```
 
 A model that needs several servers is the app `dynamo-model`. **It is not registered by itself**, and asks for no key: let the gateway in and add the
 model by hand, as [Install a model](distributed-inference-base.md#install-a-model) says there.
@@ -163,7 +168,7 @@ five minutes.
   [limits in tokens](#limits-in-tokens) possible.
 - **It takes 50 models of a project at most.**
 
-See the state of all models, and the reason for one:
+**Model Management** shows the state of all models, and what to do about one that does not run. With `kubectl`:
 
 ```sh
 kubectl get modelservice -A
@@ -177,14 +182,14 @@ The people of a project see the same as events of the model's Deployment.
 | `Preparing` | The model is being downloaded or loaded, or is being added to the gateway | Wait. For the download: `kubectl logs -n <project> deploy/<app> -c download -f` |
 | `TakingLong` | The same, for more than an hour | See the pod: `kubectl describe pod -n <project> -l app.kubernetes.io/instance=<app>`, and the log of the download. A very large model may only need more time. |
 | `Ready` | A call through the gateway was answered | Nothing |
-| `NotApproved` | The project is not on the approval list | Add it. If its name is there, the project was made again: see [The approval list](#the-approval-list). |
+| `NotApproved` | The project is not approved, or was made again since | Approve it in **Model Management** > **Projects**. See [The approval list](#the-approval-list). |
 | `Rejected` | The app offers something that is not allowed, or the engine cannot run the model | See [Why a model is rejected](#why-a-model-is-rejected). |
 | `TestFailed` | The model answers, but not through the gateway | Read the message. If it stays for more than some minutes, look at the network policies of the project. |
 | `DownloadStalled` | The download stopped | It tries again by itself. Look at the connection to Hugging Face, the token, and the space on the volume. |
 | `NotResponding` | A registered model does not answer any more. It stays registered, and calls to it fail. | It is normal while an upgrade or a node's maintenance replaces the pod. Otherwise see the pod and `kubectl logs -n <project> deploy/<app>`. |
 | `Stopped` | The Deployment has no replicas | See [Stop a model for a while](#stop-a-model-for-a-while). |
 | `KeyMismatch` | The model's server does not take the key in its Secret, such as after someone changed the Secret | Start the model again: `kubectl rollout restart deployment <app> -n <project>` |
-| `GatewayUnreachable`, `GatewayUnauthorized` | The model is well, the gateway is not | See the condition of the `ModelGateway`, in [The approval list](#the-approval-list). |
+| `GatewayUnreachable`, `GatewayUnauthorized` | The model is well, the gateway is not | See **Model Services** > **Status**, and [Behind the page](#behind-the-page). |
 
 ### Why a model is rejected
 
@@ -200,65 +205,93 @@ The people of a project see the same as events of the model's Deployment.
 If a change to a model that is registered breaks a rule, the gateway goes on with the values from before, as long as they still work, and the
 condition `Accepted` is `False` and says why.
 
-## Teams and keys
+## Keys and limits
 
-Give each program or person a key of its own. A team holds the keys of a group together, with the models they may use and a limit for all of
-them. You make both in LiteLLM, on its page under **Virtual Keys** and **Teams**, or with its API. Neither is open to the outside: run this on your
-computer, and leave it running.
+People make their keys themselves, in the workspace under **Model Services** > **API Keys**. A key belongs to a workspace, has a person in
+charge, and may call all models of the workspace or those selected. The console shows it in full only once, when it is made.
 
-```sh
-kubectl port-forward -n llm-gateway svc/litellm 4000
-```
+**First decide who may do that.** Of the roles that come with a workspace, only `workspace-admin` has Model Services. For the others, make a
+workspace role with one of these permissions, and give it to the people:
 
-The page is at `http://localhost:4000/litellm/ui/`. [Sign in](llm-gateway.md#sign-in) says how to get the password. In another terminal:
+| Permission | What it allows |
+|---|---|
+| **Model Service Use** | To see the models, ask them in the Playground, make keys of one's own, and see one's own usage and requests |
+| **Model Service Management** | The same for the keys, the usage and the requests of everybody in the workspace, and to set limits |
 
-```sh
-MASTER=$(kubectl get secret litellm -n llm-gateway -o jsonpath='{.data.master-key}' | base64 -d)
+They are under **Workspace Settings** > **Workspace Roles** > **Edit Permissions** > **Model Services**. A role of the platform with **Workspace Viewing**
+sees these pages of every workspace, but asks no model and has no keys.
 
-# A team that may use one model, with 100 million tokens a month for all its keys. The answer has its team_id.
-curl http://localhost:4000/team/new \
-  -H "Authorization: Bearer $MASTER" -H "Content-Type: application/json" \
-  -d '{"team_alias": "search", "models": ["ml-team/qwen3"], "max_budget": 100, "budget_duration": "1mo"}'
-
-# A key of that team, with 20 million tokens a month. The answer has the key, once.
-curl http://localhost:4000/key/generate \
-  -H "Authorization: Bearer $MASTER" -H "Content-Type: application/json" \
-  -d '{"key_alias": "search-indexer", "team_id": "<team_id>", "models": ["ml-team/qwen3"],
-       "max_budget": 20, "budget_duration": "1mo", "rpm_limit": 60}'
-```
-
-- **Always give `models`.** A key or a team with an empty list may use every model of the gateway, also those you add later.
-- **A key of a team can use the team's models at most**, whatever its own list says.
-- **Nobody can read a key again.** If one is lost or leaks, delete it and make another. The new one starts with its whole limit.
-- `rpm_limit` and `tpm_limit` limit the calls and the tokens in a minute, so that one program cannot take a model for itself.
+- **A key goes when its person goes.** When someone is taken out of the workspace, their keys are revoked. A key for a **Service Account**,
+  such as that of an app, stays: give it to another person in charge. The keys of a person whose account is only disabled, or who only loses
+  the role, work on: revoke them.
+- **To replace a key** without a break, use **Replace Key**: the new key works beside the old one until you revoke that.
 - **Do not hand out the key in the Secret `litellm-api-key`.** It has no limit and may use every model. It is for a first test.
-- Teams and their budgets are in the free LiteLLM. That a team has an administrator of its own, and that a key is renewed in place, are not: they
-  need LiteLLM's paid license.
 
 ### Limits in tokens
 
-LiteLLM counts money, not tokens. As each registered model costs $1 for a million tokens, a budget of 20 is a limit of **20 million tokens**,
-questions and answers together.
+There are limits for a month in tokens, questions and answers together: for a key, for a member in **Usage Limits**, and for the whole
+workspace there. A call must be within all of them. A key can also have limits by the minute, so that one program cannot take a model for
+itself.
 
-- With `"budget_duration": "1mo"`, the limit starts again on the 1st, at midnight in the time zone `budgetTimezone`.
-- When it is used up, the calls get the status `422` with `budget_exceeded` until then, or until you raise it.
+- The month begins on the 1st, at midnight in the time zone `budgetTimezone` of the stack. **Status** shows when, in the time of the reader.
+- **To hold a person to a limit, set it in Usage Limits.** People may change the limits of their own keys, and make more keys. A limit that you
+  set for a key of someone else they can lower, but not raise or take off.
+- From 80%, the console and an alert say so. When a limit is used up, the calls get the status `422` with `budget_exceeded` until the next
+  month, or until you raise it.
 - Many calls at once can be refused a little before the limit, as each holds the most it can cost while it runs. See
   [Set budgets](llm-gateway.md#set-budgets).
+- **Usage** shows days in UTC, and new calls after about two minutes. The figures on **Status** are of the model servers instead: the
+  controller's test calls are among them.
 
-To raise a limit, and to see what is used:
+### Keys that are not of a workspace
 
-```sh
-curl http://localhost:4000/key/update \
-  -H "Authorization: Bearer $MASTER" -H "Content-Type: application/json" \
-  -d '{"key": "<key>", "max_budget": 40}'
-
-curl "http://localhost:4000/key/info?key=<key>" -H "Authorization: Bearer $MASTER"
-```
-
-In the answer, `spend` is what the key has used since its limit last started again: `3.2` is 3.2 million tokens. The page shows the same.
+A key for a program outside every workspace is made on LiteLLM's own page, as [the guide of the gateway](llm-gateway.md#sign-in) says. The
+console does not show such keys. In LiteLLM a budget of 20 is a limit of 20 million tokens for the cluster's models, as each costs $1 for a
+million tokens there. **Always give the key its models:** one with an empty list may use every model, also those you add later. Do not change
+on that page what the console made.
 
 **Do not mix the cluster's models and outside ones under one budget.** Outside models cost real dollars, and both add up in one number that then
 means neither. Give a program that needs both two keys.
+
+## The Playground and the request log
+
+In the **Playground**, people ask up to three models the same question and compare the answers. Questions and answers are not stored. The
+tokens count toward the person's limits.
+
+The **Request Log** has each call with its time, model, key, result, tokens and duration, but never what was asked or answered. It is kept for
+30 days: change `requestLog.days` of LiteLLM for another time, as [the guide of the gateway](llm-gateway.md#the-log-of-calls) says. **An older gateway that is
+upgraded deletes its rows older than that, too.**
+
+What the gateway sends to Langfuse is another matter: there the text of the calls is stored, except that of the Playground.
+
+## Alerts
+
+With monitoring on (`features.lma` of the platform), the cluster has the rule group `model-services` in **Monitoring & Alerting** > **Rule
+Groups**:
+
+| Rule | When |
+|---|---|
+| `ModelNotAnswering` | A model that ran does not answer |
+| `ModelGatewayUnavailable` | The gateway takes no calls |
+| `ModelRequestsFailing` | Many calls to a model fail |
+| `ModelWaitingForGPU` | A model waits long for a GPU |
+| `ModelTokenLimitNear` | 80% of a limit for the month is used |
+| `ModelTokenLimitReached` | A limit for the month is used up |
+
+The messages go to the channels of the platform, not to the workspace of the model. A platform that is upgraded keeps the group it has: changes
+to these rules do not come by themselves.
+
+## What it costs
+
+In **Cluster Settings** > **Resource Unit Prices**, set what a core, a GiB of memory, a GPU of each kind and storage cost. **Resource Consumption
+Statistics** then shows the cost of a cluster, a workspace, a project and a workload.
+
+- **Choose the currency first.** Changing it later deletes all prices.
+- The first price of a thing counts from the first day of the month it is set in. Each later one counts from the day you choose, today or
+  later. Days are in Korean time.
+- What has no price is not in the sum, and the page names it.
+- Each full hour counts, and in it what runs for a part costs that part. The hour that runs now is not there yet.
+- The statistics go back as far as the monitoring keeps its data, 7 days by default.
 
 ## What a client can call
 
@@ -303,7 +336,7 @@ LiteLLM must reach the provider. With `limitEgress` on it does not, until you
 | The database `litellm-db` | The keys, the teams, the limits, what is used, the models added by hand | A backup to an S3 store, below |
 | The Secret `litellm` | The master key, and the `salt-key` that the providers' keys in the database are encrypted with | A copy in a safe place. **Without the `salt-key`, the providers' keys in a backup cannot be read.** |
 | The Secrets `litellm-api-key`, `langfuse` and `langfuse-api-key` | The first keys of the gateway and of Langfuse, and what Langfuse encrypts with | A copy in a safe place |
-| The `ModelGateway` | The approval list | The file you applied, in Git |
+| The `ModelGateway` and the `ResourcePriceList` | The approval list and the public address; the prices | `kubectl get modelgateway,resourcepricelist default -o yaml`, in a file. Do it again after a change. |
 | The database `langfuse-db`, and the volumes of ClickHouse and SeaweedFS | The traces and Langfuse's accounts | Only if you need them. The three belong together, and the catalog has no backup for the two volumes. |
 
 The `ModelService`s need no backup: the controller makes them again from the apps. Nor do the models' files, which can be downloaded again.
@@ -317,7 +350,7 @@ To back up LiteLLM's database, you need an S3 store outside the cluster, with a 
    ```
 
 2. In **App Store Management > Stack Templates**, open the version of `llm-gateway` that your stack has, and click **Edit as New Version**. Give it a
-   version between this one and the catalog's next, such as `1.0.12-backup.1` after `1.0.11`.
+   version between this one and the catalog's next, such as `1.0.13-backup.1` after `1.0.12`.
 3. In the task `gatewaydb`, add this to the values:
 
    ```yaml
@@ -364,8 +397,9 @@ a test cluster before you need them.
 What was made after the moment you restored is gone: keys, teams, models added by hand, and what was used. The controller's key comes back
 within five minutes, and the cluster's models after that, without your help.
 
-**On a new cluster**, make the project `llm-gateway` and the Secrets of the table first, with the labels and annotations they had, and then install the
-stack from the version with `restore`. In the file of the `ModelGateway`, take out each `uid`: the projects have others there.
+**On a new cluster**, make the project `llm-gateway` and the Secrets of the table first, with the labels and annotations they had, and then
+install the stack from the version with `restore`. Then start the service in **Model Services** > **Settings**, and approve the projects again
+after the file you kept. The prices are set again on their page.
 
 ## Upgrade
 
@@ -375,7 +409,7 @@ Do one part at a time, and wait until it is **Healthy** and the models are `Read
 |---|---|---|
 | LLM Gateway | Open the stack, click **Edit Parameters**, and choose the new version. First read the parts "Upgrade from" of [its guide](llm-gateway.md), and [make your own changes again](#back-up). | Calls go on: the pods of LiteLLM are replaced one after another, and each ends its answers first. |
 | A model | Upgrade the app to the new version, or change its values | **The model is away** until the new pod has loaded it, from minutes to an hour. Do it when few people use it. |
-| The console | As the platform's own guide says | Calls go on. While `model-registrar` is replaced, no model is added or taken away. |
+| The console | As the platform's own guide says | Calls go on. While `model-registrar` is replaced, no model is added or taken away. **Open and save each workspace role you made**: it keeps the rules it had when it was saved, and new pages can need new ones. |
 
 A model has one pod, as it holds its GPUs. For no break, install the new version as a second app with another name, if there are GPUs for both, let
 people change to the new name, and delete the first.
@@ -421,16 +455,15 @@ The workspace `platform-services` stays: it cannot be deleted.
 
 ## What is not possible yet
 
-- **No pages in the console** for the models, the approval list, the keys and the usage. You use `kubectl` and LiteLLM's page.
-- **People cannot get a key by themselves.** The administrator makes each one.
 - **No approval of a single model.** You approve a project with all its models.
 - **One pod for a model.** It does not grow with the calls, and it is away while the pod is replaced. A second app of the same model is a second model,
   with a name of its own.
 - **Models of the app `dynamo-model` are not registered by themselves.**
-- **No ready apps of single models.** You choose the model, the GPUs and the arguments of `vllm` yourself.
+- **No import of models with program code of their own**, and none of adapters.
 - **Each app downloads its model.** There is no store of models for the whole cluster.
 - **No backup without a version of the template of your own.**
-- **No message when a model fails.** Look at the phases, or watch the metrics: see [Monitoring the apps](monitoring.md).
+- **No cost of a whole month**, and no budgets in money: the monitoring does not keep its data that long.
+- **No alerts to a workspace.** They go to the platform's channels.
 
 ## Troubleshooting
 
@@ -438,9 +471,10 @@ The workspace `platform-services` stays: it cannot be deleted.
 |---|---|---|
 | **LLM Gateway** is not in the App Store | `cloudnative-pg` is not installed, or was installed a moment ago | Install it, and wait ten minutes. |
 | `kubectl get modelservice -A` does not show a model | `gateway.register` is not `true` | Change the value of the app. |
-| It shows no model at all | There is no `ModelGateway`, or the controller does not run | `kubectl get modelgateway`, and `kubectl logs -n petasus-system deploy/model-registrar` |
-| All models are `GatewayUnreachable` or `GatewayUnauthorized` | It is about the gateway, not the models | See the condition of the `ModelGateway`, in [The approval list](#the-approval-list). |
-| A model is `NotApproved`, and its project is on the list | The project was deleted and made again | Give its new ID as `uid`. See [The approval list](#the-approval-list). |
+| It shows no model at all | The service is not started, or the controller does not run | See **Model Services** > **Status**, and `kubectl logs -n petasus-system deploy/model-registrar` |
+| All models are `GatewayUnreachable` or `GatewayUnauthorized` | It is about the gateway, not the models | See **Model Services** > **Status**, and [Behind the page](#behind-the-page). |
+| A model is `NotApproved`, and you had approved its project | The project was deleted and made again | Approve the recreated project. See [The approval list](#the-approval-list). |
+| Somebody does not see **Model Services** in the workspace | Their role has no permission for it, or was saved before an upgrade | See [Keys and limits](#keys-and-limits). |
 | The pod of a model stays `Pending` | No free GPU of that kind, no volume, or a quota that refuses the GPU | `kubectl describe pod -n <project> -l app.kubernetes.io/instance=<app>`. Where the quota limits GPUs by model, set `gpu.deviceClass` to that model's class. |
 | There is no pod at all | The project's quota refuses it, such as for its memory | `kubectl describe replicaset -n <project> -l app.kubernetes.io/instance=<app>` |
 | A program gets `401` | The key is wrong or deleted | Give it a new one. |
@@ -450,6 +484,7 @@ The workspace `platform-services` stays: it cannot be deleted.
 | A limit never stops a program | Its model has no price, as one added by hand can have | Set the prices in LiteLLM. |
 | A change of a registered model on LiteLLM's page is gone | The controller puts back what the app says | Change the app. |
 | `only the registration controller writes a ModelService` | Somebody tried to change one | Change the model's app. |
+| `the console writes the ModelGateway`, or `the ResourcePriceList` | Somebody used `kubectl apply` or `kubectl edit` | Change it in the console. For an emergency, see [Behind the page](#behind-the-page). |
 | `is built in and cannot be deleted` | `platform-services` holds what the cluster shares | Delete the single stacks in it. |
 
 For the gateway itself, see [its troubleshooting](llm-gateway.md#troubleshooting).

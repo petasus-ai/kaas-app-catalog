@@ -11,7 +11,7 @@
 #                             hold it to models. Any other key of that user is an older one, and
 #                             goes; without LITELLM_REGISTRATION_KEY, all do.
 #   LITELLM_MANAGEMENT_KEY    a program's that keeps teams and their keys, in the same way: another
-#                             user, and the routes of teams, keys and their usage.
+#                             user, and the routes of teams, keys, their usage and their calls.
 #
 # The master key, which may do everything, stays with the administrator.
 import hashlib
@@ -52,6 +52,8 @@ PROGRAMS = {
         "/team/member_update",
         "/team/member_delete",
         "/team/daily/activity",
+        # The log of calls. A key without this route reads its own calls there, and is not refused.
+        "/spend/logs/v2",
         "/key/generate",
         "/key/update",
         "/key/delete",

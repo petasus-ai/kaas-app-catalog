@@ -211,6 +211,9 @@ func TestLiteLLMManagementKey(t *testing.T) {
 		if got := at(t, data, "managementKeySecret"); got != "gw-management-key" {
 			t.Errorf("the connection names %v", got)
 		}
+		if got := at(t, data, "requestLogDays"); got != "30" {
+			t.Errorf("the connection says that the log of calls goes back %v days", got)
+		}
 		job := at(t, one(t, objs, "Job"), "spec", "template", "spec", "containers", 0)
 		if got := at(t, data, "apiPaths"); got == nil || got != env(t, job)["LITELLM_API_PATHS"] {
 			t.Errorf("the program's keys are to call %v, and the clients' key may call %v", got, env(t, job)["LITELLM_API_PATHS"])
@@ -228,6 +231,21 @@ func TestLiteLLMManagementKey(t *testing.T) {
 			t.Errorf("the Job reads %v, want %v", got, want)
 		}
 		noServiceTo(t, objs)
+	}
+}
+
+// The log of calls ends somewhere, or the database grows for ever, and does so as the connection says.
+func TestLiteLLMRequestLog(t *testing.T) {
+	const setting = "maximum_spend_logs_retention_period: 30d"
+	for text, want := range map[string]bool{"": true, "requestLog: {days: 0}": false} {
+		config, _ := at(t, named(renderLiteLLM(t, text), "ConfigMap", "gw"), "data", "config.yaml").(string)
+		if strings.Contains(config, setting) != want || !want && strings.Contains(config, "retention") {
+			t.Errorf("%q: the configuration is\n%s", text, config)
+		}
+	}
+	kept := at(t, named(renderLiteLLM(t, "management: {enabled: true}\nrequestLog: {days: 0}"), "ConfigMap", "gw-connection"), "data", "requestLogDays")
+	if kept != "0" {
+		t.Errorf("a log without an end is said to go back %v days", kept)
 	}
 }
 
