@@ -11,6 +11,7 @@ import (
 // same versions with the same values in the same order, and nothing else. A cluster takes one of the two:
 // the platform refuses the second stack as each of these apps is one per cluster.
 func TestTheInferenceBaseIsTheOperatorsOfDistributedInference(t *testing.T) {
+	t.Parallel()
 	c := load(t)
 	tasks := map[string][]templates.Task{}
 	for _, tpl := range c.Templates {

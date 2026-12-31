@@ -11,6 +11,7 @@ import (
 const readyTimeout = "catalog.petasus.io/ready-timeout"
 
 func TestReadyTimeouts(t *testing.T) {
+	t.Parallel()
 	for name, ch := range load(t).Charts {
 		text, ok := ch.Metadata.Annotations[readyTimeout]
 		if !ok {
@@ -24,6 +25,7 @@ func TestReadyTimeouts(t *testing.T) {
 
 // Kubernetes calls the Deployment failed after its own deadline, whatever the platform waits.
 func TestVLLMMayStartForLong(t *testing.T) {
+	t.Parallel()
 	limit, err := time.ParseDuration(vllm(t).Metadata.Annotations[readyTimeout])
 	if err != nil {
 		t.Fatal(err)
@@ -39,6 +41,7 @@ func TestVLLMMayStartForLong(t *testing.T) {
 
 // The apps of one model have vllm in them, and with it its time.
 func TestModelAppsMayStartForLong(t *testing.T) {
+	t.Parallel()
 	want, found := vllm(t).Metadata.Annotations[readyTimeout], 0
 	for name, ch := range load(t).Charts {
 		for _, in := range ch.Dependencies() {

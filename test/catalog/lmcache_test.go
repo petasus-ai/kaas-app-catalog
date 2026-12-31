@@ -68,6 +68,7 @@ func secretOf(name, key, value string) string {
 
 // Who holds which key. With the volume and the master key all that people asked can be read.
 func TestLMCacheKeys(t *testing.T) {
+	t.Parallel()
 	objs := lmcacheOK(t, "")
 	for _, o := range objs {
 		text := asJSON(t, o)
@@ -103,6 +104,7 @@ func TestLMCacheKeys(t *testing.T) {
 
 // Another master key, and encryption or none, have directories of their own: nothing is read with the wrong key.
 func TestLMCacheDirectories(t *testing.T) {
+	t.Parallel()
 	first, second := secretOf("m-master-key", "key-1", "one"), secretOf("m-master-key", "key-1", "two")
 	a, b := directoryOf(t, lmcacheOK(t, "", first)), directoryOf(t, lmcacheOK(t, "", second))
 	if a == b || a != directoryOf(t, lmcacheOK(t, "", first)) || !regexp.MustCompile(`^/volume/petasus-cache-[0-9a-f]{12}$`).MatchString(a) {
@@ -124,6 +126,7 @@ func TestLMCacheDirectories(t *testing.T) {
 }
 
 func TestLMCachePods(t *testing.T) {
+	t.Parallel()
 	objs := lmcacheOK(t, "")
 	for kind, name := range map[string]string{"DaemonSet": "m", "Deployment": "m-coordinator"} {
 		pod := at(t, named(objs, kind, name), "spec", "template", "spec")
@@ -161,6 +164,7 @@ func TestLMCachePods(t *testing.T) {
 
 // Nobody reaches the servers but the coordinator, until a project is let in; and nothing of it leaves the cluster.
 func TestLMCacheNetwork(t *testing.T) {
+	t.Parallel()
 	ingress := func(objs []charts.Object, name string) string {
 		return asJSON(t, at(t, named(objs, "NetworkPolicy", name), "spec", "ingress"))
 	}
@@ -189,6 +193,7 @@ func TestLMCacheNetwork(t *testing.T) {
 }
 
 func TestLMCacheRefuses(t *testing.T) {
+	t.Parallel()
 	claim := func(mode string) string {
 		return "{apiVersion: v1, kind: PersistentVolumeClaim, metadata: {name: ai-storage, namespace: p}, spec: {accessModes: [" + mode + "]}}"
 	}
@@ -212,6 +217,7 @@ func TestLMCacheRefuses(t *testing.T) {
 
 // LMCache is to be the same on both sides, and it is so when both have one image.
 func TestLMCacheIsThatOfVLLM(t *testing.T) {
+	t.Parallel()
 	cat := load(t)
 	a, b := cat.Charts["lmcache"], cat.Charts["vllm"]
 	if asJSON(t, a.Values["image"]) != asJSON(t, b.Values["image"]) {
@@ -221,6 +227,7 @@ func TestLMCacheIsThatOfVLLM(t *testing.T) {
 
 // LMCache's own metrics have the salts of the workspaces in them, so they stay off with and without ours.
 func TestLMCacheMetrics(t *testing.T) {
+	t.Parallel()
 	for text, want := range map[string]bool{"": true, "metrics: {enabled: false}": false} {
 		objs := lmcacheOK(t, text)
 		c, args := containerOf(t, objs, "DaemonSet", "m")

@@ -21,6 +21,7 @@ const outside = "seaweedfs: {enabled: false}\ns3: {endpoint: 'https://s3.example
 // A release of the app seaweedfs becomes one of object-storage in place, as the stack llm-gateway does it:
 // what it makes is the same, so nothing restarts.
 func TestObjectStorageTakesOverSeaweedFS(t *testing.T) {
+	t.Parallel()
 	before, err := renderValkey(t, "seaweedfs", "buckets: [traces]")
 	if err != nil {
 		t.Fatal(err)
@@ -43,6 +44,7 @@ func TestObjectStorageTakesOverSeaweedFS(t *testing.T) {
 }
 
 func TestObjectStorageOutside(t *testing.T) {
+	t.Parallel()
 	inside, err := renderValkey(t, "object-storage", "seaweedfs: {buckets: [traces]}")
 	if err != nil {
 		t.Fatal(err)
@@ -89,6 +91,7 @@ func TestObjectStorageOutside(t *testing.T) {
 // What the check says of a storage, with a stand-in for it. The first refusal ends the check, and the
 // keys are in nothing it says.
 func TestObjectStorageCheck(t *testing.T) {
+	t.Parallel()
 	if _, err := exec.LookPath("curl"); err != nil {
 		t.Skip("no curl")
 	}
@@ -168,6 +171,7 @@ func TestObjectStorageCheck(t *testing.T) {
 
 // Langfuse's files are in a SeaweedFS of the stack, or in a bucket outside.
 func TestLLMGatewayStorage(t *testing.T) {
+	t.Parallel()
 	c := load(t)
 	var tpl *templates.Template
 	for _, v := range c.Templates {

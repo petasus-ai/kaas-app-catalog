@@ -290,6 +290,7 @@ To try a template on a test cluster:
 ## Development
 
 ```sh
+make check             # all that CI checks: before every commit (CLAUDE.md)
 make test              # unit tests and the catalog's checks
 make test-integration  # the commands against a real API server (envtest)
 make images            # release/catalog-images.yaml, the images' digests, and the add-on chart's images.yaml

@@ -52,6 +52,7 @@ func load(t *testing.T) *catalog.Catalog {
 }
 
 func TestChartsLint(t *testing.T) {
+	t.Parallel()
 	for name := range load(t).Charts {
 		t.Run(name, func(t *testing.T) {
 			res := lint.All(filepath.Join(root, "charts", name), nil, "default", false)
@@ -65,6 +66,7 @@ func TestChartsLint(t *testing.T) {
 }
 
 func TestChartsPackageWithoutBitnami(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	for name, ch := range load(t).Charts {
 		t.Run(name, func(t *testing.T) {
@@ -94,6 +96,7 @@ func TestChartsPackageWithoutBitnami(t *testing.T) {
 
 // Each image names its registry, which a site's prefix goes before: docker.io/library/x, not x.
 func TestChartImagesNameTheirRegistry(t *testing.T) {
+	t.Parallel()
 	list, err := load(t).ImageList("")
 	if err != nil {
 		t.Fatal(err)
@@ -113,6 +116,7 @@ func TestChartImagesNameTheirRegistry(t *testing.T) {
 // images, each behind the prefix but those that stay at their registry (registry.Kept), with their own
 // values and with the templates'.
 func TestTheImportsPrefixReachesEveryImage(t *testing.T) {
+	t.Parallel()
 	c := load(t)
 	plain, err := c.ImageList("")
 	if err != nil {
@@ -161,6 +165,7 @@ func TestTheImportsPrefixReachesEveryImage(t *testing.T) {
 // quay.io/petasus-ai/catalog when its license lets the catalog keep a copy, at docker.io when not. Parts
 // of an app that are off by default count too, and what the file has the catalog uses.
 func TestImagesOfDockerHubAreCopied(t *testing.T) {
+	t.Parallel()
 	c := load(t)
 	hub, err := dockerhub.Load(root)
 	if err != nil {
@@ -272,6 +277,7 @@ var wholeImage = regexp.MustCompile(`^(docker|quay)\.io/[a-z0-9._/-]+:[A-Za-z0-9
 // The images of kept (images.yaml) are those release/docker-hub-images.yaml has not copied, and a
 // template does not put the prefix before one: sync-templates fills it in whatever comes after it.
 func TestImagesThatStayAreNotMirrored(t *testing.T) {
+	t.Parallel()
 	c := load(t)
 	hub, err := dockerhub.Load(root)
 	if err != nil {
@@ -310,6 +316,7 @@ func TestImagesThatStayAreNotMirrored(t *testing.T) {
 // A site that mirrors the list's images of its level and GPU switch has every image the charts and
 // templates it takes need, and no more than they need.
 func TestTheMirrorListHasWhatEachLevelNeeds(t *testing.T) {
+	t.Parallel()
 	c := load(t)
 	list, err := c.MirrorList()
 	if err != nil {
@@ -363,6 +370,7 @@ func TestTheMirrorListHasWhatEachLevelNeeds(t *testing.T) {
 }
 
 func TestTheImageListIsUpToDate(t *testing.T) {
+	t.Parallel()
 	c := load(t)
 	mirrored, err := c.MirrorList()
 	if err != nil {
@@ -396,6 +404,7 @@ func TestTheImageListIsUpToDate(t *testing.T) {
 // come later: its workflow publishes it once the branch is pushed. A release has none such
 // (make verify-digests, in the Image workflow).
 func TestEachImageHasItsDigest(t *testing.T) {
+	t.Parallel()
 	c := load(t)
 	list, err := c.ImageList("")
 	if err != nil {
@@ -423,6 +432,7 @@ func TestEachImageHasItsDigest(t *testing.T) {
 // Each template installs on paper, on a cluster with a domain and HTTPS and on one without a
 // domain, where the user gives the host.
 func TestTemplatesInstallOnPaper(t *testing.T) {
+	t.Parallel()
 	c := load(t)
 	clusters := map[string]struct {
 		values  templates.Values
@@ -508,6 +518,7 @@ func checkRoutes(t *testing.T, rendered []catalog.TaskRender) {
 }
 
 func TestTemplatesNameAppsTheCatalogHas(t *testing.T) {
+	t.Parallel()
 	c := load(t)
 	for _, tpl := range c.Templates {
 		for _, a := range tpl.Apps {
@@ -530,6 +541,7 @@ func TestTemplatesNameAppsTheCatalogHas(t *testing.T) {
 // no template is at a lower level than a chart it installs: a cluster of the template's level
 // would never get the app.
 func TestLevels(t *testing.T) {
+	t.Parallel()
 	c := load(t)
 	for name := range c.Charts {
 		if c.Levels.Charts[name] == "" {
@@ -574,6 +586,7 @@ func TestLevels(t *testing.T) {
 // The hook job's two commands and the CronJob's get the level the site gives the chart, and the
 // chart refuses one there is not.
 func TestTheCommandsGetTheLevel(t *testing.T) {
+	t.Parallel()
 	job, err := loader.LoadDir(filepath.Join(root, "deploy", "petasus-kaas-catalog"))
 	if err != nil {
 		t.Fatal(err)
@@ -607,6 +620,7 @@ func TestTheCommandsGetTheLevel(t *testing.T) {
 // the list and its own Chart.yaml name: a Renovate PR that moves a list's version fails here until
 // the subchart is vendored again. A copy of a chart of the catalog's own is that chart as it is.
 func TestTheVendoredChartsAreTheListsVersions(t *testing.T) {
+	t.Parallel()
 	lists, err := vendored.Load(root)
 	if err != nil {
 		t.Fatal(err)
@@ -687,6 +701,7 @@ func differ(t *testing.T, a, b string) string {
 // The charts and the templates have the icons of catalog/icons, each template an area the console
 // has a color for, and a chart's badge fits on an icon.
 func TestIcons(t *testing.T) {
+	t.Parallel()
 	files, err := icons.Files(root)
 	if err != nil {
 		t.Fatal(err)
@@ -716,6 +731,7 @@ func TestIcons(t *testing.T) {
 
 // A chart with custom resource definitions, which are the cluster's, is an app a cluster has once.
 func TestChartsWithCRDsAreOnePerCluster(t *testing.T) {
+	t.Parallel()
 	for name, ch := range load(t).Charts {
 		mark, marked := ch.Metadata.Annotations[constants.SingleInstanceAnnotationKey]
 		if marked && mark != "true" {
@@ -739,6 +755,7 @@ func TestChartsWithCRDsAreOnePerCluster(t *testing.T) {
 
 // Helm keeps a release, its chart and values, in a Secret, which holds 1 MiB.
 func TestTheChartsFitInARelease(t *testing.T) {
+	t.Parallel()
 	for name, ch := range load(t).Charts {
 		objs, err := charts.Render(ch, name, "default", nil)
 		if err != nil {
@@ -771,6 +788,7 @@ func TestTheChartsFitInARelease(t *testing.T) {
 }
 
 func TestTheAppListIsUpToDate(t *testing.T) {
+	t.Parallel()
 	want, err := load(t).AppsDoc()
 	if err != nil {
 		t.Fatal(err)
@@ -787,6 +805,7 @@ func TestTheAppListIsUpToDate(t *testing.T) {
 // The console's NetworkPolicy closes the App Store's S3 store to its own pods; the chart's
 // policy lets the hook job's pod in, on the S3 port, and no other pod of the chart.
 func TestTheImportMayReachTheAppStore(t *testing.T) {
+	t.Parallel()
 	job, err := loader.LoadDir(filepath.Join(root, "deploy", "petasus-kaas-catalog"))
 	if err != nil {
 		t.Fatal(err)
@@ -844,6 +863,7 @@ func TestTheImportMayReachTheAppStore(t *testing.T) {
 // The model apps are what the model files make, and vLLM runs every model that a file offers: a test
 // of another vLLM or chart, a model it does not know, or a file changed by hand shows here.
 func TestTheModelAppsAreTheModelFiles(t *testing.T) {
+	t.Parallel()
 	made, err := models.Make(root)
 	if err != nil {
 		t.Fatal(err)

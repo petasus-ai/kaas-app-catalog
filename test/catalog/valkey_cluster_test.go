@@ -23,6 +23,7 @@ func renderValkey(t *testing.T, name, text string) ([]charts.Object, error) {
 var threeAlone = []string{"ConfigMap v-proxy", "ConfigMap v-scripts", "Deployment v-proxy", "PodDisruptionBudget v", "PodDisruptionBudget v-proxy", "Service v-0", "Service v-1", "Service v-2"}
 
 func TestValkeyClusterReplicas(t *testing.T) {
+	t.Parallel()
 	// A number that comes from a stack's parameter may be a text.
 	for text, want := range map[string]struct {
 		servers    int
@@ -73,6 +74,7 @@ func TestValkeyClusterReplicas(t *testing.T) {
 // Kubernetes refuses a change of these fields of a StatefulSet, and programs keep the address, the Secret and
 // how they learn of both.
 func TestValkeyClusterTakesOverValkey(t *testing.T) {
+	t.Parallel()
 	before, err := renderValkey(t, "valkey", "")
 	if err != nil {
 		t.Fatal(err)
@@ -105,6 +107,7 @@ func TestValkeyClusterTakesOverValkey(t *testing.T) {
 
 // The password is in no command line and no ConfigMap, where others than the Secret's readers see it.
 func TestValkeyClusterPassword(t *testing.T) {
+	t.Parallel()
 	objs, err := renderValkey(t, "valkey-cluster", "")
 	if err != nil {
 		t.Fatal(err)

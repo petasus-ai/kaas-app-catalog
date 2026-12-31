@@ -29,6 +29,7 @@ func routed(t *testing.T, route charts.Object) []string {
 }
 
 func TestLiteLLMRoute(t *testing.T) {
+	t.Parallel()
 	for _, o := range renderLiteLLM(t, "") {
 		if o.Kind() == "HTTPRoute" {
 			t.Errorf("the route %s, though there is no hostname", o.Name())
@@ -59,6 +60,7 @@ func TestLiteLLMRoute(t *testing.T) {
 }
 
 func TestLLMGatewayOptions(t *testing.T) {
+	t.Parallel()
 	c := load(t)
 	var tpl *templates.Template
 	for _, v := range c.Templates {
@@ -146,6 +148,7 @@ func TestLLMGatewayOptions(t *testing.T) {
 
 // The number of LiteLLM's pods is the user's choice, as far as the database has connections.
 func TestLLMGatewayPods(t *testing.T) {
+	t.Parallel()
 	c := load(t)
 	var tpl *templates.Template
 	for _, v := range c.Templates {
@@ -190,6 +193,7 @@ func TestLLMGatewayPods(t *testing.T) {
 // How many servers of Valkey there are, and how much space the two databases have, are the user's choice.
 // Langfuse and LiteLLM ask the same Valkey either way.
 func TestLLMGatewayStores(t *testing.T) {
+	t.Parallel()
 	c := load(t)
 	var tpl *templates.Template
 	for _, v := range c.Templates {
@@ -240,6 +244,7 @@ func TestLLMGatewayStores(t *testing.T) {
 
 // LiteLLM's admin page has no public address in the agent builder either: its one route is Langflow's.
 func TestAgentBuilderRoute(t *testing.T) {
+	t.Parallel()
 	c := load(t)
 	var tpl *templates.Template
 	for _, v := range c.Templates {
