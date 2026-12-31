@@ -36,6 +36,8 @@ type Catalog struct {
 	Levels    *level.Levels
 	// Digests are those of the images the charts and templates name.
 	Digests digests.List
+	// Rebuilt are the repositories of the images that have none.
+	Rebuilt digests.Rebuilt
 }
 
 // Load reads the catalog under root, the repository's top.
@@ -60,7 +62,11 @@ func Load(root string) (*Catalog, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Catalog{Charts: cs, Templates: ts, Config: cfg, Levels: ls, Digests: ds}, nil
+	rb, err := digests.LoadRebuilt(root)
+	if err != nil {
+		return nil, err
+	}
+	return &Catalog{Charts: cs, Templates: ts, Config: cfg, Levels: ls, Digests: ds, Rebuilt: rb}, nil
 }
 
 // ChartFor is the chart the App Store has as the app of the name, at the version.
@@ -236,7 +242,7 @@ func (c *Catalog) MirrorList() (*charts.MirrorList, error) {
 			if covered {
 				continue
 			}
-			m := charts.MirrorImage{Image: img, Digest: c.Digests[img], Need: n}
+			m := charts.MirrorImage{Image: img, Digest: c.Digests[img], Rebuilt: c.Rebuilt.Has(img), Need: n}
 			if registry.Kept(img) {
 				list.Kept = append(list.Kept, m)
 			} else {

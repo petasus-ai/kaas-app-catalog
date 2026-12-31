@@ -1,0 +1,16 @@
+# Images whose maker builds a released tag again and again, and removes the image that the tag had
+# before. A digest would be wrong the next day, and nobody could copy the image by it. So these have none in
+# release/image-digests.yaml: make verify-digests only asks whether the tag is there, and
+# images.yaml of the add-on's chart says rebuilt: true, for a site to copy the image by its tag. The site's
+# copy then stays as it is.
+#
+# A key is a repository, and its value says why. This is for an image that moves by the day, and only when
+# the catalog may not keep a copy of its own (release/docker-hub-images.yaml says how it does). A tag that
+# was moved once is looked at instead: README, "Digests".
+images:
+  quay.io/debezium/operator: >-
+    Debezium builds the latest version of each series again every night, for the updates of its base image. It is
+    not copied, so that the operator and the server come from one place.
+  quay.io/debezium/server: >-
+    As the operator. The image holds IBM's driver for Db2 and Oracle's drivers, whose licenses are not
+    Debezium's, so the catalog keeps no public copy of it.

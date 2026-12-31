@@ -37,6 +37,14 @@ func (i *images) Set(value string) error {
 	return nil
 }
 
+// label is the image with its digest, and with its tag alone where it is one that its maker builds again all the time.
+func label(e bundle.Entry) string {
+	if e.Digest == "" {
+		return e.Image
+	}
+	return e.Image + "@" + e.Digest
+}
+
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
@@ -80,7 +88,7 @@ func run(ctx context.Context, args []string) error {
 		entries = append(platform, entries...)
 		if *list {
 			for _, e := range entries {
-				say(e.Image + "@" + e.Digest)
+				say(label(e))
 			}
 			return nil
 		}
@@ -101,7 +109,7 @@ func run(ctx context.Context, args []string) error {
 				return err
 			}
 			for _, e := range l.Images {
-				say(e.Image + "@" + e.Digest)
+				say(label(e))
 			}
 			return nil
 		}

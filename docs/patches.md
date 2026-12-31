@@ -52,7 +52,8 @@ Give `-level` and `-gpu` as the add-on's values `level` and `gpu.enabled` have t
 
 Then upgrade the add-on to the new chart, and the apps and stacks in the console.
 
-- **Each image is taken by its digest**, with all its platforms. `load` first reads the whole bundle: if a file is damaged
+- **Each image is taken by its digest**, with all its platforms. One of `release/rebuilt-images.yaml`, whose maker builds the tag
+  again every night, is taken by its tag, and `bundle.yaml` has the digest it had. `load` first reads the whole bundle: if a file is damaged
   or missing, it pushes nothing.
 - **The images of `kept` in `images.yaml` are not in a bundle.** Their licenses let nobody give a copy away: the site gets them
   itself.

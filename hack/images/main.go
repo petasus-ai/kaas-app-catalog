@@ -13,6 +13,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -48,17 +49,17 @@ func run(ctx context.Context, root string, verify bool) error {
 	if err != nil {
 		return err
 	}
-	all := list.All()
+	pinned, rebuilt := c.Rebuilt.Split(list.All())
 	if verify {
-		if err := c.Digests.Verify(ctx, all, digests.Remote); err != nil {
+		if err := errors.Join(c.Digests.Verify(ctx, pinned, digests.Remote), digests.There(ctx, rebuilt, digests.Remote)); err != nil {
 			return err
 		}
-		fmt.Printf("all %d images have their digests\n", len(all))
+		fmt.Printf("all %d images have their digests, and %d that are rebuilt are there\n", len(pinned), len(rebuilt))
 		return nil
 	}
 
 	// What was found is written even if another image failed: the next run then asks for that one alone.
-	found, later, failed := c.Digests.Fill(ctx, all, digests.Remote)
+	found, later, failed := c.Digests.Fill(ctx, pinned, digests.Remote)
 	c.Digests = found
 	for _, image := range later {
 		fmt.Fprintf(os.Stderr, "%s is not published yet: push the branch, and run make images again once it is\n", image)

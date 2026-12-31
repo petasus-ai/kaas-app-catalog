@@ -184,6 +184,8 @@ never changes one it has; CI fails for an image without one. The workflow `diges
 each day, and `image.yml` before a release, whether each tag still has its digest (`make verify-digests`). When one was
 moved, find out why, test the new image, delete its line and run `make images`. An image that a push of
 this repository publishes, at `quay.io/petasus-ai`, gets its digest from a second `make images` after that push.
+Some makers build a released tag again every night and remove the image it had, as Debezium does. `release/rebuilt-images.yaml`
+lists those: they have no digest, the check only asks whether the tag is there, and a site copies them by their tag.
 
 **Patches.** [docs/patches.md](docs/patches.md) has the deadlines for a vulnerability, and how a site without the Internet
 gets a release: `hack/patch-bundle` puts the images it does not have yet into one directory, by their digests.

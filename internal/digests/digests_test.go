@@ -98,3 +98,37 @@ func TestLoadReadsWhatMarshalWrites(t *testing.T) {
 		}
 	}
 }
+
+func TestRebuiltImagesAreAskedForAlone(t *testing.T) {
+	r := Rebuilt{"x.io/nightly": "why"}
+	images := []string{"x.io/nightly:1", "x.io/nightly:1@" + a, "x.io/nightly-not:1", "x.io/nightly"}
+	pinned, rebuilt := r.Split(images)
+	if !reflect.DeepEqual(rebuilt, images[:1]) || !reflect.DeepEqual(pinned, images[1:]) {
+		t.Errorf("got %v and %v", pinned, rebuilt)
+	}
+	if err := There(context.Background(), rebuilt, registry(nil)); err != nil {
+		t.Error(err)
+	}
+	if err := There(context.Background(), rebuilt, registry(nil, "x.io/nightly:1")); !errors.Is(err, ErrNotThere) {
+		t.Errorf("one that is gone: %v", err)
+	}
+}
+
+func TestLoadRebuiltWantsAReason(t *testing.T) {
+	root := t.TempDir()
+	if r, err := LoadRebuilt(root); err != nil || len(r) != 0 {
+		t.Errorf("without a file: %v, %v", r, err)
+	}
+	path := filepath.Join(root, filepath.FromSlash(RebuiltFile))
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for text, ok := range map[string]bool{"images: {x.io/a: why}": true, "images: {x.io/a: ''}": false, "others: {}": false} {
+		if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := LoadRebuilt(root); (err == nil) != ok {
+			t.Errorf("%q: %v", text, err)
+		}
+	}
+}

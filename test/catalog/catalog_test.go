@@ -402,7 +402,7 @@ func TestTheImageListIsUpToDate(t *testing.T) {
 
 // Each image has its digest in release/image-digests.yaml, and no other image is there. One of ours may
 // come later: its workflow publishes it once the branch is pushed. A release has none such
-// (make verify-digests, in the Image workflow).
+// (make verify-digests, in the Image workflow). Those of release/rebuilt-images.yaml have none.
 func TestEachImageHasItsDigest(t *testing.T) {
 	t.Parallel()
 	c := load(t)
@@ -410,9 +410,16 @@ func TestEachImageHasItsDigest(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	named := map[string]bool{}
+	named, rebuilt := map[string]bool{}, map[string]bool{}
 	for _, img := range list.All() {
 		named[img] = true
+		if c.Rebuilt.Has(img) {
+			rebuilt[img[:strings.LastIndex(img, ":")]] = true
+			if c.Digests[img] != "" {
+				t.Errorf("%s has a digest in %s and is in %s: run make images", img, digests.File, digests.RebuiltFile)
+			}
+			continue
+		}
 		if c.Digests[img] != "" {
 			continue
 		}
@@ -425,6 +432,11 @@ func TestEachImageHasItsDigest(t *testing.T) {
 	for img := range c.Digests {
 		if !named[img] {
 			t.Errorf("%s has %s, which nothing names: run make images", digests.File, img)
+		}
+	}
+	for repository := range c.Rebuilt {
+		if !rebuilt[repository] {
+			t.Errorf("%s has %s, which the catalog does not use", digests.RebuiltFile, repository)
 		}
 	}
 }
