@@ -107,6 +107,7 @@ func argsOf(t *testing.T, objs []charts.Object, deployment string) []string {
 // These are the sums of the pods of vllm 1.5.0. Once that is released, a change that gives other sums has every
 // model that runs start again at the upgrade, and docs/model-server-values.md has to say so.
 func TestVLLMPodsAreThoseOf150(t *testing.T) {
+	t.Parallel()
 	for text, want := range map[string]string{
 		"": "a657aca7b15d8db8ce52b3583ab2524b8f705aa9fa19f9a167de60e886f3aafe",
 		"model: {id: zai/Own, trustRemoteCode: true, revision: " + commit + "}": "1cdda0920b81ba96e1f652094c337819ae3afb55e0ec9eb6b6844a14abe44f6a",
@@ -129,6 +130,7 @@ func TestVLLMPodsAreThoseOf150(t *testing.T) {
 }
 
 func TestVLLMSeveralPods(t *testing.T) {
+	t.Parallel()
 	const shared = "persistence: {sharedStorageClass: fast}\n"
 	claim := func(name, mode string) string {
 		return "apiVersion: v1\nkind: PersistentVolumeClaim\nmetadata: {name: " + name + ", namespace: p}\nspec: {accessModes: [" + mode + "], resources: {requests: {storage: 40Gi}}}"
@@ -179,6 +181,7 @@ func TestVLLMSeveralPods(t *testing.T) {
 
 // Helm has Kubernetes put 1 where it takes the field away, so the chart writes the number that is there.
 func TestVLLMKeepsTheNumberOfPods(t *testing.T) {
+	t.Parallel()
 	live := func(name string, n int) string {
 		return fmt.Sprintf("apiVersion: apps/v1\nkind: Deployment\nmetadata: {name: %s, namespace: p}\nspec: {replicas: %d}", name, n)
 	}
@@ -206,6 +209,7 @@ func TestVLLMKeepsTheNumberOfPods(t *testing.T) {
 }
 
 func TestVLLMMarksTheVolume(t *testing.T) {
+	t.Parallel()
 	const mark = "models.petasus.io/models"
 	old := func(models string) string {
 		return "apiVersion: v1\nkind: PersistentVolumeClaim\nmetadata: {name: m-models, namespace: p, annotations: {" + models + "}}\nspec: {accessModes: [ReadWriteOnce], resources: {requests: {storage: 40Gi}}}"
@@ -243,6 +247,7 @@ func TestVLLMMarksTheVolume(t *testing.T) {
 }
 
 func TestVLLMPriorityClass(t *testing.T) {
+	t.Parallel()
 	class := func(name string) string {
 		return "apiVersion: scheduling.k8s.io/v1\nkind: PriorityClass\nmetadata: {name: " + name + "}\nvalue: 100"
 	}
@@ -286,6 +291,7 @@ func TestVLLMPriorityClass(t *testing.T) {
 // A gateway keeps the calls of one conversation at one pod by the Service of the pods. It is there with several pods,
 // and stays with one again until the gateway goes by the other one.
 func TestVLLMServiceOfThePods(t *testing.T) {
+	t.Parallel()
 	const shared = "persistence: {sharedStorageClass: fast}\n"
 	service := func(app string) string {
 		return "apiVersion: v1\nkind: Service\nmetadata: {name: m-pods, namespace: p, labels: {app.kubernetes.io/instance: " + app + "}}"
@@ -318,6 +324,7 @@ func TestVLLMServiceOfThePods(t *testing.T) {
 }
 
 func TestVLLMEngineSettings(t *testing.T) {
+	t.Parallel()
 	const settings = `maxNumSeqs: 128
 maxNumBatchedTokens: 1048576
 gpuMemoryUtilization: 0.85
@@ -355,6 +362,7 @@ weightLoading: {streamer: true, concurrency: 8}`
 }
 
 func TestVLLMKVCacheOutsideTheGPU(t *testing.T) {
+	t.Parallel()
 	objs := rendered(t, "kvOffload: {sizeGiB: 256}")
 	args := argsOf(t, objs, "m")
 	if !slices.Contains(args, "--kv-offloading-size=256") || !slices.Contains(args, "--kv-offloading-backend=native") {
@@ -413,6 +421,7 @@ func TestVLLMKVCacheOutsideTheGPU(t *testing.T) {
 }
 
 func TestVLLMPictures(t *testing.T) {
+	t.Parallel()
 	const model = "modelDefaults: {extraArgs: [--language-model-only]OFFERED}\nprofiles: {a: {maxModelLen: 1024}}\nprofile: a\noverrides: {imageInput: {enabled: true}}"
 	if _, err := renderVLLM(t, strings.Replace(model, "OFFERED", "", 1)); err == nil || !strings.Contains(err.Error(), "has not passed its test with pictures") {
 		t.Errorf("a model that is not tested: %v", err)
@@ -440,6 +449,7 @@ func vllmFile(t *testing.T, name string) string {
 }
 
 func TestVLLMRefusedArguments(t *testing.T) {
+	t.Parallel()
 	data, err := os.ReadFile("testdata/vllm-0.36.0-options.txt")
 	if err != nil {
 		t.Fatal(err)
@@ -508,6 +518,7 @@ func TestVLLMRefusedArguments(t *testing.T) {
 }
 
 func TestVLLMTwoVersions(t *testing.T) {
+	t.Parallel()
 	const before = "maxNumSeqs: 8\nkeepReplicas: true\nversions: {other: {enabled: true, values: {maxNumSeqs: 16, image: {tag: v9}}}}"
 	const after = "maxNumSeqs: 16\nimage: {tag: v9}\nkeepReplicas: true\nversions: {slot: b, other: {enabled: true, values: {maxNumSeqs: 8, image: {tag: v0.36.0}}}}"
 	a, b := rendered(t, before), rendered(t, after)
@@ -594,6 +605,7 @@ func hasLabels(selector, labels interface{}) bool {
 }
 
 func TestVLLMVersionsShareAVolume(t *testing.T) {
+	t.Parallel()
 	other := func(top, values string) string {
 		return top + "\nversions: {other: {enabled: true, values: {" + values + "}}}"
 	}
@@ -624,6 +636,7 @@ func TestVLLMVersionsShareAVolume(t *testing.T) {
 }
 
 func TestVLLMAutoscaling(t *testing.T) {
+	t.Parallel()
 	const on = "persistence: {sharedStorageClass: fast}\nautoscaling: {enabled: true, minReplicas: 2, scaleUp: {afterSeconds: 90}, schedules: [{days: Mon-Fri, from: '08:00', to: '20:00', minReplicas: 3}]}\n"
 	objs := rendered(t, on)
 	hpa := one(t, objs, "HorizontalPodAutoscaler")
@@ -686,6 +699,7 @@ func TestVLLMAutoscaling(t *testing.T) {
 }
 
 func TestVLLMAdapters(t *testing.T) {
+	t.Parallel()
 	objs := rendered(t, "adapters: {list: [{name: legal, path: adapters/legal}], maxRank: 32}")
 	pod := at(t, named(objs, "Deployment", "m"), "spec", "template", "spec")
 	if got := at(t, pod, "initContainers", 2, "name"); got != "adapters" {
@@ -742,6 +756,7 @@ func checkAdapters(t *testing.T, volume, args string, list []map[string]string) 
 }
 
 func TestVLLMChecksAdapters(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	write := func(name, text string) {
 		t.Helper()
@@ -836,6 +851,7 @@ func TestVLLMChecksAdapters(t *testing.T) {
 
 // On a shared volume one pod downloads, and the next finds the model there.
 func TestVLLMDownloadsOnce(t *testing.T) {
+	t.Parallel()
 	flock, err := exec.LookPath("flock")
 	if err != nil {
 		t.Skip("no flock")

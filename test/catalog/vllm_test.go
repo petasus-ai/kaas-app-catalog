@@ -99,6 +99,7 @@ func serveArgs(t *testing.T, objs []charts.Object) string {
 // The chart's templates cannot read values.yaml, so files/run-defaults.yaml has the settings of a
 // profile again.
 func TestVLLMProfileDefaultsAreTheValues(t *testing.T) {
+	t.Parallel()
 	data, err := os.ReadFile(filepath.Join(root, "charts", "vllm", "files", "run-defaults.yaml"))
 	if err != nil {
 		t.Fatal(err)
@@ -127,6 +128,7 @@ profiles:
 `
 
 func TestVLLMProfile(t *testing.T) {
+	t.Parallel()
 	objs, err := renderVLLM(t, profiles+`
 profile: standard
 overrides:
@@ -172,6 +174,7 @@ overrides:
 
 // Each message names what to change.
 func TestVLLMRefusesValuesThatWouldNotCount(t *testing.T) {
+	t.Parallel()
 	for name, c := range map[string]struct{ values, message string }{
 		"a value at the top":       {profiles + "profile: standard\nmaxModelLen: 8192\ngpu: {count: 2}", "gpu, maxModelLen cannot be set at the top: put it under overrides"},
 		"no such profile":          {profiles + "profile: other", `profile is one of long, standard, not "other"`},
@@ -192,6 +195,7 @@ func TestVLLMRefusesValuesThatWouldNotCount(t *testing.T) {
 
 // Numbers of YAML are floating-point ones, which a template prints as 1.048576e+06 from a million on.
 func TestVLLMWritesLargeNumbersWhole(t *testing.T) {
+	t.Parallel()
 	for name, text := range map[string]string{
 		"at the top":   "maxModelLen: 1048576\nextraArgs: [--long-prefill-token-threshold, 2000000, --watermark, 0.85]",
 		"in a profile": profiles + "profile: long\noverrides: {extraArgs: [--long-prefill-token-threshold, 2000000, --watermark, 0.85]}",
@@ -210,6 +214,7 @@ func TestVLLMWritesLargeNumbersWhole(t *testing.T) {
 }
 
 func TestVLLMLetsIn(t *testing.T) {
+	t.Parallel()
 	const (
 		project    = `{"podSelector":{}}`
 		prometheus = `{"namespaceSelector":{"matchLabels":{"kubernetes.io/metadata.name":"monitoring-system"}},"podSelector":{"matchLabels":{"app.kubernetes.io/name":"prometheus"}}}`
@@ -266,6 +271,7 @@ func TestVLLMLetsIn(t *testing.T) {
 }
 
 func TestVLLMConnection(t *testing.T) {
+	t.Parallel()
 	const label = "models.petasus.io/register"
 	objs, err := renderVLLM(t, "")
 	if err != nil {
@@ -300,6 +306,7 @@ func TestVLLMConnection(t *testing.T) {
 
 // Where the cluster does not know a ServiceMonitor, one would make the install fail.
 func TestVLLMServiceMonitor(t *testing.T) {
+	t.Parallel()
 	const kind = "monitoring.coreos.com/v1/ServiceMonitor"
 	for name, c := range map[string]struct {
 		values string
@@ -354,6 +361,7 @@ func TestVLLMServiceMonitor(t *testing.T) {
 // A pod that has to go writes the answers it has begun, and Kubernetes waits for as long as vLLM does. An
 // engine that hangs has none to write, and is not waited for.
 func TestVLLMEndsItsAnswers(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		values, arg string
 		grace       int
@@ -390,6 +398,7 @@ func TestVLLMEndsItsAnswers(t *testing.T) {
 }
 
 func TestVLLMHealth(t *testing.T) {
+	t.Parallel()
 	for values, want := range map[string]string{"": "/health_generate", "healthPath: /health": "/health"} {
 		objs, err := renderVLLM(t, values)
 		if err != nil {
@@ -410,6 +419,7 @@ func TestVLLMHealth(t *testing.T) {
 
 // vLLM loads the class of --middleware from the file that the pod has at PYTHONPATH.
 func TestVLLMRefusesRequestsWhileItEnds(t *testing.T) {
+	t.Parallel()
 	objs, err := renderVLLM(t, "")
 	if err != nil {
 		t.Fatal(err)
@@ -439,6 +449,7 @@ const commit = "0123456789abcdef0123456789abcdef01234567"
 
 // A model's own code runs with model.trustRemoteCode alone, from one commit or one digest.
 func TestVLLMRunsTheCodeOfOneRevision(t *testing.T) {
+	t.Parallel()
 	const own = "model: {id: zai/Own, trustRemoteCode: true, "
 	for _, tc := range []struct{ values, dir, refusal string }{
 		{own + "revision: " + commit + "}", "/approved/zai/Own", ""},
@@ -483,6 +494,7 @@ func defaultArgs(t *testing.T) string {
 
 // The volume may hold code of another source under the model's name. vLLM gets none of it.
 func TestVLLMReadsTheApprovedCodeAnew(t *testing.T) {
+	t.Parallel()
 	objs, err := renderVLLM(t, "model: {id: zai/Own, trustRemoteCode: true, revision: "+commit+"}")
 	if err != nil {
 		t.Fatal(err)

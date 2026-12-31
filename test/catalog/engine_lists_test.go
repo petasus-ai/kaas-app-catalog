@@ -14,6 +14,7 @@ import (
 
 // The platform reads in an app's package what its vLLM has (docs/model-server-values.md).
 func TestEachEngineBringsItsList(t *testing.T) {
+	t.Parallel()
 	on, err := models.EngineChart(root)
 	if err != nil {
 		t.Fatal(err)

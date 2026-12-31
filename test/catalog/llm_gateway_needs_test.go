@@ -46,6 +46,7 @@ func sum(t *testing.T, containers interface{}, kind, name string) string {
 // TestLLMGatewayNeeds holds what the gateway asks of a cluster. The console says it before an install, from a table
 // in kubesphere (pkg/models/modelstart/needs.go): whoever changes a line here changes it there.
 func TestLLMGatewayNeeds(t *testing.T) {
+	t.Parallel()
 	var got []string
 	for _, r := range latestGateway(t, nil) {
 		for _, o := range r.Objects {
@@ -88,6 +89,7 @@ func TestLLMGatewayNeeds(t *testing.T) {
 // TestLLMGatewayEffects holds which pods a change of a parameter replaces, as the console says it before the change
 // (kubesphere, pkg/models/modelstart/parameters.go).
 func TestLLMGatewayEffects(t *testing.T) {
+	t.Parallel()
 	pods := func(values map[string]interface{}) map[string]string {
 		found := map[string]string{}
 		for _, r := range latestGateway(t, values) {
@@ -164,6 +166,7 @@ func TestLLMGatewayEffects(t *testing.T) {
 // TestLLMGatewayTracing holds that nothing deletes traces unless a number of days is given, and that without tracing
 // everything else is still there: a task cannot be left out, and the console leads to Langfuse either way.
 func TestLLMGatewayTracing(t *testing.T) {
+	t.Parallel()
 	names := func(rendered []catalog.TaskRender) (out []string) {
 		for _, r := range rendered {
 			for _, o := range r.Objects {

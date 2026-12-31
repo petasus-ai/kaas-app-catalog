@@ -790,7 +790,8 @@ An administrator here is someone with the role `<workspace>-admin`. A role of yo
   more of these alerts. With the account, the settings and the token are deleted.
 - A person can send a test message every 30 seconds, and ten in an hour.
 - The message names the workspace, the key and how much is used, in English. It never has the key.
-- One alert can come again when somebody else's begins or ends, as the platform sends alerts of a kind together.
+- One alert can come again when somebody else's begins or ends, if the cluster's monitoring was installed before the console had model services: it
+  sends alerts of a kind together, whosever they are, until it is upgraded.
 - **If you changed the condition of `ModelTokenLimitNear` or `ModelTokenLimitReached`** before the upgrade that brought this, the owners of keys get
   nothing, as the alert does not say whose key it is. Reset the group and make your change again, with `owner` in its `by (...)`.
 
@@ -1038,12 +1039,16 @@ at the prices that are set now.
 The store of the closing files and of the App Store's packages has one member, on one control-plane node. With three control-plane nodes, it can have
 three (`appStore.replicas: 3` in the values of the console's chart, `petasus-kaas-kubesphere`). Each file is then on two nodes.
 
+On a KaaS cluster with three control-plane nodes, the resource manager sees to it: a new cluster has three members from the start, and one made
+before gets them with the next upgrade of its console. It gives the control-plane nodes the time to drain, too, an hour each. The annotation
+`addons.petasus.io/app-store-members` of the cluster says that it did. Elsewhere, set the value and the times yourself.
+
 | What happens | One member | Three members |
 |---|---|---|
 | A node stops | No package is read or uploaded, and no month is closed, until the node is back | The store goes on. For up to one and a half minutes, single requests wait or fail: try again. The same, for some seconds, when the node is back. |
 | A node is lost with its disk | **All files are lost** | No file is lost. The new member copies what is missing by itself. |
 | Two nodes are lost with their disks before the copies are made again | | **Files are lost**, those that were on just these two |
-| A Kubernetes upgrade replaces the nodes one after another | **All files are lost**, if the volumes are on the disks of the nodes | No file is lost. The next node waits until the copies are complete, but for 10 minutes at most. |
+| A Kubernetes upgrade replaces the nodes one after another | **All files are lost**, if the volumes are on the disks of the nodes | No file is lost. The next node waits until the copies are complete, but no longer than its time to drain: an hour, where the resource manager set it. |
 
 - **A package uploaded just before a node was lost can be missing**, although the console said that it was uploaded: the list of the files reaches the
   other members a moment later. The version is then in the App Store, but does not install. Delete the version and upload the package again. If the

@@ -1,11 +1,11 @@
-# The catalog's tasks. CI (.github/workflows/ci.yml) runs check.
+# The catalog's tasks. check is what CI (.github/workflows/ci.yml) checks: change the two together.
 
 ENVTEST_K8S_VERSION ?= 1.36.2
 ENVTEST_VERSION ?= v0.25.3
 CONTROLLER_GEN_VERSION ?= v0.20.1
 IMAGE ?= quay.io/edgestack/kaas-app-catalog:dev
 
-.PHONY: all build fmt vet generate vendor models check-engine check-engine-dynamo check-lmcache check-apis icons apps test test-integration images check-images mirror litellm-image litellm-image-name package image verify-digests check
+.PHONY: all build fmt vet generate vendor models check-engine check-engine-dynamo check-lmcache check-apis icons apps test test-integration images check-images mirror litellm-image litellm-image-name package image verify-digests check-format check-generated check-chart check
 
 all: check
 
@@ -15,6 +15,11 @@ build:
 fmt:
 	gofmt -l -w cmd internal hack test
 
+# Fails, and changes nothing: fmt puts it right.
+check-format:
+	@unformatted=$$(gofmt -l cmd internal hack test); \
+	if [ -n "$$unformatted" ]; then echo "Not gofmt'd, run make fmt: $$unformatted"; exit 1; fi
+
 vet:
 	go vet ./...
 	go vet -tags integration ./test/integration/
@@ -23,6 +28,9 @@ vet:
 generate:
 	go run sigs.k8s.io/controller-tools/cmd/controller-gen@$(CONTROLLER_GEN_VERSION) \
 		object:headerFile=hack/boilerplate.go.txt paths=./internal/apis/...
+
+check-generated: generate
+	git diff --exit-code -- internal/apis
 
 # Unit tests and the catalog's checks (test/catalog): charts, templates, the image list.
 test:
@@ -127,4 +135,10 @@ package:
 image:
 	docker build -t $(IMAGE) --build-arg VERSION=dev .
 
-check: vet test test-integration check-images
+# The chart of the Job that puts the catalog in a cluster.
+check-chart:
+	helm lint --strict deploy/petasus-kaas-catalog
+	helm template kaas-catalog deploy/petasus-kaas-catalog -n petasus-system >/dev/null
+	helm template kaas-catalog deploy/petasus-kaas-catalog -n petasus-system --set gpu.enabled=true,level=full,image.tag=dev >/dev/null
+
+check: check-format check-generated check-chart vet test test-integration check-images

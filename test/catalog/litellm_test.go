@@ -54,6 +54,7 @@ func secretEnv(t *testing.T, c interface{}) map[string]string {
 }
 
 func TestLiteLLMWithoutOptions(t *testing.T) {
+	t.Parallel()
 	objs := renderLiteLLM(t, "")
 	for _, o := range objs {
 		if o.Kind() == "CronJob" || o.Kind() == "NetworkPolicy" || o.Name() == "gw-registration-key" || o.Name() == "gw-management-key" {
@@ -78,6 +79,7 @@ func TestLiteLLMWithoutOptions(t *testing.T) {
 // The clients' key may call what the public address opens and nothing else, whether there is one or not. With no
 // path at all, the key could call everything.
 func TestLiteLLMClientsPaths(t *testing.T) {
+	t.Parallel()
 	paths := func(text string) []string {
 		objs := renderLiteLLM(t, text)
 		var got, open []string
@@ -116,6 +118,7 @@ func TestLiteLLMClientsPaths(t *testing.T) {
 
 // The metrics' callbacks stand beside those a site or a stack sets, and go with the metrics.
 func TestLiteLLMMetricsCallbacks(t *testing.T) {
+	t.Parallel()
 	settings := func(text string) interface{} {
 		config := at(t, named(renderLiteLLM(t, text), "ConfigMap", "gw"), "data", "config.yaml").(string)
 		return at(t, parse(t, config), "litellm_settings")
@@ -144,6 +147,7 @@ num_retries: 2
 }
 
 func TestLiteLLMRegistrationKey(t *testing.T) {
+	t.Parallel()
 	objs := renderLiteLLM(t, "registration: {enabled: true}")
 	secret := named(objs, "Secret", "gw-registration-key")
 	if secret == nil {
@@ -196,6 +200,7 @@ func noServiceTo(t *testing.T, objs []charts.Object) {
 
 // The program that keeps teams and their keys has a key of its own, and learns what its keys are to call.
 func TestLiteLLMManagementKey(t *testing.T) {
+	t.Parallel()
 	for text, more := range map[string]map[string]string{
 		"management: {enabled: true}":                                {},
 		"registration: {enabled: true}\nmanagement: {enabled: true}": {"LITELLM_REGISTRATION_KEY": "gw-registration-key/api-key"},
@@ -242,6 +247,7 @@ func TestLiteLLMManagementKey(t *testing.T) {
 // Each callback of the chart is where LiteLLM looks for it, beside its configuration, and is in its list, or the gateway
 // would start without one. An error has the number of its call. images/litellm/errors.py and hooks.py test what they do.
 func TestLiteLLMPlugins(t *testing.T) {
+	t.Parallel()
 	objs := renderLiteLLM(t, "")
 	files := at(t, named(objs, "ConfigMap", "gw"), "data").(map[string]interface{})
 	config := parse(t, at(t, files, "config.yaml").(string))
@@ -291,6 +297,7 @@ func TestLiteLLMPlugins(t *testing.T) {
 
 // A call that the model's server does not know, which it answers with 404, does not keep the model from other callers.
 func TestLiteLLMPausesNoModelForAWrongCall(t *testing.T) {
+	t.Parallel()
 	policy := func(values string) map[string]any {
 		t.Helper()
 		files := at(t, named(renderLiteLLM(t, values), "ConfigMap", "gw"), "data")
@@ -309,6 +316,7 @@ func TestLiteLLMPausesNoModelForAWrongCall(t *testing.T) {
 // The callback that keeps addresses from the models' servers is where LiteLLM looks for it. images/litellm/media.py tests
 // what it does.
 func TestLiteLLMMedia(t *testing.T) {
+	t.Parallel()
 	objs := renderLiteLLM(t, "")
 	plugin, _ := at(t, named(objs, "ConfigMap", "gw"), "data", "petasus_media.py").(string)
 	if !strings.Contains(plugin, "\nhandler = Media()\n") {
@@ -325,6 +333,7 @@ func TestLiteLLMMedia(t *testing.T) {
 
 // The log of calls ends somewhere, or the database grows for ever, and does so as the connection says.
 func TestLiteLLMRequestLog(t *testing.T) {
+	t.Parallel()
 	const setting = "maximum_spend_logs_retention_period: 30d"
 	for text, want := range map[string]bool{"": true, "requestLog: {days: 0}": false} {
 		config, _ := at(t, named(renderLiteLLM(t, text), "ConfigMap", "gw"), "data", "config.yaml").(string)
@@ -339,6 +348,7 @@ func TestLiteLLMRequestLog(t *testing.T) {
 }
 
 func TestLiteLLMEgress(t *testing.T) {
+	t.Parallel()
 	objs := renderLiteLLM(t, `
 networkPolicy:
   egress:
@@ -381,6 +391,7 @@ egress:
 
 // A CronJob's name has 52 characters at most, and a release's may have 53.
 func TestLiteLLMLongName(t *testing.T) {
+	t.Parallel()
 	objs, err := charts.Render(load(t).Charts["litellm"], strings.Repeat("a", 34)+"-"+strings.Repeat("b", 18), "p",
 		parse(t, "registration: {enabled: true}"))
 	if err != nil {
@@ -394,6 +405,7 @@ func TestLiteLLMLongName(t *testing.T) {
 // The chart's image is the one images/litellm makes, of the version the chart says, and not the official
 // one, which holds code that a site may not mirror.
 func TestLiteLLMImage(t *testing.T) {
+	t.Parallel()
 	ch := load(t).Charts["litellm"]
 	data, err := os.ReadFile(filepath.Join(root, "images", "litellm", "Dockerfile"))
 	if err != nil {
@@ -423,6 +435,7 @@ func TestLiteLLMImage(t *testing.T) {
 
 // One pod, as ever, where nobody asks for more.
 func TestLiteLLMOnePod(t *testing.T) {
+	t.Parallel()
 	objs := renderLiteLLM(t, "")
 	for _, kind := range []string{"HorizontalPodAutoscaler", "PodDisruptionBudget"} {
 		if named(objs, kind, "gw") != nil {
@@ -440,6 +453,7 @@ func TestLiteLLMOnePod(t *testing.T) {
 }
 
 func TestLiteLLMAutoscaling(t *testing.T) {
+	t.Parallel()
 	// A stack gives numbers as strings.
 	const on = `
 valkey: {host: valkey}
@@ -486,6 +500,7 @@ autoscaling: {enabled: true, minReplicas: "3", maxReplicas: "4"}
 }
 
 func TestLiteLLMAutoscalingRefuses(t *testing.T) {
+	t.Parallel()
 	for text, want := range map[string]string{
 		"autoscaling: {enabled: true}":                                                                                         "valkey.host",
 		"{valkey: {host: v}, autoscaling: {enabled: true, minReplicas: 5}}":                                                    "minReplicas is 5",
@@ -505,6 +520,7 @@ func TestLiteLLMAutoscalingRefuses(t *testing.T) {
 
 // The guardrails have a database of their own beside LiteLLM's, and each pod a connection for it.
 func TestLiteLLMGuardrails(t *testing.T) {
+	t.Parallel()
 	const on = "guardrails: {enabled: true, cluster: gw-db}\n"
 	db := one(t, renderLiteLLM(t, on), "Database")
 	want := parse(t, "{name: guardrails, owner: litellm, cluster: {name: gw-db}, databaseReclaimPolicy: retain}")

@@ -99,6 +99,7 @@ func matches(selector interface{}, has map[string]string) bool {
 
 // A monitor makes an install fail where the cluster does not know its kind, so a chart asks first.
 func TestNoMonitorsWithoutTheirKinds(t *testing.T) {
+	t.Parallel()
 	for name, ch := range load(t).Charts {
 		t.Run(name, func(t *testing.T) {
 			for _, o := range renderKnowing(t, ch, false, values{}) {
@@ -113,6 +114,7 @@ func TestNoMonitorsWithoutTheirKinds(t *testing.T) {
 // Each ServiceMonitor finds a Service of the chart and its port, and the network policies let
 // Prometheus reach the pods behind it.
 func TestServiceMonitorsFindTheirServices(t *testing.T) {
+	t.Parallel()
 	for name, ch := range load(t).Charts {
 		t.Run(name, func(t *testing.T) {
 			objs := renderKnowing(t, ch, true, values{})
@@ -167,6 +169,7 @@ func reachable(t *testing.T, objs []charts.Object, pod map[string]string) {
 
 // The apps whose metrics are collected as they come, for the dashboards of the platform.
 func TestAppsWithMonitors(t *testing.T) {
+	t.Parallel()
 	want := map[string]int{
 		"clickhouse": 1, "clickhouse-cluster": 2, "dynamo-model": 2, "kafka-cluster": 1, "kafka-ui": 1, "kai-scheduler": 1, "knative-operator": 1, "kubeai": 1, "kubeflow-trainer": 2,
 		"kueue": 1, "litellm": 1, "llm-d": 2, "mariadb": 1, "mariadb-cluster": 1, "mongodb-cluster": 1, "mysql-cluster": 1,
@@ -200,6 +203,7 @@ func TestAppsWithMonitors(t *testing.T) {
 // OpenSearch does not start with a plugin that is made for another version of it, so the chart leaves the
 // plugin out then, and with it the metrics. hack/opensearch-exporter.sh fetches the one for the image.
 func TestOpenSearchExporterIsForTheImage(t *testing.T) {
+	t.Parallel()
 	ch := load(t).Charts["opensearch-cluster"]
 	tag := fmt.Sprint(dig(ch.Values, "image", "tag"))
 	for _, f := range ch.Files {

@@ -64,6 +64,7 @@ func dynamoArgs(t *testing.T, component interface{}) string {
 // The frontend asks for no key: only the proxy beside it may reach it, and the port that Dynamo's own Service
 // looks for by its name is the proxy's.
 func TestDynamoAsksForAKey(t *testing.T) {
+	t.Parallel()
 	objs := mustDynamo(t, "")
 	frontend := component(t, objs, "frontend")
 	env := map[string]interface{}{}
@@ -111,6 +112,7 @@ func TestDynamoAsksForAKey(t *testing.T) {
 
 // Whoever is let in gets to the port with the key, or to the metrics, and to no other port.
 func TestDynamoNetworkPolicies(t *testing.T) {
+	t.Parallel()
 	objs := mustDynamo(t, "gateway: {register: true}\nnetworkPolicy: {sameProject: false}")
 	among := at(t, named(objs, "NetworkPolicy", "m"), "spec", "ingress").([]interface{})
 	if len(among) != 2 {
@@ -140,6 +142,7 @@ func TestDynamoNetworkPolicies(t *testing.T) {
 }
 
 func TestDynamoStructures(t *testing.T) {
+	t.Parallel()
 	split := mustDynamo(t, "router: {mode: kv}")
 	if component(t, split, "worker") != nil {
 		t.Error("a split model has workers that do both")
@@ -188,6 +191,7 @@ placement: {nodes: [a, b]}
 // With the check, a worker asks vLLM itself about the model first, with the arguments that vLLM knows.
 // The frontend may take drainSeconds to go, longer than the delete of the app waits: the Job gives it a minute.
 func TestDynamoDeleteIsNotHeldUp(t *testing.T) {
+	t.Parallel()
 	job := named(mustDynamo(t, ""), "Job", "m-cleanup")
 	spec := at(t, job, "spec", "template", "spec")
 	var steps []string
@@ -212,6 +216,7 @@ func TestDynamoDeleteIsNotHeldUp(t *testing.T) {
 }
 
 func TestDynamoModelCheck(t *testing.T) {
+	t.Parallel()
 	for _, source := range []string{"", "image: 'r.example.com/m:1', "} {
 		objs := mustDynamo(t, "model: {"+source+"check: true}\nextraArgs: --max-model-len 4096 --dyn-tool-call-parser=hermes")
 		inits := at(t, component(t, objs, "decode"), "podTemplate", "spec", "initContainers").([]interface{})
@@ -231,6 +236,7 @@ func TestDynamoModelCheck(t *testing.T) {
 }
 
 func TestDynamoRefuses(t *testing.T) {
+	t.Parallel()
 	for text, want := range map[string]string{
 		"topology: split":                                              "topology is aggregated or disaggregated",
 		"router: {mode: random}":                                       "router.mode is",
@@ -268,6 +274,7 @@ func TestDynamoRefuses(t *testing.T) {
 
 // The check of the vllm app, but for its advice on a model's own code: this app never runs that.
 func TestDynamoModelCheckIsTheOneOfVLLM(t *testing.T) {
+	t.Parallel()
 	read := func(app string) string {
 		data, err := os.ReadFile(filepath.Join(root, "charts", app, "files", "check-model.py"))
 		if err != nil {
