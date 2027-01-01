@@ -306,7 +306,8 @@ Two workflows look each day for what is new, and tell it on GitHub. They change 
 of a chart and vendors it, gives the catalog's chart and those with a copy of it their next versions, does the same for each
 stack template that installs them, with the README, the guides and the tests that name it, and makes the lists of apps and
 images again. What it cannot do, such as a patch that no longer fits, stands in a comment of the pull request, and the
-checks fail until somebody does it on that branch. Renovate leaves a branch alone once somebody else has pushed to it.
+checks fail until somebody does it on that branch. Renovate leaves a branch alone once somebody else has pushed to it. It makes one
+again only when it conflicts with `main`, or after a tick at rebase/retry in the pull request.
 
 **What a person decides.** No chart and no image merges itself, as the checks see no database that migrates and no GPU. A
 new major version is only a line in the Dependency Dashboard: tick it there, and the next run opens the pull request. Read the
