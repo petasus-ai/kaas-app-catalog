@@ -44,12 +44,20 @@ apis:
   - answers: false
     path: /v1/rerank
 contextLength: 131072
+descriptions:
+  ja: 段階的な推論とツール呼び出しに強いモデル。
+  ko: 단계별 추론과 도구 호출이 강한 모델.
+  tc: 擅長逐步推理與工具呼叫的模型。
+  zh: 擅长分步推理和工具调用的模型。
 displayName: gpt-oss-120b
 engine:
   chart: 1.7.0
   name: vllm
   version: 0.36.0
 kind: chat
+languages:
+  count: 14
+  korean: true
 license:
   commercialUse: true
   name: Apache-2.0
@@ -88,6 +96,8 @@ profiles:
   title: Many users at once
   unavailable: It comes with prefill and decode on GPUs of their own, once that is
     tested over RDMA.
+reasoning:
+  levels: 3
 requirements:
   kubernetes: '>=1.34.0'
   nvidiaDriver: '>=580'
@@ -96,3 +106,4 @@ source:
   id: openai/gpt-oss-120b
   revision: b5c939de8f754692c1647ca79fbf85e8c1e70f8a
   weightsGB: 65.25
+use: reasoning

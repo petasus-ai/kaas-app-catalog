@@ -41,6 +41,6 @@
       "type": "object"
     }
   },
-  "title": "Qwen3 Embedding 0.6B",
+  "title": "Qwen3-Embedding-0.6B",
   "type": "object"
 }

@@ -1,11 +1,18 @@
 # Made by make models from catalog/models/qwen3.5-9b.yaml; do not edit it.
 contextLength: 262144
-displayName: Qwen3.5 9B
+descriptions:
+  ja: 高速で軽量な汎用チャットモデル。
+  ko: 빠르고 가벼운 범용 대화 모델.
+  tc: 快速輕量的通用對話模型。
+  zh: 快速轻量的通用对话模型。
+displayName: Qwen3.5-9B
 engine:
   chart: 1.7.0
   name: vllm
   version: 0.36.0
 kind: chat
+languages:
+  count: 201
 license:
   commercialUse: true
   name: Apache-2.0
@@ -31,6 +38,8 @@ profiles:
   title: Long documents and chats
   unavailable: It keeps more of the KV cache, in the node's memory. That still has
     to be tested and measured on a GPU.
+reasoning:
+  switch: true
 requirements:
   kubernetes: '>=1.34.0'
   nvidiaDriver: '>=580'
@@ -39,3 +48,4 @@ source:
   id: Qwen/Qwen3.5-9B
   revision: c202236235762e1c871ad0ccb60c8ee5ba337b9a
   weightsGB: 19.31
+use: chat

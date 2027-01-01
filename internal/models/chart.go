@@ -430,6 +430,16 @@ func (m *Model) card(on On, options []Option) string {
 		"name": m.Name, "displayName": m.DisplayName, "kind": m.Kind, "contextLength": m.ContextLength, "source": m.Source,
 		"license": m.License, "requirements": m.Requirements,
 		"engine": object{"name": Engine, "version": on.EngineVersion, "chart": on.Chart}, "profiles": profiles,
+		"use": m.Use, "descriptions": m.Descriptions,
+	}
+	if m.Languages != nil {
+		card["languages"] = m.Languages
+	}
+	if m.Reasoning != nil {
+		card["reasoning"] = m.Reasoning
+	}
+	if input := m.Engines[Engine].ImageInput; input != nil && input.Offered {
+		card["imageInput"] = true
 	}
 	if c := on.APIs.of(m); c != nil {
 		card["apis"] = object{"date": on.APIs.Date, "gateway": on.APIs.Gateway, "engineVersion": on.APIs.Version, "paths": c.APIs}

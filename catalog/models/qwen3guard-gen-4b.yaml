@@ -1,16 +1,24 @@
 # Qwen3Guard-Gen 4B, the safety model of the guardrails (docs/model-service-admin.md#guardrails): the gateway asks it about
 # questions and answers. It says what is harmful, and is no model to chat with.
 name: qwen3guard-gen-4b
-displayName: Qwen3Guard-Gen 4B
-description: Qwen3Guard-Gen 4B, the safety model of the guardrails. It tells harmful content and jailbreak attempts in questions and answers.
+displayName: Qwen3Guard-Gen-4B
+description: Qwen3Guard-Gen-4B, the safety model of the guardrails. It tells harmful content and jailbreak attempts in questions and answers.
+descriptions:
+  ko: 질문과 답변에서 유해한 내용과 우회 시도를 찾는 가드레일 모델.
+  zh: 在提问和回答中查找有害内容和越狱尝试的护栏模型。
+  tc: 在提問與回答中找出有害內容與越獄嘗試的護欄模型。
+  ja: 質問と回答から有害な内容と回避の試みを見つけるガードレールモデル。
 # Offered before its tests on a GPU, and named so in the App Store. 1.0.0, without offerUntested, comes
 # once every profile here has passed.
-chartVersion: 0.1.2
+chartVersion: 0.1.3
 offerUntested: true
 kind: chat
+use: guardrail
 icon: qwen
 level: minimal
 contextLength: 32768
+# The card says "119 languages and dialects", and does not list them.
+languages: {count: 119}
 source:
   id: Qwen/Qwen3Guard-Gen-4B
   revision: 6ec42827da0c1ff11e7a49dc269d2e810d27e108

@@ -3,14 +3,21 @@
 name: gpt-oss-safeguard-20b
 displayName: gpt-oss-safeguard-20b
 description: gpt-oss-safeguard-20b, the model of the guardrails that judges questions and answers by rules that a company writes.
+descriptions:
+  ko: 회사가 정한 규칙으로 질문과 답변을 판정하는 가드레일 모델.
+  zh: 按企业制定的规则判断提问和回答的护栏模型。
+  tc: 依企業制定的規則判斷提問與回答的護欄模型。
+  ja: 企業が定めたルールで質問と回答を判定するガードレールモデル。
 # Offered before its tests on a GPU, and named so in the App Store. 1.0.0, without offerUntested, comes
 # once every profile here has passed.
-chartVersion: 0.1.2
+chartVersion: 0.1.3
 offerUntested: true
 kind: chat
+use: guardrail
 icon: openai
 level: minimal
 contextLength: 131072
+reasoning: {levels: 3}
 source:
   id: openai/gpt-oss-safeguard-20b
   revision: 8a11e17b25c973a24099d4016bf2e17dd7ec1574

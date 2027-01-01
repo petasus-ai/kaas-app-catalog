@@ -16,6 +16,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -39,8 +40,15 @@ type Model struct {
 	// Name is the app's and the chart's, and the file's.
 	Name        string `json:"name"`
 	DisplayName string `json:"displayName"`
-	// Description says what the model is for, in one sentence.
-	Description string `json:"description"`
+	// Description says what the model is for, in one sentence, and Descriptions the same in the console's other languages.
+	Description  string            `json:"description"`
+	Descriptions map[string]string `json:"descriptions"`
+	// Use is what the model is best at, by which the App Store sorts the models.
+	Use string `json:"use"`
+	// Languages are those the maker says the model knows, nil where the maker does not say it.
+	Languages *Languages `json:"languages,omitempty"`
+	// Reasoning is how a request tells the model to reason, nil for a model that does not, or that nobody can tell.
+	Reasoning *Reasoning `json:"reasoning,omitempty"`
 	// ChartVersion is the app's. A change of this file is a new one.
 	ChartVersion string `json:"chartVersion"`
 	// Kind is chat or embedding.
@@ -61,6 +69,32 @@ type Model struct {
 	Engines  map[string]EngineSettings `json:"engines"`
 	Profiles []Profile                 `json:"profiles"`
 }
+
+// Languages are how many languages a model knows, as its maker says.
+type Languages struct {
+	Count int `json:"count"`
+	// AtLeast is for a maker who says "over 100".
+	AtLeast bool `json:"atLeast,omitempty"`
+	// Korean is true where the maker names it, and not where one may only suppose it.
+	Korean bool `json:"korean,omitempty"`
+}
+
+// Reasoning is what a request may set of it.
+type Reasoning struct {
+	// Levels are the depths of reasoning_effort that the model knows, 0 for none.
+	Levels int `json:"levels,omitempty"`
+	// Switch: a request can have the model answer without reasoning.
+	Switch bool `json:"switch,omitempty"`
+}
+
+// uses are what a model may be best at, by kind.
+var uses = map[string][]string{
+	"chat":      {"chat", "reasoning", "coding", "korean", "guardrail"},
+	"embedding": {"embedding"},
+}
+
+// languages are the console's, by its names of them, without English.
+var languages = []string{"ko", "zh", "tc", "ja"}
 
 // Source is where the model comes from.
 type Source struct {
@@ -189,6 +223,16 @@ type Performance struct {
 	// WithoutRequestsPerSecond is the same without what the profile has for speed (gains), on the same GPUs and
 	// with the same load and goal.
 	WithoutRequestsPerSecond float64 `json:"withoutRequestsPerSecond,omitempty"`
+	// MaxParallel is the most requests at once that kept the goal: as many people can ask at the same moment. Steps are
+	// the times to the first token with fewer and more of them, for the App Store's curve.
+	MaxParallel int         `json:"maxParallel"`
+	Steps       []LoadLevel `json:"steps"`
+}
+
+// LoadLevel is what 95 of 100 requests had to wait for the first token, with so many of them at once.
+type LoadLevel struct {
+	Parallel int `json:"parallel"`
+	TTFTMs   int `json:"ttftMs"`
 }
 
 // Workload is what each request of a benchmark was.
@@ -338,6 +382,23 @@ func (m *Model) check() error {
 	}
 	if m.Kind != "chat" && m.Kind != "embedding" {
 		no("kind is chat or embedding, not %q", m.Kind)
+	}
+	if !slices.Contains(uses[m.Kind], m.Use) {
+		no("use of a model of the kind %s is one of %s, not %q", m.Kind, strings.Join(uses[m.Kind], ", "), m.Use)
+	}
+	for _, language := range languages {
+		if strings.TrimSpace(m.Descriptions[language]) == "" {
+			no("descriptions.%s is empty", language)
+		}
+	}
+	if len(m.Descriptions) > len(languages) {
+		no("descriptions are in %s", strings.Join(languages, ", "))
+	}
+	if l := m.Languages; l != nil && l.Count < 1 {
+		no("languages.count is how many the maker names; without that there are no languages")
+	}
+	if r := m.Reasoning; r != nil && (r.Levels < 0 || r.Levels == 1 || *r == Reasoning{}) {
+		no("reasoning has levels, two or more, or switch")
 	}
 	if !idPattern.MatchString(m.Source.ID) {
 		no("source.id %q is not <owner>/<name>", m.Source.ID)
@@ -534,6 +595,8 @@ func (r *Performance) check(gains bool, longest int) error {
 		return fmt.Errorf("goal needs ttftMs, itlMs and attainment, a part of 1")
 	case r.MaxRequestsPerSecond <= 0 || r.WithoutRequestsPerSecond < 0:
 		return fmt.Errorf("maxRequestsPerSecond is what was measured, over 0")
+	case !r.atMost():
+		return fmt.Errorf("maxParallel is the most requests at once that kept the goal, and steps have it among the others, the fewest first")
 	case gains && r.WithoutRequestsPerSecond == 0:
 		return fmt.Errorf("withoutRequestsPerSecond is missing: the profile is for speed, so measure it without that too")
 	case !gains && r.WithoutRequestsPerSecond != 0:
@@ -551,6 +614,18 @@ func (c *Class) measured() []Performance {
 		}
 	}
 	return out
+}
+
+// atMost says whether the steps go up, and have the one that maxParallel tells of.
+func (r *Performance) atMost() bool {
+	last, found := 0, false
+	for _, step := range r.Steps {
+		if step.Parallel <= last || step.TTFTMs <= 0 {
+			return false
+		}
+		last, found = step.Parallel, found || step.Parallel == r.MaxParallel
+	}
+	return found
 }
 
 func (c *Class) gained() bool {

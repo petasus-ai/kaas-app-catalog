@@ -30,6 +30,10 @@ Steps 1 to 4 can go in alone, and CI then checks that vLLM knows the model. The 
 | `name` | The app's name, and the file's |
 | `chartVersion` | The app's version. Each change of the file that is released is a new one. Below 1.0.0 with `offerUntested`, and from 1.0.0 on without |
 | `offerUntested` | `true` offers the profiles that wait for their test too, [named as such](#before-the-test) |
+| `descriptions` | The description in the console's other languages: `ko`, `zh`, `tc`, `ja`. The card in the App Store has room for two short lines |
+| `use` | What the model is best at, which is its filter in the App Store: `chat`, `reasoning`, `coding`, `korean`, `guardrail` or `embedding`. A model has one |
+| `languages` | `count`, and `atLeast: true` for "over 100". Only what the maker says, and `korean: true` only where the maker names Korean. Without it the App Store says that the maker names none |
+| `reasoning` | What a request may set: `levels`, how many depths of `reasoning_effort` the model's card names, and `switch: true` where reasoning can be turned off |
 | `source.revision` | A commit. A branch may change after the test |
 | `source.architecture` | The first of `architectures` in the `config.json` of that commit |
 | `source.weightsGB` | The size of the weights in 10^9 bytes. The volume's size comes from it |
@@ -118,8 +122,16 @@ what a benchmark on that GPU has measured goes in, such as one of the console's 
         workload: {inputTokens: 16000, outputTokens: 500}
         goal: {ttftMs: 2000, itlMs: 40, attainment: 0.95}
         maxRequestsPerSecond: 4.6
+        maxParallel: 60                 # the most requests at once that kept the goal
+        steps:                          # and the time to the first token with fewer and more
+        - {parallel: 1, ttftMs: 350}
+        - {parallel: 60, ttftMs: 1200}
+        - {parallel: 80, ttftMs: 2400}
         withoutRequestsPerSecond: 3.1   # only for a profile with something for speed
 ```
+
+`maxParallel` is the number of people on the model's page, who all ask at the same moment, and `steps` its curve. A benchmark that a cluster of
+its own has run of the model takes the place of these numbers there.
 
 It is of the settings that the test was of. Once the test counts no more, neither do the numbers: they stay in the file, and the app has none.
 

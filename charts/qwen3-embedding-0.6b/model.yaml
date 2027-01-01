@@ -25,12 +25,21 @@ apis:
       tokens: false
     path: /v1/rerank
 contextLength: 32768
-displayName: Qwen3 Embedding 0.6B
+descriptions:
+  ja: 文書検索とRAGに使う埋め込みモデル。
+  ko: 문서 검색과 RAG에 쓰는 임베딩 모델.
+  tc: 用於文件檢索與 RAG 的嵌入模型。
+  zh: 用于文档检索和 RAG 的嵌入模型。
+displayName: Qwen3-Embedding-0.6B
 engine:
   chart: 1.7.0
   name: vllm
   version: 0.36.0
 kind: embedding
+languages:
+  atLeast: true
+  count: 100
+  korean: true
 license:
   commercialUse: true
   name: Apache-2.0
@@ -58,3 +67,4 @@ source:
   id: Qwen/Qwen3-Embedding-0.6B
   revision: 97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3
   weightsGB: 1.19
+use: embedding

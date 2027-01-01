@@ -1,6 +1,6 @@
-# Qwen3.5 9B
+# Qwen3.5-9B
 
-Qwen3.5 9B, a small language model for everyday chats, tools and reasoning.
+Qwen3.5-9B, a small language model for everyday chats, tools and reasoning.
 
 | | |
 |---|---|
