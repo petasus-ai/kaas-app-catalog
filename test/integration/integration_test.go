@@ -8,7 +8,8 @@
 // made, and the accounts' rights on every call. The console's controllers do not run: the test
 // makes the store copies (<app ID>-store) as the App Store would.
 //
-// make test-integration sets KUBEBUILDER_ASSETS; without it the test is skipped.
+// make test-integration sets KUBEBUILDER_ASSETS; without it the test is skipped. make check-image
+// sets CATALOG_IMAGE too, and the commands then run in that image.
 package integration
 
 import (
@@ -47,6 +48,7 @@ import (
 
 	"github.com/petasus-ai/kaas-app-catalog/internal/apis/application/v1alpha1"
 	"github.com/petasus-ai/kaas-app-catalog/internal/charts"
+	"github.com/petasus-ai/kaas-app-catalog/internal/config"
 	"github.com/petasus-ai/kaas-app-catalog/internal/constants"
 	"github.com/petasus-ai/kaas-app-catalog/internal/contract"
 	"github.com/petasus-ai/kaas-app-catalog/internal/descriptions"
@@ -545,9 +547,14 @@ func TestSyncWithoutTheStackTemplateAPI(t *testing.T) {
 	}
 }
 
-// The binary, run with the flags the chart gives it, as the two service accounts.
+// The binary, run with the flags the chart gives it, as the two service accounts. With CATALOG_IMAGE
+// it is the image's, with the charts, the templates and the settings that the image carries.
 func TestTheCommandsAsTheChartRunsThem(t *testing.T) {
 	t.Parallel()
+	image := os.Getenv("CATALOG_IMAGE")
+	if image != "" && os.Getenv("KUBEBUILDER_ASSETS") == "" {
+		t.Fatal("CATALOG_IMAGE is set and KUBEBUILDER_ASSETS is not: run make check-image")
+	}
 	ctx := context.Background()
 	c := start(t)
 	c.namespaces(t, namespace, templates.GatewayNamespace)
@@ -566,8 +573,10 @@ func TestTheCommandsAsTheChartRunsThem(t *testing.T) {
 	configPath, secretPath, backend := store(t)
 	dir := t.TempDir()
 	bin := filepath.Join(dir, "kaas-catalog")
-	if out, err := exec.Command("go", "build", "-o", bin, "../../cmd/kaas-catalog").CombinedOutput(); err != nil {
-		t.Fatalf("%v: %s", err, out)
+	if image == "" {
+		if out, err := exec.Command("go", "build", "-o", bin, "../../cmd/kaas-catalog").CombinedOutput(); err != nil {
+			t.Fatalf("%v: %s", err, out)
+		}
 	}
 	kubeconfig := func(sa string) string {
 		user, err := c.env.AddUser(envtest.User{
@@ -587,10 +596,18 @@ func TestTheCommandsAsTheChartRunsThem(t *testing.T) {
 		}
 		return path
 	}
-	run := func(args ...string) string {
-		out, err := exec.Command(bin, args...).CombinedOutput()
+	// local are the flags of a run outside the image: where the repository has what the image carries.
+	run := func(kubeconfig string, args, local []string) string {
+		cmd := exec.Command(bin, slices.Concat(args, []string{"--kubeconfig", kubeconfig}, local)...)
+		if image != "" {
+			const inside = "/etc/kubeconfig"
+			cmd = inImage(t, image, map[string]string{
+				configPath: config.DefaultConfigPath, secretPath: config.DefaultSecretPath, kubeconfig: inside,
+			}, slices.Concat(args, []string{"--kubeconfig", inside}))
+		}
+		out, err := cmd.CombinedOutput()
 		if err != nil {
-			t.Fatalf("kaas-catalog %s: %v\n%s", strings.Join(args, " "), err, out)
+			t.Fatalf("%s: %v\n%s", strings.Join(cmd.Args, " "), err, out)
 		}
 		return string(out)
 	}
@@ -602,13 +619,16 @@ func TestTheCommandsAsTheChartRunsThem(t *testing.T) {
 	// with the paths and the account added: the paths are the image's. The level is full, which has
 	// every chart.
 	args := chartArgs(t, map[string]interface{}{"level": "full", "importTimeout": "30s", "waitTimeout": "30s", "imageRegistry": mirror})
-	local := []string{"--chart-dir", packages(t), "--import-config", filepath.Join(catalogDir, "import-config.yaml"),
-		"--descriptions", filepath.Join(catalogDir, "descriptions"),
-		"--config", configPath, "--secret-config", secretPath, "--poll=200ms", "--levels", levelsFile}
+	var local []string
+	if image == "" {
+		local = []string{"--chart-dir", packages(t), "--import-config", filepath.Join(catalogDir, "import-config.yaml"),
+			"--descriptions", filepath.Join(catalogDir, "descriptions"),
+			"--config", configPath, "--secret-config", secretPath, "--poll=200ms", "--levels", levelsFile}
+	}
 	syncLocal := []string{"--template-dir", filepath.Join(catalogDir, "templates"), "--levels", levelsFile}
 
 	// The hook job's init container, then its container; the store copies come meanwhile.
-	run(append(append(args["kaas-catalog-import/import"], "--kubeconfig", importKC), local...)...)
+	run(importKC, args["kaas-catalog-import/import"], local)
 	versions := &v1alpha1.HelmApplicationVersionList{}
 	if err := c.admin.List(ctx, versions); err != nil {
 		t.Fatal(err)
@@ -625,13 +645,13 @@ func TestTheCommandsAsTheChartRunsThem(t *testing.T) {
 		time.Sleep(time.Second)
 		c.copyIntoStore(t)
 	}()
-	out := run(append(append(args["kaas-catalog-import/templates"], "--kubeconfig", importKC), syncLocal...)...)
+	out := run(importKC, args["kaas-catalog-import/templates"], syncLocal)
 	if !strings.Contains(out, "made the stack template "+template) {
 		t.Fatalf("the hook job's sync-templates:\n%s", out)
 	}
 
 	// The CronJob's, which finds it there.
-	out = run(append(append(args["kaas-catalog-templates/templates"], "--kubeconfig", kubeconfig("kaas-catalog-templates")), syncLocal...)...)
+	out = run(kubeconfig("kaas-catalog-templates"), args["kaas-catalog-templates/templates"], syncLocal)
 	if !strings.Contains(out, "skip the stack template "+template+": it is there") {
 		t.Fatalf("the CronJob's sync-templates:\n%s", out)
 	}
@@ -642,6 +662,24 @@ func TestTheCommandsAsTheChartRunsThem(t *testing.T) {
 	if got.GetLabels()[templates.LabelCatalogVersion] != "0.0.0-dev" {
 		t.Fatalf("labels %v", got.GetLabels())
 	}
+}
+
+// inImage is the image's command, run as the chart's pods run it (podSecurityContext and
+// containerSecurityContext in its _helpers.tpl): the user 65532 without rights, a read-only root, and
+// /tmp in memory. files are the host's files it gets, each with its path in the container. It is on
+// the host's network, where the API server and the S3 store are.
+func inImage(t *testing.T, image string, files map[string]string, args []string) *exec.Cmd {
+	t.Helper()
+	run := []string{"run", "--rm", "--network", "host", "--user", "65532:65532", "--read-only", "--tmpfs", "/tmp:size=16m",
+		"--cap-drop", "ALL", "--security-opt", "no-new-privileges"}
+	for from, to := range files {
+		// The test's own files, for its own API server and store: the image's user has to read them.
+		if err := os.Chmod(from, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		run = append(run, "-v", from+":"+to+":ro")
+	}
+	return exec.Command("docker", slices.Concat(run, []string{image}, args)...)
 }
 
 // chartArgs renders the chart petasus-kaas-catalog at the dev channel's version and returns each
