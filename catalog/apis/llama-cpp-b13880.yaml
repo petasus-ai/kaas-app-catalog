@@ -1,0 +1,90 @@
+# Which of the gateway's APIs each model of catalog/models answers to: make check-apis. Do not edit it.
+# The models were whole, on a processor. hack/models/check-apis.py says what is asked.
+engine: llama-cpp
+version: b13880
+gateway: v1.115.1-oss.3
+date: "2027-01-01"
+checks:
+- id: "ggml-org/bge-m3-Q8_0-GGUF"
+  revision: "9eba04c5d75ba5a1595e45de734d36bef4e5cb98"
+  args: ["--embedding", "--pooling=cls"]
+  apis:
+  - path: /v1/chat/completions
+    answers: false
+  - path: /v1/responses
+    answers: false
+  - path: /v1/messages
+    answers: false
+  - path: /v1/completions
+    answers: false
+  - path: /v1/embeddings
+    answers: true
+    limits: {"requests": true, "tokens": true, "month": true}
+  - path: /v1/rerank
+    answers: false
+- id: "ggml-org/embeddinggemma-2-GGUF"
+  revision: "6ea3e3a309d12a4779cfda98b8c19800d2d5da71"
+  args: ["--embedding"]
+  apis:
+  - path: /v1/chat/completions
+    answers: false
+  - path: /v1/responses
+    answers: false
+  - path: /v1/messages
+    answers: false
+  - path: /v1/completions
+    answers: false
+  - path: /v1/embeddings
+    answers: true
+    limits: {"requests": true, "tokens": true, "month": true}
+  - path: /v1/rerank
+    answers: false
+- id: "google/gemma-4-E2B-it-qat-q4_0-gguf"
+  revision: "675cff42a74c774d6cb76f76d8eacb49b48c9b93"
+  args: ["--reasoning=off"]
+  apis:
+  - path: /v1/chat/completions
+    answers: true
+    features: {"stream": true, "tools": true, "json": true}
+    limits: {"requests": true, "tokens": true, "month": true}
+  - path: /v1/responses
+    answers: true
+    features: {"stream": true, "tools": false, "json": true, "followUp": false}
+    limits: {"requests": true, "tokens": true, "month": true}
+  - path: /v1/messages
+    answers: true
+    features: {"stream": true, "tools": true, "json": true}
+    limits: {"requests": true, "tokens": true, "month": true}
+  - path: /v1/completions
+    answers: true
+    features: {"stream": true}
+    limits: {"requests": true, "tokens": true, "month": true}
+  - path: /v1/embeddings
+    answers: false
+  - path: /v1/rerank
+    answers: false
+- id: "Qwen/Qwen3-Embedding-0.6B-GGUF"
+  revision: "370f27d7550e0def9b39c1f16d3fbaa13aa67728"
+  args: ["--embedding", "--pooling=last"]
+  apis:
+  - path: /v1/chat/completions
+    answers: true
+    features: {"stream": true, "json": true}
+    limits: {"requests": true, "tokens": true, "month": true}
+  - path: /v1/responses
+    answers: true
+    features: {"stream": true, "tools": false, "json": true, "followUp": false}
+    limits: {"requests": true, "tokens": true, "month": true}
+  - path: /v1/messages
+    answers: true
+    features: {"stream": true, "json": true}
+    limits: {"requests": true, "tokens": true, "month": true}
+  - path: /v1/completions
+    answers: true
+    features: {"stream": true}
+    limits: {"requests": true, "tokens": true, "month": true}
+  - path: /v1/embeddings
+    answers: true
+    limits: {"requests": true, "tokens": true, "month": true}
+  - path: /v1/rerank
+    answers: false

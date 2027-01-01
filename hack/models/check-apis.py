@@ -239,6 +239,11 @@ def ask_once(path, body, api_key):
         time.sleep(2)
 
 
+# What llama.cpp says with the status 500 where a model of embeddings is asked for an answer. Where it was not started
+# for what a call asks, such as an order of texts, it has the status 501.
+NO_ANSWERS = "does not support logits computation"
+
+
 def try_one(what, path, body, needs, api_key):
     """Whether the answer has what it needs. No only when the call is refused: random weights may also call a tool with
     what is no object, or never close a text, and then ten answers say nothing, which is None."""
@@ -250,7 +255,7 @@ def try_one(what, path, body, needs, api_key):
                 good = bool(needs(events(text) if body.get("stream") else json.loads(text))) or None
             except (LookupError, StopIteration, TypeError, ValueError) as e:
                 why = f"{type(e).__name__}: {e}"
-        elif 400 <= status < 500:
+        elif 400 <= status < 500 or status == 501 or NO_ANSWERS in text:
             good = False
         if good is not None:
             break

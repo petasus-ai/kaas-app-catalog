@@ -26,6 +26,56 @@ apis:
     path: /v1/rerank
 contextLength: 32768
 cpu:
+  apis:
+    date: "2027-01-01"
+    engineVersion: b13880
+    gateway: v1.115.1-oss.3
+    paths:
+    - answers: true
+      features:
+        json: true
+        stream: true
+      limits:
+        month: true
+        requests: true
+        tokens: true
+      path: /v1/chat/completions
+    - answers: true
+      features:
+        followUp: false
+        json: true
+        stream: true
+        tools: false
+      limits:
+        month: true
+        requests: true
+        tokens: true
+      path: /v1/responses
+    - answers: true
+      features:
+        json: true
+        stream: true
+      limits:
+        month: true
+        requests: true
+        tokens: true
+      path: /v1/messages
+    - answers: true
+      features:
+        stream: true
+      limits:
+        month: true
+        requests: true
+        tokens: true
+      path: /v1/completions
+    - answers: true
+      limits:
+        month: true
+        requests: true
+        tokens: true
+      path: /v1/embeddings
+    - answers: false
+      path: /v1/rerank
   engine:
     chart: 1.0.0
     name: llama-cpp

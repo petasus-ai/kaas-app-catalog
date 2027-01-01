@@ -26,6 +26,27 @@ apis:
     path: /v1/rerank
 contextLength: 8192
 cpu:
+  apis:
+    date: "2027-01-01"
+    engineVersion: b13880
+    gateway: v1.115.1-oss.3
+    paths:
+    - answers: false
+      path: /v1/chat/completions
+    - answers: false
+      path: /v1/responses
+    - answers: false
+      path: /v1/messages
+    - answers: false
+      path: /v1/completions
+    - answers: true
+      limits:
+        month: true
+        requests: true
+        tokens: true
+      path: /v1/embeddings
+    - answers: false
+      path: /v1/rerank
   description: embeddinggemma-2, a small embedding model that is the fastest of the
     catalog on CPUs.
   descriptions:

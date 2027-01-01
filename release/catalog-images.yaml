@@ -25,7 +25,7 @@ images:
   - quay.io/edgestack/postgres:18-alpine
   - quay.io/petasus-ai/catalog/envoyproxy/envoy:distroless-v1.40.2
   - quay.io/prometheuscommunity/postgres-exporter:v0.21.1
-  bge-m3-0.1.2:
+  bge-m3-0.1.3:
   - ghcr.io/ggml-org/llama.cpp:server-b13880
   - quay.io/petasus-ai/catalog/vllm/vllm-openai:v0.36.0
   change-data-capture-1.0.5:
@@ -125,7 +125,7 @@ images:
   - nvcr.io/nvidia/ai-dynamo/vllm-runtime:1.8.0
   - quay.io/petasus-ai/catalog/library/haproxy:3.4.11-alpine
   - registry.k8s.io/kubectl:v1.37.4
-  embeddinggemma-2-0.1.2:
+  embeddinggemma-2-0.1.3:
   - ghcr.io/ggml-org/llama.cpp:server-b13880
   - quay.io/petasus-ai/catalog/vllm/vllm-openai:v0.36.0
   erp-analytics-1.0.5:
@@ -158,7 +158,7 @@ images:
   - quay.io/petasus-ai/catalog/vllm/vllm-openai:v0.36.0
   gemma-4-31b-it-0.1.2:
   - quay.io/petasus-ai/catalog/vllm/vllm-openai:v0.36.0
-  gemma-4-e2b-it-1.0.0:
+  gemma-4-e2b-it-1.0.1:
   - ghcr.io/ggml-org/llama.cpp:server-b13880
   gha-runner-scale-set-1.0.0:
   - ghcr.io/actions/actions-runner:2.339.1
@@ -505,7 +505,7 @@ images:
   - quay.io/petasus-ai/catalog/questdb/questdb:10.4.0
   qwen3-coder-next-0.1.2:
   - quay.io/petasus-ai/catalog/vllm/vllm-openai:v0.36.0
-  qwen3-embedding-0.6b-0.1.9:
+  qwen3-embedding-0.6b-0.1.10:
   - ghcr.io/ggml-org/llama.cpp:server-b13880
   - quay.io/petasus-ai/catalog/vllm/vllm-openai:v0.36.0
   qwen3-embedding-8b-0.1.2:
@@ -667,7 +667,7 @@ levels:
   argo-rollouts-1.0.0: full
   argo-workflows-1.0.0: standard
   backstage-1.1.0: standard
-  bge-m3-0.1.2: minimal
+  bge-m3-0.1.3: minimal
   change-data-capture-1.0.5: full
   chaos-mesh-1.0.0: full
   chromadb-1.0.0: full
@@ -691,7 +691,7 @@ levels:
   dify-1.1.0: standard
   dynamo-1.0.1: standard
   dynamo-model-1.6.1: standard
-  embeddinggemma-2-0.1.2: minimal
+  embeddinggemma-2-0.1.3: minimal
   erp-analytics-1.0.5: standard
   erpnext-1.1.0: standard
   event-driven-app-1.0.6: standard
@@ -702,7 +702,7 @@ levels:
   flyte-binary-1.1.0: full
   gemma-4-12b-it-0.1.2: minimal
   gemma-4-31b-it-0.1.2: minimal
-  gemma-4-e2b-it-1.0.0: minimal
+  gemma-4-e2b-it-1.0.1: minimal
   gha-runner-scale-set-1.0.0: full
   gha-runner-scale-set-controller-1.0.0: full
   gitea-1.0.0: minimal
@@ -792,7 +792,7 @@ levels:
   qdrant-1.0.1: standard
   questdb-1.0.0: full
   qwen3-coder-next-0.1.2: minimal
-  qwen3-embedding-0.6b-0.1.9: minimal
+  qwen3-embedding-0.6b-0.1.10: minimal
   qwen3-embedding-8b-0.1.2: minimal
   qwen3.5-9b-0.1.9: minimal
   qwen3.8-27b-0.1.9: minimal
