@@ -56,7 +56,7 @@ descriptions:
   zh: 用较少 GPU 处理长输入的推理模型。
 displayName: Inkling-2-Mini
 engine:
-  chart: 1.9.0
+  chart: 1.9.1
   name: vllm
   version: 0.36.0
 imageInput: true

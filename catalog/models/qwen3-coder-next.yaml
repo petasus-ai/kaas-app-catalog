@@ -9,7 +9,7 @@ descriptions:
   ja: コード作成とリポジトリ作業に合わせたコーディングモデル。
 # Offered before its tests on a GPU, and named so in the App Store. 1.0.0, without offerUntested, comes
 # once every profile here has passed.
-chartVersion: 0.1.0
+chartVersion: 0.1.1
 offerUntested: true
 kind: chat
 use: coding

@@ -265,12 +265,16 @@ async def limits():
     from litellm.proxy.db.db_spend_update_writer import DBSpendUpdateWriter
     from litellm.proxy.utils import PrismaClient
 
-    entries, hooks.entries = hooks.entries, lambda model: [{"model_info": {"petasus_end": {"halted": True}}}]
-    try:
-        hooks.not_halted("team/a")
-    except ProxyException as error:
-        stop = error.message
-    hooks.entries = entries
+    def refusal(mark):
+        entries, hooks.entries = hooks.entries, lambda model: [{"model_info": {"petasus_end": mark}}]
+        try:
+            hooks.not_halted("team/a")
+        except ProxyException as error:
+            return error.message
+        finally:
+            hooks.entries = entries
+
+    stop, rest = refusal({"halted": True}), refusal({"rests": "2027-01-06T07:50:00Z"})
     database = types.SimpleNamespace(get_request_status=lambda payload: PrismaClient.get_request_status(None, payload))
 
     async def day(error, as_text=True):
@@ -281,6 +285,7 @@ async def limits():
         return got["api_requests"], got["successful_requests"], got["failed_requests"]
 
     for what, error, want in (("went well", None, (1, 1, 0)), ("was refused for a stop", {"error_class": "ProxyException", "error_code": "503", "error_message": stop}, (1, 0, 0)),
+                              ("was refused for a rest", {"error_class": "ProxyException", "error_code": "503", "error_message": rest}, (1, 0, 0)),
                               ("found no database", {"error_class": "ProxyException", "error_code": "503", "error_message": "No connected db."}, (1, 0, 1)),
                               ("has the words of a stop from a model", {"error_class": "InternalServerError", "error_code": "500", "error_message": stop}, (1, 0, 1)),
                               ("failed without a word", {"error_class": "Timeout", "error_code": "408"}, (1, 0, 1))):

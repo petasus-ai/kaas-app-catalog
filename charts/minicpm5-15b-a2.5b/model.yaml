@@ -55,7 +55,7 @@ descriptions:
   zh: 计算量较小的轻量对话模型。
 displayName: MiniCPM5-15B-A2.5B
 engine:
-  chart: 1.9.0
+  chart: 1.9.1
   name: vllm
   version: 0.36.0
 kind: chat

@@ -10,7 +10,7 @@ descriptions:
   ja: 質問と回答から有害な内容と脱獄の試みを検出するガードレールモデル。
 # Offered before its tests on a GPU, and named so in the App Store. 1.0.0, without offerUntested, comes
 # once every profile here has passed.
-chartVersion: 0.1.6
+chartVersion: 0.1.7
 offerUntested: true
 kind: chat
 use: guardrail
