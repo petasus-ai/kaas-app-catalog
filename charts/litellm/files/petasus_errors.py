@@ -9,6 +9,8 @@
 #                      LiteLLM pauses it after failures.
 #   503, error.code    service_halted: the workspace has stopped the calls of the model or the group for now
 #                      (petasus_hooks). It is open again when somebody opens it, so the caller waits a minute.
+#                      service_resting: the model has no workers at this time of the day. The call starts it, which
+#                      takes some minutes, so the caller waits a minute too.
 #   422, error.limit   a limit of the month is used up: key, member (the person in the workspace), or workspace. So is
 #                      a call that is too long for the smaller model that answers after a key's limit.
 #   400                the call is too long for each model that may answer it. LiteLLM's words are left out, as they
@@ -106,7 +108,7 @@ def verdict(error, replaced=None):
         return {"status": 422, "limit": "key", "text": text, "words": server_says(error)}
     if isinstance(error, litellm.ContextWindowExceededError):
         return {"text": "The request is too long for the model. Shorten it, or ask for a shorter answer.", "words": server_says(error)}
-    if isinstance(error, ProxyException) and error.type == "service_halted":
+    if isinstance(error, ProxyException) and error.type in ("service_halted", "service_resting"):
         return {"code": error.type, "wait": MINUTE}
     if isinstance(error, (HTTPException, ProxyException)):
         # LiteLLM's own answer, of its limits by the minute too.

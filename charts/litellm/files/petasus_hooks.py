@@ -14,8 +14,11 @@
 #   the end         A model that has ended is answered by its successor, or refused with the successor's name
 #                   (petasus_end in its model_info).
 #   the stop        A model or a group whose workspace has stopped its calls refuses them, until it is opened again
-#                   (halted in the petasus_end of its model_info). Such a call is a request of the day in LiteLLM's
-#                   numbers, and not one that failed.
+#                   (halted in the petasus_end of its model_info).
+#   the rest        A model that has no workers at night refuses the calls meanwhile, and says so (rests in the
+#                   petasus_end of its model_info, a time). The console sees that it was called, and starts it.
+#                   A call that a stop or a rest refuses is a request of the day in LiteLLM's numbers, and not one
+#                   that failed.
 #   the length      Of the two models that a name chooses between by how hard the question is, one answers what is
 #                   too long for the other.
 #
@@ -26,7 +29,8 @@
 #   the limit       The model that was asked for answers: LiteLLM's own budget still ends the key's calls. But a
 #                   smaller model that the key may not call, or of which that cannot be found out, never answers.
 #   the end         The call goes to the entry of the model, which leads nowhere once it has ended.
-#   the stop        As at the end: the entry leads nowhere. In the numbers of the day the calls have failed then.
+#   the stop        As at the end: the entry leads nowhere. So does that of a rest. In the numbers of the day the
+#                   calls have failed then.
 #   the length      The call is refused as too long.
 #
 # It keeps nothing between calls, so any number of gateways may run. No salt and no text goes to a log.
@@ -201,9 +205,10 @@ def end_of(model):
 
 
 def not_halted(model):
-    """Refuses a call of a model whose workspace has stopped its calls (pkg/modelregistrar/halts.go of the console). One
-    entry that says so is enough, while the others go or come back. petasus_errors adds the code service_halted, and
-    the log and the page of failed requests know these calls by the message and by the class in the metrics."""
+    """Refuses a call of a model whose workspace has stopped its calls (pkg/modelregistrar/halts.go of the console), or
+    that rests now (rests.go). One entry that says so is enough, while the others go or come back. petasus_errors adds
+    the code, service_halted or service_resting, and the log and the page of failed requests know these calls by the
+    message and by the class in the metrics."""
     from litellm.proxy._types import ProxyException
 
     if any(((e.get("model_info") or {}).get("petasus_end") or {}).get("halted") is True for e in entries(model)):
@@ -211,6 +216,12 @@ def not_halted(model):
         # LiteLLM's label exception_class. A database that is away is a ProxyException with the status 503 too.
         halted.prometheus_exception_class_name = "ServiceHalted"
         raise halted
+    until = next((end["rests"] for e in entries(model) if isinstance(end := (e.get("model_info") or {}).get("petasus_end"), dict) and isinstance(end.get("rests"), str)), None)
+    if until:
+        text = f"The service {model} rests until {until}. It starts before then when it is called, which takes some minutes. Try again."
+        resting = ProxyException(message=text, type="service_resting", param="model", code=503)
+        resting.prometheus_exception_class_name = "ServiceResting"
+        raise resting
 
 
 async def may_call(model, auth):

@@ -214,6 +214,7 @@ The status tells a program what to do:
 | `503` with `retry-after` | The model takes no calls for now: it is busy, it restarts, or LiteLLM pauses it after failures | Wait as many seconds as `retry-after` says |
 | `400` with `have to be inside the request` | An image, a video, audio or a file is given by an address, which the model's server would open from inside the cluster | Send it in the request, as a `data:` URL |
 | `503` with the code `service_halted` | The workspace has stopped the calls of the model or the group for now | Wait until the workspace opens it again. Trying more often does not help |
+| `503` with the code `service_resting` | The model has no workers at this time of the day. The message says until when | The call starts the model. Try again after some minutes |
 | `410` with the type `model_ended` | The model was retired. The message names the one to call instead | Call that one |
 | `500` with `cannot keep the cache of the workspaces apart` | The path takes no cache salt, or the Secret `litellm` has no `cache-salt-key` | See [What each workspace is kept from](model-service-admin.md#what-each-workspace-is-kept-from) |
 | `400` with the code `content_blocked` | A guardrail policy of the platform blocks what is asked or answered. `error.kinds` says what was found, never the text | Take it out of the text. Sending the same again does not help |
