@@ -5,7 +5,7 @@ ENVTEST_VERSION ?= v0.25.3
 CONTROLLER_GEN_VERSION ?= v0.20.1
 IMAGE ?= quay.io/edgestack/kaas-app-catalog:dev
 
-.PHONY: all build fmt vet generate vendor models check-engine check-engine-dynamo check-lmcache check-apis icons apps test test-integration images check-images mirror litellm-image litellm-image-name package image verify-digests check-format check-generated check-chart check bump model-news
+.PHONY: all build fmt vet generate vendor models check-engine check-engine-dynamo check-lmcache check-apis icons apps test test-integration images check-images mirror litellm-image litellm-image-name package image check-image verify-digests check-format check-generated check-chart check bump model-news
 
 all: check
 
@@ -146,6 +146,13 @@ package:
 
 image:
 	docker build -t $(IMAGE) --build-arg VERSION=dev .
+
+# Runs the image (make image) as the chart's pods do: it puts its own charts and templates in a real API server.
+# The workflow Image does this before it publishes one. It needs Docker on Linux, as the API server is on the host's
+# network, so it is not in check.
+check-image:
+	CATALOG_IMAGE=$(IMAGE) KUBEBUILDER_ASSETS="$$(go run sigs.k8s.io/controller-runtime/tools/setup-envtest@$(ENVTEST_VERSION) use $(ENVTEST_K8S_VERSION) -p path)" \
+		go test -tags integration -count=1 -run '^TestTheCommandsAsTheChartRunsThem$$' ./test/integration/
 
 # The chart of the Job that puts the catalog in a cluster.
 check-chart:

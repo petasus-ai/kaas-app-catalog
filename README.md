@@ -344,6 +344,7 @@ make vendor            # the charts of others, into charts/
 make bump              # what a new version of another's chart or image brings with it
 make model-news        # what is new on Hugging Face for the catalog's models
 make build             # bin/kaas-catalog
+make image check-image # the catalog's image, and a run of it against a real API server (Docker on Linux)
 ```
 
 `test/catalog` lints and packages each chart, refuses Bitnami's, installs each template on
