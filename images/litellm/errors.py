@@ -206,6 +206,9 @@ async def limits():
     status, headers, body = await told(stopped, lambda e: e)
     check("a service whose calls were stopped", (status, headers["retry-after"], body["code"], body["type"], body["message"], body["litellm_call_id"]),
           (503, "60", "service_halted", "service_halted", "The service team/a was stopped by its workspace for now.", "number-1"))
+    resting = proxy_server.ProxyException(message="The service team/a rests until 2027-01-06T07:50:00Z.", type="service_resting", param="model", code=503)
+    status, headers, body = await told(resting, lambda e: e)
+    check("a service that rests", (status, headers["retry-after"], body["code"], body["type"]), (503, "60", "service_resting", "service_resting"))
     error = ProxyRateLimitError("Rate limit exceeded for api_key: x", {"retry-after": "42", "rate_limited_by": "api_key"})
     status, headers, body = await told(error, lambda e: proxy_exception_from_http_exception(e, {}))
     check("a limit by the minute", (status, headers["retry-after"], headers["rate_limited_by"], headers.get(NUMBER), body["litellm_call_id"], body["message"]),

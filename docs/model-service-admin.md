@@ -1640,6 +1640,23 @@ If a model answers what it must not, stop its calls at once: open it in **Model 
 
 In Kubernetes it is `spec.halted` of the `ModelServiceObjective` of the app's name, or of the `ModelRoute`, which only the console writes.
 
+### Have it rest at night
+
+A model that nobody calls at night keeps its GPUs all the same. On the page **Usage and Costs** of the workspace, **Apply** beside the model in
+the list of what can be saved sets the times at which it rests. Whoever may stop the model's workload can set them.
+
+- When a rest begins, `ks-controller-manager` takes the workers away, and other workloads can have the GPUs. Settings and volumes stay. When it
+  ends, or so many minutes before as was set, the workers come back. If other workloads hold the GPUs then, the model waits for them.
+- A call in a rest is refused with `503` and the code `service_resting`, and starts the model, within about three minutes and the time that the
+  model takes to start. It rests again once no call has come for 30 minutes. That needs the monitoring of the cluster, which has the gateway's
+  count of the calls. Without it the model starts by the times alone.
+- A group goes on with its other models.
+- Somebody who starts the model in a rest has it until the rest would have ended. A model that somebody stopped before a rest stays stopped.
+- No rest begins while the version of the model is being changed, or while a new model waits for its first GPUs.
+- The time does not count as time in which the service was down.
+
+In Kubernetes it is `spec.rest` of the `ModelServiceObjective` of the app's name, and `status.rest` has what the model does now.
+
 ## When a GPU breaks
 
 **Nodes** > **GPU Nodes** of the cluster finds broken GPUs, whatever runs on them, and tells the channels of the platform. It needs the GPU
@@ -1734,6 +1751,7 @@ The workspace `platform-services` stays: it cannot be deleted.
 | A program gets an error that names the model | The name is not `<project>/<app>`, or the key may not use the model | Ask `/v1/models` with the same key: it lists what the key may use. |
 | A program gets `422` with `budget_exceeded` | The limit of the key, the member or the workspace is used up. `error.limit` says which. | Wait for the 1st, or raise it. See [Limits in tokens](#limits-in-tokens). |
 | A program gets `503` with the code `service_halted` | Somebody stopped the calls of the model or the group | The page of the model says who. See [Stop its calls in an emergency](#stop-its-calls-in-an-emergency). |
+| A program gets `503` with the code `service_resting` | The model rests at this time of the day | It starts by itself. See [Have it rest at night](#have-it-rest-at-night). |
 | A program gets `410` with `model_ended` | The model was retired | Call the model that the message names. See [Retire a model](#retire-a-model). |
 | A program gets `500` with `The gateway cannot keep the cache of the workspaces apart` | The call has no salt: its path does not take one, or the Secret `litellm` has no `cache-salt-key` | See [What each workspace is kept from](#what-each-workspace-is-kept-from). After an upgrade of the stack the key is there. |
 | Another model answers than the one that was called | The limit of the key is used up, the model was retired, or the request was too long for the model of a group that was to answer by difficulty | The header `x-petasus-replaced` says which: `limit`, `ended` or `length`. |

@@ -104,7 +104,7 @@ def gateway(name, plugin, test, key=KEY):
               entry("ended", petasus_end={"at": "2026-03-31T15:00:00Z", "replacement": "small", "answer": False, "ended": True}),
               entry("moved", petasus_end={"at": "2026-03-31T15:00:00Z", "replacement": "small", "answer": True, "ended": True}),
               entry("halted", petasus_end={"halted": True}), entry("moved-to-halted", petasus_end={"at": "2026-03-31T15:00:00Z", "replacement": "halted", "answer": True, "ended": True}),
-              entry("half", petasus_end={}), entry("half", petasus_end={"halted": True})]
+              entry("half", petasus_end={}), entry("half", petasus_end={"halted": True}), entry("resting", petasus_end={"rests": "2027-01-06T07:50:00Z"})]
     models += [entry("short", max_input_tokens=1000), entry("long", max_input_tokens=10000)]
     for name, small, large in (("auto", "short", "long"), ("auto-long", "long", "short"), ("judge-only", "short", "short")):
         models.append({"model_name": name, "litellm_params": {
@@ -184,6 +184,8 @@ def whole():
             for _ in range(5 if name == "half" else 1):
                 status, _, answer = ask(path, {**APIS[path], "model": name})
                 check(f"{path}: {name}, whose calls were stopped", (status, len(sent), "was stopped by its workspace for now" in json.dumps(answer)), (503, 0, True))
+        status, _, answer = ask(path, {**APIS[path], "model": "resting"})
+        check(f"{path}: a model that rests", (status, len(sent), "rests until 2027-01-06T07:50:00Z" in json.dumps(answer)), (503, 0, True))
     # Two models by how hard the question is. A word here is a token, and about six letters. What is too long for the
     # small model cannot be judged either, and the default answers.
     for path, shape in {"/v1/chat/completions": lambda text: {"messages": [{"role": "user", "content": text}]}, "/v1/responses": lambda text: {"input": text},
