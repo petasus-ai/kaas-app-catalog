@@ -132,18 +132,28 @@ func TestTemplates(t *testing.T) {
 // The catalog names copies of the images of a chart of others, which have to be of that chart's version.
 func TestImagesFollowTheSubchart(t *testing.T) {
 	t.Parallel()
-	before := Tags([]string{"image:\n  repository: docker.io/maker/app\n  # The appVersion.\n  tag: \"\"\nside:\n  repository: side\n  pullPolicy: Always\n  tag: 2.0.0\n" +
-		"twice:\n  repository: odd\n  tag: 1\nagain:\n  repository: odd\n  tag: 2\n"}, "v1.0.0")
-	if want := map[string]string{"app": "v1.0.0", "side": "2.0.0"}; !reflect.DeepEqual(before, want) {
+	before := Tags([]File{{Text: "image:\n  repository: docker.io/maker/app\n  # The appVersion.\n  tag: \"\"\nside:\n  repository: side\n  pullPolicy: Always\n  tag: 2.0.0\n" +
+		"twice:\n  repository: odd\n  tag: 1\nagain:\n  repository: odd\n  tag: 2\n", AppVersion: "v1.0.0"},
+		// A chart below it has an image of the same last name, and its own appVersion.
+		{Text: "image:\n  repository: docker.io/maker/controller\n  tag: ''\n", AppVersion: "v1.0.0"},
+		{Text: "image:\n  repository: docker.io/part/controller\n  # tag: \"\"\n", AppVersion: "0.3.0", Values: true}})
+	if want := map[string]string{"app": "v1.0.0", "maker/app": "v1.0.0", "side": "2.0.0", "maker/controller": "v1.0.0", "part/controller": "0.3.0"}; !reflect.DeepEqual(before, want) {
 		t.Fatalf("got %v, want %v", before, want)
 	}
-	after := map[string]string{"app": "v1.1.0", "side": "2.0.1"}
-	values := "app:\n  registry: quay.io\n  repository: petasus-ai/catalog/maker/app\n  tag: \"1.0.0-slim\"\nside:\n  repository: quay.io/x/side\n  tag: 3.0.0\nown:\n  repository: quay.io/x/own\n  tag: 2.0.0\n"
-	want := strings.Replace(values, "1.0.0-slim", "1.1.0-slim", 1)
+	after := map[string]string{"app": "v1.1.0", "side": "2.0.1", "maker/controller": "v1.1.0", "part/controller": "0.4.0"}
+	values := "app:\n  registry: quay.io\n  repository: petasus-ai/catalog/maker/app\n  tag: \"1.0.0-slim\"\nside:\n  repository: quay.io/x/side\n  tag: 3.0.0\nown:\n  repository: quay.io/x/own\n  tag: 2.0.0\npart:\n  repository: docker.io/part/controller\n  tag: 0.3.0\n"
+	want := strings.NewReplacer("1.0.0-slim", "1.1.0-slim", "0.3.0", "0.4.0").Replace(values)
 	if got := WithSubchart(values, before, after); got != want {
 		t.Errorf("got\n%s", got)
 	}
-	if got := Versions("a:\n  airflowVersion: \"3.4.1\"\n  otherVersion: 3.4.10\n", []Change{{"3.4.1", "3.4.2"}}); got != "a:\n  airflowVersion: \"3.4.2\"\n  otherVersion: 3.4.10\n" {
+}
+
+// A chart may say the version of its image once more, at the top of its values too, and without the rest of the tag.
+func TestVersionsFollowTheImage(t *testing.T) {
+	t.Parallel()
+	before := "version: \"2.61.0\"\nrayVersion: 2.61.0\n\na:\n  airflowVersion: \"3.4.1\"\n  otherVersion: 3.4.10\n  tagVersion: v3.4.1\n  defaultVersion: \"11.8\"\n  keyVersion: 1\n"
+	want := strings.NewReplacer("2.61.0", "2.62.0", "3.4.1\"", "3.4.2\"", "v3.4.1\n", "v3.4.2\n").Replace(before)
+	if got := Versions(before, []Change{{"2.61.0-py312", "2.62.0-py312"}, {"3.4.1", "3.4.2"}, {"11.8.10", "11.8.11"}, {"1.30.9", "1.31.0"}}); got != want {
 		t.Errorf("got\n%s", got)
 	}
 }

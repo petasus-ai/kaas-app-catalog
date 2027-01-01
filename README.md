@@ -314,6 +314,11 @@ license again with it. The small programs beside an app, such as `registry.k8s.i
 the app's own chart. The Actions, the base images and the Go modules merge by themselves after the checks, as in the other
 repositories.
 
+**What moves only together.** An image of a chart below that of others, such as kagent's controller `kmcp`, comes with that chart's
+rights and CustomResourceDefinitions: Renovate leaves it alone, and `hack/bump` moves it with the chart. Knative Serving is of the versions
+that its operator has in it, so it moves by hand with a new operator, whose pull request says how. `test/catalog` fails for a chart
+whose setting of a version, such as `rayVersion`, is not that of its images.
+
 **What is held back**, in `.github/renovate.json`, each with its reason: LiteLLM stays at 1.115 until 1.120. A new vLLM needs
 `make check-engine`, `make check-apis` and `make check-lmcache` where Docker is, which its pull request says.
 

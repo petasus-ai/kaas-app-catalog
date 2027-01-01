@@ -176,8 +176,8 @@ func (b *bumper) fetch(chart string) error {
 		if err != nil {
 			return state{}, err
 		}
-		texts, err := textsOf(dir)
-		return state{meta.Version, meta.AppVersion, bump.Tags(texts, meta.AppVersion)}, err
+		files, err := bump.ChartFiles(dir)
+		return state{meta.Version, meta.AppVersion, bump.Tags(files)}, err
 	}
 	old := map[string]state{}
 	for name := range moved {
@@ -254,15 +254,14 @@ func (b *bumper) raise(chart string) error {
 		if err != nil {
 			return err
 		}
-		changes = bump.Changes(old, new)
+		// The catalog's own image goes before what the chart of others says.
+		changes = append(bump.Changes(old, new), b.said[chart]...)
 		if more := bump.Versions(new, changes); more != new {
 			if err := write(values, more); err != nil {
 				return err
 			}
 		}
 	}
-	// The catalog's own image goes before what the chart of others says.
-	changes = append(changes, b.said[chart]...)
 	minor := false
 	for _, c := range changes {
 		app, ok := bump.AppVersion(before.AppVersion, c)
@@ -514,20 +513,6 @@ func metadata(dir string) (m struct{ Version, AppVersion string }, err error) {
 		return m, err
 	}
 	return m, yaml.Unmarshal([]byte(text), &m)
-}
-
-// textsOf reads the chart's values and templates.
-func textsOf(dir string) ([]string, error) {
-	var out []string
-	err := filepath.WalkDir(dir, func(file string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() || !slices.Contains([]string{".yaml", ".yml", ".tpl"}, filepath.Ext(file)) {
-			return err
-		}
-		text, err := read(file)
-		out = append(out, text)
-		return err
-	})
-	return out, err
 }
 
 // changedFiles are those that differ from the last commit, new and deleted ones too.
