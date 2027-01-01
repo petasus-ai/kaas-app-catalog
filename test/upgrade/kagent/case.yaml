@@ -1,0 +1,4 @@
+# An agent and its model setting, as resources of the cluster, and a talk in kagent's PostgreSQL. No model answers here.
+covers: [kagent-crds]
+first: [kagent-crds]
+groups: [kagent.dev]

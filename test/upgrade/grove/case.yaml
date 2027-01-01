@@ -1,0 +1,2 @@
+# A set of pods that Grove runs: it stays as it is, and the new version still starts and scales one.
+groups: [grove.io, scheduler.grove.io]
