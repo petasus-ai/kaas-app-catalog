@@ -3,13 +3,13 @@ name: deepseek-v4.1-flash
 displayName: DeepSeek-V4.1-Flash
 description: DeepSeek-V4.1-Flash, a very large language model for reasoning, code and agents.
 descriptions:
-  ko: 추론과 코딩에 두루 쓰는 초대형 모델.
+  ko: 추론과 코딩에 두루 쓰는 초대형 모델입니다.
   zh: 用于推理、编程和智能体任务的超大型模型。
   tc: 適用於推理、程式設計與代理程式的超大型模型。
-  ja: 推論とコーディングに幅広く使える超大型モデル。
+  ja: 推論とコーディングに幅広く使える超大型モデルです。
 # Offered before its tests on a GPU, and named so in the App Store. 1.0.0, without offerUntested, comes
 # once every profile here has passed.
-chartVersion: 0.1.1
+chartVersion: 0.1.2
 offerUntested: true
 kind: chat
 use: reasoning

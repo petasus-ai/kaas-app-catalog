@@ -1,6 +1,27 @@
 chart: 'ClearML, which keeps the experiments, models, datasets, reports and queues of machine learning, on a web page and by its Python package, with its MongoDB, OpenSearch, Valkey and file server. Set url to the address people open, and add a route of the project''s gateway for its host name to the Service <release>, port 80. The Secret <release>-admin has the name and the password of the first user. Its project has to allow the Pod Security profile baseline, as ClearML''s image runs as root alone. It has no agent that runs the queued tasks: people start clearml-agent where their GPUs are. The experiments, the files and the passwords stay when the app is deleted, so installing it again with the same name in the same project picks them up.'
-en: 'ClearML keeps track of machine learning work: experiments, models, datasets, reports, and queues. You use it through its web page and its Python package. It includes MongoDB, OpenSearch, Valkey, and a file server. Set url to the address that people open. On the project''s gateway, add a route for its hostname to the Service <release>, port 80. The Secret <release>-admin contains the username and password of the first user. If its project enforces a Pod Security level, the level must be baseline or privileged, because the ClearML image runs only as root. The app has no agent to run queued tasks: start clearml-agent on the machines that have your GPUs. The experiments, files, and passwords are kept when the app is deleted. To use them again, reinstall the app with the same name in the same project.'
-ko: ClearML은 머신러닝의 실험, 모델, 데이터 세트, 보고서 및 대기열을 관리하며, 웹 페이지와 Python 패키지로 사용합니다. MongoDB, OpenSearch, Valkey 및 파일 서버가 함께 설치됩니다. url에는 사용자가 접속할 주소를 설정하고, 그 호스트 이름을 <release> 서비스의 포트 80으로 연결하는 라우트를 프로젝트의 게이트웨이에 추가하세요. 초기 사용자의 이름과 비밀번호는 <release>-admin 시크릿에 있습니다. ClearML의 이미지는 root로만 실행되므로, 프로젝트에 파드 시큐리티 수준이 설정되어 있으면 baseline 또는 privileged여야 합니다. 대기열의 작업을 실행하는 에이전트는 포함되지 않으므로, GPU가 있는 서버에서 clearml-agent를 직접 실행하세요. 앱을 삭제해도 실험, 파일 및 비밀번호는 남으므로, 같은 프로젝트에 같은 이름으로 다시 설치하면 그대로 이어서 사용할 수 있습니다.
-zh: ClearML 保存机器学习的实验、模型、数据集、报告和队列，可通过 Web 页面和 Python 包使用，自带 MongoDB、OpenSearch、Valkey 和文件服务器。请将 url 设为用户访问的地址，并在项目网关上为其主机名添加指向服务 <release>（端口 80）的路由。首个用户的用户名和密码存放在保密字典 <release>-admin 中。如果所在项目强制实施 Pod 安全性级别，则该级别须为 baseline 或 privileged，因为 ClearML 的镜像只能以 root 身份运行。此应用不包含执行队列中任务的代理：请在有 GPU 的机器上启动 clearml-agent。删除应用后，实验、文件和密码会保留，在同一项目中以相同名称重新安装即可继续使用。
-tc: ClearML 保存機器學習的實驗、模型、資料集、報告和佇列，可透過網頁和 Python 套件使用，並內含 MongoDB、OpenSearch、Valkey 和檔案伺服器。請將 url 設為使用者開啟的位址，並為其主機名稱新增專案閘道的路由，指向服務 <release> 的連接埠 80。祕密 <release>-admin 存放第一位使用者的使用者名稱和密碼。如果其專案強制執行 Pod 安全性層級，則必須為 baseline 或 privileged，因為 ClearML 的映像檔只能以 root 身分執行。它不含執行佇列中任務的代理程式：請在有 GPU 的機器上自行啟動 clearml-agent。刪除應用程式後，實驗、檔案和密碼會保留，因此在同一專案中以相同名稱重新安裝時，會沿用這些資料。
-ja: ClearMLは、機械学習の実験、モデル、データセット、レポート、キューを、ウェブページとPythonパッケージで管理します。MongoDB、OpenSearch、Valkey、ファイルサーバーが含まれます。urlにユーザーが開くアドレスを設定し、そのホスト名からサービス<release>のポート80へのルートをプロジェクトのゲートウェイに追加してください。最初のユーザーのユーザー名とパスワードは、シークレット<release>-adminにあります。ClearMLのイメージはrootでのみ動作するため、プロジェクトにPodセキュリティのレベルが設定されている場合は、baselineまたはprivilegedである必要があります。キューのタスクを実行するエージェントは含まれないため、GPUのある場所でclearml-agentを起動してください。アプリを削除しても、実験、ファイル、パスワードは残り、同じプロジェクトに同じ名前で再度インストールすると、そのまま引き継がれます。
+summary:
+  en: Records and manages machine learning experiments, models, datasets and reports, in a web UI and a Python package.
+  ko: 머신러닝 실험, 모델, 데이터 세트, 보고서를 웹 UI와 Python 패키지로 기록하고 관리합니다.
+  zh: 通过 Web 界面和 Python 包记录并管理机器学习的实验、模型、数据集和报告。
+  tc: 透過網頁介面和 Python 套件記錄並管理機器學習的實驗、模型、資料集和報告。
+  ja: 機械学習の実験、モデル、データセット、レポートを、ウェブUIとPythonパッケージで記録、管理します。
+en: |-
+  ClearML keeps track of machine learning work: experiments, models, datasets, reports, and queues. You use it through its web page and its Python package. It includes MongoDB, OpenSearch, Valkey, and a file server.
+
+  Set url to the address that people open. On the project's gateway, add a route for its hostname to the Service <release>, port 80. The Secret <release>-admin contains the username and password of the first user. If its project enforces a Pod Security level, the level must be baseline or privileged, because the ClearML image runs only as root. The app has no agent to run queued tasks: start clearml-agent on the machines that have your GPUs. The experiments, files, and passwords are kept when the app is deleted. To use them again, reinstall the app with the same name in the same project.
+ko: |-
+  ClearML은 머신러닝의 실험, 모델, 데이터 세트, 보고서 및 대기열을 관리하며, 웹 페이지와 Python 패키지로 사용합니다. MongoDB, OpenSearch, Valkey 및 파일 서버가 함께 설치됩니다.
+
+  url 값에는 사용자가 접속할 주소를 설정하고, 그 호스트 이름을 <release> 서비스의 포트 80으로 연결하는 라우트를 프로젝트의 게이트웨이에 추가하세요. 초기 사용자의 이름과 비밀번호는 <release>-admin 시크릿에 있습니다. ClearML의 이미지는 root로만 실행되므로, 프로젝트에 파드 시큐리티 수준이 설정되어 있으면 baseline 또는 privileged여야 합니다. 대기열의 작업을 실행하는 에이전트는 포함되지 않으므로, GPU가 있는 서버에서 clearml-agent를 직접 실행하세요. 앱을 삭제해도 실험, 파일 및 비밀번호는 남으므로, 같은 프로젝트에 같은 이름으로 다시 설치하면 그대로 이어서 사용할 수 있습니다.
+zh: |-
+  ClearML 保存机器学习的实验、模型、数据集、报告和队列，可通过 Web 界面和 Python 包使用，自带 MongoDB、OpenSearch、Valkey 和文件服务器。
+
+  请将 url 设为用户访问的地址，并在项目网关上为其主机名添加指向服务 <release>（端口 80）的路由。首个用户的用户名和密码存放在保密字典 <release>-admin 中。如果所在项目强制实施 Pod 安全性级别，则该级别须为 baseline 或 privileged，因为 ClearML 的镜像只能以 root 身份运行。此应用不包含执行队列中任务的代理：请在有 GPU 的机器上启动 clearml-agent。删除应用后，实验、文件和密码会保留，在同一项目中以相同名称重新安装即可继续使用。
+tc: |-
+  ClearML 保存機器學習的實驗、模型、資料集、報告和佇列，可透過網頁和 Python 套件使用，並內含 MongoDB、OpenSearch、Valkey 和檔案伺服器。
+
+  請將 url 設為使用者開啟的網址，並為其主機名稱新增專案閘道的路由，指向服務 <release> 的連接埠 80。祕密 <release>-admin 存放第一位使用者的使用者名稱和密碼。如果其專案強制執行 Pod 安全性層級，則必須為 baseline 或 privileged，因為 ClearML 的映像檔只能以 root 身分執行。它不含執行佇列中任務的代理程式：請在有 GPU 的機器上自行啟動 clearml-agent。刪除應用程式後，實驗、檔案和密碼會保留，因此在同一專案中以相同名稱重新安裝時，會沿用這些資料。
+ja: |-
+  ClearMLは、機械学習の実験、モデル、データセット、レポート、キューを、ウェブUIとPythonパッケージで管理します。MongoDB、OpenSearch、Valkey、ファイルサーバーが含まれます。
+
+  urlにユーザーが開くアドレスを設定し、そのホスト名からサービス<release>のポート80へのルートをプロジェクトのゲートウェイに追加してください。最初のユーザーのユーザー名とパスワードは、シークレット<release>-adminにあります。ClearMLのイメージはrootでのみ動作するため、プロジェクトにPodセキュリティのレベルが設定されている場合は、baselineまたはprivilegedである必要があります。キューのタスクを実行するエージェントは含まれないため、GPUを搭載したマシンでclearml-agentを起動してください。アプリを削除しても、実験、ファイル、パスワードは残り、同じプロジェクトに同じ名前で再度インストールすると、そのまま引き継がれます。

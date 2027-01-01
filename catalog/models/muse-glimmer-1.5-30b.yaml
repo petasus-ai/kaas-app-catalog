@@ -3,13 +3,13 @@ name: muse-glimmer-1.5-30b
 displayName: Muse-Glimmer-1.5-30B
 description: Muse-Glimmer-1.5-30B, a language model for long documents, tools and agents.
 descriptions:
-  ko: 긴 문서와 에이전트 작업에 맞춘 범용 모델.
+  ko: 긴 문서와 에이전트 작업에 맞춘 범용 모델입니다.
   zh: 适合长文档和智能体任务的通用模型。
   tc: 適合長文件與代理程式工作的通用模型。
-  ja: 長い文書とエージェント作業に合わせた汎用モデル。
+  ja: 長い文書とエージェント作業に合わせた汎用モデルです。
 # Offered before its tests on a GPU, and named so in the App Store. 1.0.0, without offerUntested, comes
 # once every profile here has passed.
-chartVersion: 0.1.1
+chartVersion: 0.1.2
 offerUntested: true
 kind: chat
 use: chat

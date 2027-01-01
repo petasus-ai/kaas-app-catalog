@@ -3,13 +3,13 @@ name: bge-m3
 displayName: bge-m3
 description: bge-m3, a model that makes vectors of texts, for the search of documents in many languages.
 descriptions:
-  ko: 여러 언어 문서 검색에 쓰는 임베딩 모델.
+  ko: 여러 언어 문서 검색에 쓰는 임베딩 모델입니다.
   zh: 用于多语言文档检索的嵌入模型。
   tc: 適合多語言文件檢索的嵌入模型。
-  ja: 多言語の文書検索に使う埋め込みモデル。
+  ja: 多言語の文書検索に使う埋め込みモデルです。
 # Offered before its tests on a GPU, and named so in the App Store. 1.0.0, without offerUntested, comes
 # once every profile here has passed.
-chartVersion: 0.1.1
+chartVersion: 0.1.2
 offerUntested: true
 kind: embedding
 use: embedding

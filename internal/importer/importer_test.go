@@ -477,14 +477,16 @@ func TestImportGivesAnAppItsIconAndBadge(t *testing.T) {
 
 // An app that is there gets the catalog's description of its chart and the translations of it, and so does its
 // store copy, whatever version's description it had. One that someone wrote in the App Store
-// stays, without translations.
+// stays, without translations, and its summaries are empty, which says so.
 func TestImportGivesAnAppItsDescriptions(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	dir := t.TempDir()
 	writeChart(t, dir, "gitea", "1.1.0", nil)
 	const english, korean = "Gitea is a Git server.", `{"ko":"Git 서버입니다."}`
-	texts := descriptions.Texts{"gitea": {"chart": "gitea for tests", "en": english, "ko": "Git 서버입니다."}}
+	texts := descriptions.Texts{"gitea": {OfChart: "gitea for tests", Descriptions: map[string]string{"en": english, "ko": "Git 서버입니다."},
+		Summaries: map[string]string{"en": "Keeps code.", "ko": "코드를 둡니다."}}}
+	const short = `{"en":"Keeps code.","ko":"코드를 둡니다."}`
 	labels := map[string]string{BuiltinKey: "true", constants.CatalogChartLabelKey: "gitea"}
 	before := &v1alpha1.HelmApplicationVersion{
 		ObjectMeta: metav1.ObjectMeta{Name: "appv-1", Labels: map[string]string{constants.ChartApplicationIdLabelKey: "app-1"}},
@@ -498,6 +500,7 @@ func TestImportGivesAnAppItsDescriptions(t *testing.T) {
 		"the catalog's":                   {english, korean, english, korean},
 		"a version's before":              {"gitea as it was", "", english, korean},
 		"none":                            {"", "", english, korean},
+		"the catalog's, in one line":      {"Gitea is  a Git server.", "", english, korean},
 		"a deleted version's, translated": {"gitea long ago", `{"ko":"옛 설명"}`, english, korean},
 		"someone's":                       {"Ours, for the team.", "", "Ours, for the team.", ""},
 	} {
@@ -522,6 +525,13 @@ func TestImportGivesAnAppItsDescriptions(t *testing.T) {
 				if err := c.Get(ctx, client.ObjectKey{Name: id}, got); err != nil {
 					t.Fatal(err)
 				}
+				summaries := short
+				if tc.wantOthers == "" {
+					summaries = "{}"
+				}
+				if has := got.Annotations[constants.SummariesAnnotationKey]; has != summaries {
+					t.Errorf("%s, %s: the summaries %q, want %q", name, id, has, summaries)
+				}
 				if others := got.Annotations[constants.DescriptionsAnnotationKey]; got.Spec.Description != tc.wantText || others != tc.wantOthers {
 					t.Errorf("%s, %s: %q and %q, want %q and %q", name, id, got.Spec.Description, others, tc.wantText, tc.wantOthers)
 				}
@@ -537,7 +547,8 @@ func TestImportGivesAnAppItsDescriptions(t *testing.T) {
 	}
 	apps := &v1alpha1.HelmApplicationList{}
 	_ = c.List(ctx, apps)
-	if len(apps.Items) != 1 || apps.Items[0].Spec.Description != english || apps.Items[0].Annotations[constants.DescriptionsAnnotationKey] != korean {
+	if len(apps.Items) != 1 || apps.Items[0].Spec.Description != english || apps.Items[0].Annotations[constants.DescriptionsAnnotationKey] != korean ||
+		apps.Items[0].Annotations[constants.SummariesAnnotationKey] != short {
 		t.Fatalf("apps %+v", apps.Items)
 	}
 }

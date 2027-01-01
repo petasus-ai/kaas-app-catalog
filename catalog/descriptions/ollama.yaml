@@ -1,6 +1,27 @@
 chart: Ollama, which runs language and embedding models inside the cluster, on processors alone or on GPUs. It answers its own API and an OpenAI-compatible one. The models to load are a list in its values, empty at first, and they stay on a volume when the app is deleted.
-en: Ollama runs language models and embedding models inside the cluster, on CPUs only or on GPUs. It provides its own API and an OpenAI-compatible API. List the models to load in the app's values. The list is empty by default. The models are on a volume that is kept when the app is deleted.
-ko: Ollama는 클러스터 안에서 언어 모델과 임베딩 모델을 실행합니다. CPU만 사용하거나 GPU를 사용할 수 있습니다. 자체 API와 OpenAI 호환 API를 제공합니다. 로드할 모델은 값의 목록으로 지정하며 처음에는 비어 있습니다. 모델은 볼륨에 저장되어 앱을 삭제해도 남습니다.
-zh: Ollama 在集群内运行语言模型和嵌入模型，可仅使用 CPU，也可使用 GPU。同时提供 Ollama 自身的 API 和兼容 OpenAI 的 API。要加载的模型在应用设置中以列表指定，初始为空；删除应用后，模型会保留在卷中。
-tc: Ollama 在叢集內執行語言模型和嵌入模型，可只使用 CPU，也可使用 GPU。它提供自己的 API 和與 OpenAI 相容的 API。要載入的模型在 values 中以清單指定，預設為空；刪除應用程式後，模型會保留在磁碟區中。
-ja: Ollamaは、言語モデルと埋め込みモデルを、クラスター内でCPUのみ、またはGPUを使用して実行します。Ollama独自のAPIとOpenAI互換APIに対応します。読み込むモデルはvaluesのリストで指定し、初期状態では空です。モデルはボリュームに保存され、アプリを削除しても残ります。
+summary:
+  en: Runs language and embedding models in the cluster. It works on CPUs alone, without a GPU.
+  ko: 언어 모델과 임베딩 모델을 클러스터 안에서 실행합니다. GPU 없이 CPU만으로도 돌아갑니다.
+  zh: 在集群内运行语言模型和嵌入模型，没有 GPU 也能仅用 CPU 运行。
+  tc: 在叢集內執行語言模型和嵌入模型，沒有 GPU 也能僅用 CPU 執行。
+  ja: 言語モデルと埋め込みモデルをクラスター内で実行します。GPUがなくてもCPUだけで動きます。
+en: |-
+  Ollama runs language models and embedding models inside the cluster, on CPUs only or on GPUs. It provides its own API and an OpenAI-compatible API. List the models to load in the app's values. The list is empty by default.
+
+  The models are on a volume that is kept when the app is deleted.
+ko: |-
+  Ollama는 클러스터 안에서 언어 모델과 임베딩 모델을 실행합니다. CPU만 사용하거나 GPU를 사용할 수 있습니다. 자체 API와 OpenAI 호환 API를 제공합니다. 로드할 모델은 값의 목록으로 지정하며 처음에는 비어 있습니다.
+
+  모델은 볼륨에 저장되어 앱을 삭제해도 남습니다.
+zh: |-
+  Ollama 在集群内运行语言模型和嵌入模型，可仅使用 CPU，也可使用 GPU。同时提供 Ollama 自身的 API 和兼容 OpenAI 的 API。
+
+  要加载的模型在应用设置中以列表指定，初始为空；删除应用后，模型会保留在卷中。
+tc: |-
+  Ollama 在叢集內執行語言模型和嵌入模型，可只使用 CPU，也可使用 GPU。它提供自己的 API 和與 OpenAI 相容的 API。
+
+  要載入的模型在 values 中以清單指定，預設為空；刪除應用程式後，模型會保留在磁碟區中。
+ja: |-
+  Ollamaは、言語モデルと埋め込みモデルを、クラスター内でCPUのみ、またはGPUを使用して実行します。Ollama独自のAPIとOpenAI互換APIに対応します。読み込むモデルはvaluesのリストで指定し、初期状態では空です。
+
+  モデルはボリュームに保存され、アプリを削除しても残ります。

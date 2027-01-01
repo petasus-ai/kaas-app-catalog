@@ -174,6 +174,24 @@ queue, and these variables:
 - **Say what the job needs** in `resourcesPerNode.limits`: CPU, memory and `nvidia.com/gpu`. The queue counts it for
   each node. A job that sets nothing counts as 1 CPU and 2 GiB of memory a node, and gets no GPU.
 - **Keep checkpoints in S3.** A pod's own disk goes with the pod.
+- **Record the files of a model that is to be served.** At the end of the job, before or after the upload, run
+
+  ```sh
+  python /opt/petasus/record_model.py <the folder with the safetensors files>
+  ```
+
+  It leaves the number, the size and one SHA-256 of all safetensors files in the state of the pod. Whoever asks for an
+  approval of the model in the console names the job under **Training Job**, and the platform then tells the administrator
+  whether the model has the same files, others, or no record. Details:
+  - Ask for the approval while the pods of the job are still there: a deleted TrainJob takes the record with it.
+  - The job has to be in the project that asks. An administrator who registers a model through the API may name any job
+    as `<project>/<job>`.
+  - The folder of the model has to have the same files under the same names as the recorded one. Files other than
+    safetensors are not compared.
+  - The record tells that nobody changed the files after the job. It does not prove how the model was trained, as
+    everybody who can run a pod in the project can write one.
+  - A job without this runtime, also a plain Kubernetes Job, records by writing the same line to `/dev/termination-log`:
+    the script is in the ConfigMap `record-model`.
 
 ## Delete the stack
 

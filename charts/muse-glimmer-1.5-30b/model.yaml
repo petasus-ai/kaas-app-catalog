@@ -40,13 +40,13 @@ apis:
     path: /v1/rerank
 contextLength: 1048576
 descriptions:
-  ja: 長い文書とエージェント作業に合わせた汎用モデル。
-  ko: 긴 문서와 에이전트 작업에 맞춘 범용 모델.
+  ja: 長い文書とエージェント作業に合わせた汎用モデルです。
+  ko: 긴 문서와 에이전트 작업에 맞춘 범용 모델입니다.
   tc: 適合長文件與代理程式工作的通用模型。
   zh: 适合长文档和智能体任务的通用模型。
 displayName: Muse-Glimmer-1.5-30B
 engine:
-  chart: 1.9.1
+  chart: 1.9.2
   name: vllm
   version: 0.36.0
 imageInput: true

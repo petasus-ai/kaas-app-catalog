@@ -52,6 +52,8 @@ stringData:
   master-key: {{ include "litellm.keep" (list . $name "master-key" (printf "sk-%s" (randAlphaNum 40))) | quote }}
   salt-key: {{ include "litellm.keep" (list . $name "salt-key" (printf "sk-%s" (randAlphaNum 40))) | quote }}
   cache-salt-key: {{ include "litellm.keep" (list . $name "cache-salt-key" (randAlphaNum 64)) | quote }}
+  # Tells the console that files/petasus_hooks.py keeps a service with a part of its own of the AI storage apart.
+  cache-salt-by-service: "1"
 ---
 apiVersion: v1
 kind: Secret
@@ -148,6 +150,8 @@ data:
   {{- if .Values.records.enabled }}
   # That questions and answers can be kept here, and calls be refused, if the platform says so.
   recordsKeySecret: {{ printf "%s-records-key" $name | quote }}
+  # What can be done with what is personal in them.
+  recordsPersonal: Mask,Skip,Keep
   {{- end }}
 ---
 apiVersion: v1

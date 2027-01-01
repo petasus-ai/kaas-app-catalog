@@ -48,13 +48,13 @@ apis:
     path: /v1/rerank
 contextLength: 16384
 descriptions:
-  ja: 韓国語の理解と文書作成に合わせた軽量モデル。
-  ko: 한국어 이해와 문서 작성에 맞춘 경량 모델.
-  tc: 針對韓語理解與文件撰寫的輕量模型。
+  ja: 韓国語の理解と文書作成に合わせた軽量モデルです。
+  ko: 한국어 이해와 문서 작성에 맞춘 경량 모델입니다.
+  tc: 針對韓語理解與文件撰寫設計的輕量模型。
   zh: 针对韩语理解和文档撰写的轻量模型。
 displayName: A.X-4.0-Light
 engine:
-  chart: 1.9.1
+  chart: 1.9.2
   name: vllm
   version: 0.36.0
 kind: chat

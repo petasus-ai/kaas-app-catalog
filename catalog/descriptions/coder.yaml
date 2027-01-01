@@ -1,6 +1,27 @@
 chart: Coder, a server that gives developers workspaces in the cluster, made from Terraform templates, with a PostgreSQL of its own or one you have. The first administrator is made at the install, with a random password in the Secret <release>-admin. The data and the password stay when the app is deleted, so installing it again with the same name in the same project picks them up. A template's Terraform providers come from the Internet, unless the site has a mirror.
-en: Coder is a server that provides developers with development environments in the cluster (Coder workspaces), which it creates from Terraform templates. It uses its own PostgreSQL database or one that you provide. The first administrator is created during installation, with a random password in the Secret <release>-admin. The data and the password are kept when the app is deleted. To use them again, reinstall the app with the same name in the same project. The Terraform providers of a template are downloaded from the Internet unless your site has a mirror.
-ko: Coder는 Terraform 템플릿으로 클러스터에 개발자용 워크스페이스를 생성하는 서버입니다. 함께 설치되는 PostgreSQL이나 기존 PostgreSQL을 사용합니다. 초기 관리자는 설치할 때 생성되며, 무작위로 생성된 비밀번호는 <release>-admin 시크릿에 있습니다. 앱을 삭제해도 데이터와 비밀번호는 남으므로, 같은 프로젝트에 같은 이름으로 다시 설치하면 그대로 이어서 사용할 수 있습니다. 템플릿의 Terraform 프로바이더는 인터넷에서 가져오며, 미러가 있으면 미러에서 가져옵니다.
-zh: Coder 在集群中为开发者提供开发环境（Coder 工作区），这些环境由 Terraform 模板创建。Coder 使用自带的或已有的 PostgreSQL。首位管理员在安装时创建，其随机密码存放在保密字典 <release>-admin 中。删除应用后，数据和密码会保留，在同一项目中以相同名称重新安装即可继续使用。模板的 Terraform 提供程序从互联网下载，除非所在环境中有镜像站。
-tc: Coder 是為開發人員在叢集中提供工作區的伺服器，工作區由 Terraform 範本建立。它使用專用的 PostgreSQL，或您現有的 PostgreSQL。安裝時會建立第一位管理員，其隨機密碼存放在祕密 <release>-admin 中。刪除應用程式後，資料和密碼會保留，因此在同一專案中以相同名稱重新安裝時，會沿用這些資料。範本所用的 Terraform 提供者會從網際網路下載，除非您的環境設有鏡像站。
-ja: Coderは、Terraformテンプレートから作成したクラスター内のワークスペースを、開発者に提供するサーバーです。PostgreSQLは、専用のものか既存のものを使用します。最初の管理者はインストール時に作成され、ランダムなパスワードがシークレット<release>-adminに保存されます。アプリを削除しても、データとパスワードは残り、同じプロジェクトに同じ名前で再度インストールすると、そのまま引き継がれます。テンプレートのTerraformプロバイダーは、環境内にミラーがない限り、インターネットから取得します。
+summary:
+  en: Gives developers their environments in the cluster, made from Terraform templates and opened in the browser.
+  ko: 개발자에게 클러스터 안의 개발 환경을 줍니다. Terraform 템플릿으로 만들고 브라우저로 엽니다.
+  zh: 为开发者提供集群内的开发环境，由 Terraform 模板创建，用浏览器打开。
+  tc: 為開發人員提供叢集內的開發環境，由 Terraform 範本建立，用瀏覽器開啟。
+  ja: 開発者にクラスター内の開発環境を提供します。Terraformテンプレートで作成し、ブラウザーで開きます。
+en: |-
+  Coder is a server that provides developers with development environments in the cluster (Coder workspaces), which it creates from Terraform templates. It uses its own PostgreSQL database or one that you provide.
+
+  The first administrator is created during installation, with a random password in the Secret <release>-admin. The data and the password are kept when the app is deleted. To use them again, reinstall the app with the same name in the same project. The Terraform providers of a template are downloaded from the Internet unless your site has a mirror.
+ko: |-
+  Coder는 Terraform 템플릿으로 클러스터에 개발자용 개발 환경(Coder 워크스페이스)을 생성하는 서버입니다. 함께 설치되는 PostgreSQL이나 기존 PostgreSQL을 사용합니다.
+
+  초기 관리자는 설치할 때 생성되며, 무작위로 생성된 비밀번호는 <release>-admin 시크릿에 있습니다. 앱을 삭제해도 데이터와 비밀번호는 남으므로, 같은 프로젝트에 같은 이름으로 다시 설치하면 그대로 이어서 사용할 수 있습니다. 템플릿의 Terraform 프로바이더는 인터넷에서 가져오며, 미러가 있으면 미러에서 가져옵니다.
+zh: |-
+  Coder 在集群中为开发者提供开发环境（Coder 工作区），这些环境由 Terraform 模板创建。Coder 使用自带的或已有的 PostgreSQL。
+
+  首位管理员在安装时创建，其随机密码存放在保密字典 <release>-admin 中。删除应用后，数据和密码会保留，在同一项目中以相同名称重新安装即可继续使用。模板的 Terraform 提供程序从互联网下载，除非所在环境中有镜像站。
+tc: |-
+  Coder 是為開發人員在叢集中提供開發環境（Coder 的 workspace）的伺服器，開發環境由 Terraform 範本建立。它使用專用的 PostgreSQL，或您現有的 PostgreSQL。
+
+  安裝時會建立第一位管理員，其隨機密碼存放在祕密 <release>-admin 中。刪除應用程式後，資料和密碼會保留，因此在同一專案中以相同名稱重新安裝時，會沿用這些資料。範本所用的 Terraform 提供者會從網際網路下載，除非您的環境設有鏡像站。
+ja: |-
+  Coderは、Terraformテンプレートから作成したクラスター内のワークスペースを、開発者に提供するサーバーです。PostgreSQLは、専用のものか既存のものを使用します。
+
+  最初の管理者はインストール時に作成され、ランダムなパスワードがシークレット<release>-adminに保存されます。アプリを削除しても、データとパスワードは残り、同じプロジェクトに同じ名前で再度インストールすると、そのまま引き継がれます。テンプレートのTerraformプロバイダーは、環境内にミラーがない限り、インターネットから取得します。

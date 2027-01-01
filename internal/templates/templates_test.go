@@ -618,6 +618,46 @@ func TestSyncGivesATemplateItsIcon(t *testing.T) {
 	}
 }
 
+// A template the catalog made before gets the summaries, the paragraphs and the translations of its file, while its
+// description has the words of the file: one that someone changed keeps its own, and gets no summary.
+func TestSyncGivesATemplateItsTexts(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	list := writeTemplates(t, strings.NewReplacer("  annotations:\n", "  annotations:\n    catalog.petasus.io/summaries: '{\"en\":\"Events.\"}'\n",
+		"  tasks:\n", "  description: \"Kafka.\\n\\nIt keeps events.\"\n  descriptions: {ko: \"Kafka입니다.\\n\\n이벤트를 둡니다.\"}\n  tasks:\n").Replace(streaming))
+	for name, tc := range map[string]struct {
+		has     string
+		catalog bool
+	}{
+		"in one line": {"Kafka. It keeps events.", true},
+		"someone's":   {"Ours, for the team.", false},
+	} {
+		d := dynamicClient()
+		there := &unstructured.Unstructured{Object: map[string]interface{}{
+			"apiVersion": "stacks.petasus.io/v1alpha1", "kind": "StackTemplate",
+			"metadata": map[string]interface{}{"name": "streaming-1.0.0", "labels": map[string]interface{}{LabelBuiltin: "true"}},
+			"spec":     map[string]interface{}{"description": tc.has, "descriptions": map[string]interface{}{"ko": "옛 설명"}},
+		}}
+		if _, err := d.Resource(StackTemplates).Create(ctx, there, metav1.CreateOptions{}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := (&Syncer{Apps: appsClient(t), Dynamic: d}).Sync(ctx, list); err != nil {
+			t.Fatal(err)
+		}
+		got := getTemplate(t, d, "streaming-1.0.0")
+		description, _, _ := unstructured.NestedString(got.Object, "spec", "description")
+		korean, _, _ := unstructured.NestedString(got.Object, "spec", "descriptions", "ko")
+		summaries := got.GetAnnotations()[constants.SummariesAnnotationKey]
+		want, wantKorean, wantSummaries := tc.has, "옛 설명", ""
+		if tc.catalog {
+			want, wantKorean, wantSummaries = "Kafka.\n\nIt keeps events.", "Kafka입니다.\n\n이벤트를 둡니다.", `{"en":"Events."}`
+		}
+		if description != want || korean != wantKorean || summaries != wantSummaries {
+			t.Errorf("%s: %q, %q, %q", name, description, korean, summaries)
+		}
+	}
+}
+
 // The stack controller parses a manifest before it renders it, so the catalog's checks do too.
 func TestRenderManifestRendersEachStringOnItsOwn(t *testing.T) {
 	d := Data{Values: map[string]interface{}{"replicas": int64(3), "name": "a: b"}}

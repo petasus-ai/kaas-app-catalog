@@ -49,13 +49,13 @@ apis:
     path: /v1/rerank
 contextLength: 131072
 descriptions:
-  ja: 企業の文書業務に合わせた軽量モデル。
-  ko: 기업 문서 업무에 맞춘 경량 모델.
+  ja: 企業の文書業務に合わせた軽量モデルです。
+  ko: 기업 문서 업무에 맞춘 경량 모델입니다.
   tc: 適合企業文件工作的輕量模型。
   zh: 适合企业文档工作的轻量模型。
 displayName: granite-4.2-8b
 engine:
-  chart: 1.9.1
+  chart: 1.9.2
   name: vllm
   version: 0.36.0
 kind: chat

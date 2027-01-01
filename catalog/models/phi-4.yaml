@@ -3,13 +3,13 @@ name: phi-4
 displayName: phi-4
 description: phi-4, Microsoft's language model for mathematics and logic, in English.
 descriptions:
-  ko: 수학과 논리 문제에 맞춘 영어 모델.
+  ko: 수학과 논리 문제에 맞춘 영어 모델입니다.
   zh: 适合数学和逻辑问题的英语模型。
   tc: 適合數學與邏輯問題的英文模型。
-  ja: 数学と論理の問題に適した英語モデル。
+  ja: 数学と論理の問題に適した英語モデルです。
 # Offered before its tests on a GPU, and named so in the App Store. 1.0.0, without offerUntested, comes
 # once every profile here has passed.
-chartVersion: 0.1.1
+chartVersion: 0.1.2
 offerUntested: true
 kind: chat
 use: reasoning

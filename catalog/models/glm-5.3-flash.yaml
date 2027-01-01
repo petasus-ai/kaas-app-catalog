@@ -3,13 +3,13 @@ name: glm-5.3-flash
 displayName: GLM-5.3-Flash
 description: GLM-5.3-Flash, a large language model for code, tools and agents.
 descriptions:
-  ko: 코딩과 에이전트 작업에 강한 대형 모델.
+  ko: 코딩과 에이전트 작업에 강한 대형 모델입니다.
   zh: 擅长编程和智能体任务的大型模型。
   tc: 擅長程式設計與代理程式工作的大型模型。
-  ja: コーディングとエージェント作業に強い大型モデル。
+  ja: コーディングとエージェント作業に強い大型モデルです。
 # Offered before its tests on a GPU, and named so in the App Store. 1.0.0, without offerUntested, comes
 # once every profile here has passed.
-chartVersion: 0.1.1
+chartVersion: 0.1.2
 offerUntested: true
 kind: chat
 use: reasoning

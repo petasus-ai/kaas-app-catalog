@@ -103,7 +103,8 @@ class Keeper(unittest.IsolatedAsyncioTestCase):
 
     async def test_a_wrong_state_changes_nothing(self):
         async with self.app() as client:
-            for wrong in ({}, [], {"limits": {"../x": 1}}, {"limits": {A: -1}}, {"limits": {}, "purge": ["../x"]}, {"limits": {}, "retentionSeconds": -1}, {"limits": {A: "x"}}):
+            for wrong in ({}, [], {"limits": {"../x": 1}}, {"limits": {A: -1}}, {"limits": {}, "purge": ["../x"]}, {"limits": {}, "retentionSeconds": -1}, {"limits": {A: "x"}},
+                          {"limits": {}, "services": {"x": {"bytes": 1}}}, {"limits": {}, "services": {"a" * 16: {"bytes": -1}}}, {"limits": {}, "whenFull": "x"}, {"limits": {}, "callers": ["x"]}):
                 self.assertEqual(400, (await client.put("/petasus/state", json=wrong)).status_code, wrong)
             self.assertFalse(self.keeper.state()["ready"])
 
@@ -118,6 +119,142 @@ class Keeper(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(200, (await client.put("/petasus/state", json={"limits": {A: 1500, B: 1500}})).status_code)
                 # Who has no limit, as what has no salt, loses all.
                 self.assertEqual({A: [old], "": [gone]}, self.keeper.compute_eviction_plan())
+
+    async def test_a_service_has_one_part_for_all_who_call_it(self):
+        one, other = "1" * 16, "2" * 16
+        mine, theirs = A[:48] + one, B[:48] + one
+        old, _ = store(self.path, mine, age=900)
+        store(self.path, mine, age=10)
+        older, _ = store(self.path, theirs, age=500)
+        store(self.path, theirs, age=20)
+        store(self.path, A[:48] + other), store(self.path, A)
+        gone, _ = store(self.path, A[:48] + "3" * 16)
+        state = {"limits": {A: 5000}, "services": {one: {"bytes": 3000}, other: {"bytes": 5000}}}
+        async with self.app() as client:
+            with mock.patch.object(self.keeper, "execute_evictions", mock.AsyncMock(return_value={})):
+                await client.put("/petasus/state", json=state)
+                # 4000 bytes in a part of 3000: the oldest of each workspace. What is of no service and no limit goes.
+                self.assertEqual({mine: [old], theirs: [older], gone.cache_salt: [gone]}, self.keeper.compute_eviction_plan())
+                got = (await client.get("/petasus/state")).json()
+                self.assertEqual({one: {"usedBytes": 4000, "limitBytes": 3000}, other: {"usedBytes": 1000, "limitBytes": 5000}}, got["services"])
+                self.assertEqual({A: {"usedBytes": 1000, "limitBytes": 5000}, gone.cache_salt: {"usedBytes": 1000, "limitBytes": 0}}, got["salts"])
+                self.assertEqual(["services", "whenFull", "mounts"], got["supports"])
+                # Where nothing more is to be stored, nothing goes but what is of nobody, or of who has no room.
+                await client.put("/petasus/state", json={**state, "limits": {A: 0}, "whenFull": "stop"})
+                self.assertEqual({gone.cache_salt, A}, set(self.keeper.compute_eviction_plan()))
+                self.assertEqual([other], self.keeper.stores())
+                await client.put("/petasus/state", json=state)
+                self.assertEqual(sorted([A, one, other]), self.keeper.stores())
+                # What a workspace that is gone has asked goes, whichever service it was.
+                await client.put("/petasus/state", json={**state, "callers": [A[:48]]})
+                self.assertEqual({theirs, gone.cache_salt}, set(self.keeper.compute_eviction_plan()))
+
+    async def test_each_part_is_kept_for_its_own_time(self):
+        one = A[:48] + "1" * 16
+        _, kept = store(self.path, A, age=4000)
+        store(self.path, one, age=4000)
+        _, new = store(self.path, one, age=100)
+        async with self.app() as client:
+            await client.put("/petasus/state", json={"limits": {A: 10**9}, "retentionSeconds": 86400, "services": {"1" * 16: {"bytes": 10**9, "retentionSeconds": 3600}}})
+            await self.until(lambda: len(os.listdir(self.path)) == 2)
+            self.assertEqual({kept, new}, {os.path.join(self.path, n) for n in os.listdir(self.path)})
+            self.assertEqual(900, self.keeper.scan_every())
+
+    async def test_the_servers_learn_what_to_store(self):
+        tag = "1" * 16
+        store(self.path, A[:48] + tag)
+        told = []
+
+        async def post(url, json, timeout):
+            told.append((str(url), json))
+            return httpx.Response(200 if "n1" in str(url) else 404, request=httpx.Request("POST", url))
+
+        async with self.app() as client:
+            for node in ("n1", "n2"):
+                await client.post("/instances", json={"instance_id": node, "ip": node, "http_port": 1})
+            with mock.patch.object(self.keeper, "_http", SimpleNamespace(post=post)):
+                await asyncio.sleep(0.3)
+                self.assertEqual([], told)
+                await client.put("/petasus/state", json={"limits": {}, "services": {tag: {"bytes": 1000}}, "whenFull": "stop"})
+                await self.until(lambda: len(told) == 2)
+                self.assertEqual({"http://n1:1/petasus/parts", "http://n2:1/petasus/parts"}, {url for url, _ in told})
+                self.assertEqual({"stores": [], "services": [tag]}, told[-1][1])
+                await asyncio.sleep(1.3)
+                # It is told once, and again after a while alone.
+                self.assertEqual(2, len(told))
+                await client.put("/petasus/state", json={"limits": {}, "services": {tag: {"bytes": 2000}}, "whenFull": "stop"})
+                await self.until(lambda: len(told) == 4)
+                self.assertEqual({"stores": [tag], "services": [tag]}, told[-1][1])
+
+    async def test_how_the_nodes_are_connected(self):
+        async def get(url, timeout):
+            node = str(url).split("//")[1].split(":")[0]
+            if node == "old":
+                return httpx.Response(404, json={"detail": "Not Found"})
+            return httpx.Response(200, json={"node": node, "fileSystem": "nfs4", "transport": "rdma"})
+
+        async with self.app() as client:
+            self.assertEqual([], (await client.get("/petasus/state")).json()["mounts"])
+            for node in ("n2", "n1", "old"):
+                await client.post("/instances", json={"instance_id": node, "ip": node, "http_port": 1})
+            with mock.patch.object(self.keeper, "_http", SimpleNamespace(get=get)):
+                await self.keeper.look_at_mounts()
+            self.assertEqual([{"node": node, "fileSystem": "nfs4", "transport": "rdma"} for node in ("n1", "n2")],
+                             (await client.get("/petasus/state")).json()["mounts"])
+
+    async def test_what_a_model_shares_with_less_than_its_workspace(self):
+        alone, project = f"{A}-{'1' * 16}-1", f"{A}-{'2' * 16}-0"
+        self.assertEqual([A, A, A, ""], [keeper.workspace_of(salt) for salt in (A, alone, project, "")])
+        day = keeper.DAY
+        for salt, longest, want in ((A, 0, 0), (A, 5, 5), (alone, 0, day), (alone, 30 * day, day), (alone, 60, 60), (project, 60, 60), (project, 0, 0)):
+            self.assertEqual(want, keeper.kept_for(salt, longest), (salt[64:], longest))
+        store(self.path, alone, age=2 * day)
+        kept, _ = store(self.path, alone, 600, age=60)
+        other, _ = store(self.path, project, 600, age=2 * day)
+        store(self.path, B, 600)
+        async with self.app() as client:
+            # The model's own days count without any of the platform's.
+            await self.until(lambda: len(os.listdir(self.path)) == 3)
+            self.assertEqual({A: 1200, B: 600}, {salt: s["usedBytes"] for salt, s in (await client.get("/petasus/state")).json()["salts"].items()})
+            with mock.patch.object(self.keeper, "execute_evictions", mock.AsyncMock(return_value={})):
+                # The limit of the workspace is for both together, and each gives its oldest.
+                await client.put("/petasus/state", json={"limits": {A: 2000, B: 1000}})
+                self.assertEqual({}, self.keeper.compute_eviction_plan())
+                await client.put("/petasus/state", json={"limits": {A: 1000, B: 1000}})
+                self.assertEqual({alone: [kept], project: [other]}, self.keeper.compute_eviction_plan())
+                await client.put("/petasus/state", json={"limits": {B: 1000}, "purge": [A]})
+                await self.until(lambda: not self.keeper.pending)
+            self.assertEqual(1, len(os.listdir(self.path)))
+
+    async def test_a_service_with_a_part_whose_model_shares_less(self):
+        tag, day = "1" * 16, keeper.DAY
+        mine = A[:48] + tag
+        alone = f"{mine}-{'3' * 16}-1"
+        _, late = store(self.path, alone, age=2 * day)
+        old, _ = store(self.path, alone, age=900)
+        whole, _ = store(self.path, mine, age=500)
+        store(self.path, mine, age=3 * day)
+        state = {"limits": {A: 5000}, "retentionSeconds": 30 * day, "services": {tag: {"bytes": 4000, "retentionSeconds": 7 * day}}}
+        async with self.app() as client:
+            # Its own day counts for what it does not share, and the seven of the part for the other.
+            self.assertFalse(os.path.exists(late))
+            with mock.patch.object(self.keeper, "execute_evictions", mock.AsyncMock(return_value={})):
+                await client.put("/petasus/state", json=state)
+                self.assertEqual([day, 7 * day, 30 * day], [self.keeper._retention_of(salt) for salt in (alone, mine, A)])
+                got = (await client.get("/petasus/state")).json()
+                self.assertEqual({tag: {"usedBytes": 3000, "limitBytes": 4000}}, got["services"])
+                self.assertEqual({A: {"usedBytes": 0, "limitBytes": 5000}}, got["salts"])
+                self.assertEqual({}, self.keeper.compute_eviction_plan())
+                state["services"][tag]["bytes"] = 2500
+                await client.put("/petasus/state", json=state)
+                self.assertEqual({alone, mine}, set(self.keeper.compute_eviction_plan()))
+                self.assertEqual([old], self.keeper.compute_eviction_plan()[alone])
+                # A full part that is to stay as it is loses nothing, and stores nothing more.
+                await client.put("/petasus/state", json={**state, "whenFull": "stop"})
+                self.assertEqual(({}, [A]), (self.keeper.compute_eviction_plan(), self.keeper.stores()))
+                # The workspace is gone: so is what its model kept to itself.
+                await client.put("/petasus/state", json={**state, "callers": [B[:48]]})
+                self.assertEqual({alone, mine}, set(self.keeper.compute_eviction_plan()))
 
     async def test_retention_and_unfinished_files(self):
         store(self.path, A, age=100)
@@ -199,6 +336,43 @@ class Server(unittest.TestCase):
                 HTTPAuthenticationConfig.from_sources(files[:1])
 
 
+    def test_what_is_not_wanted_is_not_stored(self):
+        from fastapi.testclient import TestClient
+        from lmcache.v1.distributed.storage_controllers.store_policy import DefaultStorePolicy
+        from lmcache.v1.multiprocess.http_server import app
+
+        petasus_server.store_what_is_wanted()
+        petasus_server.add_parts()
+        tag = "1" * 16
+        mine = A[:48] + tag
+        keys = [key(salt) for salt in (A, B, mine)]
+        adapters = [mock.MagicMock()]
+        policy = object.__new__(DefaultStorePolicy)
+        self.addCleanup(setattr, petasus_server, "stores", None)
+        self.addCleanup(setattr, petasus_metrics, "services", frozenset())
+
+        def stored():
+            return {k.cache_salt for found in policy.select_store_targets(keys, adapters).values() for k in found}
+
+        # The lifespan of the app needs a server, so that the client does not enter it.
+        client = TestClient(app)
+        self.assertEqual({A, B, mine}, stored())
+        for wrong in ({}, {"stores": ["x"], "services": []}, {"stores": [], "services": [A]}, {"stores": "x", "services": []}):
+            self.assertEqual(400, client.post("/petasus/parts", json=wrong).status_code)
+        self.assertEqual({A, B, mine}, stored())
+        self.assertEqual(200, client.post("/petasus/parts", json={"stores": [B, tag], "services": [tag]}).status_code)
+        self.assertEqual({B, mine}, stored())
+        # The numbers of a service are of all who call it.
+        self.assertEqual(petasus_metrics.share(tag), petasus_metrics.share(mine))
+        self.assertNotEqual(petasus_metrics.share(A), petasus_metrics.share(mine))
+        self.assertEqual(200, client.post("/petasus/parts", json={"stores": [], "services": []}).status_code)
+        self.assertEqual(set(), stored())
+        # What a model shares with less than its workspace is of the same part.
+        keys[:] = [key(salt + f"-{'1' * 16}-7") for salt in (A, B, mine)]
+        self.assertEqual(200, client.post("/petasus/parts", json={"stores": [B, tag], "services": [tag]}).status_code)
+        self.assertEqual({f"{salt}-{'1' * 16}-7" for salt in (B, mine)}, stored())
+
+
 class Metrics(unittest.TestCase):
     def test_three_metrics_and_no_salt(self):
         from lmcache.v1.mp_observability.config import ObservabilityConfig
@@ -239,8 +413,31 @@ class Metrics(unittest.TestCase):
         self.assertEqual(1, len(speed))
         self.assertTrue(0 < speed[0] <= 20, speed)
 
+    def test_the_first_token_by_where_the_prompt_was(self):
+        from lmcache.v1.common.custom_types import BlockAllocationRecord
+        from lmcache.v1.mp_observability.event import Event, EventType
+        from prometheus_client import CollectorRegistry
+
+        registry = CollectorRegistry()
+        first = petasus_metrics.FirstTokens(registry)
+        for request, prompt, gpu, hit, l2 in (("a", 4096, 3072, 0, 0), ("b", 4096, 512, 3000, 256), ("c", 10000, 0, 9000, 8000), ("d", 100, 0, 0, 0), ("e", 4096, 0, 4096, 0)):
+            first.found(Event(EventType.MP_LOOKUP_PREFETCH_END, session_id=request, metadata={
+                "prompt_tokens": prompt, "engine_hit_tokens": gpu, "apc_covered_tokens": gpu, "hit_tokens": hit, "l2_hit_tokens": l2, "model_name": "/models/m", "cache_salt": A}))
+        for request in "abcdx":
+            # It says so once, whatever comes after.
+            for waited in (250, 9000):
+                first.reported(Event(EventType.MP_VLLM_BLOCK_ALLOCATION, metadata={"records": [
+                    BlockAllocationRecord(req_id=request, new_block_ids=[1], new_token_ids=[7]),
+                    BlockAllocationRecord(req_id=petasus_metrics.REPORT + request, new_block_ids=[], new_token_ids=[waited])]}))
+        got = {(s.labels["source"], s.labels["prompt"]): s.value for m in registry.collect() for s in m.samples if s.name.endswith("_sum")}
+        self.assertEqual({("gpu", "8192"): 0.25, ("memory", "8192"): 0.25, ("volume", "32768"): 0.25, ("computed", "2048"): 0.25}, got)
+        self.assertEqual(["e"], list(first._waiting))
+
     def test_the_share_is_what_ks_apiserver_works_out(self):
         self.assertEqual("49f8dd22c43a5a3a", petasus_metrics.share("a" * 64))
+        self.assertEqual("49f8dd22c43a5a3a", petasus_metrics.share("a" * 64 + "-" + "1" * 16 + "-7"))
+        with mock.patch.object(petasus_metrics, "services", frozenset({"b" * 16})):
+            self.assertEqual(petasus_metrics.share("b" * 16), petasus_metrics.share("a" * 48 + "b" * 16 + "-" + "1" * 16 + "-7"))
         self.assertEqual("", petasus_metrics.share(""))
 
 
@@ -349,9 +546,66 @@ class Connector(unittest.TestCase):
         for salt, want in (("", self.module._OWN_SALT), (A, A)):
             with mock.patch.object(self.module.connector.LMCacheMPConnector, "_get_or_create_request_tracker", return_value=SimpleNamespace(cache_salt=salt)):
                 instance = object.__new__(self.module.LMCacheMPConnector)
-                tracker = instance._get_or_create_request_tracker(None)
+                instance._petasus_waiting = {}
+                tracker = instance._get_or_create_request_tracker(SimpleNamespace(request_id="r", num_output_tokens=0))
             self.assertEqual(want, tracker.cache_salt)
         self.assertRegex(self.module._OWN_SALT, "^[0-9a-f]{64}$")
+
+    def test_the_first_token_is_reported_once(self):
+        original = self.module.connector.LMCacheMPConnector
+        instance = object.__new__(self.module.LMCacheMPConnector)
+        instance._petasus_waiting, instance.scheduler_adapter = {}, mock.Mock()
+        sent = instance.scheduler_adapter.report_block_allocations
+        request, short = (SimpleNamespace(request_id=name, num_output_tokens=0, arrival_time=time.time() - 2) for name in "rs")
+        with mock.patch.object(original, "_get_or_create_request_tracker", return_value=SimpleNamespace(cache_salt=A)), \
+                mock.patch.object(original, "build_connector_meta", return_value="meta"), mock.patch.object(original, "request_finished", return_value=(False, None)):
+            for r in (request, short):
+                instance._get_or_create_request_tracker(r)
+            self.assertEqual("meta", instance.build_connector_meta(None))
+            sent.assert_not_called()
+            request.num_output_tokens = 1
+            instance.build_connector_meta(None), instance.build_connector_meta(None)
+            sent.assert_called_once()
+            (record,), = sent.call_args.args
+            self.assertEqual((petasus_metrics.REPORT + "r", []), (record.req_id, record.new_block_ids))
+            self.assertTrue(1900 < record.new_token_ids[0] < 3000, record.new_token_ids)
+            # One that ends with its first token, and one that is given up before it.
+            short.num_output_tokens = 1
+            instance.request_finished(short, []), instance.request_finished(request, [])
+            self.assertEqual(2, sent.call_count)
+            short.num_output_tokens = 0
+            instance._get_or_create_request_tracker(short)
+            self.assertEqual((False, None), instance.request_finished(short, []))
+            self.assertEqual((2, {}), (sent.call_count, dict(instance._petasus_waiting)))
+            # A failure ends the measurement alone.
+            sent.side_effect = RuntimeError("x")
+            instance._get_or_create_request_tracker(short)
+            short.num_output_tokens = 1
+            self.assertEqual("meta", instance.build_connector_meta(None))
+            short.num_output_tokens = 0
+            instance._get_or_create_request_tracker(short)
+            self.assertEqual({}, dict(instance._petasus_waiting))
+
+    def test_who_shares_it_and_for_how_long(self):
+        def scope(**env):
+            with mock.patch.dict(os.environ, env):
+                return self.module._scoped()
+
+        self.assertEqual("", scope())
+        self.assertEqual("-" + "0" * 16 + "-7", scope(PETASUS_CACHE_DAYS="7"))
+        alone, project = scope(PETASUS_CACHE_SCOPE="p/m", PETASUS_CACHE_DAYS="0"), scope(PETASUS_CACHE_SCOPE="p", PETASUS_CACHE_DAYS="0")
+        self.assertNotEqual(alone, project)
+        for salt, want in ((A, A + alone), (A + alone, A + alone), ("", self.module._OWN_SALT)):
+            self.assertIn(keeper.workspace_of(want), (A, self.module._OWN_SALT))
+            with mock.patch.object(self.module, "_SCOPE", alone), mock.patch.object(
+                self.module.connector.LMCacheMPConnector, "_get_or_create_request_tracker", return_value=SimpleNamespace(cache_salt=salt)
+            ):
+                instance = object.__new__(self.module.LMCacheMPConnector)
+                instance._petasus_waiting = {}
+                tracker = instance._get_or_create_request_tracker(SimpleNamespace(request_id="r", num_output_tokens=0))
+            self.assertEqual(want, tracker.cache_salt)
+            # LMCache takes it as a part of a file's name, and finds it there again.
+            self.assertEqual(want, keeper.salt_of(encode_fs_filename(key(want))))
 
 
 if __name__ == "__main__":

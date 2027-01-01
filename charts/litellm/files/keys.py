@@ -42,6 +42,8 @@ PROGRAMS = {
         "/auto_router/test_routing",
         # What the guardrails go by (petasus_guard.py), which is kept with the models.
         "/petasus/guardrails/policies",
+        # Since when a model has no calls, and which one that rests was asked for (petasus_hooks.py).
+        "/petasus/guardrails/calls",
         "/petasus/guardrails/status",
     ], "/v1/models"),
     # LiteLLM lets only an administrator set what a key may call, and make teams. A key of an administrator can

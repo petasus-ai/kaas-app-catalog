@@ -1,4 +1,10 @@
 chart: Gitea's Actions runner, which runs the workflows of a Gitea server's repositories, each job in a pod of its own. It needs no Docker and no privileged pod. It registers itself with a token that a Secret holds, and stays registered when the app is deleted and installed again.
+summary:
+  en: Runs the workflows of Gitea repositories, each job in a pod of its own.
+  ko: Gitea 저장소의 워크플로를 실행합니다. 작업마다 파드를 따로 띄웁니다.
+  zh: 运行 Gitea 仓库的工作流，每个作业使用单独的容器组。
+  tc: 執行 Gitea 存放庫的工作流程，每個工作使用獨立的容器組。
+  ja: Giteaリポジトリのワークフローを実行します。ジョブごとに別のPodを起動します。
 en: The Gitea Actions runner runs the workflows of the repositories on a Gitea server, with each job in a pod of its own. It needs neither Docker nor a privileged pod. It registers itself with a token from a Secret, and it stays registered when you delete the app and install it again.
 ko: Gitea 서버의 저장소에 있는 워크플로를 실행하는 Gitea Actions 러너입니다. 작업마다 별도의 파드를 사용합니다. Docker와 특권 파드가 필요하지 않습니다. 시크릿에 있는 토큰으로 Gitea에 자동으로 등록되며, 앱을 삭제하고 다시 설치해도 등록 상태가 유지됩니다.
 zh: Gitea 的 Actions 运行器，运行 Gitea 服务器上各仓库的工作流，每个作业使用单独的容器组。不需要 Docker，也不需要特权容器组。运行器使用保密字典中的令牌自行注册，删除应用并重新安装后，注册仍然有效。

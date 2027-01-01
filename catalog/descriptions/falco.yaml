@@ -1,6 +1,27 @@
 chart: 'Falco, which watches the system calls of every container and node of the cluster and reports what looks like an attack: a shell in a container, a read of a password file, a new program in a running container. A cluster takes one, with a pod on every node, in a project of its own. That project needs the Pod Security level privileged, as Falco reads the kernel, and the nodes Linux 5.8 or later. The alerts are in the logs of its pods; Falcosidekick, off at first, sends them to Slack, Teams, Alertmanager, Loki and others. It stores nothing.'
-en: Falco monitors the system calls of all containers and nodes in the cluster and reports activity that looks like an attack. Examples are a shell in a container, a program that reads a password file, and a new program in a running container. Install only one per cluster, in a project of its own. Falco runs a pod on every node. Because it reads events from the kernel, its project needs the Pod Security level privileged, and the nodes need Linux 5.8 or later. The alerts are in the logs of the Falco pods. Falcosidekick, which is off by default, sends them to Slack, Teams, Alertmanager, Loki, and other services. Falco stores no data.
-ko: Falco는 클러스터의 모든 컨테이너와 노드의 시스템 호출을 감시하여 공격으로 보이는 행위를 보고합니다. 컨테이너에서 실행된 셸, 비밀번호 파일 읽기, 실행 중인 컨테이너의 새 프로그램 등이 이에 해당합니다. 클러스터에 하나만, 전용 프로젝트에 설치합니다. 노드마다 파드가 하나씩 실행됩니다. Falco가 커널을 읽으므로 프로젝트의 파드 시큐리티 수준은 privileged여야 하고, 노드에는 Linux 커널 5.8 이상이 필요합니다. 경고는 Falco 파드의 로그에 기록됩니다. 처음에는 꺼져 있는 Falcosidekick을 켜면 경고를 Slack, Teams, Alertmanager, Loki 등으로 보냅니다. 저장하는 데이터는 없습니다.
-zh: Falco 监控集群中所有容器和节点的系统调用，并报告疑似攻击的行为，例如在容器中打开 Shell、读取密码文件，或在运行中的容器里出现新程序。每个集群只能安装一个，每个节点上运行一个容器组，请安装在专用项目中。由于 Falco 需要读取内核，该项目的 Pod 安全性级别须为 privileged，节点须使用 Linux 5.8 或更高版本。告警记录在其容器组的日志中；Falcosidekick 默认关闭，开启后可将告警发送到 Slack、Teams、Alertmanager、Loki 等。此应用不存储任何数据。
-tc: Falco 會監控叢集中每個容器和節點的系統呼叫，並回報疑似攻擊的行為：容器中開啟的 Shell、讀取密碼檔案，或執行中的容器內出現新程式。每個叢集僅限安裝一個，在每個節點上各執行一個容器組，且須安裝在獨立的專案中。由於 Falco 會讀取核心，該專案的 Pod 安全性層級必須為 privileged，節點則需要 Linux 5.8 或更新版本。警示會寫入其容器組的記錄；Falcosidekick 預設為關閉，開啟後可將警示傳送至 Slack、Teams、Alertmanager、Loki 等。它不儲存任何資料。
-ja: Falcoは、クラスターのすべてのコンテナとノードのシステムコールを監視し、コンテナ内のシェル、パスワードファイルの読み取り、実行中のコンテナでの新しいプログラムなど、攻撃と疑われる動作を報告します。すべてのノードでPodが1個ずつ動作します。クラスターごとに1つだけ、専用のプロジェクトにインストールします。Falcoはカーネルを読み取るため、そのプロジェクトのPodセキュリティのレベルはprivilegedである必要があり、ノードにはLinux 5.8以降が必要です。アラートはPodのログに出力されます。Falcosidekick(初期状態ではオフ)を使用すると、Slack、Teams、Alertmanager、Lokiなどに送信できます。データは保存しません。
+summary:
+  en: Watches what containers and nodes do and reports what looks like an attack, such as reading a password file.
+  ko: 컨테이너와 노드의 동작을 지켜보다가, 비밀번호 파일 읽기처럼 공격으로 보이는 일을 알립니다.
+  zh: 监控容器和节点的行为，并报告看似攻击的操作，例如读取密码文件。
+  tc: 監控容器和節點的行為，並通報看似攻擊的操作，例如讀取密碼檔案。
+  ja: コンテナとノードの動作を監視し、パスワードファイルの読み取りなど、攻撃とみられる動きを知らせます。
+en: |-
+  Falco monitors the system calls of all containers and nodes in the cluster and reports activity that looks like an attack. Examples are a shell in a container, a program that reads a password file, and a new program in a running container.
+
+  Install only one per cluster, in a project of its own. Falco runs a pod on every node. Because it reads events from the kernel, its project needs the Pod Security level privileged, and the nodes need Linux 5.8 or later. The alerts are in the logs of the Falco pods. Falcosidekick, which is off by default, sends them to Slack, Teams, Alertmanager, Loki, and other services. Falco stores no data.
+ko: |-
+  Falco는 클러스터의 모든 컨테이너와 노드의 시스템 호출을 감시하여 공격으로 보이는 행위를 보고합니다. 컨테이너에서 실행된 셸, 비밀번호 파일 읽기, 실행 중인 컨테이너의 새 프로그램 등이 이에 해당합니다.
+
+  클러스터에 하나만, 전용 프로젝트에 설치합니다. 노드마다 파드가 하나씩 실행됩니다. Falco가 커널을 읽으므로 프로젝트의 파드 시큐리티 수준은 privileged여야 하고, 노드에는 Linux 커널 5.8 이상이 필요합니다. 경고는 Falco 파드의 로그에 기록됩니다. 처음에는 꺼져 있는 Falcosidekick을 켜면 경고를 Slack, Teams, Alertmanager, Loki 등으로 보냅니다. 저장하는 데이터는 없습니다.
+zh: |-
+  Falco 监控集群中所有容器和节点的系统调用，并报告疑似攻击的行为，例如在容器中打开 Shell、读取密码文件，或在运行中的容器里出现新程序。
+
+  每个集群只能安装一个，每个节点上运行一个容器组，请安装在专用项目中。由于 Falco 需要读取内核，该项目的 Pod 安全性级别须为 privileged，节点须使用 Linux 5.8 或更高版本。告警记录在其容器组的日志中；Falcosidekick 默认关闭，开启后可将告警发送到 Slack、Teams、Alertmanager、Loki 等。此应用不存储任何数据。
+tc: |-
+  Falco 會監控叢集中每個容器和節點的系統呼叫，並回報疑似攻擊的行為：容器中開啟的 Shell、讀取密碼檔案，或執行中的容器內出現新程式。
+
+  每個叢集僅限安裝一個，在每個節點上各執行一個容器組，且須安裝在獨立的專案中。由於 Falco 會讀取核心，該專案的 Pod 安全性層級必須為 privileged，節點則需要 Linux 5.8 或更新版本。警示會寫入其容器組的記錄；Falcosidekick 預設為關閉，開啟後可將警示傳送至 Slack、Teams、Alertmanager、Loki 等。它不儲存任何資料。
+ja: |-
+  Falcoは、クラスターのすべてのコンテナとノードのシステムコールを監視し、コンテナ内でのシェルの起動、パスワードファイルの読み取り、実行中のコンテナに追加されたプログラムの実行など、攻撃が疑われる動作を報告します。すべてのノードでPodが1個ずつ動作します。
+
+  クラスターごとに1つだけ、専用のプロジェクトにインストールします。Falcoはカーネルからイベントを読み取るため、そのプロジェクトのPodセキュリティのレベルはprivilegedである必要があり、ノードにはLinux 5.8以降が必要です。アラートはPodのログに出力されます。Falcosidekick(初期状態ではオフ)を使用すると、Slack、Teams、Alertmanager、Lokiなどに送信できます。データは保存しません。

@@ -165,8 +165,16 @@ kvOffload:
     keySecret:
       name: petasus-ai-storage
       key: engine-key
+    # Who finds what this model keeps there: service, the model alone; project, the same model in this project; workspace,
+    # the same model in the whole workspace. Another workspace never does. With another retentionDays it is kept apart too.
+    scope: workspace
+    # Days after which what nobody has read goes. 0: those of the cluster's AI storage, which are the most in any case.
+    retentionDays: 0
     # What this model needs with it, such as [--mamba-cache-mode=align].
     extraArgs: []
+# With several pods, whether the gateway sends a conversation to the pod that has its beginning in its KV cache. false: to
+# any pod, which spreads the requests more evenly and computes more of them again.
+sameReplica: true
 # Pictures in a chat, sent inside the request. vLLM never fetches one from an address. NOT TESTED yet.
 imageInput:
   # Whether the model has passed its test with pictures. Its model file says so; without it a profile
@@ -175,6 +183,10 @@ imageInput:
   enabled: false
   # Of one request.
   maxImages: 4
+  # The most that a picture may have: megabytes, and pixels on its longer side. The platform's gateway refuses a larger
+  # one. 0: no limit but that of the whole request.
+  maxMegabytes: 0
+  maxSidePixels: 0
 # How vLLM reads the weights at its start.
 weightLoading:
   # Run:ai Model Streamer reads with several threads at once. NOT TESTED on a GPU yet.
@@ -243,6 +255,10 @@ adapters:
   # engine. More of either leaves less memory for the KV cache.
   maxRank: 16
   maxLoras: 1
+  # Take and let go adapters while vLLM runs: a change of list then starts no pod anew, and counts after about a minute.
+  # NOT TESTED on a GPU yet. vLLM's addresses for it are open to the pod itself alone. A change of this value, of claim,
+  # maxRank or maxLoras starts the pods anew.
+  live: false
 
 # How many pods serve the model, each with GPUs of its own. More than one need a volume that they
 # share (persistence.sharedStorageClass, or an existingClaim of that kind) or model.image. An upgrade
@@ -270,6 +286,14 @@ autoscaling:
   schedules: []
   #  - {days: Mon-Fri, from: "08:00", to: "20:00", minReplicas: 2}
 
+# Keep the image of the engine, and that of the model where it is one (model.image), on every node with GPUs, so that a
+# new pod does not wait for them. A pod that does nothing runs on each of these nodes: those of nodeSelector, or all with
+# the label nvidia.com/gpu.present.
+prefetch:
+  enabled: false
+  # How many nodes pull at once after a change.
+  nodesAtOnce: 2
+
 # Two versions side by side, to move requests from one to the other step by step. Each has a
 # Deployment and a Service of its own.
 versions:
@@ -280,6 +304,10 @@ versions:
   other:
     enabled: false
     replicas: 1
+    # Download its model before it gets a pod, without a GPU. It is then written with no pod, and who set this gives it
+    # its pods when the Job of its annotation models.petasus.io/download-job is done. Only on a volume that several nodes
+    # mount: on others this has no effect.
+    downloadFirst: false
     # What differs from the values above, such as {image: {tag: v0.37.0}}. Maps are put together field by
     # field, but overrides, modelDefaults, profiles, speculativeConfig, resources and nodeSelector replace
     # the one above whole.

@@ -3,13 +3,13 @@ name: minicpm5-15b-a2.5b
 displayName: MiniCPM5-15B-A2.5B
 description: MiniCPM5-15B-A2.5B, a light language model for chats and tools, in English and Chinese.
 descriptions:
-  ko: 계산량을 줄인 가벼운 대화 모델.
-  zh: 计算量较小的轻量对话模型。
-  tc: 計算量較小的輕量對話模型。
-  ja: 計算量を抑えた軽量チャットモデル。
+  ko: 계산량을 줄인 가벼운 대화 모델입니다.
+  zh: 计算量较小的轻量聊天模型。
+  tc: 支援英文與中文、運算量較小的輕量對話模型。
+  ja: 計算量を抑えた軽量チャットモデルです。
 # Offered before its tests on a GPU, and named so in the App Store. 1.0.0, without offerUntested, comes
 # once every profile here has passed.
-chartVersion: 0.1.1
+chartVersion: 0.1.2
 offerUntested: true
 kind: chat
 use: chat

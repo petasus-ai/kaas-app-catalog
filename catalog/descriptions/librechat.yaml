@@ -1,6 +1,27 @@
 chart: LibreChat, a chat page for language models with agents, tools (MCP) and users, for one or many model providers side by side, with its MongoDB. Set url to the address people open, and add a route of the project's gateway for its host name to the Service <release>, port 80. The Secret <release>-admin has the email and the password of the administrator. The chats, the files and the keys stay when the app is deleted, so installing it again with the same name in the same project picks them up.
-en: LibreChat is a chat page for language models from one or more providers, with agents, tools (MCP), and user accounts. It includes its own MongoDB database. Set url to the address that people open. On the project's gateway, add a route for its hostname to the Service <release>, port 80. The Secret <release>-admin contains the administrator's email address and password. The chats, files, and keys are kept when the app is deleted. To use them again, reinstall the app with the same name in the same project.
-ko: LibreChat은 에이전트, 도구(MCP) 및 사용자 기능을 갖춘 언어 모델용 채팅 화면으로, 하나 또는 여러 모델 공급자를 함께 사용할 수 있습니다. MongoDB가 함께 설치됩니다. url에는 사용자가 접속할 주소를 설정하고, 그 호스트 이름을 <release> 서비스의 포트 80으로 연결하는 라우트를 프로젝트의 게이트웨이에 추가하세요. 관리자의 이메일과 비밀번호는 <release>-admin 시크릿에 있습니다. 앱을 삭제해도 채팅, 파일 및 키는 남으므로, 같은 프로젝트에 같은 이름으로 다시 설치하면 그대로 이어서 사용할 수 있습니다.
-zh: LibreChat 是语言模型的聊天页面，具有智能体、工具（MCP）和用户管理功能，可同时使用一个或多个模型提供商，自带 MongoDB。请将 url 设为用户访问的地址，并在项目网关上为其主机名添加指向服务 <release>（端口 80）的路由。管理员的邮箱和密码存放在保密字典 <release>-admin 中。删除应用后，聊天、文件和密钥会保留，在同一项目中以相同名称重新安装即可继续使用。
-tc: LibreChat 是語言模型的聊天頁面，提供代理程式、工具（MCP）和使用者管理，可同時使用一個或多個模型提供者，並內含 MongoDB。請將 url 設為使用者開啟的位址，並為其主機名稱新增專案閘道的路由，指向服務 <release> 的連接埠 80。祕密 <release>-admin 存放管理員的電子郵件地址和密碼。刪除應用程式後，聊天內容、檔案和金鑰會保留，因此在同一專案中以相同名稱重新安裝時，會沿用這些資料。
-ja: LibreChatは、エージェント、ツール(MCP)、ユーザー管理を備えた言語モデルのチャットページで、1つまたは複数のモデルプロバイダーを並べて使用できます。MongoDBが含まれます。urlにユーザーが開くアドレスを設定し、そのホスト名からサービス<release>のポート80へのルートをプロジェクトのゲートウェイに追加してください。管理者のメールアドレスとパスワードは、シークレット<release>-adminにあります。アプリを削除しても、チャット、ファイル、キーは残り、同じプロジェクトに同じ名前で再度インストールすると、そのまま引き継がれます。
+summary:
+  en: A chat app for the language models of many companies on one screen, with agents, MCP tools and user management.
+  ko: 여러 회사의 언어 모델을 한 화면에서 쓰는 채팅 앱입니다. 에이전트, MCP 도구, 사용자 관리를 갖췄습니다.
+  zh: 在一个界面中使用多家公司语言模型的聊天应用，具备智能体、MCP 工具和用户管理。
+  tc: 在一個畫面中使用多家公司語言模型的聊天應用程式，具備代理程式、MCP 工具和使用者管理。
+  ja: さまざまな会社の言語モデルを1つの画面で使うチャットアプリです。エージェント、MCPツール、ユーザー管理を備えています。
+en: |-
+  LibreChat is a chat page for language models from one or more providers, with agents, tools (MCP), and user accounts. It includes its own MongoDB database.
+
+  Set url to the address that people open. On the project's gateway, add a route for its hostname to the Service <release>, port 80. The Secret <release>-admin contains the administrator's email address and password. The chats, files, and keys are kept when the app is deleted. To use them again, reinstall the app with the same name in the same project.
+ko: |-
+  LibreChat은 에이전트, 도구(MCP) 및 사용자 기능을 갖춘 언어 모델용 채팅 화면으로, 하나 또는 여러 모델 공급자를 함께 사용할 수 있습니다. MongoDB가 함께 설치됩니다.
+
+  url 값에는 사용자가 접속할 주소를 설정하고, 그 호스트 이름을 <release> 서비스의 포트 80으로 연결하는 라우트를 프로젝트의 게이트웨이에 추가하세요. 관리자의 이메일과 비밀번호는 <release>-admin 시크릿에 있습니다. 앱을 삭제해도 채팅, 파일 및 키는 남으므로, 같은 프로젝트에 같은 이름으로 다시 설치하면 그대로 이어서 사용할 수 있습니다.
+zh: |-
+  LibreChat 是语言模型的聊天页面，具有智能体、工具（MCP）和用户管理功能，可同时使用一个或多个模型提供商，自带 MongoDB。
+
+  请将 url 设为用户访问的地址，并在项目网关上为其主机名添加指向服务 <release>（端口 80）的路由。管理员的邮箱和密码存放在保密字典 <release>-admin 中。删除应用后，聊天、文件和密钥会保留，在同一项目中以相同名称重新安装即可继续使用。
+tc: |-
+  LibreChat 是語言模型的聊天頁面，提供代理程式、工具（MCP）和使用者管理，可同時使用一個或多個模型提供者，並內含 MongoDB。
+
+  請將 url 設為使用者開啟的網址，並為其主機名稱新增專案閘道的路由，指向服務 <release> 的連接埠 80。祕密 <release>-admin 存放管理員的電子郵件地址和密碼。刪除應用程式後，聊天內容、檔案和金鑰會保留，因此在同一專案中以相同名稱重新安裝時，會沿用這些資料。
+ja: |-
+  LibreChatは、エージェント、ツール(MCP)、ユーザー管理を備えた言語モデルのチャット画面で、1つまたは複数のモデルプロバイダーを並べて使用できます。MongoDBが含まれます。
+
+  urlにユーザーが開くアドレスを設定し、そのホスト名からサービス<release>のポート80へのルートをプロジェクトのゲートウェイに追加してください。管理者のメールアドレスとパスワードは、シークレット<release>-adminにあります。アプリを削除しても、チャット、ファイル、キーは残り、同じプロジェクトに同じ名前で再度インストールすると、そのまま引き継がれます。

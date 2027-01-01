@@ -62,7 +62,7 @@ import (
 const (
 	root      = "../.."
 	namespace = "petasus-system"
-	template  = "git-server-1.0.3"
+	template  = "git-server-1.0.4"
 	// mirror is the site's prefix of the catalog's images, the chart value imageRegistry.
 	mirror = "harbor.example:32443/kaas-catalog/"
 )
@@ -337,6 +337,10 @@ func TestTheJobAndTheCronJobOnAKaaSCluster(t *testing.T) {
 		others := map[string]string{}
 		if err := json.Unmarshal([]byte(app.Annotations[constants.DescriptionsAnnotationKey]), &others); err != nil || len(others) != len(descriptions.Languages) {
 			t.Errorf("the app %s has descriptions in %d other languages: %v", app.Spec.Name, len(others), err)
+		}
+		summaries := map[string]string{}
+		if err := json.Unmarshal([]byte(app.Annotations[constants.SummariesAnnotationKey]), &summaries); err != nil || len(summaries) != len(descriptions.Languages)+1 {
+			t.Errorf("the app %s has summaries in %d languages: %v", app.Spec.Name, len(summaries), err)
 		}
 	}
 

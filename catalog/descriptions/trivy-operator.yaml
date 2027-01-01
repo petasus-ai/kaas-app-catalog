@@ -1,6 +1,27 @@
 chart: 'Trivy Operator, which scans the images that run in the cluster for known vulnerabilities and left secrets, and the settings of workloads and roles for risks, and writes a report beside each. An operator: one per cluster. It gets the vulnerability database from the Internet, or from the site''s own registry when that is set.'
-en: Trivy Operator scans the images that run in the cluster for known vulnerabilities and exposed secrets, and checks the settings of workloads and roles for risks. It creates a report for each of them. Install only one per cluster. It downloads the vulnerability database from the Internet, or from your site's own registry if you set one.
-ko: Trivy Operator는 클러스터에서 실행 중인 이미지에 알려진 취약점이나 노출된 비밀 정보가 있는지, 워크로드와 역할의 설정에 위험이 있는지 검사하고, 대상마다 보고서를 작성합니다. 오퍼레이터이므로 클러스터에 하나만 설치합니다. 취약점 데이터베이스는 인터넷에서 가져오며, 자체 레지스트리를 설정하면 그 레지스트리에서 가져옵니다.
-zh: Trivy Operator 扫描集群中运行的镜像，查找已知漏洞和暴露的机密信息，并检查工作负载和角色的设置是否存在风险，然后为每个对象生成报告。此应用是 Operator，每个集群只能安装一个。漏洞数据库从互联网获取；如果设置了内部镜像仓库，则从该仓库获取。
-tc: Trivy Operator 會掃描叢集中執行的映像檔是否有已知弱點和暴露的機密資料，以及工作負載和角色的設定是否有風險，並為每個項目產生一份報告。它是 Operator：每個叢集僅限安裝一個。它從網際網路取得弱點資料庫；若已設定您環境中自有的登錄庫，則從該登錄庫取得。
-ja: Trivy Operatorは、クラスターで実行中のイメージに既知の脆弱性や残された機密情報がないか、また、ワークロードとロールの設定にリスクがないかをスキャンし、それぞれにレポートを作成します。オペレーターとして、クラスターごとに1つだけインストールします。脆弱性データベースは、インターネット、または設定した場合は環境内のレジストリから取得します。
+summary:
+  en: Finds and reports vulnerabilities and secrets left in running images, and risky settings of workloads.
+  ko: 실행 중인 이미지의 취약점과 노출된 비밀 정보, 워크로드의 위험한 설정을 찾아 보고합니다.
+  zh: 查找并报告运行中镜像的漏洞和暴露的机密信息，以及工作负载中存在风险的配置。
+  tc: 尋找並回報執行中映像檔的弱點和外洩的機密資料，以及工作負載的危險設定。
+  ja: 実行中のイメージの脆弱性や残された機密情報、ワークロードの危険な設定を見つけて報告します。
+en: |-
+  Trivy Operator scans the images that run in the cluster for known vulnerabilities and exposed secrets, and checks the settings of workloads and roles for risks. It creates a report for each of them.
+
+  Install only one per cluster. It downloads the vulnerability database from the Internet, or from your site's own registry if you set one.
+ko: |-
+  Trivy Operator는 클러스터에서 실행 중인 이미지에 알려진 취약점이나 노출된 비밀 정보가 있는지, 워크로드와 역할의 설정에 위험이 있는지 검사하고, 대상마다 보고서를 작성합니다.
+
+  오퍼레이터이므로 클러스터에 하나만 설치합니다. 취약점 데이터베이스는 인터넷에서 가져오며, 자체 레지스트리를 설정하면 그 레지스트리에서 가져옵니다.
+zh: |-
+  Trivy Operator 扫描集群中运行的镜像，查找已知漏洞和暴露的机密信息，并检查工作负载和角色的设置是否存在风险，然后为每个对象生成报告。
+
+  此应用是 Operator，每个集群只能安装一个。漏洞数据库从互联网获取；如果设置了内部镜像仓库，则从该仓库获取。
+tc: |-
+  Trivy Operator 會掃描叢集中執行的映像檔是否有已知弱點和暴露的機密資料，以及工作負載和角色的設定是否有風險，並為每個項目產生一份報告。
+
+  它是 Operator：每個叢集僅限安裝一個。它從網際網路取得弱點資料庫；若已設定您環境中自有的登錄庫，則從該登錄庫取得。
+ja: |-
+  Trivy Operatorは、クラスターで実行中のイメージに既知の脆弱性や残された機密情報がないか、また、ワークロードとロールの設定にリスクがないかをスキャンし、それぞれにレポートを作成します。
+
+  オペレーターとして、クラスターごとに1つだけインストールします。脆弱性データベースは、インターネット、または設定した場合は環境内のレジストリから取得します。

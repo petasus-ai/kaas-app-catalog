@@ -21,11 +21,16 @@ kvOffload:
     keySecret:
       name: petasus-ai-storage
       key: engine-key
+    scope: workspace
+    retentionDays: 0
     extraArgs: []
+sameReplica: true
 imageInput:
   offered: false
   enabled: false
   maxImages: 4
+  maxMegabytes: 0
+  maxSidePixels: 0
 weightLoading:
   streamer: false
   concurrency: 16

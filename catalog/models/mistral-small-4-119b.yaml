@@ -3,13 +3,13 @@ name: mistral-small-4-119b
 displayName: Mistral-Small-4-119B
 description: Mistral-Small-4-119B, a language model for chats, tools and reasoning in many languages.
 descriptions:
-  ko: 대화와 추론을 함께 하는 범용 모델.
+  ko: 대화와 추론을 함께 하는 범용 모델입니다.
   zh: 兼顾对话与推理的通用模型。
   tc: 兼顧對話與推理的通用模型。
-  ja: 会話と推論を兼ねる汎用モデル。
+  ja: 会話と推論を兼ねる汎用モデルです。
 # Offered before its tests on a GPU, and named so in the App Store. 1.0.0, without offerUntested, comes
 # once every profile here has passed.
-chartVersion: 0.1.1
+chartVersion: 0.1.2
 offerUntested: true
 kind: chat
 use: chat

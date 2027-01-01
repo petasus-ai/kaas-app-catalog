@@ -89,7 +89,7 @@ means that a person looks for it, and for your own App Store that person is you.
 | A10 | An operator has `catalog.petasus.io/single-instance: "true"`, and its CustomResourceDefinitions stay when it is deleted | Test for the first, review for the second |
 | A11 | It works with its default values: a user can click **Install** and get something that runs. What has no sensible default fails with a message that says what to set | Test that it renders, review |
 | A12 | A released version never changes. Any change is a new version | Review |
-| A13 | Its description is in the console's five languages, in `catalog/descriptions/<chart>.yaml` | Test that it is there, review |
+| A13 | Its summary and its description are in the console's five languages, in `catalog/descriptions/<chart>.yaml` | Test that it is there, review |
 
 ### Every stack template
 
@@ -101,7 +101,7 @@ means that a person looks for it, and for your own App Store that person is you.
 | S4 | No password in a parameter or an output. A Secret goes by its name | Platform for outputs, review |
 | S5 | It installs no operator that other templates could want too. It requires it (`crd:<name>`) | Review |
 | S6 | On a cluster with a domain and HTTPS, the default of every parameter is enough | Test |
-| S7 | Its description, and those of its outputs and parameters, are in the console's five languages, as are the parameters' labels | Test for the first two, review for the rest |
+| S7 | Its summary and description, and the descriptions of its outputs and parameters, are in the console's five languages, as are the parameters' labels | Test for the first two, review for the rest |
 | S8 | It has a guide in `docs/`, for the user who installs it | Review |
 | S9 | It was installed, used, deleted and installed again on a real cluster | You, in the pull request |
 
@@ -178,7 +178,7 @@ For each **app** `<chart>`:
 | `hack/vendor/charts/<chart>.yaml` | For a chart of others in it: version, address, digest, what to take out, patches |
 | `catalog/levels.yaml` | One line: the least level that gets it |
 | `catalog/import-config.yaml` | One line: its category in the App Store |
-| `catalog/descriptions/<chart>.yaml` | Its description in the console's five languages |
+| `catalog/descriptions/<chart>.yaml` | Its summary and its description in the console's five languages |
 | `catalog/icons/apps/<chart>.webp` | Its logo |
 | `release/docker-hub-images.yaml` | One entry for each image of Docker Hub, with its license |
 | `NOTICE` | One entry for a chart of others: name, version, address, copyright, license, what was changed |

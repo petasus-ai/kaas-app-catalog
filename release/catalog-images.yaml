@@ -3,7 +3,7 @@
 # go test checks it. levels has the level of each (catalog/levels.yaml). What a site mirrors
 # of them is in deploy/petasus-kaas-catalog/images.yaml.
 images:
-  a.x-4.0-light-0.1.8:
+  a.x-4.0-light-0.1.9:
   - quay.io/petasus-ai/catalog/vllm/vllm-openai:v0.36.0
   airflow-1.1.0:
   - docker.io/apache/airflow:3.4.1
@@ -25,9 +25,9 @@ images:
   - quay.io/edgestack/postgres:18-alpine
   - quay.io/petasus-ai/catalog/envoyproxy/envoy:distroless-v1.40.2
   - quay.io/prometheuscommunity/postgres-exporter:v0.21.1
-  bge-m3-0.1.1:
+  bge-m3-0.1.2:
   - quay.io/petasus-ai/catalog/vllm/vllm-openai:v0.36.0
-  change-data-capture-1.0.4:
+  change-data-capture-1.0.5:
   - ghcr.io/cloudnative-pg/postgresql:18.7-202612280809-standard-trixie
   - quay.io/petasus-ai/catalog/clickhouse/clickhouse-server:26.8.79.8-alpine
   - quay.io/strimzi/kafka:1.4.0-kafka-4.4.0
@@ -70,14 +70,14 @@ images:
   - quay.io/petasus-ai/catalog/collabora/code:26.04.7.1.1
   comfyui-1.0.0:
   - quay.io/petasus-ai/catalog/pytorch/pytorch:2.15.0-cuda13.4-cudnn9-runtime
-  customer-support-1.0.4:
+  customer-support-1.0.5:
   - ghcr.io/cloudnative-pg/postgresql:18.7-202612280809-standard-trixie
   dagster-1.1.0:
   - quay.io/edgestack/postgres:18-alpine
   - quay.io/petasus-ai/catalog/dagster/dagster-k8s:1.13.35
   - quay.io/petasus-ai/catalog/library/busybox:1.38.0
   - quay.io/prometheuscommunity/postgres-exporter:v0.21.1
-  data-pipelines-1.0.5:
+  data-pipelines-1.0.6:
   - quay.io/petasus-ai/catalog/apache/spark:4.1.3-python3
   datahub-1.1.0:
   - quay.io/edgestack/postgres:18-alpine
@@ -91,9 +91,9 @@ images:
   debezium-operator-1.0.0:
   - quay.io/debezium/operator:3.8.0.Final
   - quay.io/debezium/server:3.8.0.Final
-  deepseek-v4-pro-0.1.1:
+  deepseek-v4-pro-0.1.2:
   - quay.io/petasus-ai/catalog/vllm/vllm-openai:v0.36.0
-  deepseek-v4.1-flash-0.1.1:
+  deepseek-v4.1-flash-0.1.2:
   - quay.io/petasus-ai/catalog/vllm/vllm-openai:v0.36.0
   dependency-track-1.1.0:
   - ghcr.io/dependencytrack/apiserver:5.2.3
@@ -101,7 +101,7 @@ images:
   - quay.io/curl/curl:8.24.0
   - quay.io/edgestack/postgres:18-alpine
   - quay.io/prometheuscommunity/postgres-exporter:v0.21.1
-  devstral-small-2-24b-0.1.1:
+  devstral-small-2-24b-0.1.2:
   - quay.io/petasus-ai/catalog/vllm/vllm-openai:v0.36.0
   dify-1.1.0:
   - quay.io/edgestack/postgres:18-alpine
@@ -120,13 +120,13 @@ images:
   - nvcr.io/nvidia/ai-dynamo/kubernetes-operator:1.8.0
   - quay.io/petasus-ai/catalog/alpine/kubectl:1.37.4
   - quay.io/petasus-ai/catalog/library/python:3.12.16-slim
-  dynamo-model-1.6.0:
+  dynamo-model-1.6.1:
   - nvcr.io/nvidia/ai-dynamo/vllm-runtime:1.8.0
   - quay.io/petasus-ai/catalog/library/haproxy:3.4.11-alpine
   - registry.k8s.io/kubectl:v1.37.4
-  embeddinggemma-2-0.1.1:
+  embeddinggemma-2-0.1.2:
   - quay.io/petasus-ai/catalog/vllm/vllm-openai:v0.36.0
-  erp-analytics-1.0.4:
+  erp-analytics-1.0.5:
   - quay.io/petasus-ai/catalog/library/mariadb:11.8.10
   erpnext-1.1.0:
   - quay.io/oliver006/redis_exporter:v1.100.0
@@ -134,7 +134,7 @@ images:
   - quay.io/petasus-ai/catalog/library/mariadb:11.8.10
   - quay.io/petasus-ai/catalog/valkey/valkey:9.2.2-alpine
   - quay.io/prometheus/mysqld-exporter:v0.21.0
-  event-driven-app-1.0.5:
+  event-driven-app-1.0.6:
   - quay.io/petasus-ai/catalog/library/python:3.12.16-slim
   - quay.io/strimzi/kafka:1.4.0-kafka-4.4.0
   external-secrets-1.0.0:
@@ -152,9 +152,9 @@ images:
   - quay.io/edgestack/postgres:18-alpine
   - quay.io/petasus-ai/catalog/chrislusf/seaweedfs:4.59
   - quay.io/prometheuscommunity/postgres-exporter:v0.21.1
-  gemma-4-12b-it-0.1.1:
+  gemma-4-12b-it-0.1.2:
   - quay.io/petasus-ai/catalog/vllm/vllm-openai:v0.36.0
-  gemma-4-31b-it-0.1.1:
+  gemma-4-31b-it-0.1.2:
   - quay.io/petasus-ai/catalog/vllm/vllm-openai:v0.36.0
   gha-runner-scale-set-1.0.0:
   - ghcr.io/actions/actions-runner:2.339.1
@@ -187,18 +187,18 @@ images:
   - quay.io/petasus-ai/catalog/library/alpine:3.25.1
   - registry.gitlab.com/gitlab-org/gitlab-runner/gitlab-runner-helper:v19.7.0
   - registry.gitlab.com/gitlab-org/gitlab-runner:alpine-v19.7.0
-  glm-5.3-flash-0.1.1:
+  glm-5.3-flash-0.1.2:
   - quay.io/petasus-ai/catalog/vllm/vllm-openai:v0.36.0
-  gpt-oss-20b-0.1.1:
+  gpt-oss-20b-0.1.2:
   - quay.io/petasus-ai/catalog/vllm/vllm-openai:v0.36.0
-  gpt-oss-120b-0.1.8:
+  gpt-oss-120b-0.1.9:
   - quay.io/petasus-ai/catalog/vllm/vllm-openai:v0.36.0
-  gpt-oss-safeguard-20b-0.1.7:
+  gpt-oss-safeguard-20b-0.1.8:
   - quay.io/petasus-ai/catalog/vllm/vllm-openai:v0.36.0
   grafana-1.0.2:
   - quay.io/petasus-ai/catalog/curlimages/curl:8.24.0
   - quay.io/petasus-ai/catalog/grafana/grafana:13.4.1-distroless
-  granite-4.2-8b-0.1.1:
+  granite-4.2-8b-0.1.2:
   - quay.io/petasus-ai/catalog/vllm/vllm-openai:v0.36.0
   grove-1.0.0:
   - ghcr.io/ai-dynamo/grove/grove-initc:v0.2.1-beta1
@@ -207,9 +207,9 @@ images:
   influxdb3-core-1.0.1:
   - quay.io/petasus-ai/catalog/library/influxdb:3.12.4-core
   - quay.io/petasus-ai/catalog/library/python:3.12.16-slim
-  inkling-2-mini-0.1.1:
+  inkling-2-mini-0.1.2:
   - quay.io/petasus-ai/catalog/vllm/vllm-openai:v0.36.0
-  inkling-2-small-0.1.1:
+  inkling-2-small-0.1.2:
   - quay.io/petasus-ai/catalog/vllm/vllm-openai:v0.36.0
   jenkins-1.0.1:
   - quay.io/petasus-ai/catalog/jenkins/inbound-agent:3398.v6017b_7079644-2-jdk25
@@ -231,7 +231,7 @@ images:
   - quay.io/jupyter/scipy-notebook:2026-09-01
   - quay.io/jupyterhub/configurable-http-proxy:5.4.0
   - quay.io/jupyterhub/k8s-hub:4.5.0
-  k-exaone-2.0-0.1.1:
+  k-exaone-2.0-0.1.2:
   - quay.io/petasus-ai/catalog/vllm/vllm-openai:v0.36.0
   k6-operator-1.0.0:
   - ghcr.io/grafana/k6-operator:controller-v1.8.0
@@ -268,7 +268,7 @@ images:
   - ghcr.io/kai-scheduler/kai-scheduler/queuecontroller:v0.22.0
   - ghcr.io/kai-scheduler/kai-scheduler/scheduler:v0.22.0
   - registry.k8s.io/kubectl:v1.37.4
-  kanana-1.5-8b-0.1.1:
+  kanana-1.5-8b-0.1.2:
   - quay.io/petasus-ai/catalog/vllm/vllm-openai:v0.36.0
   keda-1.0.0:
   - ghcr.io/kedacore/keda-admission-webhooks:2.21.2
@@ -353,13 +353,13 @@ images:
   librechat-1.0.0:
   - ghcr.io/librechat-ai/librechat-api:v0.8.9
   - quay.io/petasus-ai/catalog/percona/percona-server-mongodb:8.3.17-5
-  litellm-1.4.7:
+  litellm-1.4.8:
   - quay.io/petasus-ai/litellm:v1.115.1-oss.3
   llm-d-1.2.0:
   - ghcr.io/llm-d/llm-d-router-endpoint-picker:v1.1.0
   - quay.io/petasus-ai/catalog/envoyproxy/envoy:distroless-v1.40.2
   - quay.io/petasus-ai/catalog/vllm/vllm-openai:v0.36.0
-  lmcache-1.1.0:
+  lmcache-1.1.1:
   - quay.io/petasus-ai/catalog/vllm/vllm-openai:v0.36.0
   mariadb-1.2.0:
   - quay.io/petasus-ai/catalog/library/mariadb:11.8.10
@@ -382,19 +382,19 @@ images:
   - quay.io/edgestack/postgres:18-alpine
   - quay.io/petasus-ai/catalog/metabase/metabase:v0.66.3
   - quay.io/prometheuscommunity/postgres-exporter:v0.21.1
-  midm-2.0-base-0.1.1:
+  midm-2.0-base-0.1.2:
   - quay.io/petasus-ai/catalog/vllm/vllm-openai:v0.36.0
   milvus-operator-1.0.1:
   - quay.io/coreos/etcd:v3.5.37
   - quay.io/petasus-ai/catalog/milvusdb/milvus-operator:v1.3.15
   - quay.io/petasus-ai/catalog/milvusdb/milvus:v2.6.27
-  minicpm5-15b-a2.5b-0.1.1:
+  minicpm5-15b-a2.5b-0.1.2:
   - quay.io/petasus-ai/catalog/vllm/vllm-openai:v0.36.0
-  mistral-small-4-119b-0.1.1:
+  mistral-small-4-119b-0.1.2:
   - quay.io/petasus-ai/catalog/vllm/vllm-openai:v0.36.0
   mlflow-1.0.0:
   - ghcr.io/mlflow/mlflow:v3.19.0-full
-  model-serving-1.0.4:
+  model-serving-1.0.5:
   - ghcr.io/mlflow/mlflow:v3.19.0-full
   - quay.io/petasus-ai/catalog/oven/bun:1.5.0-alpine
   mongodb-cluster-1.1.0:
@@ -404,7 +404,7 @@ images:
   - quay.io/petasus-ai/catalog/percona/percona-server-mongodb:8.3.17-5
   mongodb-operator-1.0.1:
   - quay.io/petasus-ai/catalog/percona/percona-server-mongodb-operator:1.24.0
-  muse-glimmer-1.5-30b-0.1.1:
+  muse-glimmer-1.5-30b-0.1.2:
   - quay.io/petasus-ai/catalog/vllm/vllm-openai:v0.36.0
   mysql-cluster-1.1.0:
   - container-registry.oracle.com/mysql/community-operator:26.10.0-2.3.2
@@ -470,7 +470,7 @@ images:
   - ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-k8s:0.167.0
   pgadmin-1.0.1:
   - quay.io/petasus-ai/catalog/dpage/pgadmin4:9.20
-  phi-4-0.1.1:
+  phi-4-0.1.2:
   - quay.io/petasus-ai/catalog/vllm/vllm-openai:v0.36.0
   polaris-1.1.0:
   - quay.io/edgestack/postgres:18-alpine
@@ -497,19 +497,19 @@ images:
   - quay.io/petasus-ai/catalog/qdrant/qdrant:v1.21.0-unprivileged
   questdb-1.0.0:
   - quay.io/petasus-ai/catalog/questdb/questdb:10.4.0
-  qwen3-coder-next-0.1.1:
+  qwen3-coder-next-0.1.2:
   - quay.io/petasus-ai/catalog/vllm/vllm-openai:v0.36.0
-  qwen3-embedding-0.6b-0.1.8:
+  qwen3-embedding-0.6b-0.1.9:
   - quay.io/petasus-ai/catalog/vllm/vllm-openai:v0.36.0
-  qwen3-embedding-8b-0.1.1:
+  qwen3-embedding-8b-0.1.2:
   - quay.io/petasus-ai/catalog/vllm/vllm-openai:v0.36.0
-  qwen3.5-9b-0.1.8:
+  qwen3.5-9b-0.1.9:
   - quay.io/petasus-ai/catalog/vllm/vllm-openai:v0.36.0
-  qwen3.8-27b-0.1.8:
+  qwen3.8-27b-0.1.9:
   - quay.io/petasus-ai/catalog/vllm/vllm-openai:v0.36.0
-  qwen3guard-gen-4b-0.1.7:
+  qwen3guard-gen-4b-0.1.8:
   - quay.io/petasus-ai/catalog/vllm/vllm-openai:v0.36.0
-  qwen4-35b-a3b-0.1.2:
+  qwen4-35b-a3b-0.1.3:
   - quay.io/petasus-ai/catalog/vllm/vllm-openai:v0.36.0
   rabbitmq-cluster-1.0.0:
   - quay.io/petasus-ai/catalog/library/rabbitmq:4.4.2-management
@@ -562,7 +562,7 @@ images:
   spark-operator-1.0.0:
   - ghcr.io/kubeflow/spark-operator/controller:2.6.1
   - ghcr.io/kubeflow/spark-operator/kubectl:2.6.1
-  streaming-analytics-1.0.5:
+  streaming-analytics-1.0.6:
   - quay.io/petasus-ai/catalog/clickhouse/clickhouse-server:26.8.79.8-alpine
   - quay.io/petasus-ai/catalog/library/flink:2.1.3-java17
   - quay.io/streamshub/flink-sql-runner:0.4.0
@@ -582,9 +582,9 @@ images:
   - quay.io/petasus-ai/catalog/apache/superset:6.1.0-dev
   - quay.io/petasus-ai/catalog/valkey/valkey:9.2.2-alpine
   - quay.io/prometheuscommunity/postgres-exporter:v0.21.1
-  supply-chain-security-1.0.5:
+  supply-chain-security-1.0.6:
   - quay.io/petasus-ai/catalog/library/python:3.12.16-slim
-  team-collaboration-1.0.4:
+  team-collaboration-1.0.5:
   - quay.io/petasus-ai/catalog/library/python:3.12.16-slim
   tei-1.1.0:
   - ghcr.io/huggingface/text-embeddings-inference:cpu-1.10.1
@@ -597,7 +597,7 @@ images:
   - quay.io/petasus-ai/catalog/temporalio/server:1.33.0
   - quay.io/petasus-ai/catalog/temporalio/ui:2.61.0
   - quay.io/prometheuscommunity/postgres-exporter:v0.21.1
-  training-platform-1.0.6:
+  training-platform-1.0.7:
   - quay.io/petasus-ai/catalog/pytorch/pytorch:2.15.0-cuda13.4-cudnn9-runtime
   trino-1.0.1:
   - quay.io/petasus-ai/catalog/trinodb/trino:484
@@ -617,7 +617,7 @@ images:
   velero-1.0.0:
   - quay.io/petasus-ai/catalog/velero/velero-plugin-for-aws:v1.14.5
   - quay.io/petasus-ai/catalog/velero/velero:v1.18.2
-  vllm-1.9.1:
+  vllm-1.9.2:
   - quay.io/petasus-ai/catalog/vllm/vllm-openai:v0.36.0
   volcano-1.1.0:
   - quay.io/petasus-ai/catalog/volcanosh/vc-controller-manager:v1.16.1
@@ -654,14 +654,14 @@ images:
   - quay.io/petasus-ai/catalog/valkey/valkey:9.2.2-alpine
   - quay.io/prometheuscommunity/postgres-exporter:v0.21.1
 levels:
-  a.x-4.0-light-0.1.8: minimal
+  a.x-4.0-light-0.1.9: minimal
   airflow-1.1.0: standard
   argo-events-1.0.1: standard
   argo-rollouts-1.0.0: full
   argo-workflows-1.0.0: standard
   backstage-1.1.0: standard
-  bge-m3-0.1.1: minimal
-  change-data-capture-1.0.4: full
+  bge-m3-0.1.2: minimal
+  change-data-capture-1.0.5: full
   chaos-mesh-1.0.0: full
   chromadb-1.0.0: full
   clearml-1.1.0: standard
@@ -672,56 +672,56 @@ levels:
   coder-1.1.0: standard
   collabora-online-1.0.1: standard
   comfyui-1.0.0: full
-  customer-support-1.0.4: standard
+  customer-support-1.0.5: standard
   dagster-1.1.0: standard
-  data-pipelines-1.0.5: full
+  data-pipelines-1.0.6: full
   datahub-1.1.0: full
   debezium-operator-1.0.0: full
-  deepseek-v4-pro-0.1.1: minimal
-  deepseek-v4.1-flash-0.1.1: minimal
+  deepseek-v4-pro-0.1.2: minimal
+  deepseek-v4.1-flash-0.1.2: minimal
   dependency-track-1.1.0: full
-  devstral-small-2-24b-0.1.1: minimal
+  devstral-small-2-24b-0.1.2: minimal
   dify-1.1.0: standard
   dynamo-1.0.1: standard
-  dynamo-model-1.6.0: standard
-  embeddinggemma-2-0.1.1: minimal
-  erp-analytics-1.0.4: standard
+  dynamo-model-1.6.1: standard
+  embeddinggemma-2-0.1.2: minimal
+  erp-analytics-1.0.5: standard
   erpnext-1.1.0: standard
-  event-driven-app-1.0.5: standard
+  event-driven-app-1.0.6: standard
   external-secrets-1.0.0: standard
   falco-1.0.0: full
   feast-feature-server-1.1.0: full
   flink-operator-1.0.0: standard
   flyte-binary-1.1.0: full
-  gemma-4-12b-it-0.1.1: minimal
-  gemma-4-31b-it-0.1.1: minimal
+  gemma-4-12b-it-0.1.2: minimal
+  gemma-4-31b-it-0.1.2: minimal
   gha-runner-scale-set-1.0.0: full
   gha-runner-scale-set-controller-1.0.0: full
   gitea-1.0.0: minimal
   gitea-actions-1.0.0: standard
   gitlab-1.1.0: full
   gitlab-runner-1.0.0: full
-  glm-5.3-flash-0.1.1: minimal
-  gpt-oss-20b-0.1.1: minimal
-  gpt-oss-120b-0.1.8: minimal
-  gpt-oss-safeguard-20b-0.1.7: minimal
+  glm-5.3-flash-0.1.2: minimal
+  gpt-oss-20b-0.1.2: minimal
+  gpt-oss-120b-0.1.9: minimal
+  gpt-oss-safeguard-20b-0.1.8: minimal
   grafana-1.0.2: standard
-  granite-4.2-8b-0.1.1: minimal
+  granite-4.2-8b-0.1.2: minimal
   grove-1.0.0: standard
   influxdb3-core-1.0.1: standard
-  inkling-2-mini-0.1.1: minimal
-  inkling-2-small-0.1.1: minimal
+  inkling-2-mini-0.1.2: minimal
+  inkling-2-small-0.1.2: minimal
   jenkins-1.0.1: standard
   jitsi-meet-1.0.1: standard
   juicefs-csi-driver-1.0.0: full
   jupyterhub-1.0.1: standard
-  k-exaone-2.0-0.1.1: minimal
+  k-exaone-2.0-0.1.2: minimal
   k6-operator-1.0.0: full
   k8ssandra-operator-1.0.0: full
   kafka-ui-1.1.0: standard
   kagent-1.1.1: full
   kai-scheduler-1.2.0: standard
-  kanana-1.5-8b-0.1.1: minimal
+  kanana-1.5-8b-0.1.2: minimal
   keda-1.0.0: standard
   kestra-1.1.0: full
   knative-operator-1.1.0: full
@@ -738,24 +738,24 @@ levels:
   langflow-ide-1.1.0: full
   langfuse-1.3.0: standard
   librechat-1.0.0: full
-  litellm-1.4.7: minimal
+  litellm-1.4.8: minimal
   llm-d-1.2.0: full
-  lmcache-1.1.0: standard
+  lmcache-1.1.1: standard
   mariadb-1.2.0: minimal
   mariadb-cluster-1.1.0: standard
   mariadb-operator-1.0.1: standard
   mattermost-1.1.0: standard
   meilisearch-1.0.0: full
   metabase-1.1.0: standard
-  midm-2.0-base-0.1.1: minimal
+  midm-2.0-base-0.1.2: minimal
   milvus-operator-1.0.1: standard
-  minicpm5-15b-a2.5b-0.1.1: minimal
-  mistral-small-4-119b-0.1.1: minimal
+  minicpm5-15b-a2.5b-0.1.2: minimal
+  mistral-small-4-119b-0.1.2: minimal
   mlflow-1.0.0: standard
-  model-serving-1.0.4: standard
+  model-serving-1.0.5: standard
   mongodb-cluster-1.1.0: standard
   mongodb-operator-1.0.1: standard
-  muse-glimmer-1.5-30b-0.1.1: minimal
+  muse-glimmer-1.5-30b-0.1.2: minimal
   mysql-cluster-1.1.0: standard
   mysql-operator-1.0.0: standard
   nats-1.0.1: standard
@@ -773,7 +773,7 @@ levels:
   opensearch-operator-1.0.1: standard
   opentelemetry-collector-1.0.0: standard
   pgadmin-1.0.1: standard
-  phi-4-0.1.1: minimal
+  phi-4-0.1.2: minimal
   polaris-1.1.0: standard
   postgresql-1.1.0: minimal
   postgresql-cluster-1.1.2: standard
@@ -782,13 +782,13 @@ levels:
   pulsar-1.0.0: full
   qdrant-1.0.1: standard
   questdb-1.0.0: full
-  qwen3-coder-next-0.1.1: minimal
-  qwen3-embedding-0.6b-0.1.8: minimal
-  qwen3-embedding-8b-0.1.1: minimal
-  qwen3.5-9b-0.1.8: minimal
-  qwen3.8-27b-0.1.8: minimal
-  qwen3guard-gen-4b-0.1.7: minimal
-  qwen4-35b-a3b-0.1.2: minimal
+  qwen3-coder-next-0.1.2: minimal
+  qwen3-embedding-0.6b-0.1.9: minimal
+  qwen3-embedding-8b-0.1.2: minimal
+  qwen3.5-9b-0.1.9: minimal
+  qwen3.8-27b-0.1.9: minimal
+  qwen3guard-gen-4b-0.1.8: minimal
+  qwen4-35b-a3b-0.1.3: minimal
   rabbitmq-cluster-1.0.0: standard
   rabbitmq-operator-1.0.1: standard
   ragflow-1.1.0: standard
@@ -802,22 +802,22 @@ levels:
   slurm-operator-1.0.0: standard
   sonarqube-1.1.0: standard
   spark-operator-1.0.0: standard
-  streaming-analytics-1.0.5: standard
+  streaming-analytics-1.0.6: standard
   strimzi-kafka-operator-1.0.0: standard
   superset-1.1.0: standard
-  supply-chain-security-1.0.5: full
-  team-collaboration-1.0.4: standard
+  supply-chain-security-1.0.6: full
+  team-collaboration-1.0.5: standard
   tei-1.1.0: standard
   tempo-1.0.1: standard
   temporal-1.1.0: standard
-  training-platform-1.0.6: standard
+  training-platform-1.0.7: standard
   trino-1.0.1: standard
   trivy-operator-1.0.0: standard
   uptime-kuma-1.0.1: standard
   valkey-1.1.0: minimal
   valkey-cluster-1.0.1: standard
   velero-1.0.0: minimal
-  vllm-1.9.1: minimal
+  vllm-1.9.2: minimal
   volcano-1.1.0: full
   weaviate-1.0.0: full
   web-app-1.0.2: minimal

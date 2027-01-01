@@ -3,13 +3,13 @@ name: devstral-small-2-24b
 displayName: Devstral-Small-2-24B
 description: Devstral-Small-2-24B, a language model for agents that read and change code.
 descriptions:
-  ko: 코드를 읽고 고치는 에이전트용 코딩 모델.
+  ko: 코드를 읽고 고치는 에이전트용 코딩 모델입니다.
   zh: 适合智能体阅读和修改代码的编程模型。
   tc: 適合代理程式讀取與修改程式碼的模型。
-  ja: コードを読んで書き換えるエージェント向けのモデル。
+  ja: コードを読んで書き換えるエージェント向けのモデルです。
 # Offered before its tests on a GPU, and named so in the App Store. 1.0.0, without offerUntested, comes
 # once every profile here has passed.
-chartVersion: 0.1.1
+chartVersion: 0.1.2
 offerUntested: true
 kind: chat
 use: coding

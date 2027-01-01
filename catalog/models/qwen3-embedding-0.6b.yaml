@@ -3,13 +3,13 @@ name: qwen3-embedding-0.6b
 displayName: Qwen3-Embedding-0.6B
 description: Qwen3-Embedding-0.6B is an embedding model that turns text into vectors for document search.
 descriptions:
-  ko: 문서 검색과 RAG에 쓰는 임베딩 모델.
+  ko: 문서 검색과 RAG에 쓰는 임베딩 모델입니다.
   zh: 用于文档检索和 RAG 的嵌入模型。
   tc: 用於文件檢索與 RAG 的嵌入模型。
-  ja: 文書検索とRAGに使う埋め込みモデル。
+  ja: 文書検索とRAGに使う埋め込みモデルです。
 # Offered before its tests on a GPU, and named so in the App Store. 1.0.0, without offerUntested, comes
 # once every profile here has passed.
-chartVersion: 0.1.8
+chartVersion: 0.1.9
 offerUntested: true
 kind: embedding
 use: embedding

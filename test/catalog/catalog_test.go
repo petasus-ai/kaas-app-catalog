@@ -821,7 +821,8 @@ func TestTheAppListIsUpToDate(t *testing.T) {
 }
 
 // Every app, and every stack template with its outputs, has its description in each of the
-// console's languages, translated from the English it has now.
+// console's languages, translated from the English it has now, with the English's paragraphs. Every
+// app and stack template has a summary of one line too.
 func TestDescriptionsAreInTheConsolesLanguages(t *testing.T) {
 	t.Parallel()
 	c := load(t)
@@ -829,10 +830,24 @@ func TestDescriptionsAreInTheConsolesLanguages(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	check := func(what string, others map[string]string) {
+	// An empty line begins the second paragraph, and no other break is in a text.
+	paragraphs := func(text string) int {
+		parts := strings.Split(text, "\n\n")
+		for _, part := range parts {
+			if part == "" || part != strings.TrimSpace(part) || strings.Contains(part, "\n") {
+				return 0
+			}
+		}
+		return len(parts)
+	}
+	check := func(what, english string, others map[string]string, most int) {
+		want := paragraphs(english)
+		if want < 1 || want > most {
+			t.Errorf("%s: the English has lines that are no paragraphs, or more than %d of them", what, most)
+		}
 		for _, language := range descriptions.Languages {
-			if text := others[language]; strings.TrimSpace(text) == "" || strings.Contains(text, "\n") {
-				t.Errorf("%s has no description of one line in %s", what, language)
+			if text := others[language]; paragraphs(text) != want {
+				t.Errorf("%s has no description of %d paragraphs in %s", what, want, language)
 			} else if n := utf8.RuneCountInString(text); n > 1024 {
 				t.Errorf("%s: the description in %s has %d characters, over 1024", what, language, n)
 			}
@@ -841,9 +856,22 @@ func TestDescriptionsAreInTheConsolesLanguages(t *testing.T) {
 			t.Errorf("%s has descriptions beside %v", what, descriptions.Languages)
 		}
 	}
+	summary := func(what string, texts map[string]string) {
+		all := append([]string{descriptions.English}, descriptions.Languages...)
+		for _, language := range all {
+			if text := texts[language]; text == "" || text != strings.TrimSpace(text) || strings.Contains(text, "\n") {
+				t.Errorf("%s has no summary of one line in %s", what, language)
+			} else if n := utf8.RuneCountInString(text); n > 160 {
+				t.Errorf("%s: the summary in %s has %d characters, over 160", what, language, n)
+			}
+		}
+		if len(texts) > len(all) {
+			t.Errorf("%s has summaries beside %v", what, all)
+		}
+	}
 	for name, ch := range c.Charts {
 		if ch.Metadata.Annotations[constants.ModelAnnotationKey] != "" {
-			if texts[name] != nil {
+			if _, has := texts[name]; has {
 				t.Errorf("catalog/descriptions/%s.yaml: a model's descriptions are in its model file", name)
 			}
 		} else if !texts.Describe(ch) {
@@ -851,7 +879,8 @@ func TestDescriptionsAreInTheConsolesLanguages(t *testing.T) {
 		} else if n := utf8.RuneCountInString(texts.English(ch)); n > 1024 {
 			t.Errorf("catalog/descriptions/%s.yaml: the English has %d characters, over 1024", name, n)
 		}
-		check("the app "+name, texts.Of(ch))
+		check("the app "+name, texts.English(ch), texts.Of(ch), 2)
+		summary("the app "+name, texts.Summaries(ch))
 	}
 	for name := range texts {
 		if c.Charts[name] == nil {
@@ -875,10 +904,15 @@ func TestDescriptionsAreInTheConsolesLanguages(t *testing.T) {
 		if err := json.Unmarshal(data, &spec); err != nil {
 			t.Fatal(err)
 		}
-		check("the template "+tpl.Name(), spec.Descriptions)
+		check("the template "+tpl.Name(), spec.Description, spec.Descriptions, 2)
+		short := map[string]string{}
+		if err := json.Unmarshal([]byte(tpl.Object.GetAnnotations()[constants.SummariesAnnotationKey]), &short); err != nil {
+			t.Errorf("the template %s: the summaries: %v", tpl.Name(), err)
+		}
+		summary("the template "+tpl.Name(), short)
 		for _, output := range spec.Outputs {
 			if output.Description != "" {
-				check("the output "+output.Name+" of "+tpl.Name(), output.Descriptions)
+				check("the output "+output.Name+" of "+tpl.Name(), output.Description, output.Descriptions, 1)
 			}
 		}
 	}

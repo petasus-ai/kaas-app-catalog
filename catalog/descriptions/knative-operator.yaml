@@ -1,6 +1,27 @@
 chart: 'The Knative operator, which installs and upgrades Knative Serving, for services that scale with their requests down to no pod, and Knative Eventing, which passes events between them. A cluster takes one, for all its projects: install it in a project of its own, before the app knative-serving. Deleting this app deletes no Knative: it runs on, but nothing upgrades it, and it cannot be deleted, until the operator is installed again, under the same name in the same project. Delete the KnativeServing and KnativeEventing objects first when they are to go too.'
-en: Knative Operator installs and upgrades Knative Serving, which runs services that scale with the number of requests and can scale to zero, and Knative Eventing, which passes events between services. It serves all projects. Install only one per cluster, in a project of its own. Install it before the app knative-serving. Deleting this app does not delete Knative. Knative keeps running, but it cannot be upgraded or deleted until you reinstall the app with the same name in the same project. If you no longer need Knative, delete the KnativeServing and KnativeEventing objects before you delete this app.
-ko: Knative 오퍼레이터는 Knative Serving과 Knative Eventing을 설치하고 업그레이드합니다. Knative Serving은 요청에 따라 파드를 0개까지 스케일링하는 서비스를 실행하고, Knative Eventing은 서비스 사이에 이벤트를 전달합니다. 클러스터에 하나만 설치하며, 모든 프로젝트에서 사용합니다. knative-serving 앱보다 먼저, 전용 프로젝트에 설치하세요. 이 앱을 삭제해도 Knative는 삭제되지 않고 계속 실행됩니다. 그러나 같은 프로젝트에 같은 이름으로 오퍼레이터를 다시 설치할 때까지 Knative를 업그레이드하거나 삭제할 수 없습니다. Knative까지 삭제하려면 이 앱보다 KnativeServing 및 KnativeEventing 개체를 먼저 삭제하세요.
-zh: Knative Operator 用于安装和升级 Knative Serving 与 Knative Eventing：前者运行可随请求扩缩并缩容到零的服务，后者在服务之间传递事件。每个 Kubernetes 集群只能安装一个，供所有项目使用：请在安装应用 knative-serving 之前，将它安装在专用项目中。删除此应用不会删除 Knative：Knative 会继续运行，但在同一项目中以相同名称重新安装此 Operator 之前，既无法升级，也无法删除。如果也要删除 Knative，请在删除此应用之前先删除 KnativeServing 和 KnativeEventing 对象。
-tc: Knative Operator 負責安裝和升級 Knative Serving 與 Knative Eventing：前者用於規模隨請求自動調整、並可縮減至零的服務，後者在服務之間傳遞事件。每個叢集僅限安裝一個，供所有專案使用：請先將它安裝在獨立的專案中，再安裝應用程式 knative-serving。刪除此應用程式不會刪除 Knative：Knative 會繼續執行，但在同一專案中以相同名稱重新安裝 Operator 之前，無法升級，也無法刪除。若要一併刪除 Knative，請先刪除 KnativeServing 和 KnativeEventing 物件，再刪除此應用程式。
-ja: Knativeオペレーターは、リクエスト数に応じてスケールし、リクエストがないときはPodが0個になるサービスを実行するKnative Servingと、サービス間でイベントを受け渡すKnative Eventingを、インストールおよびアップグレードします。クラスターごとに1つだけインストールし、すべてのプロジェクトで使用します。アプリknative-servingより先に、専用のプロジェクトにインストールしてください。このアプリを削除しても、Knativeは削除されません。Knativeは動作し続けますが、同じプロジェクトに同じ名前でオペレーターを再度インストールするまで、アップグレードも削除もできません。Knativeも削除する場合は、先にKnativeServingとKnativeEventingのオブジェクトを削除してください。
+summary:
+  en: An operator that installs Knative Serving and Eventing and upgrades them.
+  ko: Knative Serving과 Eventing을 설치하고 새 버전으로 올리는 오퍼레이터입니다.
+  zh: 安装 Knative Serving 和 Eventing 并将其升级到新版本的 Operator。
+  tc: 安裝 Knative Serving 和 Eventing 並將其升級到新版本的 Operator。
+  ja: Knative ServingとEventingをインストールし、新しいバージョンに更新するオペレーターです。
+en: |-
+  Knative Operator installs and upgrades Knative Serving, which runs services that scale with the number of requests and can scale to zero, and Knative Eventing, which passes events between services. It serves all projects.
+
+  Install only one per cluster, in a project of its own. Install it before the app knative-serving. Deleting this app does not delete Knative. Knative keeps running, but it cannot be upgraded or deleted until you reinstall the app with the same name in the same project. If you no longer need Knative, delete the KnativeServing and KnativeEventing objects before you delete this app.
+ko: |-
+  Knative 오퍼레이터는 Knative Serving과 Knative Eventing을 설치하고 업그레이드합니다. Knative Serving은 요청에 따라 파드를 0개까지 스케일링하는 서비스를 실행하고, Knative Eventing은 서비스 사이에 이벤트를 전달합니다.
+
+  클러스터에 하나만 설치하며, 모든 프로젝트에서 사용합니다. knative-serving 앱보다 먼저, 전용 프로젝트에 설치하세요. 이 앱을 삭제해도 Knative는 삭제되지 않고 계속 실행됩니다. 그러나 같은 프로젝트에 같은 이름으로 오퍼레이터를 다시 설치할 때까지 Knative를 업그레이드하거나 삭제할 수 없습니다. Knative까지 삭제하려면 이 앱보다 KnativeServing 및 KnativeEventing 개체를 먼저 삭제하세요.
+zh: |-
+  Knative Operator 用于安装和升级 Knative Serving 与 Knative Eventing：前者运行可随请求扩缩并缩容到零的服务，后者在服务之间传递事件。
+
+  每个 Kubernetes 集群只能安装一个，供所有项目使用：请在安装应用 knative-serving 之前，将它安装在专用项目中。删除此应用不会删除 Knative：Knative 会继续运行，但在同一项目中以相同名称重新安装此 Operator 之前，既无法升级，也无法删除。如果也要删除 Knative，请在删除此应用之前先删除 KnativeServing 和 KnativeEventing 对象。
+tc: |-
+  Knative Operator 負責安裝和升級 Knative Serving 與 Knative Eventing：前者用於規模隨請求自動調整、並可縮減至零的服務，後者在服務之間傳遞事件。
+
+  每個叢集僅限安裝一個，供所有專案使用：請先將它安裝在獨立的專案中，再安裝應用程式 knative-serving。刪除此應用程式不會刪除 Knative：Knative 會繼續執行，但在同一專案中以相同名稱重新安裝 Operator 之前，無法升級，也無法刪除。若要一併刪除 Knative，請先刪除 KnativeServing 和 KnativeEventing 物件，再刪除此應用程式。
+ja: |-
+  Knativeオペレーターは、Knative ServingとKnative Eventingをインストール、アップグレードします。Knative Servingは、リクエスト数に応じてスケールし、リクエストがないときはPodが0個になるサービスを実行します。Knative Eventingは、サービス間でイベントを受け渡します。
+
+  クラスターごとに1つだけインストールし、すべてのプロジェクトで使用します。アプリknative-servingより先に、専用のプロジェクトにインストールしてください。このアプリを削除しても、Knativeは削除されません。Knativeは動作し続けますが、同じプロジェクトに同じ名前でオペレーターを再度インストールするまで、アップグレードも削除もできません。Knativeも削除する場合は、先にKnativeServingとKnativeEventingのオブジェクトを削除してください。

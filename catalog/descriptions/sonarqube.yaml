@@ -1,6 +1,27 @@
 chart: SonarQube Community Build, a server that checks source code for bugs, weak spots and bad style, with a PostgreSQL of its own or one you have. The administrator's password is made at random, in the Secret <release>-admin, and a token for pipelines in <release>-scanner. The data and the password stay when the app is deleted, so installing it again with the same name in the same project picks them up. The ConfigMap <release>-connection holds how to connect, for the next task of a stack.
-en: SonarQube Community Build is a server that checks source code for bugs, vulnerabilities, and maintainability problems. It uses its own PostgreSQL database or one that you provide. The Secret <release>-admin contains the administrator's randomly generated password, and the Secret <release>-scanner contains a token for pipelines. The data and the password are kept when the app is deleted. To use them again, reinstall the app with the same name in the same project. The ConfigMap <release>-connection provides the connection details for the next task of a stack.
-ko: SonarQube Community Build는 소스 코드에서 버그, 취약점 및 코드 스멜을 검사하는 서버입니다. 함께 설치되는 PostgreSQL이나 기존 PostgreSQL을 사용합니다. 관리자의 비밀번호는 무작위로 생성되어 <release>-admin 시크릿에 저장되며, 파이프라인용 토큰은 <release>-scanner 시크릿에 있습니다. 앱을 삭제해도 데이터와 비밀번호는 남으므로, 같은 프로젝트에 같은 이름으로 다시 설치하면 그대로 이어서 사용할 수 있습니다. 스택의 다음 작업에서 사용할 연결 정보는 <release>-connection 컨피그맵에 있습니다.
-zh: SonarQube Community Build 是代码检查服务器，可发现源代码中的错误、漏洞和可维护性问题，使用自带的或已有的 PostgreSQL。管理员的密码随机生成，存放在保密字典 <release>-admin 中；供流水线使用的令牌存放在 <release>-scanner 中。删除应用后，数据和密码会保留，在同一项目中以相同名称重新安装即可继续使用。配置字典 <release>-connection 中存放连接信息，供堆栈的下一个任务使用。
-tc: SonarQube Community Build 是檢查原始程式碼中錯誤、弱點和可維護性問題的伺服器，使用專用的 PostgreSQL，或您現有的 PostgreSQL。管理員的密碼會隨機產生，存放在祕密 <release>-admin 中，供管線使用的權杖則存放在 <release>-scanner 中。刪除應用程式後，資料和密碼會保留，因此在同一專案中以相同名稱重新安裝時，會沿用這些資料。設定字典 <release>-connection 存放連線資訊，供堆疊的下一個任務使用。
-ja: SonarQube Community Buildは、ソースコードのバグ、脆弱性、保守性の問題を検査するサーバーです。PostgreSQLは、専用のものか既存のものを使用します。管理者のパスワードはランダムに生成されてシークレット<release>-adminに、パイプライン用のトークンは<release>-scannerに保存されます。アプリを削除しても、データとパスワードは残り、同じプロジェクトに同じ名前で再度インストールすると、そのまま引き継がれます。スタックの次のタスクで使用する接続情報は、ConfigMap <release>-connectionにあります。
+summary:
+  en: Checks source code for bugs, security weaknesses and bad habits.
+  ko: 소스 코드에서 버그, 취약점, 코드 스멜을 찾아 주는 검사 서버입니다.
+  zh: 在源代码中查找错误、安全漏洞和不良写法的代码检查服务器。
+  tc: 在原始程式碼中尋找錯誤、安全性弱點和不良寫法的檢查伺服器。
+  ja: ソースコードからバグ、脆弱性、保守しにくい書き方を見つける検査サーバーです。
+en: |-
+  SonarQube Community Build is a server that checks source code for bugs, vulnerabilities, and maintainability problems. It uses its own PostgreSQL database or one that you provide.
+
+  The Secret <release>-admin contains the administrator's randomly generated password, and the Secret <release>-scanner contains a token for pipelines. The data and the password are kept when the app is deleted. To use them again, reinstall the app with the same name in the same project. The ConfigMap <release>-connection provides the connection details for the next task of a stack.
+ko: |-
+  SonarQube Community Build는 소스 코드에서 버그, 취약점 및 코드 스멜을 검사하는 서버입니다. 함께 설치되는 PostgreSQL이나 기존 PostgreSQL을 사용합니다.
+
+  관리자의 비밀번호는 무작위로 생성되어 <release>-admin 시크릿에 저장되며, 파이프라인용 토큰은 <release>-scanner 시크릿에 있습니다. 앱을 삭제해도 데이터와 비밀번호는 남으므로, 같은 프로젝트에 같은 이름으로 다시 설치하면 그대로 이어서 사용할 수 있습니다. 스택의 다음 작업에서 사용할 연결 정보는 <release>-connection 컨피그맵에 있습니다.
+zh: |-
+  SonarQube Community Build 是代码检查服务器，可发现源代码中的错误、漏洞和可维护性问题，使用自带的或已有的 PostgreSQL。
+
+  管理员的密码随机生成，存放在保密字典 <release>-admin 中；供流水线使用的令牌存放在 <release>-scanner 中。删除应用后，数据和密码会保留，在同一项目中以相同名称重新安装即可继续使用。配置字典 <release>-connection 中存放连接信息，供堆栈的下一个任务使用。
+tc: |-
+  SonarQube Community Build 是檢查原始程式碼中錯誤、弱點和可維護性問題的伺服器，使用專用的 PostgreSQL，或您現有的 PostgreSQL。
+
+  管理員的密碼會隨機產生，存放在祕密 <release>-admin 中，供管線使用的權杖則存放在 <release>-scanner 中。刪除應用程式後，資料和密碼會保留，因此在同一專案中以相同名稱重新安裝時，會沿用這些資料。設定字典 <release>-connection 存放連線資訊，供堆疊的下一個任務使用。
+ja: |-
+  SonarQube Community Buildは、ソースコードのバグ、脆弱性、保守性の問題を検査するサーバーです。PostgreSQLは、専用のものか既存のものを使用します。
+
+  管理者のパスワードはランダムに生成されてシークレット<release>-adminに、パイプライン用のトークンは<release>-scannerに保存されます。アプリを削除しても、データとパスワードは残り、同じプロジェクトに同じ名前で再度インストールすると、そのまま引き継がれます。スタックの次のタスクで使用する接続情報は、ConfigMap <release>-connectionにあります。

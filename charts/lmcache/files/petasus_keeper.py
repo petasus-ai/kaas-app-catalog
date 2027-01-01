@@ -36,10 +36,28 @@ from lmcache.v1.multiprocess.cache_control.object_service import MAX_DELETE_BATC
 logger = init_logger(__name__)
 
 SALT = re.compile(r"[0-9a-f]{64}")
+# The end of the salt of a call of a service that has a part of its own (charts/litellm/files/petasus_hooks.py). What
+# is before it is the workspace's, so that no workspace finds what another stored.
+TAG = re.compile(r"[0-9a-f]{16}")
+# What this keeper does besides the limits of whole workspaces, for the platform to know before it asks for it.
+SUPPORTS = ["services", "whenFull", "mounts"]
+# What is done when a part is full: the oldest goes, or nothing more is stored.
+EVICT, STOP = "evict", "stop"
+# As good as no limit, for LMCache's own plan.
+NO_LIMIT = 2**62
+# A model that shares less than its workspace, or keeps it for a shorter time, has that behind the salt that the gateway
+# gave, of a workspace or of a service (charts/vllm/files/petasus_lmcache.py): who shares it, and the days.
+SCOPED = re.compile(r"([0-9a-f]{64})-[0-9a-f]{16}-([0-9]{1,4})")
+DAY = 86400
 # A file that a server is writing has this ending. One this old is of a server that stopped in the middle.
 TMP, TMP_AGE = ".tmp", 3600
-# A file is marked as read once in this time, so that a chunk that is read all day costs one write an hour.
+# A file is marked as read once in this time, so that a chunk that is read all day costs one write an hour. It is more
+# often where a part is kept for hours alone, as the mark is what its age is counted from.
 MARK_EVERY = 3600
+# The volume is read no more often than this, however short a part is kept.
+SCAN_LEAST = 900
+# A server that started again is told after this long of what it is to store.
+TELL_EVERY = 60
 GIB = 1024**3
 DIRECTORY = "petasus-cache-"
 # A server that writes and reads this long is no storage for a cache.
@@ -55,6 +73,37 @@ def salt_of(name):
     if len(parts) not in (4, 5, 6):
         return None
     return parts[4] if len(parts) > 4 else ""
+
+
+def workspace_of(salt):
+    """The salt as the gateway gave it, of a workspace or of a service with a part of its own. The limits go by it,
+    whoever in the workspace shares the file."""
+    scoped = SCOPED.fullmatch(salt)
+    return scoped[1] if scoped else salt
+
+
+def kept_for(salt, longest):
+    """The seconds that a file stays unread: the model's own days, and never more than its part's. 0: without end."""
+    scoped = SCOPED.fullmatch(salt)
+    own = int(scoped[2]) * DAY if scoped else 0
+    return min(own, longest) if own and longest else own or longest
+
+
+class Together:
+    """LMCache's count or limits, with all the salts that the gateway gave as one taken as one (workspace_of)."""
+
+    def __init__(self, of):
+        self._of = of
+
+    def __getattr__(self, name):
+        return getattr(self._of, name)
+
+    def get_salt_bytes(self, tier, salt):
+        workspace = workspace_of(salt)
+        return sum(size for each, size in self._of.get_bytes_by_salt(tier).items() if workspace_of(each) == workspace)
+
+    def effective_limit_bytes(self, salt):
+        return self._of.effective_limit_bytes(workspace_of(salt))
 
 
 def scan(path):
@@ -111,6 +160,7 @@ class KeeperController(FleetEvictionController):
 
     def __init__(self, *args, path, scan_interval, **kwargs):
         super().__init__(*args, **kwargs)
+        self._usage_manager, self._quota_manager = Together(self._usage_manager), Together(self._quota_manager)
         self._path = path
         self._scan_interval = scan_interval
         self._wake = asyncio.Event()
@@ -118,6 +168,15 @@ class KeeperController(FleetEvictionController):
         self._marked = {}
         self._http = None
         self.retention = 0.0
+        # Bytes by salt, and (bytes, seconds) by tag: what the platform wants. LMCache's quotas follow from these.
+        self.limits = {}
+        self.services = {}
+        # The beginnings of the salts of the workspaces that there are, or None for any.
+        self.callers = None
+        self.when_full = EVICT
+        self._told = {}
+        # How each node is connected to the volume, by its name.
+        self.mounts = {}
         self.pending = set()
         self.scanned_at = 0.0
         self.scan_error = ""
@@ -144,7 +203,7 @@ class KeeperController(FleetEvictionController):
         if batch.tier == Tier.L2 and batch.event_type == CacheEventType.ACCESS:
             now = time.time()
             keys = [entry.key.to_object_key() for entry in batch.entries]
-            keys = [key for key in keys if now - self._marked.get(key, 0) > MARK_EVERY]
+            keys = [key for key in keys if now - self._marked.get(key, 0) > min(MARK_EVERY, (self._retention_of(key.cache_salt) or MARK_EVERY * 4) / 4)]
             if keys:
                 self._marked.update(dict.fromkeys(keys, now))
                 with contextlib.suppress(RuntimeError):
@@ -180,9 +239,8 @@ class KeeperController(FleetEvictionController):
             files, unfinished = await asyncio.to_thread(scan, self._path)
             now = time.time()
             await asyncio.to_thread(unlink, self._path, [name for name, (_, at) in unfinished.items() if now - at > TMP_AGE])
-            if self.retention:
-                old = [name for name, (_, at) in files.items() if now - at > self.retention]
-                await self._forget(old, files)
+            old = [name for name, (_, at) in files.items() if (kept := self._retention_of(salt_of(name))) and now - at > kept]
+            await self._forget(old, files)
             on_volume = {key: name for name in files if (key := key_of(name)) is not None}
             tracked = self._tracked(Tier.L2)
             # Servers write and delete meanwhile, so what differs is looked at again.
@@ -210,14 +268,14 @@ class KeeperController(FleetEvictionController):
             salts = set(self.pending)
             everything = "*" in salts
             failed = 0
-            keys = [key for key in self._tracked(Tier.L1) if everything or key.cache_salt in salts]
+            keys = [key for key in self._tracked(Tier.L1) if everything or workspace_of(key.cache_salt) in salts]
             failed += await self._delete_in_memory(keys)
             files, unfinished = await asyncio.to_thread(scan, self._path)
-            names = [name for name in (*files, *unfinished) if everything or salt_of(name) in salts]
+            names = [name for name in (*files, *unfinished) if everything or workspace_of(salt_of(name)) in salts]
             failed += await self._forget(names, files)
             # A chunk that was on its way to the volume comes after the look at it.
             files, unfinished = await asyncio.to_thread(scan, self._path)
-            left = [name for name in (*files, *unfinished) if everything or salt_of(name) in salts]
+            left = [name for name in (*files, *unfinished) if everything or workspace_of(salt_of(name)) in salts]
             if not failed and not left:
                 self.pending -= salts
 
@@ -245,7 +303,7 @@ class KeeperController(FleetEvictionController):
                 if self.scan_now or time.monotonic() >= next_scan:
                     await self.scan()
                     self.scan_now = False
-                    next_scan = time.monotonic() + self._scan_interval
+                    next_scan = time.monotonic() + self.scan_every()
             except OSError as error:
                 # Such as a volume that does not answer. The error may have a file's name, its text has not.
                 self.scan_error = error.strerror or type(error).__name__
@@ -257,21 +315,134 @@ class KeeperController(FleetEvictionController):
             with contextlib.suppress(asyncio.TimeoutError):
                 await asyncio.wait_for(self._wake.wait(), 10 if self.pending or self.scan_error else max(1.0, next_scan - time.monotonic()))
 
+    # Who has which part, and how full it is.
+
+    def _tag_of(self, salt):
+        """The service whose part a salt is of, or "" for that of a whole workspace."""
+        salt = workspace_of(salt)
+        known = self.callers is None or salt[:48] in self.callers
+        return salt[48:] if len(salt) == 64 and salt not in self.limits and known and salt[48:] in self.services else ""
+
+    def _retention_of(self, salt):
+        """The seconds that a file of this salt stays unread: what its part has, or less where the model says so."""
+        tag = self._tag_of(salt or "")
+        return kept_for(salt or "", self.services[tag][1] if tag else self.retention)
+
+    def scan_every(self):
+        shortest = min((kept for _, kept in self.services.values() if kept), default=0)
+        return max(SCAN_LEAST, min(self._scan_interval, shortest / 4)) if shortest else self._scan_interval
+
+    def _used(self):
+        """The bytes on the volume by the salts that the gateway gave."""
+        used = {}
+        for salt, size in self._usage_manager.get_bytes_by_salt(Tier.L2).items():
+            used[workspace_of(salt)] = used.get(workspace_of(salt), 0) + size
+        return used
+
+    def _parts(self, used):
+        """The bytes that each part holds and may hold, by its salt or its tag: what several workspaces asked of one
+        service is one part."""
+        parts = {**{salt: [0, size] for salt, size in self.limits.items()}, **{tag: [0, size] for tag, (size, _) in self.services.items()}}
+        for salt, size in used.items():
+            part = parts.get(self._tag_of(salt) or salt)
+            if part:
+                part[0] += size
+        return parts
+
+    def _settle(self):
+        """Turns the parts into LMCache's quotas, of which each is of one salt."""
+        used = self._used()
+        parts = self._parts(used)
+        for entry in self.quota.list_quotas():
+            if (self._tag_of(entry.cache_salt) or entry.cache_salt) not in parts:
+                self.quota.delete_quota(entry.cache_salt)
+        for salt in {*used, *self.limits}:
+            part = parts.get(self._tag_of(salt) or salt)
+            if not part:
+                continue
+            full = part[0] >= part[1] and (self.when_full == EVICT or not part[1])
+            # Of a full part, each salt is as good as over: the oldest of each goes.
+            self.quota.set_quota(salt, min(part[1], used.get(salt, 0)) if full else NO_LIMIT)
+        return parts
+
     def compute_eviction_plan(self):
-        # Before the volume is read once, the oldest files are not known.
-        return super().compute_eviction_plan() if self.scanned_at else {}
+        # Before the volume is read once, the oldest files are not known. Before the first limits, nothing goes.
+        if not self.scanned_at or self.quota.get_default_limit_bytes() is None:
+            return {}
+        self._settle()
+        return super().compute_eviction_plan()
+
+    def stores(self):
+        """The salts and the tags of which the servers are to store: those of a part that has room, or whose oldest
+        makes room. None before the first parts are known: then it is all."""
+        if self.quota.get_default_limit_bytes() is None:
+            return None
+        parts = self._parts(self._used())
+        return sorted(name for name, (used, size) in parts.items() if size and (self.when_full == EVICT or used < size))
+
+    async def tell_servers(self):
+        """Tells each server when that has changed, and now and then, as one that started again has forgotten it. An
+        older server does not know the path, and stores all."""
+        stores, now = self.stores(), time.monotonic()
+        if stores is None:
+            return
+        known = {"stores": stores, "services": sorted(self.services)}
+        servers = {server.instance_id: server for server in self._registry.all_instances()}
+        self._told = {name: told for name, told in self._told.items() if name in servers}
+        for name, server in servers.items():
+            last, at = self._told.get(name, (None, 0.0))
+            if last == known and now - at < TELL_EVERY:
+                continue
+            try:
+                answer = await self._http.post(instance_url(server, "/petasus/parts"), json=known, timeout=10)
+                if answer.status_code != 404:
+                    answer.raise_for_status()
+                self._told[name] = (known, now)
+            except httpx.HTTPError as error:
+                logger.warning("a server was not told what to store: %s", type(error).__name__)
+
+    async def _tell_servers(self):
+        while True:
+            try:
+                await self.tell_servers()
+            except Exception:
+                logger.exception("the servers were not told what to store")
+            await asyncio.sleep(max(self._check_interval, 1.0))
+
+    async def look_at_mounts(self):
+        """Asks each server how its node is connected, which a new mount may change. An older one does not say."""
+        found = {}
+        for server in self._registry.all_instances():
+            try:
+                answer = await self._http.get(instance_url(server, "/petasus/mount"), timeout=10)
+                if answer.status_code == 200:
+                    mount = answer.json()
+                    found[str(mount["node"])] = {name: str(mount[name]) for name in ("fileSystem", "transport")}
+            except (httpx.HTTPError, ValueError, KeyError, TypeError) as error:
+                logger.warning("a server did not say how it is connected: %s", type(error).__name__)
+        self.mounts = found
+
+    async def _look_at_mounts(self):
+        while True:
+            try:
+                await self.look_at_mounts()
+            except Exception:
+                logger.exception("the servers were not asked how they are connected")
+            # Sooner again while none has come yet, as after a start.
+            await asyncio.sleep(TELL_EVERY if self.mounts else 10)
 
     @contextlib.asynccontextmanager
     async def run(self, runtime):
         self._http = runtime.http_client
-        task = asyncio.create_task(self._keep())
+        tasks = [asyncio.create_task(self._keep()), asyncio.create_task(self._tell_servers()), asyncio.create_task(self._look_at_mounts())]
         try:
             async with super().run(runtime):
                 yield
         finally:
-            task.cancel()
-            with contextlib.suppress(asyncio.CancelledError):
-                await task
+            for task in tasks:
+                task.cancel()
+                with contextlib.suppress(asyncio.CancelledError):
+                    await task
 
     # The speed of the volume.
 
@@ -320,7 +491,9 @@ class KeeperController(FleetEvictionController):
     # What the platform tells and asks.
 
     def set_state(self, state):
-        """The limits of all salts, whole: a salt that is not in it has no room, and loses what it has."""
+        """All parts, whole: limits by the salt of a workspace, and services by the tag of a service, each with its
+        bytes and its own retentionSeconds. A salt that is of none of them has no room, and loses what it has, and so
+        does one of a service that is of none of the callers: its workspace is gone."""
         limits = {salt: int(size) for salt, size in state["limits"].items()}
         purge = set(state.get("purge", []))
         if any(not SALT.fullmatch(salt) for salt in limits) or any(not SALT.fullmatch(salt) for salt in purge - {"*"}):
@@ -330,14 +503,27 @@ class KeeperController(FleetEvictionController):
         retention = float(state.get("retentionSeconds", 0))
         if retention < 0:
             raise ValueError("retentionSeconds is not negative")
-        for entry in self.quota.list_quotas():
-            if entry.cache_salt not in limits:
-                self.quota.delete_quota(entry.cache_salt)
-        for salt, size in limits.items():
-            self.quota.set_quota(salt, size)
+        services = {tag: (int(s["bytes"]), float(s.get("retentionSeconds", 0))) for tag, s in state.get("services", {}).items()}
+        if any(not TAG.fullmatch(tag) for tag in services):
+            raise ValueError("a tag is 16 hexadecimal digits")
+        if any(size < 0 or kept < 0 for size, kept in services.values()):
+            raise ValueError("the bytes and retentionSeconds of a service are not negative")
+        callers = state.get("callers")
+        if callers is not None:
+            callers = frozenset(callers)
+            if any(not re.fullmatch("[0-9a-f]{48}", caller) for caller in callers):
+                raise ValueError("a caller is 48 hexadecimal digits")
+        when_full = state.get("whenFull", EVICT)
+        if when_full not in (EVICT, STOP):
+            raise ValueError("whenFull is evict or stop")
+        before = {tag: kept for tag, (_, kept) in self.services.items()}
+        self.limits, self.services, self.callers, self.when_full = limits, services, callers, when_full
+        self._settle()
         # Last: from here on, a salt without a limit is emptied.
         self.quota.set_default_limit_bytes(0)
         shorter = retention and (not self.retention or retention < self.retention)
+        # A part that is new or kept for less time than before is looked at now.
+        shorter = shorter or any(kept and not 0 < before.get(tag, 0) <= kept for tag, (_, kept) in services.items())
         self.retention = retention
         self.pending |= purge
         self.scan_now = self.scan_now or bool(shorter)
@@ -350,11 +536,15 @@ class KeeperController(FleetEvictionController):
             total, free = volume.f_blocks * volume.f_frsize, volume.f_bavail * volume.f_frsize
         except OSError:
             total = free = 0
-        used = self._usage_manager.get_bytes_by_salt(Tier.L2)
+        used = self._used()
+        parts = self._parts(used)
         return {
+            "supports": SUPPORTS,
             "startedAt": self.started_at,
             "scannedAt": self.scanned_at,
             "error": self.scan_error,
+            # It tells the files of a model apart that shares less than its workspace, or keeps them for a shorter time.
+            "scopes": True,
             "ready": self.quota.get_default_limit_bytes() is not None,
             "totalBytes": total,
             "freeBytes": free,
@@ -362,10 +552,9 @@ class KeeperController(FleetEvictionController):
             "servers": len(self._registry.all_instances()),
             "purging": sorted(self.pending),
             "speed": self.speed,
-            "salts": {
-                salt: {"usedBytes": used.get(salt, 0), "limitBytes": self.quota.get_limit_bytes(salt) if self.quota.has_quota(salt) else 0}
-                for salt in {*used, *(entry.cache_salt for entry in self.quota.list_quotas())}
-            },
+            "mounts": [{"node": node, **mount} for node, mount in sorted(self.mounts.items())],
+            "salts": {salt: {"usedBytes": used.get(salt, 0), "limitBytes": self.limits.get(salt, 0)} for salt in {*used, *self.limits} if not self._tag_of(salt)},
+            "services": {tag: {"usedBytes": parts[tag][0], "limitBytes": parts[tag][1]} for tag in self.services},
         }
 
     def get_routers(self):

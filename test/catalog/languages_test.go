@@ -15,6 +15,7 @@ import (
 	"golang.org/x/text/encoding/simplifiedchinese"
 	"golang.org/x/text/encoding/traditionalchinese"
 
+	"github.com/petasus-ai/kaas-app-catalog/internal/constants"
 	"github.com/petasus-ai/kaas-app-catalog/internal/descriptions"
 )
 
@@ -51,6 +52,7 @@ func eachText(t *testing.T, check func(what string, texts map[string]string)) {
 	}
 	for name, ch := range c.Charts {
 		check("the app "+name, with(texts.English(ch), texts.Of(ch)))
+		check("the summary of the app "+name, texts.Summaries(ch))
 	}
 	for _, tpl := range c.Templates {
 		data, err := json.Marshal(tpl.Object.Object["spec"])
@@ -82,6 +84,11 @@ func eachText(t *testing.T, check func(what string, texts map[string]string)) {
 			t.Fatal(err)
 		}
 		check("the template "+tpl.Name(), with(spec.Description, spec.Descriptions))
+		summaries := map[string]string{}
+		if err := json.Unmarshal([]byte(tpl.Object.GetAnnotations()[constants.SummariesAnnotationKey]), &summaries); err != nil {
+			t.Fatalf("the summaries of %s: %v", tpl.Name(), err)
+		}
+		check("the summary of the template "+tpl.Name(), summaries)
 		for _, p := range spec.Parameters {
 			check(tpl.Name()+", the label of "+p.Name, p.Label)
 			check(tpl.Name()+", the description of "+p.Name, p.Description)
@@ -212,5 +219,46 @@ func TestChineseAndJapaneseAreWrittenAsTheConsoleWritesThem(t *testing.T) {
 	eachText(t, check)
 	if read < 1000 {
 		t.Errorf("only %d texts were read", read)
+	}
+}
+
+// The page of a stack's backups tells the size of each content by its tables or resources. One of an item may name
+// none: it has the rest.
+func TestTheContentsOfABackupCanBeMeasured(t *testing.T) {
+	t.Parallel()
+	named := 0
+	for _, tpl := range load(t).Templates {
+		data, err := json.Marshal(tpl.Object.Object["spec"])
+		if err != nil {
+			t.Fatal(err)
+		}
+		spec := struct {
+			Backup []struct {
+				Name     string `json:"name"`
+				Contents []struct {
+					Tables []string `json:"tables"`
+					Kinds  []string `json:"kinds"`
+				} `json:"contents"`
+			} `json:"backup"`
+		}{}
+		if err := json.Unmarshal(data, &spec); err != nil {
+			t.Fatal(err)
+		}
+		for _, b := range spec.Backup {
+			rest := 0
+			for _, c := range b.Contents {
+				if len(c.Tables)+len(c.Kinds) == 0 {
+					rest++
+				} else if named++; (b.Name == "resources") != (len(c.Kinds) > 0) || len(c.Tables) > 0 && len(c.Kinds) > 0 {
+					t.Errorf("%s: %s names tables or kinds that are not its own", tpl.Name(), b.Name)
+				}
+			}
+			if len(b.Contents) > 1 && rest > 1 {
+				t.Errorf("%s: %d contents of %s have no size: name their tables or kinds", tpl.Name(), rest, b.Name)
+			}
+		}
+	}
+	if named == 0 {
+		t.Error("no content names a table or a kind")
 	}
 }

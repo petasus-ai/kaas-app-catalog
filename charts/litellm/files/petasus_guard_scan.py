@@ -10,6 +10,7 @@
 import base64
 import binascii
 import bisect
+import ipaddress
 import re
 import unicodedata
 
@@ -163,6 +164,20 @@ NAMED = re.compile(
     r"((?:Bearer )?[^\s\"'<>,;\[\]{}]{8,512})"
 )
 BEARER = re.compile(r"(?<![A-Za-z])[Bb]earer ([A-Za-z0-9_\-.=+/]{16,2048})")
+# How long an IBAN is, by its country (ISO 13616).
+IBAN_LENGTHS = {
+    country: length
+    for length, countries in {
+        15: "NO", 16: "BE", 18: "DK FI FK FO GL NL SD", 19: "MK SI", 20: "AT BA EE KZ LT LU MN XK", 21: "CH HR LI LV", 22: "BG BH CR DE GB GE IE ME RS VA",
+        23: "AE GI IL IQ OM SO TL", 24: "AD CZ ES MD PK RO SA SE SK TN VG", 25: "LY PT ST", 26: "IS TR", 27: "BI DJ FR GR IT MC MR SM",
+        28: "AL AZ BY CY DO GT HU LB NI PL SV", 29: "BR EG PS QA UA", 30: "JO KW MU YE", 31: "MT SC", 32: "LC", 33: "RU",
+    }.items()
+    for country in countries.split()
+}  # fmt: skip
+IBAN_HEAD = re.compile(r"(?<![0-9A-Za-z_])([A-Za-z]{2})[0-9]{2}(?=[ \-]?[0-9A-Za-z]|[ \-]?\Z)")
+IBAN_LONGEST = 70
+IPV4 = re.compile(r"(?<![0-9A-Za-z_.])(?:(?:25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])\.){3}(?:25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])(?![0-9A-Za-z_]|\.[0-9])")
+IPV6 = re.compile(r"(?<![0-9A-Za-z_:.])(?=[0-9A-Fa-f]{0,4}:)[0-9A-Fa-f:]{3,39}(?![0-9A-Za-z_:])")
 BASE64 = re.compile(r"(?<![A-Za-z0-9+/_\-])(?:[A-Za-z0-9+/]{16,}|[A-Za-z0-9_\-]{16,})={0,2}(?![A-Za-z0-9+/_\-=])")
 
 
@@ -286,6 +301,51 @@ def secret(text):
                 yield m.span(1)
 
 
+def _iban_at(text, m):
+    """The characters of a number that begins at a match of IBAN_HEAD, how many it has to have, and where it ends."""
+    length = IBAN_LENGTHS.get(m.group(1).upper(), 0)
+    chars, end, i = m.group(), m.end(), m.end()
+    while len(chars) < length and i < len(text):
+        i += text[i] in " -"
+        if i == len(text) or not (text[i].isascii() and text[i].isalnum()):
+            break
+        chars, i = chars + text[i], i + 1
+        end = i
+    return chars, length, end
+
+
+def iban(text):
+    """An international account number with its check digits, in one piece or in groups."""
+    past = 0
+    for m in IBAN_HEAD.finditer(text):
+        if m.start() < past:
+            continue
+        chars, length, end = _iban_at(text, m)
+        # What follows the number may read like one more group of it, but not like more of its last one.
+        if not length or len(chars) < length or _word(text[end : end + 1]):
+            continue
+        if int("".join(str(int(c, 36)) for c in chars[4:] + chars[:4])) % 97 == 1:
+            yield m.start(), end
+            past = end
+
+
+def address(text):
+    """An IPv4 or IPv6 address, but for those that every machine has for itself. The IPv6 ones are of the ranges in
+    use: a::b is one by its form, and a name in C++."""
+    for m in IPV4.finditer(text):
+        if not m.group().startswith(("0.", "127.")):
+            yield m.span()
+    if "::" not in text and text.count(":") < 7:
+        return
+    for m in IPV6.finditer(text):
+        try:
+            first = int(ipaddress.IPv6Address(m.group())) >> 112
+        except ValueError:
+            continue
+        if 0x2000 <= first < 0x4000 or first >= 0xFC00 or first == 0x64:
+            yield m.span()
+
+
 FORMS = {
     "ResidentNumber": resident,
     "CardNumber": card,
@@ -296,6 +356,8 @@ FORMS = {
     "PassportNumber": passport,
     "DriverLicense": licence,
     "BusinessNumber": business,
+    "IBAN": iban,
+    "IPAddress": address,
 }
 NUMBERS = {"ResidentNumber", "CardNumber", "PhoneNumber", "AccountNumber", "DriverLicense", "BusinessNumber"}
 NUMBER_TAIL = re.compile(r"[0-9 .\-()+]+")
@@ -334,8 +396,8 @@ class Linear:
 
     WINDOW = 2048
 
-    def __init__(self, pattern, length, whole_word=False):
-        self.length, self.whole_word = length, whole_word
+    def __init__(self, pattern, length, whole_word=False, excepts=False):
+        self.length, self.whole_word, self.excepts = length, whole_word, excepts
         self.any, self.all = _engine(f"(?:{pattern})"), _engine(f"^(?:{pattern})$")
         if self.any(""):
             raise ValueError("a pattern that matches nothing")
@@ -352,7 +414,9 @@ class Linear:
                 at = ends if ends == len(text) else ends - self.length + 1
                 continue
             if found == MOST:
-                yield at, len(text)
+                if not self.excepts:
+                    # Of an exception it is the other way round: the rest is looked at.
+                    yield at, len(text)
                 return
             # The shortest beginning with a match in it ends where that match can end first.
             low, high = 0, len(window)
@@ -374,7 +438,7 @@ class Linear:
 
 
 def _word(c):
-    return c.isascii() and (c.isalnum() or c == "_")
+    return c != "" and c.isascii() and (c.isalnum() or c == "_")
 
 
 def _joined(text, i):
@@ -409,6 +473,56 @@ def _quoted(word):
     return "".join("\\" + c if c in r"\.+*?()|[]{}^$#&-~" else c for c in word)
 
 
+class Exceptions:
+    """What the company leaves out of a rule: texts, and patterns, which run in the same engine as its rules."""
+
+    def __init__(self, specs):
+        self.phrases = [(_lower(Text(e["text"]).read), bool(e.get("exact"))) for e in specs if not e.get("pattern")]
+        self.patterns = [Linear(e["text"], int(e["length"]), excepts=True) for e in specs if e.get("pattern")]
+        self.length = max([len(p) for p, _ in self.phrases] + [p.length for p in self.patterns], default=0)
+
+    def __bool__(self):
+        return bool(self.phrases or self.patterns)
+
+    def reader(self, read):
+        """What tells of the places in a text whether they are excepted."""
+        low, spans = _lower(read), [s for p in self.patterns for s in p.places(read)]
+
+        def excepted(start, end):
+            for phrase, exact in self.phrases:
+                if exact:
+                    if low[start:end] == phrase:
+                        return True
+                elif low.find(phrase, max(0, start - len(phrase) + 1), end + len(phrase) - 1) >= 0:
+                    return True
+            return any(s < end and start < e for s, e in spans)
+
+        return excepted
+
+    def without(self, raw):
+        """A text without the parts that are excepted, for a model that checks; None where it has none of them."""
+        text = Text(raw)
+        low, spans = _lower(text.read), [s for p in self.patterns for s in p.places(text.read)]
+        for phrase, exact in self.phrases:
+            if exact:
+                if low.strip() == phrase.strip():
+                    return ""
+                continue
+            i = low.find(phrase)
+            while i >= 0:
+                spans.append((i, i + len(phrase)))
+                i = low.find(phrase, i + len(phrase))
+        if not spans:
+            return None
+        out, at = [], 0
+        for start, end in sorted(spans):
+            start, end = text.start(start), text.end(end)
+            if end > at:
+                out.append(raw[at : max(at, start)])
+                at = end
+        return " ".join([*out, raw[at:]]).strip()
+
+
 class Rule:
     """One thing that a policy looks for."""
 
@@ -417,7 +531,14 @@ class Rule:
         self.stage, self.action, self.on = spec.get("stage", "Pattern"), spec["action"], frozenset(spec["on"])
         self.spec = spec
         self.label = spec.get("label") or labels.get(self.kind) or f"[{self.kind}]"
-        self.exceptions = [(_lower(Text(e["text"]).read), bool(e.get("exact"))) for e in policy.get("exceptions") or ()]
+        # One without a kind is for all that the gateway itself looks for.
+        self.exceptions = Exceptions(
+            [
+                e
+                for e in policy.get("exceptions") or ()
+                if (e["kind"] == self.kind and (e.get("name") or self.name) == self.name if e.get("kind") else self.stage == "Pattern")
+            ]
+        )
         self.finder = None
         if self.action not in RANK:
             raise ValueError(f"no action {self.action}")
@@ -430,15 +551,6 @@ class Rule:
         elif self.kind not in FORMS:
             raise ValueError(f"no form {self.kind}")
 
-    def excepted(self, low, start, end):
-        for phrase, exact in self.exceptions:
-            if exact:
-                if low[start:end] == phrase:
-                    return True
-            elif low.find(phrase, max(0, start - len(phrase) + 1), end + len(phrase) - 1) >= 0:
-                return True
-        return False
-
 
 class Rules:
     """The forms that some policies look for in one kind of text."""
@@ -449,7 +561,7 @@ class Rules:
         self.kinds = {r.kind for r in self.rules if r.finder is None}
         self.numbers = bool(self.kinds & NUMBERS)
         self.length = max((r.finder.length for r in self.rules if r.finder), default=0)
-        self.phrase = max((len(p) for r in self.rules for p, _ in r.exceptions), default=0)
+        self.phrase = max((r.exceptions.length for r in self.rules), default=0)
 
     def find(self, text):
         """The findings in a Text, in the places of the text as written."""
@@ -463,14 +575,15 @@ class Rules:
                 places[kind].append(span)
         if places.get("AccountNumber"):
             # What has a form of its own is that.
-            others = [s for k in ("ResidentNumber", "PhoneNumber", "CardNumber", "BusinessNumber") for s in FORMS[k](read)]
+            others = [s for k in ("ResidentNumber", "PhoneNumber", "CardNumber", "BusinessNumber", "IBAN") for s in FORMS[k](read)]
             places["AccountNumber"] = [s for s in places["AccountNumber"] if not any(o[0] < s[1] and s[0] < o[1] for o in others)]
-        found, low = [], None
+        found = []
         for rule in self.rules:
+            excepted = None
             for start, end in rule.finder.places(read) if rule.finder else places[rule.kind]:
                 if rule.exceptions:
-                    low = _lower(read) if low is None else low
-                    if rule.excepted(low, start, end):
+                    excepted = excepted or rule.exceptions.reader(read)
+                    if excepted(start, end):
                         continue
                 found.append(Finding(text.start(start), text.end(end), rule))
         return found
@@ -487,6 +600,13 @@ class Rules:
             if word > LONGEST_WORD and "eyJ" not in read[n - word : n - word + 40]:
                 word = LONGEST_WORD
             at = min(at, n - word)
+        if "IBAN" in self.kinds:
+            for m in IBAN_HEAD.finditer(read, max(0, n - IBAN_LONGEST)):
+                chars, length, end = _iban_at(read, m)
+                if len(chars) < length and n - end < 2:
+                    # It has more groups to come, if it is one.
+                    at = min(at, m.start())
+                    break
         if "Secret" in self.kinds:
             begins = read.rfind("-----BEGIN")
             if begins >= 0 and not PRIVATE_ENDS.search(read, begins):

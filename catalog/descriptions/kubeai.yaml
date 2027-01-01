@@ -1,6 +1,27 @@
 chart: 'KubeAI, which serves models that you write as resources of the cluster (Model): it downloads each one, starts vLLM, llama.cpp or Ollama for it, starts more or fewer servers as requests come, down to none, and gives all models one OpenAI-compatible API. A cluster takes one, and it serves the models of its own project. The API has no sign-in: a NetworkPolicy keeps other projects out. The resource type and the models stay when the app is deleted.'
-en: KubeAI serves AI models that you define as Kubernetes resources (Model). It downloads each model and runs it with vLLM, llama.cpp, or Ollama. It scales the number of servers with the number of requests, down to zero, and provides one OpenAI-compatible API for all models. Install only one per cluster. It serves the models in its own project. The API does not require a key, so a NetworkPolicy blocks access from other projects. The CRD and the models are kept when the app is deleted.
-ko: KubeAI는 클러스터의 리소스(Model)로 정의한 모델을 서빙합니다. 각 모델을 다운로드하여 vLLM, llama.cpp 또는 Ollama로 실행하고, 요청량에 따라 서버 수를 0개까지 조절하며, 모든 모델을 하나의 OpenAI 호환 API로 제공합니다. 클러스터에 하나만 설치합니다. 앱이 설치된 프로젝트의 모델을 서빙합니다. API에는 인증이 없으므로, 네트워크 정책으로 다른 프로젝트의 접근을 차단합니다. 앱을 삭제해도 리소스 유형과 모델은 남습니다.
-zh: KubeAI 运行以集群资源（Model）形式定义的模型：下载每个模型，为其启动 vLLM、llama.cpp 或 Ollama，随请求增减服务器数量（可缩容到零），并为所有模型提供统一的兼容 OpenAI 的 API。每个集群只能安装一个，只运行所在项目中的模型。该 API 不需要密钥，因此网络策略会阻止其他项目访问。删除应用后，资源类型和模型会保留。
-tc: KubeAI 可為您以叢集資源（Model）定義的模型提供服務：下載每個模型，為其啟動 vLLM、llama.cpp 或 Ollama，隨請求增減伺服器數量（可縮減至零），並讓所有模型共用一個與 OpenAI 相容的 API。每個叢集僅限安裝一個，且只服務其專案中的模型。此 API 不需要金鑰，因此網路原則會阻擋其他專案的存取。刪除應用程式後，資源類型和模型會保留。
-ja: KubeAIは、クラスターのリソース(Model)として記述したモデルを提供します。各モデルをダウンロードして、vLLM、llama.cpp、またはOllamaを起動し、リクエストに応じてサーバーの数を増減し(最小0)、すべてのモデルを1つのOpenAI互換APIで提供します。クラスターごとに1つだけインストールします。提供するのは、アプリと同じプロジェクトのモデルです。APIにはログイン機能がないため、ネットワークポリシーにより、ほかのプロジェクトからはアクセスできません。アプリを削除しても、リソース種別とモデルは残ります。
+summary:
+  en: Downloads models and runs them with vLLM, llama.cpp or Ollama, down to no servers when there are no requests.
+  ko: 모델을 내려받아 vLLM, llama.cpp, Ollama로 실행하고, 요청이 없으면 서버를 0개까지 줄입니다.
+  zh: 下载模型并用 vLLM、llama.cpp、Ollama 运行，没有请求时缩容到零。
+  tc: 下載模型並用 vLLM、llama.cpp、Ollama 執行，沒有請求時將伺服器縮減至零。
+  ja: モデルをダウンロードしてvLLM、llama.cpp、Ollamaで実行し、リクエストがなければサーバーを0個まで減らします。
+en: |-
+  KubeAI serves AI models that you define as Kubernetes resources (Model). It downloads each model and runs it with vLLM, llama.cpp, or Ollama. It scales the number of servers with the number of requests, down to zero, and provides one OpenAI-compatible API for all models.
+
+  Install only one per cluster. It serves the models in its own project. The API does not require a key, so a NetworkPolicy blocks access from other projects. The CRD and the models are kept when the app is deleted.
+ko: |-
+  KubeAI는 클러스터의 리소스(Model)로 정의한 모델을 서빙합니다. 각 모델을 다운로드하여 vLLM, llama.cpp 또는 Ollama로 실행하고, 요청량에 따라 서버 수를 0개까지 조절하며, 모든 모델을 하나의 OpenAI 호환 API로 제공합니다.
+
+  클러스터에 하나만 설치합니다. 앱이 설치된 프로젝트의 모델을 서빙합니다. API에는 인증이 없으므로, 네트워크 정책으로 다른 프로젝트의 접근을 차단합니다. 앱을 삭제해도 CRD과 모델은 남습니다.
+zh: |-
+  KubeAI 运行以集群资源（Model）形式定义的模型：下载每个模型，为其启动 vLLM、llama.cpp 或 Ollama，随请求增减服务器数量（可缩容到零），并为所有模型提供统一的兼容 OpenAI 的 API。
+
+  每个集群只能安装一个，只运行所在项目中的模型。该 API 不需要密钥，因此网络策略会阻止其他项目访问。删除应用后，CRD 和模型会保留。
+tc: |-
+  KubeAI 可將您以 Kubernetes 資源（Model）定義的模型部署為服務：下載每個模型，為其啟動 vLLM、llama.cpp 或 Ollama，隨請求增減伺服器數量（可縮減至零），並讓所有模型共用一個與 OpenAI 相容的 API。
+
+  每個叢集僅限安裝一個，且只執行其專案中的模型。此 API 不需要金鑰，因此網路原則會阻擋其他專案的存取。刪除應用程式後，CRD 和模型會保留。
+ja: |-
+  KubeAIは、クラスターのリソース(Model)として記述したモデルを提供します。各モデルをダウンロードして、vLLM、llama.cpp、またはOllamaを起動し、リクエストに応じてサーバーの数を増減し(最小0)、すべてのモデルを1つのOpenAI互換APIで提供します。
+
+  クラスターごとに1つだけインストールします。提供するのは、アプリと同じプロジェクトのモデルです。APIにはログイン機能がないため、ネットワークポリシーにより、ほかのプロジェクトからはアクセスできません。アプリを削除しても、リソース種別とモデルは残ります。

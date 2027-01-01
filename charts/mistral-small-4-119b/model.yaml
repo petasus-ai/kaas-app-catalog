@@ -50,13 +50,13 @@ apis:
     path: /v1/rerank
 contextLength: 1048576
 descriptions:
-  ja: 会話と推論を兼ねる汎用モデル。
-  ko: 대화와 추론을 함께 하는 범용 모델.
+  ja: 会話と推論を兼ねる汎用モデルです。
+  ko: 대화와 추론을 함께 하는 범용 모델입니다.
   tc: 兼顧對話與推理的通用模型。
   zh: 兼顾对话与推理的通用模型。
 displayName: Mistral-Small-4-119B
 engine:
-  chart: 1.9.1
+  chart: 1.9.2
   name: vllm
   version: 0.36.0
 imageInput: true

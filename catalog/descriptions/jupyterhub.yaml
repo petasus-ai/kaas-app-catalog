@@ -1,6 +1,27 @@
 chart: 'JupyterHub, notebook servers for many users: each signs in and gets a JupyterLab of their own, with a volume. People sign up on its page, and an administrator lets them in. One in a project. The users'' volumes, their accounts and the administrator''s password stay when the app is deleted, so installing it again in the same project picks them up.'
-en: 'JupyterHub provides notebook servers for many users: each user signs in and gets their own JupyterLab with a volume. People sign up on the JupyterHub page, and an administrator approves them. Install only one per project. The volumes and accounts of the users and the administrator''s password are kept when the app is deleted. To use them again, reinstall the app in the same project.'
-ko: JupyterHub는 여러 사용자를 위한 노트북 서버로, 로그인한 사용자마다 볼륨이 있는 전용 JupyterLab을 제공합니다. 사용자가 페이지에서 가입하면 관리자가 승인합니다. 프로젝트에 하나만 설치합니다. 앱을 삭제해도 사용자의 볼륨과 계정, 관리자의 비밀번호는 남으므로, 같은 프로젝트에 다시 설치하면 그대로 이어서 사용할 수 있습니다.
-zh: JupyterHub 为多个用户提供 Notebook 服务器：每个用户登录后都有自己的 JupyterLab 和卷。用户在其页面上注册，由管理员批准。每个项目只能安装一个。删除应用后，用户的卷、账户和管理员的密码会保留，在同一项目中重新安装即可继续使用。
-tc: JupyterHub 為多位使用者提供筆記本伺服器：每位使用者登入後，都會取得附有磁碟區的專屬 JupyterLab。使用者在其頁面上註冊，由管理員核准加入。每個專案僅限安裝一個。刪除應用程式後，使用者的磁碟區、帳戶和管理員的密碼會保留，因此在同一專案中重新安裝時，會沿用這些資料。
-ja: JupyterHubは、複数のユーザーにノートブックサーバーを提供します。各ユーザーはログインすると、ボリュームを備えた専用のJupyterLabを使用できます。ユーザーがページでアカウントを登録し、管理者が承認します。プロジェクトごとに1つだけインストールします。アプリを削除しても、ユーザーのボリューム、アカウント、管理者のパスワードは残り、同じプロジェクトに再度インストールすると、そのまま引き継がれます。
+summary:
+  en: A notebook server for many people. Each one who logs in gets a JupyterLab with a volume of its own.
+  ko: 여러 사람이 쓰는 노트북 서버입니다. 로그인하면 저마다 볼륨이 딸린 JupyterLab을 받습니다.
+  zh: 供多人使用的 Notebook 服务器。每个人登录后都会获得带有独立卷的 JupyterLab。
+  tc: 供多人使用的筆記本伺服器。每個人登入後都會取得附有獨立磁碟區的 JupyterLab。
+  ja: 複数人で使うノートブックサーバーです。ログインすると、各自に専用ボリューム付きのJupyterLabが用意されます。
+en: |-
+  JupyterHub provides notebook servers for many users: each user signs in and gets their own JupyterLab with a volume. People sign up on the JupyterHub page, and an administrator approves them.
+
+  Install only one per project. The volumes and accounts of the users and the administrator's password are kept when the app is deleted. To use them again, reinstall the app in the same project.
+ko: |-
+  JupyterHub는 여러 사용자를 위한 노트북 서버로, 로그인한 사용자마다 볼륨이 있는 전용 JupyterLab을 제공합니다. 사용자가 페이지에서 가입하면 관리자가 승인합니다.
+
+  프로젝트에 하나만 설치합니다. 앱을 삭제해도 사용자의 볼륨과 계정, 관리자의 비밀번호는 남으므로, 같은 프로젝트에 다시 설치하면 그대로 이어서 사용할 수 있습니다.
+zh: |-
+  JupyterHub 为多个用户提供 Notebook 服务器：每个用户登录后都有自己的 JupyterLab 和卷。用户在其页面上注册，由管理员批准。
+
+  每个项目只能安装一个。删除应用后，用户的卷、账户和管理员的密码会保留，在同一项目中重新安装即可继续使用。
+tc: |-
+  JupyterHub 為多位使用者提供筆記本伺服器：每位使用者登入後，都會取得附有磁碟區的專屬 JupyterLab。使用者在其頁面上註冊，由管理員核准加入。
+
+  每個專案僅限安裝一個。刪除應用程式後，使用者的磁碟區、帳戶和管理員的密碼會保留，因此在同一專案中重新安裝時，會沿用這些資料。
+ja: |-
+  JupyterHubは、複数のユーザーにノートブックサーバーを提供します。各ユーザーはログインすると、ボリュームを備えた専用のJupyterLabを使用できます。ユーザーがページでアカウントを登録し、管理者が承認します。
+
+  プロジェクトごとに1つだけインストールします。アプリを削除しても、ユーザーのボリューム、アカウント、管理者のパスワードは残り、同じプロジェクトに再度インストールすると、そのまま引き継がれます。

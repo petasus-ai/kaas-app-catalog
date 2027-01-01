@@ -1,6 +1,27 @@
 chart: PostgreSQL with one replica, from the official image. Its data and password stay when the app is deleted, so installing it again with the same name in the same project picks them up. The ConfigMap <release>-connection holds how to connect, for the next task of a stack.
-en: PostgreSQL is a relational database, here installed as one replica from the official image. The data and the password are kept when the app is deleted. To use them again, reinstall the app with the same name in the same project. The ConfigMap <release>-connection provides the connection details for the next task of a stack.
-ko: 복제본 1개로 실행되며 공식 이미지를 사용하는 PostgreSQL입니다. 앱을 삭제해도 데이터와 비밀번호는 남으므로, 같은 프로젝트에 같은 이름으로 다시 설치하면 그대로 이어서 사용할 수 있습니다. 스택의 다음 작업에서 사용할 연결 정보는 <release>-connection 컨피그맵에 있습니다.
-zh: PostgreSQL 数据库，单副本运行，使用官方镜像。删除应用后，数据和密码会保留，在同一项目中以相同名称重新安装即可继续使用。配置字典 <release>-connection 中存放连接信息，供堆栈的下一个任务使用。
-tc: PostgreSQL 資料庫，以單一複本執行，使用官方映像檔。刪除應用程式後，其資料和密碼會保留，因此在同一專案中以相同名稱重新安裝時，會沿用這些資料。設定字典 <release>-connection 存放連線資訊，供堆疊的下一個任務使用。
-ja: PostgreSQLデータベースです。レプリカは1個で、公式イメージを使用します。アプリを削除しても、データとパスワードは残り、同じプロジェクトに同じ名前で再度インストールすると、そのまま引き継がれます。スタックの次のタスクで使用する接続情報は、ConfigMap <release>-connectionにあります。
+summary:
+  en: A relational database in wide use. One server runs the official image.
+  ko: 널리 쓰는 관계형 데이터베이스입니다. 공식 이미지로 서버 한 대를 돌립니다.
+  zh: 广泛使用的关系型数据库，以官方镜像运行一台服务器。
+  tc: 廣泛使用的關聯式資料庫，以官方映像檔執行一台伺服器。
+  ja: 広く使われているリレーショナルデータベースです。公式イメージで1個のサーバーを動かします。
+en: |-
+  PostgreSQL is a relational database, here installed as one replica from the official image.
+
+  The data and the password are kept when the app is deleted. To use them again, reinstall the app with the same name in the same project. The ConfigMap <release>-connection provides the connection details for the next task of a stack.
+ko: |-
+  복제본 1개로 실행되며 공식 이미지를 사용하는 PostgreSQL입니다.
+
+  앱을 삭제해도 데이터와 비밀번호는 남으므로, 같은 프로젝트에 같은 이름으로 다시 설치하면 그대로 이어서 사용할 수 있습니다. 스택의 다음 작업에서 사용할 연결 정보는 <release>-connection 컨피그맵에 있습니다.
+zh: |-
+  PostgreSQL 数据库，单副本运行，使用官方镜像。
+
+  删除应用后，数据和密码会保留，在同一项目中以相同名称重新安装即可继续使用。配置字典 <release>-connection 中存放连接信息，供堆栈的下一个任务使用。
+tc: |-
+  PostgreSQL 資料庫，以單一複本執行，使用官方映像檔。
+
+  刪除應用程式後，其資料和密碼會保留，因此在同一專案中以相同名稱重新安裝時，會沿用這些資料。設定字典 <release>-connection 存放連線資訊，供堆疊的下一個任務使用。
+ja: |-
+  PostgreSQLデータベースです。レプリカは1個で、公式イメージを使用します。
+
+  アプリを削除しても、データとパスワードは残り、同じプロジェクトに同じ名前で再度インストールすると、そのまま引き継がれます。スタックの次のタスクで使用する接続情報は、ConfigMap <release>-connectionにあります。

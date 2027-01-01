@@ -1,6 +1,27 @@
 chart: 'Dify, a platform to build AI applications: chatbots, agents, workflows and knowledge bases that answer from your documents (RAG). It brings its PostgreSQL, Valkey and Qdrant, or uses ones that are there. Its data, plugins and keys stay when the app is deleted. The models come from model providers, or from servers of your own.'
-en: 'Dify is a platform for building AI applications, such as chatbots, agents, workflows, and knowledge bases that answer from your documents (RAG). It includes PostgreSQL, Valkey, and Qdrant, or uses existing ones. Its data, plugins, and keys are kept when the app is deleted. Dify includes no models: connect it to model providers or to your own model servers.'
-ko: Dify는 챗봇, 에이전트, 워크플로, 그리고 문서를 바탕으로 답변하는 지식 베이스(RAG) 등의 AI 애플리케이션을 만드는 플랫폼입니다. 함께 설치되는 PostgreSQL, Valkey 및 Qdrant를 사용하거나 기존 서비스를 사용합니다. 앱을 삭제해도 데이터, 플러그인 및 키는 남습니다. 모델은 모델 공급자 또는 자체 모델 서버에 연결하여 사용합니다.
-zh: Dify 是构建 AI 应用的平台：可构建聊天机器人、智能体、工作流，以及根据文档回答问题的知识库（RAG）。自带 PostgreSQL、Valkey 和 Qdrant，也可以使用已有的实例。删除应用后，数据、插件和密钥会保留。模型来自模型提供商或自有服务器。
-tc: Dify 是建置 AI 應用程式的平台：聊天機器人、代理程式、工作流程，以及根據您的文件回答的知識庫（RAG）。它內含 PostgreSQL、Valkey 和 Qdrant，也可以使用現有的。刪除應用程式後，其資料、外掛程式和金鑰會保留。模型來自模型提供者，或您自有的伺服器。
-ja: Difyは、チャットボット、エージェント、ワークフロー、ドキュメントに基づいて回答するナレッジベース(RAG)などのAIアプリケーションを構築するプラットフォームです。付属のPostgreSQL、Valkey、Qdrant、または既存のものを使用します。アプリを削除しても、データ、プラグイン、キーは残ります。モデルは、モデルプロバイダーまたは自社のサーバーのものを使用します。
+summary:
+  en: 'A platform to build AI apps on screen: chatbots, agents, workflows, and knowledge bases that answer from documents.'
+  ko: 챗봇, 에이전트, 워크플로, 문서로 답하는 지식 베이스까지, 여러 AI 앱을 화면에서 만드는 플랫폼입니다.
+  zh: 在界面上构建聊天机器人、智能体、工作流和知识库等 AI 应用的平台。
+  tc: 在畫面上建置 AI 應用程式的平台，涵蓋聊天機器人、代理程式、工作流程，以及依據文件回答的知識庫。
+  ja: チャットボット、エージェント、ワークフロー、ドキュメントから回答するナレッジベースなどのAIアプリを画面上で作るプラットフォームです。
+en: |-
+  Dify is a platform for building AI applications, such as chatbots, agents, workflows, and knowledge bases that answer from your documents (RAG). It includes PostgreSQL, Valkey, and Qdrant, or uses existing ones.
+
+  Its data, plugins, and keys are kept when the app is deleted. Dify includes no models: connect it to model providers or to your own model servers.
+ko: |-
+  Dify는 챗봇, 에이전트, 워크플로, 그리고 문서를 바탕으로 답변하는 지식 베이스(RAG) 등의 AI 애플리케이션을 만드는 플랫폼입니다. 함께 설치되는 PostgreSQL, Valkey 및 Qdrant를 사용하거나 기존 서비스를 사용합니다.
+
+  앱을 삭제해도 데이터, 플러그인 및 키는 남습니다. 모델은 모델 공급자 또는 자체 모델 서버에 연결하여 사용합니다.
+zh: |-
+  Dify 是构建 AI 应用的平台：可构建聊天机器人、智能体、工作流，以及根据文档回答问题的知识库（RAG）。自带 PostgreSQL、Valkey 和 Qdrant，也可以使用已有的实例。
+
+  删除应用后，数据、插件和密钥会保留。模型来自模型提供商或自有服务器。
+tc: |-
+  Dify 是建置 AI 應用程式的平台：聊天機器人、代理程式、工作流程，以及根據您的文件回答的知識庫（RAG）。它內含 PostgreSQL、Valkey 和 Qdrant，也可以使用現有的。
+
+  刪除應用程式後，其資料、外掛程式和金鑰會保留。模型來自模型提供者，或您自有的伺服器。
+ja: |-
+  Difyは、チャットボット、エージェント、ワークフロー、ドキュメントに基づいて回答するナレッジベース(RAG)などのAIアプリケーションを構築するプラットフォームです。付属のPostgreSQL、Valkey、Qdrant、または既存のものを使用します。
+
+  アプリを削除しても、データ、プラグイン、キーは残ります。モデルは、モデルプロバイダーまたは自社のサーバーのものを使用します。

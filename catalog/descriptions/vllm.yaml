@@ -1,6 +1,27 @@
 chart: vLLM serving one language model on GPUs, behind an OpenAI-compatible API inside the cluster. The model comes from Hugging Face, once, to a volume that stays when the app is deleted, or from an OCI image on a closed site. The ConfigMap <release>-connection holds how to connect, for the next task of a stack. The app's own project reaches it, and the cluster's Prometheus, which reads its metrics; the cluster's model gateway does with gateway.register.
-en: vLLM serves one language model on GPUs through an OpenAI-compatible API inside the cluster. The model is downloaded once from Hugging Face to a volume that is kept when the app is deleted. In a cluster without Internet access, the model comes from an OCI image instead. The ConfigMap <release>-connection provides the connection details for the next task of a stack. Only pods in the app's own project and the cluster's Prometheus, which reads the metrics, can reach vLLM. To let the cluster's model gateway reach it too, set gateway.register.
-ko: vLLM으로 언어 모델 하나를 GPU에서 서빙하며, 클러스터 안에서 OpenAI 호환 API로 제공합니다. 모델은 Hugging Face에서 볼륨으로 한 번만 다운로드하며, 이 볼륨은 앱을 삭제해도 남습니다. 인터넷에 연결되지 않은 환경에서는 OCI 이미지에서 가져옵니다. 스택의 다음 작업에서 사용할 연결 정보는 <release>-connection 컨피그맵에 있습니다. 앱이 설치된 프로젝트와, 메트릭을 읽는 클러스터의 Prometheus가 접근할 수 있습니다. gateway.register를 설정하면 클러스터의 모델 게이트웨이도 접근할 수 있습니다.
-zh: 使用 vLLM 在 GPU 上运行一个语言模型，在集群内通过兼容 OpenAI 的 API 访问。模型从 Hugging Face 下载一次并保存到卷中，删除应用后该卷会保留；在无法访问互联网的环境中，可使用 OCI 镜像。配置字典 <release>-connection 中存放连接信息，供堆栈的下一个任务使用。只有应用所在项目的容器组和集群的 Prometheus（读取其指标）可以访问此应用；设置 gateway.register 后，集群的模型网关也可以访问。
-tc: vLLM 在 GPU 上執行一個語言模型，並透過叢集內部與 OpenAI 相容的 API 提供服務。模型會從 Hugging Face 下載一次並存放在磁碟區中，刪除應用程式後，該磁碟區仍會保留；在封閉網路環境中，則使用 OCI 映像檔。設定字典 <release>-connection 存放連線資訊，供堆疊的下一個任務使用。只有應用程式所在專案的容器組，以及讀取其指標的叢集 Prometheus，可以存取它；設定 gateway.register 後，叢集的模型閘道也可以存取。
-ja: vLLMは、1つの言語モデルをGPUで実行し、クラスター内のOpenAI互換APIで提供します。モデルは、Hugging Faceからボリュームに1回だけダウンロードするか、外部に接続できない環境ではOCIイメージから取得します。ボリュームは、アプリを削除しても残ります。スタックの次のタスクで使用する接続情報は、ConfigMap <release>-connectionにあります。アクセスできるのは、アプリのプロジェクトと、メトリクスを読み取るクラスターのPrometheusです。gateway.registerを設定すると、クラスターのモデルゲートウェイもアクセスできます。
+summary:
+  en: Runs one language model on GPUs and offers it in the cluster through an OpenAI-compatible API.
+  ko: 언어 모델 하나를 GPU에서 실행하고, 클러스터 안에서 OpenAI 호환 API로 제공합니다.
+  zh: 在 GPU 上运行一个语言模型，并在集群内提供兼容 OpenAI 的 API。
+  tc: 在 GPU 上執行一個語言模型，並供叢集內的程式透過 OpenAI 相容 API 呼叫。
+  ja: 1つの言語モデルをGPUで実行し、クラスター内からOpenAI互換APIで呼び出せるようにします。
+en: |-
+  vLLM serves one language model on GPUs through an OpenAI-compatible API inside the cluster.
+
+  The model is downloaded once from Hugging Face to a volume that is kept when the app is deleted. In a cluster without Internet access, the model comes from an OCI image instead. The ConfigMap <release>-connection provides the connection details for the next task of a stack. Only pods in the app's own project and the cluster's Prometheus, which reads the metrics, can reach vLLM. To let the cluster's model gateway reach it too, set gateway.register.
+ko: |-
+  vLLM으로 언어 모델 하나를 GPU에서 서빙하며, 클러스터 안에서 OpenAI 호환 API로 제공합니다.
+
+  모델은 Hugging Face에서 볼륨으로 한 번만 다운로드하며, 이 볼륨은 앱을 삭제해도 남습니다. 인터넷에 연결되지 않은 클러스터에서는 OCI 이미지에서 가져옵니다. 스택의 다음 작업에서 사용할 연결 정보는 <release>-connection 컨피그맵에 있습니다. 앱이 설치된 프로젝트와, 메트릭을 읽는 클러스터의 Prometheus가 접근할 수 있습니다. gateway.register를 설정하면 클러스터의 모델 게이트웨이도 접근할 수 있습니다.
+zh: |-
+  使用 vLLM 在 GPU 上运行一个语言模型，在集群内通过兼容 OpenAI 的 API 访问。
+
+  模型从 Hugging Face 下载一次并保存到卷中，删除应用后该卷会保留；在无法访问互联网的环境中，可使用 OCI 镜像。配置字典 <release>-connection 中存放连接信息，供堆栈的下一个任务使用。只有应用所在项目的容器组和集群的 Prometheus（读取其指标）可以访问此应用；设置 gateway.register 后，集群的模型网关也可以访问。
+tc: |-
+  vLLM 在 GPU 上執行一個語言模型，並透過叢集內部與 OpenAI 相容的 API 提供服務。
+
+  模型會從 Hugging Face 下載一次並存放在磁碟區中，刪除應用程式後，該磁碟區仍會保留；在沒有網際網路連線的叢集中，則使用 OCI 映像檔。設定字典 <release>-connection 存放連線資訊，供堆疊的下一個任務使用。只有應用程式所在專案的容器組，以及讀取其指標的叢集 Prometheus，可以存取它；設定 gateway.register 後，叢集的模型閘道也可以存取。
+ja: |-
+  vLLMは、1つの言語モデルをGPUで実行し、クラスター内のOpenAI互換APIで提供します。
+
+  モデルは、Hugging Faceからボリュームに1回だけダウンロードするか、インターネットに接続できないクラスターではOCIイメージから取得します。ボリュームは、アプリを削除しても残ります。スタックの次のタスクで使用する接続情報は、ConfigMap <release>-connectionにあります。アクセスできるのは、アプリのプロジェクトと、メトリクスを読み取るクラスターのPrometheusです。gateway.registerを設定すると、クラスターのモデルゲートウェイもアクセスできます。

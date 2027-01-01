@@ -1,6 +1,27 @@
 chart: 'K8ssandra''s operator, which runs Apache Cassandra clusters, with repairs by Reaper and backups by Medusa. A Kubernetes cluster takes one, for all its projects. It installs no Cassandra: make a K8ssandraCluster in a project, whose Pod Security level is baseline. The clusters and their CustomResourceDefinitions stay when the app is deleted, but a pod of Cassandra that starts again then does not start Cassandra, which the operator does. Installing it again with the same name in the same project brings them back. Delete the clusters first when they are to go too.'
-en: 'K8ssandra Operator runs Apache Cassandra clusters, with repairs by Reaper and backups by Medusa. It serves all projects, so install only one per Kubernetes cluster. It does not install Cassandra itself: create a K8ssandraCluster resource in a project with the Pod Security level baseline. The Cassandra clusters and the CRDs are kept when the app is deleted. However, Cassandra does not start in a pod that restarts after that, because the operator starts it. To restore operation, reinstall the app with the same name in the same project. If you no longer need the Cassandra clusters, delete them before you delete the app.'
-ko: Apache Cassandra 클러스터를 운영하는 K8ssandra의 오퍼레이터로, Reaper를 사용한 리페어(repair)와 Medusa를 사용한 백업을 지원합니다. Kubernetes 클러스터에 하나만 설치하며, 모든 프로젝트에서 사용합니다. Cassandra는 설치하지 않으므로, 파드 시큐리티 수준이 baseline인 프로젝트에 K8ssandraCluster를 생성하세요. 앱을 삭제해도 클러스터와 커스텀 리소스 정의는 남습니다. 그러나 Cassandra는 오퍼레이터가 시작하므로, 그 뒤에 다시 시작된 Cassandra 파드에서는 Cassandra가 시작되지 않습니다. 같은 프로젝트에 같은 이름으로 다시 설치하면 정상으로 돌아옵니다. Cassandra 클러스터까지 삭제하려면 이 앱보다 먼저 삭제하세요.
-zh: K8ssandra 的 Operator 运行 Apache Cassandra 集群，通过 Reaper 进行修复，通过 Medusa 进行备份。每个 Kubernetes 集群只能安装一个，供所有项目使用。此应用不安装 Cassandra：请在 Pod 安全性级别为 baseline 的项目中创建 K8ssandraCluster。删除应用后，集群及其定制资源定义会保留，但此后重新启动的 Cassandra 容器组不会启动 Cassandra，因为该操作由 Operator 完成。在同一项目中以相同名称重新安装即可恢复。如果也要删除集群，请在删除此应用之前先删除集群。
-tc: K8ssandra 的 Operator，執行 Apache Cassandra 叢集，並以 Reaper 修復、以 Medusa 備份。每個 Kubernetes 叢集僅限安裝一個，供所有專案使用。它不會安裝 Cassandra：請在 Pod 安全性層級為 baseline 的專案中建立 K8ssandraCluster。刪除應用程式後，Cassandra 叢集及其自訂資源定義 (CRD) 會保留，但此後若有 Cassandra 容器組重新啟動，其中的 Cassandra 不會啟動，因為這項工作由 Operator 負責。在同一專案中以相同名稱重新安裝後，即可恢復運作。若要一併刪除 Cassandra 叢集，請先刪除這些叢集，再刪除此應用程式。
-ja: K8ssandraのオペレーターは、Reaperによる修復とMedusaによるバックアップを備えたApache Cassandraクラスターを実行します。クラスターごとに1つだけインストールし、すべてのプロジェクトで使用します。Cassandraは含まれないため、Podセキュリティのレベルがbaselineのプロジェクトに、K8ssandraClusterを作成してください。アプリを削除しても、クラスターとカスタムリソース定義は残りますが、Cassandraを起動するのはオペレーターであるため、その後に再起動したCassandraのPodではCassandraが起動しません。同じプロジェクトに同じ名前で再度インストールすると復旧します。クラスターも削除する場合は、先にクラスターを削除してください。
+summary:
+  en: Runs clusters of Apache Cassandra, with repairs by Reaper and backups by Medusa.
+  ko: Apache Cassandra 클러스터를 운영하는 오퍼레이터입니다. Reaper로 리페어(repair)하고 Medusa로 백업합니다.
+  zh: 运维 Apache Cassandra 集群的 Operator，用 Reaper 修复，用 Medusa 备份。
+  tc: 維運 Apache Cassandra 叢集的 Operator，用 Reaper 修復，用 Medusa 備份。
+  ja: Apache Cassandraクラスターを運用します。Reaperで修復し、Medusaでバックアップします。
+en: |-
+  K8ssandra Operator runs Apache Cassandra clusters, with repairs by Reaper and backups by Medusa.
+
+  It serves all projects, so install only one per Kubernetes cluster. It does not install Cassandra itself: create a K8ssandraCluster resource in a project with the Pod Security level baseline. The Cassandra clusters and the CRDs are kept when the app is deleted. However, Cassandra does not start in a pod that restarts after that, because the operator starts it. To restore operation, reinstall the app with the same name in the same project. If you no longer need the Cassandra clusters, delete them before you delete the app.
+ko: |-
+  Apache Cassandra 클러스터를 운영하는 K8ssandra의 오퍼레이터로, Reaper를 사용한 리페어(repair)와 Medusa를 사용한 백업을 지원합니다.
+
+  Kubernetes 클러스터에 하나만 설치하며, 모든 프로젝트에서 사용합니다. Cassandra는 설치하지 않으므로, 파드 시큐리티 수준이 baseline인 프로젝트에 K8ssandraCluster를 생성하세요. 앱을 삭제해도 클러스터와 CRD는 남습니다. 그러나 Cassandra는 오퍼레이터가 시작하므로, 그 뒤에 다시 시작된 Cassandra 파드에서는 Cassandra가 시작되지 않습니다. 같은 프로젝트에 같은 이름으로 다시 설치하면 정상으로 돌아옵니다. Cassandra 클러스터까지 삭제하려면 이 앱보다 먼저 삭제하세요.
+zh: |-
+  K8ssandra 的 Operator 运行 Apache Cassandra 集群，通过 Reaper 进行修复，通过 Medusa 进行备份。
+
+  每个 Kubernetes 集群只能安装一个，供所有项目使用。此应用不安装 Cassandra：请在 Pod 安全性级别为 baseline 的项目中创建 K8ssandraCluster。删除应用后，集群及其定制资源定义会保留，但此后重新启动的 Cassandra 容器组不会启动 Cassandra，因为该操作由 Operator 完成。在同一项目中以相同名称重新安装即可恢复。如果也要删除集群，请在删除此应用之前先删除集群。
+tc: |-
+  K8ssandra 的 Operator，執行 Apache Cassandra 叢集，並以 Reaper 修復、以 Medusa 備份。
+
+  每個 Kubernetes 叢集僅限安裝一個，供所有專案使用。它不會安裝 Cassandra：請在 Pod 安全性層級為 baseline 的專案中建立 K8ssandraCluster。刪除應用程式後，Cassandra 叢集及其自訂資源定義 (CRD) 會保留，但此後若有 Cassandra 容器組重新啟動，其中的 Cassandra 不會啟動，因為這項工作由 Operator 負責。在同一專案中以相同名稱重新安裝後，即可恢復運作。若要一併刪除 Cassandra 叢集，請先刪除這些叢集，再刪除此應用程式。
+ja: |-
+  K8ssandraのオペレーターは、Reaperによる修復とMedusaによるバックアップを備えたApache Cassandraクラスターを実行します。
+
+  クラスターごとに1つだけインストールし、すべてのプロジェクトで使用します。Cassandraは含まれないため、Podセキュリティのレベルがbaselineのプロジェクトに、K8ssandraClusterを作成してください。アプリを削除しても、Cassandraクラスターとカスタムリソース定義は残りますが、Cassandraを起動するのはオペレーターであるため、その後に再起動したCassandraのPodではCassandraが起動しません。同じプロジェクトに同じ名前で再度インストールすると復旧します。Cassandraクラスターが不要な場合は、このアプリより先に削除してください。

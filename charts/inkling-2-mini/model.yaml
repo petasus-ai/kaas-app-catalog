@@ -50,13 +50,13 @@ apis:
     path: /v1/rerank
 contextLength: 1048576
 descriptions:
-  ja: 少ないGPUで長い入力を扱う推論モデル。
-  ko: 적은 GPU로 긴 입력을 다루는 추론 모델.
+  ja: 少ないGPUで長い入力を扱う推論モデルです。
+  ko: 적은 GPU로 긴 입력을 다루는 추론 모델입니다.
   tc: 以較少 GPU 處理長輸入的推理模型。
   zh: 用较少 GPU 处理长输入的推理模型。
 displayName: Inkling-2-Mini
 engine:
-  chart: 1.9.1
+  chart: 1.9.2
   name: vllm
   version: 0.36.0
 imageInput: true

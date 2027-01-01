@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/petasus-ai/kaas-app-catalog/internal/constants"
+	"github.com/petasus-ai/kaas-app-catalog/internal/descriptions"
 	"github.com/petasus-ai/kaas-app-catalog/internal/requires"
 )
 
@@ -144,13 +145,11 @@ offers it once it answers, if an administrator has approved the project.
 
 func (m *Model) chartYAML(on On, use []Option, icon string) string {
 	keywords := []string{"model", m.Kind, "vllm", "gpu"}
-	how := fmt.Sprintf("The app runs %s with vLLM on the GPUs of a tested profile, and offers it to the cluster's model gateway.", m.DisplayName)
+	how := fmt.Sprintf(descriptions.ModelRunsTested[descriptions.English], m.DisplayName)
 	if untested(use) {
-		how = fmt.Sprintf("Not tested on a GPU yet: what it needs of one is an estimate. "+
-			"The app runs %s with vLLM, and offers it to the cluster's model gateway.", m.DisplayName)
+		how = descriptions.ModelUntested[descriptions.English] + " " + fmt.Sprintf(descriptions.ModelRuns[descriptions.English], m.DisplayName)
 	}
-	desc := fmt.Sprintf("%s %s The model comes from Hugging Face, once, to a volume that stays when the app is deleted.",
-		sentence(m.Description), how)
+	desc := strings.Join([]string{sentence(m.Description), how, descriptions.ModelVolume[descriptions.English]}, " ")
 	head := map[string]interface{}{
 		"apiVersion": "v2", "name": m.Name, "description": desc, "type": "application", "version": m.ChartVersion,
 		"appVersion": on.EngineVersion, "kubeVersion": m.Requirements.Kubernetes + "-0",

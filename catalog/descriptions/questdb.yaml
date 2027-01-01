@@ -1,6 +1,27 @@
 chart: QuestDB, a database for time series such as metrics and market data, with SQL, a web console and one replica. Applications write to it by InfluxDB's line protocol over HTTP, and query it by PostgreSQL's protocol. The password is in the Secret <name>-auth, where <name> is the release's, with -questdb after it unless it has questdb in it. The data and the password stay when the app is deleted, so installing it again with the same name in the same project picks them up. For the web console, make a route to the Service <name>, port 9000. The ConfigMap <release>-connection holds how to connect, for the next task of a stack.
-en: QuestDB is a time series database for metrics, market data, and similar data, with SQL support and a web console. It runs as one replica. Applications write data with the InfluxDB line protocol over HTTP, and query data with the PostgreSQL protocol. The password is in the Secret <name>-auth. <name> is the release name if it contains questdb, and <release>-questdb otherwise. The data and the password are kept when the app is deleted. To use them again, reinstall the app with the same name in the same project. To open the web console, add a route to the Service <name>, port 9000. The ConfigMap <release>-connection provides the connection details for the next task of a stack.
-ko: QuestDB는 메트릭이나 시장 데이터와 같은 시계열을 저장하는 데이터베이스로, SQL과 웹 콘솔을 제공하며 복제본 1개로 실행됩니다. 애플리케이션은 HTTP를 통한 InfluxDB 라인 프로토콜로 데이터를 쓰고, PostgreSQL 프로토콜로 쿼리합니다. 비밀번호는 <name>-auth 시크릿에 있습니다. <name>은 릴리스 이름이며, 릴리스 이름에 questdb가 없으면 뒤에 -questdb가 붙습니다. 앱을 삭제해도 데이터와 비밀번호는 남으므로, 같은 프로젝트에 같은 이름으로 다시 설치하면 그대로 이어서 사용할 수 있습니다. 웹 콘솔을 사용하려면 <name> 서비스의 포트 9000으로 연결하는 라우트를 생성하세요. 스택의 다음 작업에서 사용할 연결 정보는 <release>-connection 컨피그맵에 있습니다.
-zh: QuestDB 是存储指标和行情数据等时间序列的数据库，支持 SQL，带有 Web 控制台，单副本运行。应用通过 HTTP 以 InfluxDB 行协议写入数据，并以 PostgreSQL 协议查询。密码存放在保密字典 <name>-auth 中，其中 <name> 为应用名称；如果应用名称中不含 questdb，则在其后加上 -questdb。删除应用后，数据和密码会保留，在同一项目中以相同名称重新安装即可继续使用。如需使用 Web 控制台，请创建指向服务 <name>（端口 9000）的路由。配置字典 <release>-connection 中存放连接信息，供堆栈的下一个任务使用。
-tc: QuestDB 是用於指標和市場行情等時間序列的資料庫，支援 SQL，附有網頁主控台，以單一複本執行。應用程式透過 HTTP 以 InfluxDB 的 Line Protocol 寫入，並以 PostgreSQL 的通訊協定查詢。密碼存放在祕密 <name>-auth 中，其中 <name> 為發行版本的名稱，若名稱不含 questdb，則後面會加上 -questdb。刪除應用程式後，資料和密碼會保留，因此在同一專案中以相同名稱重新安裝時，會沿用這些資料。若要使用網頁主控台，請建立指向服務 <name> 連接埠 9000 的路由。設定字典 <release>-connection 存放連線資訊，供堆疊的下一個任務使用。
-ja: QuestDBは、メトリクスや市場データなどの時系列データを保存するデータベースで、SQLとウェブコンソールを備えています。レプリカは1個です。アプリケーションは、HTTP経由のInfluxDBラインプロトコルで書き込み、PostgreSQLプロトコルでクエリを実行します。パスワードはシークレット<name>-authにあります。<name>はリリースの名前で、questdbが含まれていない場合は末尾に-questdbが付きます。アプリを削除しても、データとパスワードは残り、同じプロジェクトに同じ名前で再度インストールすると、そのまま引き継がれます。ウェブコンソールを使用するには、サービス<name>のポート9000へのルートを作成してください。スタックの次のタスクで使用する接続情報は、ConfigMap <release>-connectionにあります。
+summary:
+  en: Works with data that grows with time, such as metrics and prices, in SQL. It has a web console.
+  ko: 메트릭이나 시세처럼 시간에 따라 쌓이는 데이터를 SQL로 다룹니다. 웹 콘솔이 있습니다.
+  zh: 用 SQL 查询指标、行情等随时间累积的数据的时间序列数据库，带有 Web 控制台。
+  tc: 用 SQL 處理指標、行情等隨時間累積的資料的資料庫，附有網頁主控台。
+  ja: メトリクスや相場のように時間とともに増えるデータをSQLで扱うデータベースです。ウェブコンソールがあります。
+en: |-
+  QuestDB is a time series database for metrics, market data, and similar data, with SQL support and a web console. It runs as one replica. Applications write data with the InfluxDB line protocol over HTTP, and query data with the PostgreSQL protocol.
+
+  The password is in the Secret <name>-auth. <name> is the release name if it contains questdb, and <release>-questdb otherwise. The data and the password are kept when the app is deleted. To use them again, reinstall the app with the same name in the same project. To open the web console, add a route to the Service <name>, port 9000. The ConfigMap <release>-connection provides the connection details for the next task of a stack.
+ko: |-
+  QuestDB는 메트릭이나 시장 데이터와 같은 시계열을 저장하는 데이터베이스로, SQL과 웹 콘솔을 제공하며 복제본 1개로 실행됩니다. 애플리케이션은 HTTP를 통한 InfluxDB 라인 프로토콜로 데이터를 쓰고, PostgreSQL 프로토콜로 쿼리합니다.
+
+  비밀번호는 <name>-auth 시크릿에 있습니다. <name>은 릴리스 이름이며, 릴리스 이름에 questdb가 없으면 뒤에 -questdb가 붙습니다. 앱을 삭제해도 데이터와 비밀번호는 남으므로, 같은 프로젝트에 같은 이름으로 다시 설치하면 그대로 이어서 사용할 수 있습니다. 웹 콘솔을 사용하려면 <name> 서비스의 포트 9000으로 연결하는 라우트를 생성하세요. 스택의 다음 작업에서 사용할 연결 정보는 <release>-connection 컨피그맵에 있습니다.
+zh: |-
+  QuestDB 是存储指标和行情数据等时间序列的数据库，支持 SQL，带有 Web 控制台，单副本运行。应用通过 HTTP 以 InfluxDB 行协议写入数据，并以 PostgreSQL 协议查询。
+
+  密码存放在保密字典 <name>-auth 中，其中 <name> 为应用名称；如果应用名称中不含 questdb，则在其后加上 -questdb。删除应用后，数据和密码会保留，在同一项目中以相同名称重新安装即可继续使用。如需使用 Web 控制台，请创建指向服务 <name>（端口 9000）的路由。配置字典 <release>-connection 中存放连接信息，供堆栈的下一个任务使用。
+tc: |-
+  QuestDB 是用於指標和市場行情等時間序列的資料庫，支援 SQL，附有網頁主控台，以單一複本執行。應用程式透過 HTTP 以 InfluxDB 的 Line Protocol 寫入，並以 PostgreSQL 的通訊協定查詢。
+
+  密碼存放在祕密 <name>-auth 中，其中 <name> 為發行版本的名稱，若名稱不含 questdb，則後面會加上 -questdb。刪除應用程式後，資料和密碼會保留，因此在同一專案中以相同名稱重新安裝時，會沿用這些資料。若要使用網頁主控台，請建立指向服務 <name> 連接埠 9000 的路由。設定字典 <release>-connection 存放連線資訊，供堆疊的下一個任務使用。
+ja: |-
+  QuestDBは、メトリクスや市場データなどの時系列データを保存するデータベースで、SQLとウェブコンソールを備えています。レプリカは1個です。アプリケーションは、HTTP経由のInfluxDBラインプロトコルで書き込み、PostgreSQLプロトコルでクエリを実行します。
+
+  パスワードはシークレット<name>-authにあります。<name>はリリースの名前で、questdbが含まれていない場合は末尾に-questdbが付きます。アプリを削除しても、データとパスワードは残り、同じプロジェクトに同じ名前で再度インストールすると、そのまま引き継がれます。ウェブコンソールを使用するには、サービス<name>のポート9000へのルートを作成してください。スタックの次のタスクで使用する接続情報は、ConfigMap <release>-connectionにあります。

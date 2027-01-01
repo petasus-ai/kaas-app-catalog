@@ -49,13 +49,13 @@ apis:
     path: /v1/rerank
 contextLength: 262144
 descriptions:
-  ja: 韓国語に強い超大型推論モデル。
-  ko: 한국어에 강한 초대형 추론 모델.
-  tc: 擅長韓語的超大型推理模型。
+  ja: 韓国語に強い超大型推論モデルです。
+  ko: 한국어에 강한 초대형 추론 모델입니다.
+  tc: 擅長韓語，並支援其他九種語言的超大型推理模型。
   zh: 擅长韩语的超大型推理模型。
 displayName: K-EXAONE-2.0
 engine:
-  chart: 1.9.1
+  chart: 1.9.2
   name: vllm
   version: 0.36.0
 kind: chat

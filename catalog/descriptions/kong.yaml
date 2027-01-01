@@ -1,6 +1,27 @@
 chart: 'Kong Gateway, the open source edition, with the Kong Ingress Controller: an API gateway that takes its routes, plugins and consumers from resources of the cluster (Ingress, HTTPRoute, KongPlugin, KongConsumer), in every project, and needs no database. A cluster takes one. Give the host names of the APIs a route of the project''s gateway to the Service <release>-kong-proxy, port 80, and Kong does the rest by the Ingress objects of the class kong. Its resource types stay when the app is deleted, and so do the resources.'
-en: Kong Gateway is an API gateway, here installed as the open source edition with Kong Ingress Controller. It reads its routes, plugins, and consumers from Kubernetes resources in all projects (Ingress, HTTPRoute, KongPlugin, KongConsumer), and needs no database. Install only one per cluster. On the project's gateway, add a route for the hostnames of your APIs to the Service <release>-kong-proxy, port 80. Kong then routes the requests according to the Ingress objects of the class kong. Its CRDs and the resources that use them are kept when the app is deleted.
-ko: Kong Gateway 오픈 소스 에디션과 Kong Ingress Controller입니다. 모든 프로젝트의 클러스터 리소스(Ingress, HTTPRoute, KongPlugin, KongConsumer)에서 라우트, 플러그인 및 컨슈머를 가져오는 API 게이트웨이이며, 데이터베이스가 필요하지 않습니다. 클러스터에 하나만 설치합니다. API의 호스트 이름을 <release>-kong-proxy 서비스의 포트 80으로 연결하는 라우트를 프로젝트의 게이트웨이에 추가하면, 나머지는 Kong이 kong 클래스의 인그레스 개체에 따라 처리합니다. 앱을 삭제해도 리소스 유형과 리소스는 남습니다.
-zh: Kong Gateway 开源版是 API 网关，包含 Kong Ingress Controller，从所有项目的集群资源（Ingress、HTTPRoute、KongPlugin、KongConsumer）中读取路由、插件和消费者，不需要数据库。每个集群只能安装一个。请在项目网关上为 API 的主机名添加指向服务 <release>-kong-proxy（端口 80）的路由，其余由 Kong 根据类别为 kong 的 Ingress 对象处理。删除应用后，其资源类型和资源都会保留。
-tc: Kong Gateway 開放原始碼版，搭配 Kong Ingress Controller：這個 API 閘道從所有專案的叢集資源（Ingress、HTTPRoute、KongPlugin、KongConsumer）取得路由、外掛程式和取用者，不需要資料庫。每個叢集僅限安裝一個。請為 API 的主機名稱新增專案閘道的路由，指向服務 <release>-kong-proxy 的連接埠 80，其餘由 Kong 依據類別為 kong 的 Ingress 物件處理。刪除應用程式後，其資源類型和這些資源都會保留。
-ja: オープンソース版のKong Gatewayと、Kong Ingress Controllerです。すべてのプロジェクトのクラスターリソース(Ingress、HTTPRoute、KongPlugin、KongConsumer)からルート、プラグイン、コンシューマーを読み込むAPIゲートウェイで、データベースは不要です。クラスターごとに1つだけインストールします。APIのホスト名からサービス<release>-kong-proxyのポート80へのルートをプロジェクトのゲートウェイに追加してください。その先は、クラスがkongのイングレスに従ってKongが処理します。アプリを削除しても、リソース種別とリソースは残ります。
+summary:
+  en: An API gateway whose routes, plugins and users are resources. It needs no database.
+  ko: API 게이트웨이입니다. 라우트, 플러그인, 사용자를 리소스로 관리하고 데이터베이스가 필요 없습니다.
+  zh: API 网关，以资源形式管理路由、插件和消费者，无需数据库。
+  tc: API 閘道，以 Kubernetes 資源的形式管理路由、外掛程式和取用者，無需資料庫。
+  ja: APIゲートウェイです。ルート、プラグイン、ユーザーをリソースで管理し、データベースは不要です。
+en: |-
+  Kong Gateway is an API gateway, here installed as the open source edition with Kong Ingress Controller. It reads its routes, plugins, and consumers from Kubernetes resources in all projects (Ingress, HTTPRoute, KongPlugin, KongConsumer), and needs no database.
+
+  Install only one per cluster. On the project's gateway, add a route for the hostnames of your APIs to the Service <release>-kong-proxy, port 80. Kong then routes the requests according to the Ingress objects of the class kong. Its CRDs and the resources that use them are kept when the app is deleted.
+ko: |-
+  Kong Gateway 오픈 소스 에디션과 Kong Ingress Controller입니다. 모든 프로젝트의 클러스터 리소스(Ingress, HTTPRoute, KongPlugin, KongConsumer)에서 라우트, 플러그인 및 컨슈머를 가져오는 API 게이트웨이이며, 데이터베이스가 필요하지 않습니다.
+
+  클러스터에 하나만 설치합니다. API의 호스트 이름을 <release>-kong-proxy 서비스의 포트 80으로 연결하는 라우트를 프로젝트의 게이트웨이에 추가하면, 나머지는 Kong이 kong 클래스의 인그레스 개체에 따라 처리합니다. 앱을 삭제해도 CRD과 리소스는 남습니다.
+zh: |-
+  Kong Gateway 开源版是 API 网关，包含 Kong Ingress Controller，从所有项目的集群资源（Ingress、HTTPRoute、KongPlugin、KongConsumer）中读取路由、插件和消费者，不需要数据库。
+
+  每个集群只能安装一个。请在项目网关上为 API 的主机名添加指向服务 <release>-kong-proxy（端口 80）的路由，其余由 Kong 根据类别为 kong 的 Ingress 对象处理。删除应用后，其 CRD 和资源都会保留。
+tc: |-
+  Kong Gateway 開放原始碼版，搭配 Kong Ingress Controller：這個 API 閘道從所有專案的叢集資源（Ingress、HTTPRoute、KongPlugin、KongConsumer）取得路由、外掛程式和取用者，不需要資料庫。
+
+  每個叢集僅限安裝一個。請為 API 的主機名稱新增專案閘道的路由，指向服務 <release>-kong-proxy 的連接埠 80，其餘由 Kong 依據類別為 kong 的 Ingress 物件處理。刪除應用程式後，其 CRD 和這些資源都會保留。
+ja: |-
+  オープンソース版のKong Gatewayと、Kong Ingress Controllerです。すべてのプロジェクトのクラスターリソース(Ingress、HTTPRoute、KongPlugin、KongConsumer)からルート、プラグイン、コンシューマーを読み込むAPIゲートウェイで、データベースは不要です。
+
+  クラスターごとに1つだけインストールします。APIのホスト名からサービス<release>-kong-proxyのポート80へのルートをプロジェクトのゲートウェイに追加してください。その先は、クラスがkongのイングレスに従ってKongが処理します。アプリを削除しても、リソース種別とリソースは残ります。

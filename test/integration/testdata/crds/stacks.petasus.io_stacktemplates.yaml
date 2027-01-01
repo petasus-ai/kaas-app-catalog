@@ -95,6 +95,29 @@ spec:
                             - message: a text is 1 to 1024 characters
                               rule: self.all(lang, self[lang].size() >= 1 && self[lang].size()
                                 <= 1024)
+                          kinds:
+                            description: |-
+                              Kinds are the resources that have this data, for the item "resources", such as secrets or
+                              deployments.apps. A content that names none has the resources that no other content names.
+                            items:
+                              maxLength: 253
+                              minLength: 1
+                              type: string
+                            maxItems: 30
+                            type: array
+                            x-kubernetes-list-type: set
+                          tables:
+                            description: |-
+                              Tables are the tables of a PostgreSQL database that have this data, by which its size is told. A
+                              name may end with "*", which stands for any end. A content that names none has the tables that no
+                              other content of its item names.
+                            items:
+                              maxLength: 63
+                              minLength: 1
+                              type: string
+                            maxItems: 30
+                            type: array
+                            x-kubernetes-list-type: set
                           title:
                             additionalProperties:
                               type: string

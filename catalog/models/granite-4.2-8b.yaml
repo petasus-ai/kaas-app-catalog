@@ -3,13 +3,13 @@ name: granite-4.2-8b
 displayName: granite-4.2-8b
 description: granite-4.2-8b, IBM's small language model for the documents of a company, tools and reasoning.
 descriptions:
-  ko: 기업 문서 업무에 맞춘 경량 모델.
+  ko: 기업 문서 업무에 맞춘 경량 모델입니다.
   zh: 适合企业文档工作的轻量模型。
   tc: 適合企業文件工作的輕量模型。
-  ja: 企業の文書業務に合わせた軽量モデル。
+  ja: 企業の文書業務に合わせた軽量モデルです。
 # Offered before its tests on a GPU, and named so in the App Store. 1.0.0, without offerUntested, comes
 # once every profile here has passed.
-chartVersion: 0.1.1
+chartVersion: 0.1.2
 offerUntested: true
 kind: chat
 use: chat

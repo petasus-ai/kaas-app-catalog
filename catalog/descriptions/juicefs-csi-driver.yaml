@@ -1,6 +1,27 @@
 chart: 'JuiceFS CSI Driver, which gives pods volumes that many of them share, on every node at once, with the files in an S3 bucket and their names in a PostgreSQL or Valkey. It brings neither of the two: make a Secret with their addresses, and a storage class that names it, as the values say. One per cluster, in a project of its own, whose Pod Security level has to be privileged, as it mounts on the nodes. The Secret juicefs-csi-dashboard-admin has the password of its web page, the Service juicefs-csi-dashboard, port 8088. The volumes and their files stay when the app is deleted, but no pod can mount them until it is installed again.'
-en: 'JuiceFS CSI Driver provides volumes that many pods on all nodes can use at the same time. It stores the contents of the files in an S3 bucket and their metadata, such as the file names, in PostgreSQL or Valkey. The app includes neither of them: create a Secret with their addresses, and a storage class that refers to the Secret, as described in the app''s values. Install only one per cluster, in a project of its own. The project needs the Pod Security level privileged, because the driver mounts volumes on the nodes. The web page is at the Service juicefs-csi-dashboard, port 8088, and its password is in the Secret juicefs-csi-dashboard-admin. The volumes and their files are kept when the app is deleted, but no pod can mount them until you reinstall the app.'
-ko: JuiceFS CSI Driver는 모든 노드의 여러 파드가 동시에 공유하는 볼륨을 제공합니다. 파일의 내용은 S3 버킷에, 파일 이름 등의 메타데이터는 PostgreSQL 또는 Valkey에 저장합니다. S3 버킷과 데이터베이스는 함께 설치되지 않으므로, 값의 설명에 따라 두 주소가 들어 있는 시크릿과 이 시크릿을 지정하는 스토리지 클래스를 생성하세요. 클러스터에 하나만, 전용 프로젝트에 설치합니다. 노드에 볼륨을 마운트하므로, 이 프로젝트의 파드 시큐리티 수준은 privileged여야 합니다. 웹 페이지는 juicefs-csi-dashboard 서비스의 포트 8088에 있으며, 비밀번호는 juicefs-csi-dashboard-admin 시크릿에 있습니다. 앱을 삭제해도 볼륨과 파일은 남지만, 다시 설치할 때까지 파드가 볼륨을 마운트할 수 없습니다.
-zh: JuiceFS CSI Driver 为容器组提供可共享的卷，所有节点上的多个容器组可以同时使用，文件内容存放在 S3 存储桶中，文件名等元数据存放在 PostgreSQL 或 Valkey 中。此应用不包含 S3 存储桶和数据库：请创建存放两者地址的保密字典，以及指定该保密字典的存储类，具体方法见应用设置中的说明。每个集群只能安装一个，请安装在专用项目中；由于它会在节点上执行挂载，该项目的 Pod 安全性级别须为 privileged。其 Web 页面为服务 juicefs-csi-dashboard（端口 8088），密码存放在保密字典 juicefs-csi-dashboard-admin 中。删除应用后，卷及其文件会保留，但重新安装之前，任何容器组都无法挂载这些卷。
-tc: JuiceFS CSI Driver 為容器組提供可由多個容器組在所有節點上同時共用的磁碟區，檔案內容存放在 S3 儲存貯體中，檔案名稱等中繼資料則存放在 PostgreSQL 或 Valkey 中。它不包含這兩者：請依照 values 中的說明，建立存放其位址的祕密，以及指定該祕密的儲存類別。每個叢集僅限安裝一個，且須安裝在獨立的專案中；由於它會在節點上掛載磁碟區，該專案的 Pod 安全性層級必須為 privileged。祕密 juicefs-csi-dashboard-admin 存放其網頁的密碼，網頁位於服務 juicefs-csi-dashboard 的連接埠 8088。刪除應用程式後，磁碟區及其檔案會保留，但在重新安裝之前，任何容器組都無法掛載它們。
-ja: JuiceFS CSI Driverは、多数のPodがすべてのノードで同時に共有できるボリュームを提供します。ファイルの内容はS3バケットに、ファイル名などのメタデータはPostgreSQLまたはValkeyに保存します。どちらも含まれないため、valuesの説明に従って、それらのアドレスを保存したシークレットと、そのシークレットを指定するStorageClassを作成してください。クラスターごとに1つだけ、専用のプロジェクトにインストールします。ノードにボリュームをマウントするため、そのプロジェクトのPodセキュリティのレベルはprivilegedである必要があります。ウェブページはサービスjuicefs-csi-dashboardのポート8088で、パスワードはシークレットjuicefs-csi-dashboard-adminにあります。アプリを削除しても、ボリュームとファイルは残りますが、再度インストールするまでPodからマウントできません。
+summary:
+  en: Gives volumes that many pods share on every node. The files are kept in an S3 bucket.
+  ko: 여러 파드가 모든 노드에서 함께 쓰는 볼륨을 줍니다. 파일은 S3 버킷에 저장합니다.
+  zh: 提供可由所有节点上的多个容器组共享的卷，文件保存在 S3 存储桶中。
+  tc: 提供可由所有節點上的多個容器組共用的磁碟區，檔案儲存在 S3 儲存貯體中。
+  ja: すべてのノードで複数のPodが共有するボリュームを提供します。ファイルはS3バケットに保存します。
+en: |-
+  JuiceFS CSI Driver provides volumes that many pods on all nodes can use at the same time. It stores the contents of the files in an S3 bucket and their metadata, such as the file names, in PostgreSQL or Valkey. The app includes neither of them: create a Secret with their addresses, and a storage class that refers to the Secret, as described in the app's values.
+
+  Install only one per cluster, in a project of its own. The project needs the Pod Security level privileged, because the driver mounts volumes on the nodes. The web page is at the Service juicefs-csi-dashboard, port 8088, and its password is in the Secret juicefs-csi-dashboard-admin. The volumes and their files are kept when the app is deleted, but no pod can mount them until you reinstall the app.
+ko: |-
+  JuiceFS CSI Driver는 모든 노드의 여러 파드가 동시에 공유하는 볼륨을 제공합니다. 파일의 내용은 S3 버킷에, 파일 이름 등의 메타데이터는 PostgreSQL 또는 Valkey에 저장합니다. S3 버킷과 데이터베이스는 함께 설치되지 않으므로, 값의 설명에 따라 두 주소가 들어 있는 시크릿과 이 시크릿을 지정하는 스토리지 클래스를 생성하세요.
+
+  클러스터에 하나만, 전용 프로젝트에 설치합니다. 노드에 볼륨을 마운트하므로, 이 프로젝트의 파드 시큐리티 수준은 privileged여야 합니다. 웹 페이지는 juicefs-csi-dashboard 서비스의 포트 8088에 있으며, 비밀번호는 juicefs-csi-dashboard-admin 시크릿에 있습니다. 앱을 삭제해도 볼륨과 파일은 남지만, 다시 설치할 때까지 파드가 볼륨을 마운트할 수 없습니다.
+zh: |-
+  JuiceFS CSI Driver 为容器组提供可共享的卷，所有节点上的多个容器组可以同时使用，文件内容存放在 S3 存储桶中，文件名等元数据存放在 PostgreSQL 或 Valkey 中。此应用不包含 S3 存储桶和数据库：请创建存放两者地址的保密字典，以及指定该保密字典的存储类，具体方法见应用设置中的说明。
+
+  每个集群只能安装一个，请安装在专用项目中；由于它会在节点上执行挂载，该项目的 Pod 安全性级别须为 privileged。其 Web 页面由服务 juicefs-csi-dashboard（端口 8088）提供，密码存放在保密字典 juicefs-csi-dashboard-admin 中。删除应用后，卷及其文件会保留，但重新安装之前，任何容器组都无法挂载这些卷。
+tc: |-
+  JuiceFS CSI Driver 提供可由所有節點上的多個容器組同時共用的磁碟區，檔案內容存放在 S3 儲存貯體中，檔案名稱等中繼資料則存放在 PostgreSQL 或 Valkey 中。它不包含這兩者：請依照 values 中的說明，建立存放其位址的祕密，以及指定該祕密的儲存類別。
+
+  每個叢集僅限安裝一個，且須安裝在獨立的專案中；由於它會在節點上掛載磁碟區，該專案的 Pod 安全性層級必須為 privileged。祕密 juicefs-csi-dashboard-admin 存放其網頁的密碼，網頁位於服務 juicefs-csi-dashboard 的連接埠 8088。刪除應用程式後，磁碟區及其檔案會保留，但在重新安裝之前，任何容器組都無法掛載它們。
+ja: |-
+  JuiceFS CSI Driverは、多数のPodがすべてのノードで同時に共有できるボリュームを提供します。ファイルの内容はS3バケットに、ファイル名などのメタデータはPostgreSQLまたはValkeyに保存します。どちらも含まれないため、valuesの説明に従って、それらのアドレスを保存したシークレットと、そのシークレットを指定するStorageClassを作成してください。
+
+  クラスターごとに1つだけ、専用のプロジェクトにインストールします。ノードにボリュームをマウントするため、そのプロジェクトのPodセキュリティのレベルはprivilegedである必要があります。ウェブページはサービスjuicefs-csi-dashboardのポート8088で、パスワードはシークレットjuicefs-csi-dashboard-adminにあります。アプリを削除しても、ボリュームとファイルは残りますが、再度インストールするまでPodからマウントできません。

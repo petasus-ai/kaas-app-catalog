@@ -45,13 +45,13 @@ apis:
     path: /v1/rerank
 contextLength: 131072
 descriptions:
-  ja: 推論とツール呼び出しに使う小型モデル。
-  ko: 추론과 도구 호출에 쓰는 작은 모델.
+  ja: 推論とツール呼び出しに使う小型モデルです。
+  ko: 추론과 도구 호출에 쓰는 작은 모델입니다.
   tc: 用於推理與工具呼叫的小型模型。
   zh: 用于推理和工具调用的小型模型。
 displayName: gpt-oss-20b
 engine:
-  chart: 1.9.1
+  chart: 1.9.2
   name: vllm
   version: 0.36.0
 kind: chat

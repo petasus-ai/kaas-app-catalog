@@ -1,6 +1,27 @@
 chart: 'ComfyUI, a web app that makes images, video and sound with diffusion models, from workflows drawn as graphs, on one GPU. It has no sign-in, and a workflow can run code: only the pods of the app''s own project reach it, and a route to it needs a sign-in of its own before it. There is no official image: the first start installs ComfyUI from GitHub and PyPI on its volume, over PyTorch''s image. The volume, with the models, the workflows and the results, stays when the app is deleted. The ConfigMap <release>-connection holds how to connect, for the next task of a stack.'
-en: 'ComfyUI is a web app that generates images, video, and sound with diffusion models from workflows that you draw as graphs. It uses one GPU. ComfyUI has no sign-in, and a workflow can run code, so only pods in the app''s own project can reach it. Do not add a route unless a service in front of ComfyUI requires sign-in. There is no official image: at the first start, ComfyUI is installed from GitHub and PyPI to the app''s volume, on top of the PyTorch image. The volume, with the models, workflows, and results, is kept when the app is deleted. The ConfigMap <release>-connection provides the connection details for the next task of a stack.'
-ko: ComfyUI는 그래프로 그린 워크플로에 따라 확산 모델로 이미지, 동영상 및 소리를 생성하는 웹 앱이며, GPU 1개를 사용합니다. 로그인 기능이 없고 워크플로가 코드를 실행할 수 있으므로, 앱이 설치된 프로젝트의 파드만 접근할 수 있습니다. 라우트를 추가하려면 그 앞에 별도의 로그인 수단을 두어야 합니다. 공식 이미지가 없으므로, 처음 시작할 때 PyTorch 이미지를 바탕으로 GitHub와 PyPI에서 ComfyUI를 가져와 볼륨에 설치합니다. 앱을 삭제해도 모델, 워크플로 및 결과가 있는 볼륨은 남습니다. 스택의 다음 작업에서 사용할 연결 정보는 <release>-connection 컨피그맵에 있습니다.
-zh: ComfyUI 是使用扩散模型生成图像、视频和声音的 Web 应用，工作流以图的形式绘制，在一个 GPU 上运行。它没有登录认证，而工作流可以运行代码，因此只有应用所在项目的容器组可以访问；如需添加路由，必须在其前面另设登录认证。ComfyUI 没有官方镜像：首次启动时，会在 PyTorch 镜像的基础上，将 ComfyUI 从 GitHub 和 PyPI 安装到卷中。删除应用后，存放模型、工作流和结果的卷会保留。配置字典 <release>-connection 中存放连接信息，供堆栈的下一个任务使用。
-tc: ComfyUI 是使用擴散模型產生圖片、影片和聲音的 Web 應用程式，工作流程以節點圖繪製，並在一個 GPU 上執行。它沒有登入功能，而且工作流程可以執行程式碼，因此只有應用程式所在專案的容器組可以存取它；若要新增路由，必須在其前方另設登入機制。它沒有官方映像檔：首次啟動時，會以 PyTorch 的映像檔為基礎，從 GitHub 和 PyPI 將 ComfyUI 安裝到其磁碟區。刪除應用程式後，存放模型、工作流程和結果的磁碟區會保留。設定字典 <release>-connection 存放連線資訊，供堆疊的下一個任務使用。
-ja: ComfyUIは、グラフとして作成したワークフローに従い、拡散モデルで画像、動画、音声を生成するウェブアプリです。1個のGPUで動作します。ログイン機能はなく、ワークフローからコードを実行できます。そのため、アクセスできるのはアプリのプロジェクトのPodのみで、ルートを追加する場合は、その前段に別のログイン手段が必要です。公式イメージはありません。初回起動時に、PyTorchのイメージをベースとして、GitHubとPyPIからボリュームにComfyUIをインストールします。アプリを削除しても、モデル、ワークフロー、生成結果を含むボリュームは残ります。スタックの次のタスクで使用する接続情報は、ConfigMap <release>-connectionにあります。
+summary:
+  en: A web app that makes images, video and sound with workflows drawn as a graph. It uses one GPU.
+  ko: 그래프로 그린 워크플로로 이미지, 동영상, 소리를 만드는 웹 앱입니다. GPU 1개를 씁니다.
+  zh: 通过图形化连接的工作流生成图像、视频和声音的 Web 应用，使用 1 个 GPU。
+  tc: 透過圖形化連接的工作流程產生圖片、影片和聲音的 Web 應用程式，使用 1 個 GPU。
+  ja: 処理をグラフでつないだワークフローで、画像、動画、音声を作るウェブアプリです。GPUを1個使います。
+en: |-
+  ComfyUI is a web app that generates images, video, and sound with diffusion models from workflows that you draw as graphs. It uses one GPU. ComfyUI has no sign-in, and a workflow can run code, so only pods in the app's own project can reach it. Do not add a route unless a service in front of ComfyUI requires sign-in. There is no official image: at the first start, ComfyUI is installed from GitHub and PyPI to the app's volume, on top of the PyTorch image.
+
+  The volume, with the models, workflows, and results, is kept when the app is deleted. The ConfigMap <release>-connection provides the connection details for the next task of a stack.
+ko: |-
+  ComfyUI는 그래프로 그린 워크플로에 따라 확산 모델로 이미지, 동영상 및 소리를 생성하는 웹 앱이며, GPU 1개를 사용합니다. 로그인 기능이 없고 워크플로가 코드를 실행할 수 있으므로, 앱이 설치된 프로젝트의 파드만 접근할 수 있습니다. 라우트를 추가하려면 그 앞에 별도의 로그인 수단을 두어야 합니다. 공식 이미지가 없으므로, 처음 시작할 때 PyTorch 이미지를 바탕으로 GitHub와 PyPI에서 ComfyUI를 가져와 볼륨에 설치합니다.
+
+  앱을 삭제해도 모델, 워크플로 및 결과가 있는 볼륨은 남습니다. 스택의 다음 작업에서 사용할 연결 정보는 <release>-connection 컨피그맵에 있습니다.
+zh: |-
+  ComfyUI 是使用扩散模型生成图像、视频和声音的 Web 应用，工作流以节点图的形式绘制，在一个 GPU 上运行。它没有登录认证，而工作流可以运行代码，因此只有应用所在项目的容器组可以访问；如需添加路由，必须在其前面另设登录认证。ComfyUI 没有官方镜像：首次启动时，会在 PyTorch 镜像的基础上，将 ComfyUI 从 GitHub 和 PyPI 安装到卷中。
+
+  删除应用后，存放模型、工作流和结果的卷会保留。配置字典 <release>-connection 中存放连接信息，供堆栈的下一个任务使用。
+tc: |-
+  ComfyUI 是使用擴散模型產生圖片、影片和聲音的 Web 應用程式，工作流程以節點圖繪製，並在一個 GPU 上執行。它沒有登入功能，而且工作流程可以執行程式碼，因此只有應用程式所在專案的容器組可以存取它；若要新增路由，必須在其前方另設登入機制。它沒有官方映像檔：首次啟動時，會以 PyTorch 的映像檔為基礎，從 GitHub 和 PyPI 將 ComfyUI 安裝到其磁碟區。
+
+  刪除應用程式後，存放模型、工作流程和結果的磁碟區會保留。設定字典 <release>-connection 存放連線資訊，供堆疊的下一個任務使用。
+ja: |-
+  ComfyUIは、グラフとして作成したワークフローに従い、拡散モデルで画像、動画、音声を生成するウェブアプリです。1個のGPUで動作します。ログイン機能はなく、ワークフローからコードを実行できます。そのため、アクセスできるのはアプリのプロジェクトのPodのみで、ルートを追加する場合は、その前段に別のログイン手段が必要です。公式イメージはありません。初回起動時に、PyTorchのイメージをベースとして、GitHubとPyPIからボリュームにComfyUIをインストールします。
+
+  アプリを削除しても、モデル、ワークフロー、生成結果を含むボリュームは残ります。スタックの次のタスクで使用する接続情報は、ConfigMap <release>-connectionにあります。

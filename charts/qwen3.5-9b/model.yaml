@@ -50,13 +50,13 @@ apis:
     path: /v1/rerank
 contextLength: 262144
 descriptions:
-  ja: 高速で軽量な汎用チャットモデル。
-  ko: 빠르고 가벼운 범용 대화 모델.
-  tc: 快速輕量的通用對話模型。
-  zh: 快速轻量的通用对话模型。
+  ja: 高速で軽量な汎用チャットモデルです。
+  ko: 빠르고 가벼운 범용 대화 모델입니다.
+  tc: 快速、輕量的通用對話模型。
+  zh: 快速轻量的通用聊天模型。
 displayName: Qwen3.5-9B
 engine:
-  chart: 1.9.1
+  chart: 1.9.2
   name: vllm
   version: 0.36.0
 imageInput: true

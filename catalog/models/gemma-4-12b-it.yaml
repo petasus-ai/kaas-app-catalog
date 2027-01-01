@@ -3,13 +3,13 @@ name: gemma-4-12b-it
 displayName: gemma-4-12B-it
 description: gemma-4-12B-it, a language model for chats, tools and reasoning that needs little of a GPU.
 descriptions:
-  ko: GPU를 적게 쓰는 범용 대화 모델.
-  zh: GPU 占用较少的通用对话模型。
+  ko: GPU를 적게 쓰는 범용 대화 모델입니다.
+  zh: GPU 占用较少的通用聊天模型。
   tc: GPU 用量較少的通用對話模型。
-  ja: GPUの使用量が少ない汎用チャットモデル。
+  ja: GPUの使用量が少ない汎用チャットモデルです。
 # Offered before its tests on a GPU, and named so in the App Store. 1.0.0, without offerUntested, comes
 # once every profile here has passed.
-chartVersion: 0.1.1
+chartVersion: 0.1.2
 offerUntested: true
 kind: chat
 use: chat

@@ -1,6 +1,27 @@
 chart: 'One language model served by NVIDIA Dynamo on one GPU or more: a frontend with an OpenAI-compatible API that asks for a key, and vLLM workers, all of one kind, or of two: one that reads the prompts (prefill) and one that writes the answers (decode). The apps kai-scheduler, grove and dynamo have to be there first, as the stack distributed-inference installs them. The model comes from Hugging Face, once, to a volume that stays when the app is deleted, or from a volume or an OCI image that holds it already. The ConfigMap <release>-connection holds how to connect, for the next task of a stack.'
-en: 'This app serves one language model with NVIDIA Dynamo on one or more GPUs. A frontend provides an OpenAI-compatible API that requires a key. The vLLM workers are either all of one kind or of two kinds: prefill workers, which read the prompts, and decode workers, which write the answers. Install the apps kai-scheduler, grove, and dynamo first, as the stack distributed-inference does. The model is downloaded once from Hugging Face to a volume that is kept when the app is deleted, or it comes from a volume or an OCI image that already contains it. The ConfigMap <release>-connection provides the connection details for the next task of a stack.'
-ko: NVIDIA Dynamo로 언어 모델 하나를 1개 이상의 GPU에서 서빙합니다. 키를 요구하는 OpenAI 호환 API를 제공하는 프런트엔드와 vLLM 워커로 구성됩니다. 워커는 한 종류만 사용하거나, 프롬프트를 읽는 워커(prefill)와 답변을 생성하는 워커(decode)의 두 종류로 나눕니다. kai-scheduler, grove 및 dynamo 앱을 먼저 설치해야 하며, 이 세 앱은 distributed-inference 스택으로 설치할 수 있습니다. 모델은 Hugging Face에서 볼륨으로 한 번만 다운로드하거나, 모델이 이미 들어 있는 볼륨 또는 OCI 이미지에서 가져옵니다. 다운로드한 볼륨은 앱을 삭제해도 남습니다. 스택의 다음 작업에서 사용할 연결 정보는 <release>-connection 컨피그맵에 있습니다.
-zh: 使用 NVIDIA Dynamo 在一个或多个 GPU 上运行一个语言模型，包括一个前端（提供兼容 OpenAI 的 API，访问需要密钥）和若干 vLLM worker。worker 可以全部为同一种，也可以分为两种：一种读取提示词（预填充），一种生成回答（解码）。需要先安装应用 kai-scheduler、grove 和 dynamo（堆栈 distributed-inference 会一并安装）。模型从 Hugging Face 下载一次并保存到卷中，删除应用后该卷会保留；也可以使用已包含模型的卷或 OCI 镜像。配置字典 <release>-connection 中存放连接信息，供堆栈的下一个任务使用。
-tc: 使用 NVIDIA Dynamo 在一個或多個 GPU 上執行一個語言模型並提供服務：前端提供與 OpenAI 相容且需要金鑰的 API，vLLM 工作單元可全部為同一種，或分為兩種，一種讀取提示（預填），另一種產生回答（解碼）。必須先安裝應用程式 kai-scheduler、grove 和 dynamo（堆疊 distributed-inference 會安裝這些應用程式）。模型會從 Hugging Face 下載一次並存放在磁碟區中，刪除應用程式後，該磁碟區仍會保留；也可以使用已包含該模型的磁碟區或 OCI 映像檔。設定字典 <release>-connection 存放連線資訊，供堆疊的下一個任務使用。
-ja: 1つの言語モデルを、NVIDIA Dynamoを使用して1個以上のGPUで提供します。キーを要求するOpenAI互換APIのフロントエンドと、vLLMワーカーで構成されます。ワーカーは1種類、または、プロンプトを読み取るワーカー(プリフィル)と回答を生成するワーカー(デコード)の2種類です。アプリkai-scheduler、grove、dynamoを先にインストールする必要があります。これらはスタックdistributed-inferenceでもインストールされます。モデルは、Hugging Faceからボリュームに1回だけダウンロードするか、モデルがすでにあるボリュームまたはOCIイメージから取得します。ダウンロード先のボリュームは、アプリを削除しても残ります。スタックの次のタスクで使用する接続情報は、ConfigMap <release>-connectionにあります。
+summary:
+  en: One language model that Dynamo runs, with one kind of worker, or separate ones to read the input and write the answer.
+  ko: Dynamo로 실행하는 언어 모델 하나입니다. 입력을 읽는 워커와 답을 쓰는 워커를 나눌 수 있습니다.
+  zh: 由 Dynamo 运行的一个语言模型，读取输入的 worker 与生成回答的 worker 可分开运行。
+  tc: 由 Dynamo 執行的一個語言模型，讀取輸入的工作單元與產生回答的工作單元可分開執行。
+  ja: Dynamoで実行する1つの言語モデルです。入力を読むワーカーと回答を書くワーカーを分けることもできます。
+en: |-
+  This app serves one language model with NVIDIA Dynamo on one or more GPUs. A frontend provides an OpenAI-compatible API that requires a key. The vLLM workers are either all of one kind or of two kinds: prefill workers, which read the prompts, and decode workers, which write the answers. Install the apps kai-scheduler, grove, and dynamo first, as the stack Distributed Inference does.
+
+  The model is downloaded once from Hugging Face to a volume that is kept when the app is deleted, or it comes from a volume or an OCI image that already contains it. The ConfigMap <release>-connection provides the connection details for the next task of a stack.
+ko: |-
+  NVIDIA Dynamo로 언어 모델 하나를 1개 이상의 GPU에서 서빙합니다. 키를 요구하는 OpenAI 호환 API를 제공하는 프런트엔드와 vLLM 워커로 구성됩니다. 워커는 한 종류만 사용하거나, 프롬프트를 읽는 워커(prefill)와 답변을 생성하는 워커(decode)의 두 종류로 나눕니다. kai-scheduler, grove 및 dynamo 앱을 먼저 설치해야 하며, 이 세 앱은 Distributed Inference 스택으로 설치할 수 있습니다.
+
+  모델은 Hugging Face에서 볼륨으로 한 번만 다운로드하거나, 모델이 이미 들어 있는 볼륨 또는 OCI 이미지에서 가져옵니다. 다운로드한 볼륨은 앱을 삭제해도 남습니다. 스택의 다음 작업에서 사용할 연결 정보는 <release>-connection 컨피그맵에 있습니다.
+zh: |-
+  使用 NVIDIA Dynamo 在一个或多个 GPU 上运行一个语言模型，包括一个前端（提供兼容 OpenAI 的 API，访问需要密钥）和若干 vLLM worker。worker 可以全部为同一种，也可以分为两种：一种读取提示词（预填充），一种生成回答（解码）。需要先安装应用 kai-scheduler、grove 和 dynamo（堆栈 Distributed Inference 会一并安装）。
+
+  模型从 Hugging Face 下载一次并保存到卷中，删除应用后该卷会保留；也可以使用已包含模型的卷或 OCI 镜像。配置字典 <release>-connection 中存放连接信息，供堆栈的下一个任务使用。
+tc: |-
+  使用 NVIDIA Dynamo 在一個或多個 GPU 上執行一個語言模型並提供服務：前端提供與 OpenAI 相容且需要金鑰的 API，vLLM 工作單元可全部為同一種，或分為兩種，一種讀取提示（預填），另一種產生回答（解碼）。必須先安裝應用程式 kai-scheduler、grove 和 dynamo（堆疊 Distributed Inference 會安裝這些應用程式）。
+
+  模型會從 Hugging Face 下載一次並存放在磁碟區中，刪除應用程式後，該磁碟區仍會保留；也可以使用已包含該模型的磁碟區或 OCI 映像檔。設定字典 <release>-connection 存放連線資訊，供堆疊的下一個任務使用。
+ja: |-
+  1つの言語モデルを、NVIDIA Dynamoを使用して1個以上のGPUで提供します。キーを要求するOpenAI互換APIのフロントエンドと、vLLMワーカーで構成されます。ワーカーは1種類、または、プロンプトを読み取るワーカー(プリフィル)と回答を生成するワーカー(デコード)の2種類です。アプリkai-scheduler、grove、dynamoを先にインストールする必要があります。これらはスタックDistributed Inferenceでもインストールされます。
+
+  モデルは、Hugging Faceからボリュームに1回だけダウンロードするか、モデルがすでにあるボリュームまたはOCIイメージから取得します。ダウンロード先のボリュームは、アプリを削除しても残ります。スタックの次のタスクで使用する接続情報は、ConfigMap <release>-connectionにあります。

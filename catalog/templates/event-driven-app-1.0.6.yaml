@@ -1,0 +1,1106 @@
+# The example of an application that events drive, to copy for one's own: Kafka takes the events, and Temporal, on
+# a PostgreSQL of its own, runs a workflow for each. The application is a sample until a copy sets its own images:
+# a web app that writes orders to a topic and shows the results of another, and a worker that turns each order into
+# a workflow, which writes the result back. Then a route on the cluster's shared Gateway for the web app alone.
+# sync-templates (internal/templates) makes it once the cluster has the Gateway, the placeholders filled from it
+# (${ROUTE_DOMAIN}, ${ROUTE_SCHEME}), released and labelled built-in. A released version never changes: a fix is a
+# new file, the next version.
+#
+# The operators of Kafka and PostgreSQL are the apps strimzi-kafka-operator and cloudnative-pg. A cluster has one of
+# each for all its users, so the template asks for them rather than installs them.
+#
+# The sample is Python. No image of the catalog has the clients of Kafka and Temporal, so its pods get the packages
+# from a package index when they start, each checked against its hash.
+#
+# The display name is in English. The description, the outputs' descriptions and the parameters'
+# labels and descriptions are in the console's five languages, in the terms of ks-console's
+# glossaries (docs/localization/glossary-*.md).
+apiVersion: stacks.petasus.io/v1alpha1
+kind: StackTemplate
+metadata:
+  name: event-driven-app-1.0.6
+  annotations:
+    # The color of its frame in the App Store, and its drawing, from catalog/icons (make icons).
+    catalog.petasus.io/area: platform
+    catalog.petasus.io/icon: data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMDAwIiBzdHJva2Utd2lkdGg9IjEuOSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJNOSAyLjVMMyAxMWg0bC0xLjUgNi41TDEyIDlIOHoiLz48cGF0aCBkPSJNMTUgNWgzYTMgMyAwIDAgMSAzIDN2OC41YTMgMyAwIDAgMS0zIDNoLTdNMTMuOCAxNi43TDExIDE5LjVsMi44IDIuOCIvPjwvc3ZnPgo=
+    # One line in each language, for its card in the App Store and the head of its page.
+    catalog.petasus.io/summaries: |-
+      {
+        "en": "Kafka carries the events and Temporal the workflows. After a failure they go on from where they stopped. An order example is included.",
+        "ko": "이벤트는 Kafka로, 워크플로는 Temporal로 처리합니다. 장애가 나도 멈춘 곳부터 이어 가며, 주문 예제가 들어 있습니다.",
+        "zh": "用 Kafka 处理事件，用 Temporal 处理工作流。发生故障后从中断处继续，内含订单示例。",
+        "tc": "用 Kafka 處理事件，用 Temporal 處理工作流程。發生故障後從中斷處繼續，內含訂單範例。",
+        "ja": "イベントはKafka、ワークフローはTemporalで処理します。障害が起きても、止まったところから再開します。注文処理のサンプル付きです。"
+      }
+    # A route anywhere but on the shared Gateway is refused.
+    catalog.petasus.io/requires: shared-gateway,crd:kafkas.kafka.strimzi.io,crd:clusters.postgresql.cnpg.io,crd:podmonitors.monitoring.coreos.com
+spec:
+  name: event-driven-app
+  version: 1.0.6
+  state: Released
+  displayName: Event-Driven App (Kafka, Temporal)
+  description: >-
+    Deploys Apache Kafka for events and Temporal for workflows that continue after a failure,
+    together with a small sample application that processes shop orders. Each order is an event in
+    Kafka and starts a workflow in Temporal. The result goes back to Kafka and appears on the
+    application's web page, which is available through the cluster's shared gateway. To run your own
+    application, copy the template and set your own images. Install the apps strimzi-kafka-operator
+    and cloudnative-pg first. The sample downloads Python packages from PyPI, or from your mirror of
+    it, when it starts.
+
+
+    Only one can be installed per cluster, in the project event-driven-app. When you delete the
+    stack, Kafka and its events are deleted, but Temporal's PostgreSQL database and its password are
+    kept in the project. If you reinstall the stack, it uses them again. The database keeps running
+    until you delete it.
+  descriptions:
+    ko: |-
+      이벤트용 Apache Kafka와, 장애가 발생해도 중단된 지점부터 이어지는 워크플로용 Temporal(PostgreSQL 사용)을 설치합니다. 상점 주문을 처리하는 작은 예제 애플리케이션도 설치되며, 이 애플리케이션에는 클러스터의 공유 게이트웨이를 통해 접속할 수 있습니다. 주문은 각각 Kafka의 이벤트가 되어 Temporal의 워크플로를 시작하고, 그 결과는 다시 Kafka로 전송되고 페이지에도 표시됩니다. 자체 애플리케이션을 실행하려면 템플릿을 복사하여 그 애플리케이션의 이미지를 설정하세요. strimzi-kafka-operator 앱과 cloudnative-pg 앱을 먼저 설치해야 합니다. 예제은 시작할 때 PyPI 또는 지정한 미러에서 Python 패키지를 가져옵니다.
+
+      클러스터에 하나만, event-driven-app 프로젝트에 설치합니다. 스택을 삭제하면 Kafka와 그 이벤트는 삭제되고, Temporal의 데이터베이스와 비밀번호는 프로젝트에 남으며, 스택을 다시 설치하면 그대로 이어서 사용할 수 있습니다. 데이터베이스는 스택을 삭제한 후에도 사용자가 직접 삭제할 때까지 계속 실행됩니다.
+    zh: |-
+      安装 Apache Kafka（传递事件）和基于 PostgreSQL 的 Temporal（运行工作流，发生故障后可从中断处继续），并包含一个小型示例应用（商店订单），通过集群的共享网关访问：每个订单是 Kafka 中的一个事件，并会启动 Temporal 中的一个工作流，工作流的结果再写回 Kafka 并显示在页面上。如需运行自己的应用，请复制模板并设置自己的镜像。需要先安装应用 strimzi-kafka-operator 和 cloudnative-pg。示例应用启动时从 PyPI 或指定的镜像站下载 Python 包。
+
+      每个集群只能安装一个，安装在项目 event-driven-app 中。删除堆栈后，Kafka 及其事件会被删除，Temporal 的数据库及其密码会保留在项目中，重新安装即可继续使用。堆栈删除后，Temporal 的数据库仍会继续运行，直到手动将其删除。
+    tc: |-
+      安裝用於處理事件的 Apache Kafka 和用於執行工作流程的 Temporal（使用 PostgreSQL），工作流程在故障後會從中斷處繼續；另附有小型範例應用程式（商店訂單），透過叢集的共用閘道提供：每筆訂單都是 Kafka 中的一個事件，會在 Temporal 中啟動工作流程，其結果再傳回 Kafka 並顯示在頁面上。若要執行您的應用程式，請複製範本並設定您自己的映像檔。必須先安裝應用程式 strimzi-kafka-operator 和 cloudnative-pg。範例啟動時會從 PyPI 或您的鏡像站取得 Python 套件。
+
+      每個叢集僅限安裝一個，位於專案 event-driven-app 中。刪除堆疊會刪除 Kafka 及其事件，而 Temporal 的資料庫及其密碼會保留在專案中，重新安裝時會沿用這些資料。Temporal 的資料庫在刪除堆疊後仍會繼續執行，直到您將其刪除。
+    ja: |-
+      イベント用のApache Kafkaと、障害が発生しても停止した箇所からワークフローを再開するTemporal(PostgreSQLを使用)を、小さなサンプルアプリケーションとともにインストールします。サンプルはショップの注文を処理するアプリケーションで、クラスターの共有ゲートウェイで公開されます。各注文はKafkaのイベントとなってTemporalのワークフローを開始し、その結果はKafkaに戻されてページに表示されます。独自のアプリケーションを実行するには、テンプレートをコピーして、アプリケーションのイメージを設定してください。アプリstrimzi-kafka-operatorとcloudnative-pgが必要です。サンプルは起動時に、PythonパッケージをPyPIまたは指定したミラーから取得します。
+
+      クラスターごとに1つだけ、プロジェクトevent-driven-appにインストールします。スタックを削除すると、Kafkaはイベントとともに削除されます。Temporalのデータベースとそのパスワードはプロジェクトに残り、再度インストールすると、そのまま引き継がれます。データベースは、スタックの削除後も、手動で削除するまで動作し続けます。
+  parameters:
+  - name: host
+    type: string
+    required: true
+    # On a cluster with a domain, the one name the project may use that HTTPS serves too: the
+    # enum locks it. Without a domain, the default and the enum go, and the user gives a name.
+    default: event-driven-app.${ROUTE_DOMAIN}
+    enum: ["event-driven-app.${ROUTE_DOMAIN}"]
+    pattern: '^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$'
+    label: {en: Hostname, ko: 호스트 이름, zh: 主机名, tc: 主機名稱, ja: ホスト名}
+    description:
+      en: >-
+        Hostname of the route to the application. If the cluster has a domain, the hostname is set
+        to event-driven-app.<domain> and cannot be changed. If this field is empty, the cluster has
+        no domain. In that case, enter the hostname that the cluster administrator assigned to the
+        project event-driven-app.
+      ko: 애플리케이션 라우트의 호스트 이름입니다. 클러스터에 도메인이 있으면 event-driven-app.<도메인>으로 자동 설정되며 변경할 수 없습니다. 비어 있으면 클러스터에 도메인이 없는 것이므로, 클러스터 관리자가 event-driven-app 프로젝트에 지정한 호스트 이름을 입력하세요.
+      zh: 应用路由的主机名。集群有域名时，自动设置为 event-driven-app.<域名>，且不可更改。如果为空，说明集群没有域名，请输入集群管理员分配给项目 event-driven-app 的主机名。
+      tc: 應用程式路由的主機名稱。叢集有網域時，會自動設定為 event-driven-app.<網域>，且無法變更。如果此欄位為空，表示叢集沒有網域，請輸入叢集管理員指派給專案 event-driven-app 的主機名稱。
+      ja: アプリケーションのルートのホスト名です。クラスターにドメインがある場合は、event-driven-app.<ドメイン>に自動設定され、変更できません。空の場合はクラスターにドメインがないため、クラスター管理者がプロジェクトevent-driven-appに割り当てたホスト名を入力してください。
+  - name: scheme
+    type: string
+    required: true
+    default: ${ROUTE_SCHEME}
+    enum: [http, https]
+    label: {en: Protocol, ko: 프로토콜, zh: 协议, tc: 通訊協定, ja: プロトコル}
+    description:
+      en: Protocol of the application's URL. The default is https when the shared gateway serves HTTPS.
+      ko: 애플리케이션 URL의 프로토콜입니다. 공유 게이트웨이가 HTTPS를 제공하면 기본값은 https입니다.
+      zh: 应用 URL 的协议。共享网关提供 HTTPS 时，默认值为 https。
+      tc: 應用程式 URL 的通訊協定。共用閘道提供 HTTPS 時，預設值為 https。
+      ja: アプリケーションのURLのプロトコルです。共有ゲートウェイがHTTPSを提供する場合、デフォルト値はhttpsです。
+  - name: kafkaReplicas
+    type: integer
+    default: 3
+    enum: [1, 3]
+    label: {en: Kafka replicas, ko: Kafka 복제본 수, zh: Kafka 副本数, tc: Kafka 複本數, ja: Kafkaのレプリカ数}
+    description:
+      en: >-
+        Number of Kafka brokers: 1 or 3. With 3 brokers, each message is stored on all three, and
+        Kafka keeps working if one of them fails. Set this number when you install the stack. You
+        cannot change it later.
+      ko: >-
+        Kafka 브로커의 수입니다(1 또는 3). 3이면 각 메시지가 브로커 3개에 저장되어, 그중 1개가 중지되어도
+        Kafka가 계속 작동합니다. 설치할 때 설정하세요. 나중에 변경할 수 없습니다.
+      zh: Kafka 代理的数量，可设为 1 或 3。设为 3 时，每条消息保存在三个代理上，其中一个停止时 Kafka 仍可继续工作。请在安装时设置，安装后无法更改。
+      tc: Kafka 代理程式數量，可設為 1 或 3。設為 3 時，每則訊息會儲存在三個代理程式上，其中一個停止時 Kafka 仍可繼續運作。請在安裝時設定，之後無法變更。
+      ja: Kafkaブローカーの数です(1または3)。3の場合、各メッセージは3つのブローカーに保存され、1つが停止してもKafkaは動作し続けます。インストール時に設定してください。後から変更することはできません。
+  - name: kafkaStorage
+    type: string
+    default: 10Gi
+    pattern: '^[1-9][0-9]*Gi$'
+    label: {en: Kafka volume capacity, ko: Kafka 볼륨 용량, zh: Kafka 卷容量, tc: Kafka 磁碟區容量, ja: Kafkaのボリューム容量}
+    description:
+      en: Capacity of each Kafka broker's volume, such as 10Gi.
+      ko: '각 Kafka 브로커 볼륨의 용량입니다(예: 10Gi).'
+      zh: 每个 Kafka 代理的卷的容量，例如 10Gi。
+      tc: 每個 Kafka 代理程式的磁碟區容量，例如 10Gi。
+      ja: '各Kafkaブローカーのボリュームの容量です(例: 10Gi)。'
+  - name: dbReplicas
+    type: integer
+    default: 3
+    enum: [1, 3]
+    label: {en: Database replicas, ko: 데이터베이스 복제본 수, zh: 数据库副本数, tc: 資料庫複本數, ja: データベースのレプリカ数}
+    description:
+      en: >-
+        Number of PostgreSQL servers: 1 or 3. With 3 servers, each one holds all the data, and
+        another server takes over automatically if the primary server fails. You can change this
+        number later.
+      ko: >-
+        PostgreSQL 서버의 수입니다(1 또는 3). 3이면 서버마다 모든 데이터가 저장되고, 주 서버에 장애가 발생하면 다른
+        서버가 자동으로 이어받습니다. 나중에 변경할 수 있습니다.
+      zh: PostgreSQL 服务器数量，可设为 1 或 3。设为 3 时，每台服务器都保存全部数据，主服务器发生故障时，另一台会自动接管。安装后可以更改。
+      tc: PostgreSQL 伺服器數量，可設為 1 或 3。設為 3 時，每台伺服器都會儲存全部資料；主要伺服器發生故障時，另一台會自動接管。之後可以變更。
+      ja: PostgreSQLサーバーの数です(1または3)。3の場合、すべてのデータが各サーバーに保存され、プライマリサーバーに障害が発生すると、別のサーバーが自動的に引き継ぎます。後から変更できます。
+  - name: dbStorage
+    type: string
+    default: 10Gi
+    pattern: '^[1-9][0-9]*Gi$'
+    label: {en: Database volume capacity, ko: 데이터베이스 볼륨 용량, zh: 数据库卷容量, tc: 資料庫磁碟區容量, ja: データベースのボリューム容量}
+    description:
+      en: Capacity of the volume of each PostgreSQL server, such as 10Gi. The volume stores Temporal's workflows.
+      ko: 'Temporal의 워크플로를 저장하는 각 PostgreSQL 서버 볼륨의 용량입니다(예: 10Gi).'
+      zh: 每台 PostgreSQL 服务器的卷的容量，例如 10Gi。该卷用于存放 Temporal 的工作流。
+      tc: 每台 PostgreSQL 伺服器的磁碟區容量，用於存放 Temporal 的工作流程，例如 10Gi。
+      ja: 'Temporalのワークフローを保存する各PostgreSQLサーバーのボリュームの容量です(例: 10Gi)。'
+  - name: packageIndex
+    type: string
+    default: https://pypi.org/simple
+    pattern: '^https://[-A-Za-z0-9._:/]+$'
+    label: {en: Python package index, ko: Python 패키지 인덱스, zh: Python 包索引, tc: Python 套件索引, ja: Pythonパッケージインデックス}
+    description:
+      en: >-
+        URL of the package index from which the sample application downloads its Python packages
+        when its pods start. For a cluster without Internet access, enter the HTTPS URL of your PyPI
+        mirror.
+      ko: >-
+        샘플 애플리케이션의 파드가 시작될 때 Python 패키지를 가져오는 패키지 인덱스의 주소입니다. 인터넷에 연결되지
+        않은 클러스터에서는 PyPI 미러의 HTTPS 주소를 입력하세요.
+      zh: 包索引的地址，示例应用的容器组启动时从中下载 Python 包。如果集群无法访问互联网，请输入 PyPI 镜像站的 HTTPS 地址。
+      tc: 範例應用程式的容器組啟動時，用來取得 Python 套件的套件索引位址。如果叢集沒有網際網路連線，請輸入 PyPI 鏡像站的 HTTPS 位址。
+      ja: サンプルアプリケーションのPodが起動時にPythonパッケージを取得するパッケージインデックスのアドレスです。インターネットに接続できないクラスターでは、PyPIのミラーのHTTPSアドレスを入力してください。
+  tasks:
+  - name: kafka
+    manifest:
+      project: event-driven-app
+      manifest: |
+        # Brokers that are controllers too, one or three, on different nodes where there are enough.
+        apiVersion: kafka.strimzi.io/v1
+        kind: KafkaNodePool
+        metadata:
+          name: node
+          labels: {strimzi.io/cluster: events}
+        spec:
+          replicas: "{{ .Values.kafkaReplicas }}"
+          roles: [controller, broker]
+          storage:
+            type: jbod
+            volumes:
+            - id: 0
+              type: persistent-claim
+              size: "{{ .Values.kafkaStorage }}"
+              kraftMetadata: shared
+              # The volumes go with the Kafka cluster: a new one has another ID, and does not start
+              # on the volumes of the old one.
+              deleteClaim: true
+          resources:
+            requests: {cpu: 200m, memory: 1Gi}
+            limits: {memory: 1536Mi}
+          template:
+            pod:
+              affinity:
+                podAntiAffinity:
+                  preferredDuringSchedulingIgnoredDuringExecution:
+                  - weight: 100
+                    podAffinityTerm:
+                      topologyKey: kubernetes.io/hostname
+                      labelSelector: {matchLabels: {strimzi.io/name: events-kafka}}
+        ---
+        apiVersion: kafka.strimzi.io/v1
+        kind: Kafka
+        metadata: {name: events}
+        spec:
+          kafka:
+            version: 4.4.0
+            metadataVersion: 4.4-IV2
+            listeners:
+            # Without sign-in or encryption, so for the pods of this project alone, where the
+            # cluster's network enforces NetworkPolicies.
+            - name: plain
+              port: 9092
+              type: internal
+              tls: false
+              networkPolicyPeers:
+              - podSelector: {}
+            # On port 9404 of each broker, for the cluster's monitoring.
+            metricsConfig:
+              type: jmxPrometheusExporter
+              valueFrom:
+                configMapKeyRef: {name: events-kafka-metrics, key: rules.yml}
+            config:
+              # Topics are KafkaTopic resources: a wrong name in an application makes none.
+              auto.create.topics.enable: false
+              default.replication.factor: "{{ .Values.kafkaReplicas }}"
+              min.insync.replicas: '{{ if eq (printf "%v" .Values.kafkaReplicas) "3" }}2{{ else }}1{{ end }}'
+              offsets.topic.replication.factor: "{{ .Values.kafkaReplicas }}"
+              transaction.state.log.replication.factor: "{{ .Values.kafkaReplicas }}"
+              transaction.state.log.min.isr: '{{ if eq (printf "%v" .Values.kafkaReplicas) "3" }}2{{ else }}1{{ end }}'
+          entityOperator:
+            topicOperator:
+              resources:
+                requests: {cpu: 20m, memory: 256Mi}
+                limits: {memory: 384Mi}
+          # How far behind each consumer group is.
+          kafkaExporter:
+            resources:
+              requests: {cpu: 20m, memory: 64Mi}
+              limits: {memory: 256Mi}
+        ---
+        # Which of Kafka's numbers become metrics, and by which names: the rules of Strimzi's examples (Apache-2.0),
+        # which the dashboard of the platform reads.
+        apiVersion: v1
+        kind: ConfigMap
+        metadata: {name: events-kafka-metrics}
+        data:
+          rules.yml: |
+            lowercaseOutputName: true
+            rules:
+            # Requests by kind, their errors, and the steps of a produce request. Strimzi's rules leave them out.
+            - pattern: kafka.network<type=RequestMetrics, name=(Requests|Errors)PerSec, request=(.+), (version|error)=(.+)><>Count
+              name: kafka_network_requestmetrics_$1_total
+              type: COUNTER
+              labels:
+                request: "$2"
+                "$3": "$4"
+            - pattern: kafka.network<type=RequestMetrics, name=(\w+)TimeMs, request=Produce><>(50|95|99)thPercentile
+              name: kafka_network_requestmetrics_$1timems
+              type: GAUGE
+              labels:
+                request: Produce
+                quantile: "0.$2"
+            - pattern: kafka.server<type=(.+), name=(.+), clientId=(.+), topic=(.+), partition=(.*)><>Value
+              name: kafka_server_$1_$2
+              type: GAUGE
+              labels:
+                clientId: "$3"
+                topic: "$4"
+                partition: "$5"
+            - pattern: kafka.server<type=(.+), name=(.+), clientId=(.+), brokerHost=(.+), brokerPort=(.+)><>Value
+              name: kafka_server_$1_$2
+              type: GAUGE
+              labels:
+                clientId: "$3"
+                broker: "$4:$5"
+            - pattern: kafka.server<type=(.+), cipher=(.+), protocol=(.+), listener=(.+), networkProcessor=(.+)><>connections
+              name: kafka_server_$1_connections_tls_info
+              type: GAUGE
+              labels:
+                cipher: "$2"
+                protocol: "$3"
+                listener: "$4"
+                networkProcessor: "$5"
+            - pattern: kafka.server<type=(.+), clientSoftwareName=(.+), clientSoftwareVersion=(.+), listener=(.+), networkProcessor=(.+)><>connections
+              name: kafka_server_$1_connections_software
+              type: GAUGE
+              labels:
+                clientSoftwareName: "$2"
+                clientSoftwareVersion: "$3"
+                listener: "$4"
+                networkProcessor: "$5"
+            - pattern: kafka.server<type=socket-server-metrics, listener=(.+), networkProcessor=(.+)><>connection-count
+              name: kafka_server_socket_server_metrics_connection_count
+              type: GAUGE
+              labels:
+                listener: "$1"
+                networkProcessor: "$2"
+            - pattern: kafka.(\w+)<type=(.+), name=(.+)Percent\w*><>MeanRate
+              name: kafka_$1_$2_$3_percent
+              type: GAUGE
+            - pattern: kafka.(\w+)<type=(.+), name=(.+)Percent\w*><>Value
+              name: kafka_$1_$2_$3_percent
+              type: GAUGE
+            - pattern: kafka.(\w+)<type=(.+), name=(.+)Percent\w*, (.+)=(.+)><>Value
+              name: kafka_$1_$2_$3_percent
+              type: GAUGE
+              labels:
+                "$4": "$5"
+            - pattern: kafka.(\w+)<type=(?!RequestMetrics)(.+), name=(.+)PerSec\w*, (.+)=(.+), (.+)=(.+)><>Count
+              name: kafka_$1_$2_$3_total
+              type: COUNTER
+              labels:
+                "$4": "$5"
+                "$6": "$7"
+            - pattern: kafka.(\w+)<type=(?!RequestMetrics)(.+), name=(.+)PerSec\w*, (.+)=(.+)><>Count
+              name: kafka_$1_$2_$3_total
+              type: COUNTER
+              labels:
+                "$4": "$5"
+            - pattern: kafka.(\w+)<type=(?!RequestMetrics)(.+), name=(.+)PerSec\w*><>Count
+              name: kafka_$1_$2_$3_total
+              type: COUNTER
+            - pattern: kafka.(\w+)<type=(.+), name=(.+), (.+)=(.+), (.+)=(.+)><>Value
+              name: kafka_$1_$2_$3
+              type: GAUGE
+              labels:
+                "$4": "$5"
+                "$6": "$7"
+            - pattern: kafka.(\w+)<type=(.+), name=(.+), (.+)=(.+)><>Value
+              name: kafka_$1_$2_$3
+              type: GAUGE
+              labels:
+                "$4": "$5"
+            - pattern: kafka.(\w+)<type=(.+), name=(.+)><>Value
+              name: kafka_$1_$2_$3
+              type: GAUGE
+            - pattern: kafka.(\w+)<type=(?!RequestMetrics)(.+), name=(.+), (.+)=(.+), (.+)=(.+)><>Count
+              name: kafka_$1_$2_$3_count
+              type: COUNTER
+              labels:
+                "$4": "$5"
+                "$6": "$7"
+            - pattern: kafka.(\w+)<type=(?!RequestMetrics)(.+), name=(.+), (.+)=(.*), (.+)=(.+)><>(\d+)thPercentile
+              name: kafka_$1_$2_$3
+              type: GAUGE
+              labels:
+                "$4": "$5"
+                "$6": "$7"
+                quantile: "0.$8"
+            - pattern: kafka.(\w+)<type=(?!RequestMetrics)(.+), name=(.+), (.+)=(.+)><>Count
+              name: kafka_$1_$2_$3_count
+              type: COUNTER
+              labels:
+                "$4": "$5"
+            - pattern: kafka.(\w+)<type=(?!RequestMetrics)(.+), name=(.+), (.+)=(.*)><>(\d+)thPercentile
+              name: kafka_$1_$2_$3
+              type: GAUGE
+              labels:
+                "$4": "$5"
+                quantile: "0.$6"
+            - pattern: kafka.(\w+)<type=(?!RequestMetrics)(.+), name=(.+)><>Count
+              name: kafka_$1_$2_$3_count
+              type: COUNTER
+            - pattern: kafka.(\w+)<type=(?!RequestMetrics)(.+), name=(.+)><>(\d+)thPercentile
+              name: kafka_$1_$2_$3
+              type: GAUGE
+              labels:
+                quantile: "0.$4"
+            - pattern: "kafka.server<type=raft-metrics><>(.+-total|.+-max):"
+              name: kafka_server_raftmetrics_$1
+              type: COUNTER
+            - pattern: "kafka.server<type=raft-metrics><>(current-state): (.+)"
+              name: kafka_server_raftmetrics_$1
+              value: 1
+              type: UNTYPED
+              labels:
+                $1: "$2"
+            - pattern: "kafka.server<type=raft-metrics><>(.+):"
+              name: kafka_server_raftmetrics_$1
+              type: GAUGE
+            - pattern: "kafka.server<type=raft-channel-metrics><>(incoming-byte-total|outgoing-byte-total|request-total|response-total):"
+              name: kafka_server_raftchannelmetrics_$1
+              type: COUNTER
+            - pattern: "kafka.server<type=broker-metadata-metrics><>(.+):"
+              name: kafka_server_brokermetadatametrics_$1
+              type: GAUGE
+        ---
+        # Has the cluster's monitoring ask the brokers and the exporter of the consumer groups.
+        apiVersion: monitoring.coreos.com/v1
+        kind: PodMonitor
+        metadata: {name: events-kafka-metrics}
+        spec:
+          selector:
+            matchLabels: {strimzi.io/cluster: events, strimzi.io/kind: Kafka}
+          podMetricsEndpoints:
+          - port: tcp-prometheus
+            path: /metrics
+            interval: 30s
+        ---
+        # How to connect, for the next tasks.
+        apiVersion: v1
+        kind: ConfigMap
+        metadata: {name: kafka-connection}
+        data:
+          bootstrapServers: events-kafka-bootstrap.event-driven-app.svc:9092
+    outputs:
+    - {name: bootstrapServers, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: event-driven-app, name: kafka-connection, jsonPath: .data.bootstrapServers}}
+  - name: db
+    helm:
+      app: postgresql-cluster
+      version: 1.1.2
+      project: event-driven-app
+      releaseName: temporal-db
+      # Temporal has two databases: the workflows, and the list of them that people search.
+      values: |
+        instances: "{{ .Values.dbReplicas }}"
+        auth: {database: temporal, moreDatabases: [temporal_visibility], username: temporal}
+        persistence: {size: "{{ .Values.dbStorage }}"}
+    outputs:
+    - {name: host, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: event-driven-app, name: temporal-db-connection, jsonPath: .data.host}}
+    - {name: port, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: event-driven-app, name: temporal-db-connection, jsonPath: .data.port}}
+    - {name: database, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: event-driven-app, name: temporal-db-connection, jsonPath: .data.database}}
+    - {name: username, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: event-driven-app, name: temporal-db-connection, jsonPath: .data.username}}
+    - {name: passwordSecret, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: event-driven-app, name: temporal-db-connection, jsonPath: .data.passwordSecret}}
+  # A task of its own: a stack is deleted in reverse, and a KafkaTopic goes only while its Kafka
+  # cluster runs.
+  - name: topics
+    dependsOn: [kafka]
+    manifest:
+      project: event-driven-app
+      manifest: |
+        # The orders, as the web app sends them. Each partition is read by one worker at a time.
+        apiVersion: kafka.strimzi.io/v1
+        kind: KafkaTopic
+        metadata:
+          name: orders
+          labels: {strimzi.io/cluster: events}
+        spec:
+          partitions: 3
+          replicas: "{{ .Values.kafkaReplicas }}"
+          config: {retention.ms: 604800000}
+        ---
+        # What became of them, as the workflows say.
+        apiVersion: kafka.strimzi.io/v1
+        kind: KafkaTopic
+        metadata:
+          name: order-results
+          labels: {strimzi.io/cluster: events}
+        spec:
+          partitions: 3
+          replicas: "{{ .Values.kafkaReplicas }}"
+          config: {retention.ms: 604800000}
+        ---
+        # Ends once Kafka answers and has both topics.
+        apiVersion: batch/v1
+        kind: Job
+        metadata: {name: topics-ready}
+        spec:
+          backoffLimit: 10
+          template:
+            spec:
+              restartPolicy: OnFailure
+              automountServiceAccountToken: false
+              securityContext:
+                runAsNonRoot: true
+                seccompProfile: {type: RuntimeDefault}
+              containers:
+              - name: wait
+                image: ${IMAGE_REGISTRY}quay.io/strimzi/kafka:1.4.0-kafka-4.4.0
+                command: [bash, -c]
+                args:
+                - |
+                  for topic in orders order-results; do
+                    until bin/kafka-topics.sh --bootstrap-server "$BOOTSTRAP_SERVERS" --describe --topic "$topic" 2>/dev/null; do
+                      echo "waiting for the topic $topic"
+                      sleep 5
+                    done
+                  done
+                env:
+                - {name: BOOTSTRAP_SERVERS, value: "{{ .Outputs.kafka.bootstrapServers }}"}
+                - {name: KAFKA_HEAP_OPTS, value: -Xmx128m}
+                resources:
+                  requests: {cpu: 50m, memory: 128Mi}
+                  limits: {memory: 384Mi}
+                securityContext:
+                  allowPrivilegeEscalation: false
+                  capabilities: {drop: [ALL]}
+  - name: temporal
+    dependsOn: [db]
+    helm:
+      app: temporal
+      version: 1.1.0
+      project: event-driven-app
+      releaseName: temporal
+      # Temporal has no sign-in, so it and its page let in the pods of this project alone, and get no route.
+      values: |
+        postgresql: {enabled: false}
+        externalDatabase:
+          host: "{{ .Outputs.db.host }}"
+          port: "{{ .Outputs.db.port }}"
+          name: "{{ .Outputs.db.database }}"
+          visibilityName: temporal_visibility
+          # The user may make no databases: db made both.
+          create: false
+          username: "{{ .Outputs.db.username }}"
+          passwordSecret: {name: "{{ .Outputs.db.passwordSecret }}", key: password}
+    outputs:
+    - {name: host, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: event-driven-app, name: temporal-connection, jsonPath: .data.host}}
+    - {name: port, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: event-driven-app, name: temporal-connection, jsonPath: .data.port}}
+    - {name: namespace, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: event-driven-app, name: temporal-connection, jsonPath: .data.namespace}}
+    - {name: url, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: event-driven-app, name: temporal-connection, jsonPath: .data.url}}
+  # The source of the sample. A copy with images of its own needs none of it.
+  - name: sample
+    manifest:
+      project: event-driven-app
+      manifest: |
+        apiVersion: v1
+        kind: ConfigMap
+        # The name has the template's version: a change of the source gets new pods.
+        metadata: {name: sample-1.0.0}
+        data:
+          start.sh: |
+            # Gets the packages that /app/$1.txt names, once in a pod's life, and runs /app/$1.py.
+            set -e
+            export HOME=/tmp PYTHONPATH=/tmp/packages PYTHONUNBUFFERED=1
+            if [ ! -e /tmp/packages.done ]; then
+              pip install --no-cache-dir --disable-pip-version-check --require-hashes --only-binary :all: \
+                --upgrade --target /tmp/packages -r "/app/$1.txt"
+              touch /tmp/packages.done
+            fi
+            exec python "/app/$1.py"
+          # The hashes are those of the files for amd64 and arm64.
+          web.txt: |
+            confluent-kafka==2.16.2 \
+              --hash=sha256:ecbbe58ddc8a1c9cbcdb1db33ba2d8865c539f2fd8ffd2668900672b8df0aca8 \
+              --hash=sha256:27784bfe54fa5c2b5eb1a2214f8ec8462e15ec21dda7bf69c67b3d77621c9b19
+          web.py: |
+            # The web app of the sample: it writes each order to the topic orders, and shows what the topic
+            # order-results says became of it. It knows Kafka alone, and keeps nothing: every replica reads
+            # the latest messages of both topics when it starts, and the new ones as they come.
+            import json, os, signal, threading, time, uuid
+            from datetime import datetime, timezone
+            from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+            from string import Template
+            from urllib.parse import parse_qs
+
+            from confluent_kafka import Consumer, Producer, TopicPartition
+
+            SERVERS = os.environ["KAFKA_BOOTSTRAP_SERVERS"]
+            ITEMS = ["tea", "coffee", "cocoa"]
+            KEPT = 500  # Orders in memory, and messages read of each partition at the start.
+
+            seen = threading.Condition()
+            orders, results = {}, {}
+            ready = False
+
+
+            def keep(topic, value):
+                # Anybody in the project may write to the topics: what is no order is left out.
+                try:
+                    message = json.loads(value)
+                    if topic == "orders":
+                        kept, entry = orders, {
+                            "item": str(message["item"])[:30],
+                            "quantity": int(message["quantity"]),
+                            "time": str(message.get("time", ""))[:19],
+                        }
+                    else:
+                        kept, entry = results, {"status": str(message["status"])[:30], "note": str(message["note"])[:200]}
+                    key = str(message["id"])[:40]
+                except (ValueError, TypeError, KeyError, AttributeError):
+                    print("left out, as it is not JSON of an order:", topic, value, flush=True)
+                    return
+                with seen:
+                    kept[key] = entry
+                    while len(kept) > KEPT:
+                        del kept[next(iter(kept))]
+                    seen.notify_all()
+
+
+            def read():
+                global ready
+                # No consumer group: every replica reads all partitions, and commits nothing.
+                consumer = Consumer({"bootstrap.servers": SERVERS, "group.id": "web", "enable.auto.commit": False})
+                starts, ends = [], {}
+                for topic in ["orders", "order-results"]:
+                    for partition in consumer.list_topics(topic, timeout=60).topics[topic].partitions:
+                        place = TopicPartition(topic, partition)
+                        low, high = consumer.get_watermark_offsets(place, timeout=60)
+                        place.offset = max(low, high - KEPT)
+                        starts.append(place)
+                        if place.offset < high:
+                            ends[topic, partition] = high
+                consumer.assign(starts)
+                while True:
+                    # Ready once the messages that were there are read.
+                    ready = ready or not ends
+                    message = consumer.poll(1)
+                    if message is None:
+                        continue
+                    if message.error():
+                        print("Kafka:", message.error(), flush=True)
+                        continue
+                    if message.value() is not None:
+                        keep(message.topic(), message.value())
+                    place = message.topic(), message.partition()
+                    if place in ends and message.offset() + 1 >= ends[place]:
+                        del ends[place]
+
+
+            def reader():
+                try:
+                    read()
+                except Exception as error:
+                    # Kubernetes starts the container again.
+                    print("Kafka:", error, flush=True)
+                    os._exit(1)
+
+
+            producer = Producer({"bootstrap.servers": SERVERS, "enable.idempotence": True, "message.timeout.ms": 5000})
+
+
+            def place_order(item, quantity):
+                order = {
+                    "id": uuid.uuid4().hex[:12],
+                    "item": item,
+                    "quantity": quantity,
+                    "time": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                }
+                told = []
+                producer.produce("orders", key=order["id"], value=json.dumps(order), on_delivery=lambda error, _: told.append(error))
+                producer.flush(6)
+                if not told or told[0]:
+                    raise RuntimeError(told[0] if told else "no answer")
+                # The next page shows it, unless Kafka is slow.
+                with seen:
+                    seen.wait_for(lambda: order["id"] in orders, timeout=2)
+
+
+            # The page is open to everybody: at most 20 orders at once, and then one each second.
+            class Limit:
+                def __init__(self):
+                    self.lock, self.left, self.at = threading.Lock(), 20.0, time.monotonic()
+
+                def take(self):
+                    with self.lock:
+                        now = time.monotonic()
+                        self.left, self.at = min(20.0, self.left + now - self.at), now
+                        if self.left < 1:
+                            return False
+                        self.left -= 1
+                        return True
+
+
+            limit = Limit()
+
+            PAGE = Template("""<!DOCTYPE html>
+            <html lang="en">
+            <meta charset="utf-8">
+            <meta name="viewport" content="width=device-width">
+            $refresh<title>Orders</title>
+            <style>
+              :root { color-scheme: light dark; font: 16px/1.5 system-ui, sans-serif }
+              body { max-width: 46rem; margin: 3rem auto; padding: 0 1rem }
+              select, input, button { font: inherit; padding: .3rem .5rem }
+              input { width: 4rem }
+              table { width: 100%; margin-top: 1.5rem; border-collapse: collapse }
+              th, td { text-align: left; vertical-align: top; padding: .4rem .6rem .4rem 0; border-bottom: 1px solid #8884 }
+              small { display: block; opacity: .7 }
+            </style>
+            <h1>Orders</h1>
+            <form method="post" action="/">
+              <select name="item" aria-label="Item">$items</select>
+              <input name="quantity" type="number" value="2" min="1" max="99" aria-label="Quantity" required>
+              <button>Order</button>
+            </form>
+            <table>
+              <tr><th>Order<th>What<th>Status
+            $rows
+            </table>
+            <p><small>Each order is an event in Kafka. A worker starts a workflow in Temporal for it, and the
+            workflow writes the status back to Kafka. Nothing is sold here: it is a sample.</small></p>
+            </html>
+            """)
+
+
+            def escape(text):
+                return str(text).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")
+
+
+            def page():
+                with seen:
+                    latest = sorted(orders.items(), key=lambda pair: pair[1]["time"], reverse=True)[:20]
+                    shown = [(key, order, results.get(key)) for key, order in latest]
+                rows = [
+                    f"<tr><td>{escape(key)}<small>{escape(order['time'].replace('T', ' '))} UTC</small>"
+                    f"<td>{order['quantity']} &times; {escape(order['item'])}"
+                    f"<td>{escape(result['status']) if result else 'waiting'}"
+                    f"<small>{escape(result['note']) if result else 'no result yet'}</small>"
+                    for key, order, result in shown
+                ]
+                waits = any(result is None for _, _, result in shown)
+                return PAGE.substitute(
+                    refresh='<meta http-equiv="refresh" content="3">\n' if waits else "",
+                    items="".join(f"<option>{item}</option>" for item in ITEMS),
+                    rows="\n".join(rows) or "<tr><td colspan=3>No orders yet.",
+                )
+
+
+            class Handler(BaseHTTPRequestHandler):
+                timeout = 15
+                server_version, sys_version = "sample", ""
+
+                def answer(self, status, text, kind="text/plain", **headers):
+                    body = text.encode()
+                    self.send_response(status)
+                    self.send_header("Content-Type", kind + "; charset=utf-8")
+                    self.send_header("Content-Length", str(len(body)))
+                    self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'")
+                    self.send_header("Cache-Control", "no-store")
+                    for name, value in headers.items():
+                        self.send_header(name, value)
+                    self.end_headers()
+                    self.wfile.write(body)
+
+                def do_GET(self):
+                    if self.path == "/healthz":
+                        self.answer(200, "ok\n")
+                    elif self.path == "/readyz":
+                        self.answer(200, "ok\n") if ready else self.answer(503, "The topics are not read yet.\n")
+                    elif self.path.split("?")[0] == "/":
+                        self.answer(200, page(), "text/html")
+                    else:
+                        self.answer(404, "Not found\n")
+
+                def do_POST(self):
+                    try:
+                        length = int(self.headers.get("Content-Length", ""))
+                        if self.path != "/" or not 0 < length <= 1024:
+                            raise ValueError
+                        form = parse_qs(self.rfile.read(length).decode())
+                        item, quantity = form["item"][0], int(form["quantity"][0])
+                        if item not in ITEMS or not 1 <= quantity <= 99:
+                            raise ValueError
+                    except (ValueError, KeyError):
+                        return self.answer(400, "Send an item of the list, and a quantity from 1 to 99.\n")
+                    if not limit.take():
+                        return self.answer(429, "Too many orders. Try again in a moment.\n", **{"Retry-After": "2"})
+                    try:
+                        place_order(item, quantity)
+                    except Exception as error:
+                        print("the order was not sent:", error, flush=True)
+                        return self.answer(503, "Kafka does not take the order. Try again in a moment.\n")
+                    self.answer(303, "", Location="/")
+
+                def log_message(self, form, *args):
+                    pass
+
+
+            threading.Thread(target=reader, daemon=True).start()
+            server = ThreadingHTTPServer(("", int(os.environ.get("PORT", "8080"))), Handler)
+            # Told to stop, finish the requests that have started.
+            server.daemon_threads = False
+            signal.signal(signal.SIGTERM, lambda *_: threading.Thread(target=server.shutdown).start())
+            print("listening on port", server.server_port, flush=True)
+            server.serve_forever()
+            server.server_close()
+          worker.txt: |
+            -r web.txt
+            temporalio==1.38.0 \
+              --hash=sha256:699b5037cb0d75c87af0069f5a7ec562dd75ddde2554d8826145bdcef3d625e8 \
+              --hash=sha256:bcc524dbbbda1191bc51bd128a63618874f6c4c9c93cca0852c0422b09f16972
+            protobuf==7.37.1 \
+              --hash=sha256:bd78ca54d30a0569dafd4230d20891906145c06a98343e83bf71b186fca81417 \
+              --hash=sha256:c494ba8431716cae99d878cf5c7bacb778e4037b0da3c9b060e93e799705801b
+            nexus-rpc==1.6.0 --hash=sha256:a8220f62bd7cccdb9ab60a01bc2c095d1a9cc6a0ec65075efbad557554e339f6
+            types-protobuf==7.35.1.20260906 --hash=sha256:5155e48569e0dabff303fdf578db96cd31ea9a4a63b18018a4ceac6b0ae17462
+            typing-extensions==4.16.0 --hash=sha256:481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8
+          worker.py: |
+            # The worker of the sample. It does two things: it reads the topic orders, and starts a workflow in
+            # Temporal for each order; and it runs the steps of those workflows, the last of which writes the
+            # result to the topic order-results. Any number of replicas share the work.
+            #
+            # The stock and the payment are pretended. A payment fails the first time, to show a retry.
+            import asyncio, json, os, pathlib, signal
+            from concurrent.futures import ThreadPoolExecutor
+            from dataclasses import dataclass
+            from datetime import timedelta
+
+            from temporalio import activity, workflow
+            from temporalio.client import Client
+            from temporalio.common import RetryPolicy, WorkflowIDReusePolicy
+            from temporalio.exceptions import WorkflowAlreadyStartedError
+            from temporalio.worker import Worker
+
+            with workflow.unsafe.imports_passed_through():
+                from confluent_kafka import Consumer, Producer, TopicPartition
+
+            SERVERS = os.environ["KAFKA_BOOTSTRAP_SERVERS"]
+            TASK_QUEUE = "orders"
+            STOCK = 10
+
+
+            @dataclass
+            class Order:
+                id: str
+                item: str
+                quantity: int
+
+
+            @dataclass
+            class Result:
+                id: str
+                status: str
+                note: str
+
+
+            # The workflow says what happens to an order, and in which order. Temporal keeps each step that is
+            # done, so after a crash another worker goes on from there. It does nothing else itself: what
+            # reaches out, such as to a payment service or Kafka, is an activity, which Temporal tries again
+            # until it succeeds.
+            @workflow.defn(name="Order")
+            class OrderWorkflow:
+                @workflow.run
+                async def run(self, order: Order) -> Result:
+                    async def step(name, argument, returns=None):
+                        return await workflow.execute_activity(
+                            name,
+                            argument,
+                            result_type=returns,
+                            start_to_close_timeout=timedelta(seconds=20),
+                            retry_policy=RetryPolicy(initial_interval=timedelta(seconds=2), maximum_interval=timedelta(seconds=30)),
+                        )
+
+                    if await step("reserve", order, bool):
+                        tries = await step("pay", order, int)
+                        # The packing. A timer of Temporal's: no worker has to be there while it runs.
+                        await workflow.sleep(timedelta(seconds=10))
+                        result = Result(order.id, "shipped", f"paid at try {tries}, then packed")
+                    else:
+                        result = Result(order.id, "rejected", f"only {STOCK} in stock")
+                    await step("publish", result)
+                    return result
+
+
+            @activity.defn
+            async def reserve(order: Order) -> bool:
+                return 1 <= order.quantity <= STOCK
+
+
+            @activity.defn
+            async def pay(order: Order) -> int:
+                attempt = activity.info().attempt
+                if attempt == 1:
+                    raise RuntimeError("the payment service does not answer")
+                return attempt
+
+
+            producer = None
+
+
+            @activity.defn
+            def publish(result: Result) -> None:
+                told = []
+                producer.produce(
+                    "order-results", key=result.id, value=json.dumps(vars(result)), on_delivery=lambda error, _: told.append(error)
+                )
+                producer.flush(15)
+                if not told or told[0]:
+                    raise RuntimeError(f"Kafka did not take the result: {told}")
+
+
+            # Reads the orders. An event counts as read only once its workflow is there. If it comes twice, as
+            # after a crash, the workflow of that order is there already, and no second one starts.
+            async def start_workflows(client, consumer, stop):
+                while not stop.is_set():
+                    message = await asyncio.to_thread(consumer.poll, 1)
+                    if message is None:
+                        continue
+                    if message.error():
+                        print("Kafka:", message.error())
+                        continue
+                    try:
+                        event = json.loads(message.value())
+                        order = Order(str(event["id"]), str(event["item"]), int(event["quantity"]))
+                    except (ValueError, TypeError, KeyError):
+                        print("left out, as it is not JSON of an order:", message.value())
+                    else:
+                        try:
+                            await client.start_workflow(
+                                OrderWorkflow.run,
+                                order,
+                                id=f"order-{order.id}",
+                                task_queue=TASK_QUEUE,
+                                id_reuse_policy=WorkflowIDReusePolicy.REJECT_DUPLICATE,
+                                rpc_timeout=timedelta(seconds=10),
+                            )
+                            print("started the workflow", f"order-{order.id}")
+                        except WorkflowAlreadyStartedError:
+                            print("there already: the workflow", f"order-{order.id}")
+                        except Exception as error:
+                            # Temporal is away: the same event again, in a moment.
+                            print("Temporal:", error)
+                            consumer.seek(TopicPartition(message.topic(), message.partition(), message.offset()))
+                            await asyncio.sleep(2)
+                            continue
+                    await asyncio.to_thread(consumer.commit, message=message, asynchronous=False)
+
+
+            async def main():
+                global producer
+                running = pathlib.Path("/tmp/running")
+                running.unlink(missing_ok=True)
+                stop = asyncio.Event()
+                asyncio.get_running_loop().add_signal_handler(signal.SIGTERM, stop.set)
+
+                client = None
+                while client is None and not stop.is_set():
+                    try:
+                        client = await Client.connect(os.environ["TEMPORAL_ADDRESS"], namespace=os.environ["TEMPORAL_NAMESPACE"])
+                    except RuntimeError as error:
+                        print("waiting for Temporal:", error)
+                        await asyncio.sleep(3)
+                if stop.is_set():
+                    return
+
+                producer = Producer({"bootstrap.servers": SERVERS, "enable.idempotence": True, "message.timeout.ms": 10000})
+                consumer = Consumer({
+                    "bootstrap.servers": SERVERS,
+                    "group.id": "order-worker",
+                    "enable.auto.commit": False,
+                    # A new group begins with the oldest order there is.
+                    "auto.offset.reset": "earliest",
+                })
+                consumer.subscribe(["orders"])
+                async with Worker(
+                    client,
+                    task_queue=TASK_QUEUE,
+                    workflows=[OrderWorkflow],
+                    activities=[reserve, pay, publish],
+                    activity_executor=ThreadPoolExecutor(10),
+                    max_concurrent_activities=10,
+                    graceful_shutdown_timeout=timedelta(seconds=20),
+                ):
+                    running.touch()
+                    print("the worker runs")
+                    await start_workflows(client, consumer, stop)
+                consumer.close()
+
+
+            if __name__ == "__main__":
+                asyncio.run(main())
+  - name: web
+    dependsOn: [topics, sample]
+    helm:
+      app: web-app
+      version: 1.0.2
+      project: event-driven-app
+      releaseName: web
+      values: |
+        # The sample of this stack, and not the chart's. For your own application give its image and the port it
+        # listens on, and leave out command, runAsUser, volumes, volumeMounts and PIP_INDEX_URL:
+        # image: {registry: registry.example.com, repository: team/shop, tag: "1.0.0"}
+        # port: 3000
+        sample: {enabled: false}
+        image: {repository: petasus-ai/catalog/library/python, tag: 3.12.16-slim}
+        command: [sh, /app/start.sh, web]
+        runAsUser: 1000
+        readOnlyRootFilesystem: true
+        volumes:
+        - {name: app, configMap: {name: sample-1.0.0}}
+        volumeMounts:
+        - {name: app, mountPath: /app, readOnly: true}
+        env:
+        - {name: KAFKA_BOOTSTRAP_SERVERS, value: "{{ .Outputs.kafka.bootstrapServers }}"}
+        - {name: PIP_INDEX_URL, value: "{{ .Values.packageIndex }}"}
+        probes:
+          liveness: {path: /healthz}
+          readiness: {path: /readyz}
+  # The worker takes no requests, so it has no Service and is no web-app.
+  - name: worker
+    dependsOn: [topics, temporal, sample]
+    manifest:
+      project: event-driven-app
+      manifest: |
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata: {name: worker}
+        spec:
+          replicas: 1
+          selector: {matchLabels: {app: worker}}
+          template:
+            metadata: {labels: {app: worker}}
+            spec:
+              automountServiceAccountToken: false
+              enableServiceLinks: false
+              # Longer than the worker waits for the steps it is at.
+              terminationGracePeriodSeconds: 45
+              securityContext:
+                runAsNonRoot: true
+                runAsUser: 1000
+                runAsGroup: 1000
+                seccompProfile: {type: RuntimeDefault}
+              containers:
+              - name: worker
+                # For your own worker give its image, and leave out command, readinessProbe, volumeMounts, volumes
+                # and PIP_INDEX_URL.
+                image: ${IMAGE_REGISTRY}quay.io/petasus-ai/catalog/library/python:3.12.16-slim
+                command: [sh, /app/start.sh, worker]
+                env:
+                - {name: KAFKA_BOOTSTRAP_SERVERS, value: "{{ .Outputs.kafka.bootstrapServers }}"}
+                - {name: TEMPORAL_ADDRESS, value: "{{ .Outputs.temporal.host }}:{{ .Outputs.temporal.port }}"}
+                - {name: TEMPORAL_NAMESPACE, value: "{{ .Outputs.temporal.namespace }}"}
+                - {name: PIP_INDEX_URL, value: "{{ .Values.packageIndex }}"}
+                # The worker makes the file once it takes work.
+                readinessProbe:
+                  exec: {command: [test, -e, /tmp/running]}
+                  periodSeconds: 3
+                resources:
+                  requests: {cpu: 50m, memory: 192Mi}
+                  limits: {memory: 512Mi}
+                securityContext:
+                  allowPrivilegeEscalation: false
+                  readOnlyRootFilesystem: true
+                  capabilities: {drop: [ALL]}
+                volumeMounts:
+                - {name: app, mountPath: /app, readOnly: true}
+                - {name: tmp, mountPath: /tmp}
+              volumes:
+              - name: app
+                configMap: {name: sample-1.0.0}
+              - name: tmp
+                emptyDir: {}
+  - name: route
+    dependsOn: [web]
+    manifest:
+      project: event-driven-app
+      manifest: |
+        apiVersion: gateway.networking.k8s.io/v1
+        kind: HTTPRoute
+        metadata: {name: web}
+        spec:
+          parentRefs: [{name: kubelb, namespace: kubelb}]
+          hostnames: ["{{ .Values.host }}"]
+          rules:
+          - backendRefs: [{name: web, port: 80}]
+  outputs:
+  - name: url
+    description: The application's address. The sample has no sign-in and shows only sample orders.
+    descriptions:
+      ko: 애플리케이션의 주소입니다. 샘플에는 로그인 기능이 없으며, 가상의 주문만 표시됩니다.
+      zh: 应用的地址。示例应用没有登录认证，仅显示虚构的订单。
+      tc: 應用程式的位址。範例沒有登入功能，只會顯示虛構的訂單。
+      ja: アプリケーションのアドレスです。サンプルにはログイン機能がなく、表示されるのは架空の注文のみです。
+    value: "{{ .Values.scheme }}://{{ .Values.host }}/"
+  - name: bootstrapServers
+    description: Kafka's address inside the cluster, for pods in the project event-driven-app. Kafka has no sign-in.
+    descriptions:
+      ko: event-driven-app 프로젝트의 파드에서 사용하는 Kafka의 주소입니다. 인증 없이 연결합니다.
+      zh: Kafka 的集群内地址，供项目 event-driven-app 的容器组使用。没有登录认证。
+      tc: Kafka 在叢集內的位址，供專案 event-driven-app 的容器組使用。它沒有登入功能。
+      ja: Kafkaのアドレスです。プロジェクトevent-driven-appのPodで使用します。認証なしで接続できます。
+    value: "{{ .Outputs.kafka.bootstrapServers }}"
+  - name: temporalAddress
+    description: Temporal's address inside the cluster, for workers and clients in the project event-driven-app. Temporal has no sign-in.
+    descriptions:
+      ko: event-driven-app 프로젝트의 워커와 클라이언트에서 사용하는 Temporal의 주소입니다. 인증 없이 연결합니다.
+      zh: Temporal 的集群内地址，供项目 event-driven-app 中的 worker 和客户端使用。没有登录认证。
+      tc: Temporal 在叢集內的位址，供專案 event-driven-app 中的工作者和用戶端使用。它沒有登入功能。
+      ja: Temporalのアドレスです。プロジェクトevent-driven-appのワーカーとクライアントで使用します。認証なしで接続できます。
+    value: "{{ .Outputs.temporal.host }}:{{ .Outputs.temporal.port }}"
+  - name: temporalNamespace
+    description: The Temporal namespace that contains the workflows.
+    descriptions:
+      ko: 워크플로가 저장되는 Temporal의 네임스페이스입니다.
+      zh: Temporal 中存放工作流的命名空间。
+      tc: Temporal 中存放工作流程的命名空間。
+      ja: ワークフローを保存するTemporalの名前空間です。
+    value: "{{ .Outputs.temporal.namespace }}"
+  - name: temporalURL
+    description: The address of Temporal's web page inside the cluster. The page has no sign-in, so only pods in the project can reach it. Open it with kubectl port-forward.
+    descriptions:
+      ko: Temporal의 웹 페이지입니다. 로그인 기능이 없으므로 같은 프로젝트의 파드만 접근할 수 있습니다. kubectl port-forward로 접속하세요.
+      zh: Temporal Web 页面的集群内地址。该页面没有登录认证，因此仅供所在项目的容器组访问。请使用 kubectl port-forward 打开。
+      tc: Temporal 網頁在叢集內的位址。由於沒有登入功能，只供其專案的容器組存取。請使用 kubectl port-forward 開啟。
+      ja: Temporalのウェブページです。ログイン機能がないため、同じプロジェクトのPodのみがアクセスできます。kubectl port-forwardで開いてください。
+    value: "{{ .Outputs.temporal.url }}"
+  - name: databaseSecret
+    description: The Secret that holds the username and password of Temporal's database. Your applications need their own database.
+    descriptions:
+      ko: Temporal 데이터베이스의 사용자 이름과 비밀번호가 들어 있는 시크릿입니다. 애플리케이션에는 별도의 데이터베이스가 필요합니다.
+      zh: 存放 Temporal 数据库用户名和密码的保密字典。应用应使用自己的数据库。
+      tc: 存放 Temporal 資料庫使用者名稱和密碼的祕密。應用程式需要自己的資料庫。
+      ja: Temporalのデータベースのユーザー名とパスワードを保存したシークレットです。アプリケーションには専用のデータベースが必要です。
+    value: "event-driven-app/{{ .Outputs.db.passwordSecret }}"

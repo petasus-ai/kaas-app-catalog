@@ -1,6 +1,27 @@
 chart: 'ClickHouse, a column database for fast queries over many rows, as a cluster: two servers that hold the same data, and three Keepers that agree on it, so the database goes on when a server fails. Shards spread larger data. The app clickhouse-operator runs it, and has to be there first. The password is made at random. Its data and password stay when the app is deleted, so installing it again with the same name in the same project picks them up. The ConfigMap <release>-connection holds how to connect, for the next task of a stack.'
-en: ClickHouse is a column-oriented database for fast queries over large numbers of rows, here installed as a cluster. Two servers hold the same data, and three ClickHouse Keeper nodes coordinate them, so the database stays available when one server fails. You can add shards to spread larger amounts of data. Install the app clickhouse-operator first, because it runs the cluster. The password is randomly generated. The data and the password are kept when the app is deleted. To use them again, reinstall the app with the same name in the same project. The ConfigMap <release>-connection provides the connection details for the next task of a stack.
-ko: ClickHouse는 대량의 행을 빠르게 쿼리하는 컬럼 기반 데이터베이스이며, 이 앱은 클러스터로 설치합니다. 같은 데이터를 저장하는 서버 2대와 데이터 일치를 조율하는 Keeper 3대로 구성되어, 서버 1대에 장애가 발생해도 데이터베이스가 계속 작동합니다. 데이터가 많으면 샤드로 분산할 수 있습니다. 이 클러스터를 운영하는 clickhouse-operator 앱을 먼저 설치해야 합니다. 비밀번호는 무작위로 생성됩니다. 앱을 삭제해도 데이터와 비밀번호는 남으므로, 같은 프로젝트에 같은 이름으로 다시 설치하면 그대로 이어서 사용할 수 있습니다. 스택의 다음 작업에서 사용할 연결 정보는 <release>-connection 컨피그맵에 있습니다.
-zh: ClickHouse 是列式数据库，可快速查询大量数据行，此应用以集群方式运行：两台服务器保存相同的数据，三个 Keeper 负责保持数据一致，因此一台服务器发生故障时数据库仍可继续工作。数据量更大时，可以用分片分散数据。集群由应用 clickhouse-operator 负责运行，请先安装该应用。密码随机生成。删除应用后，数据和密码会保留，在同一项目中以相同名称重新安装即可继续使用。配置字典 <release>-connection 中存放连接信息，供堆栈的下一个任务使用。
-tc: ClickHouse 是可快速查詢大量資料列的欄式資料庫，此應用程式以叢集形式執行：兩台伺服器存放相同的資料，三個 Keeper 負責協調資料的一致性，因此一台伺服器故障時，資料庫仍可繼續運作。資料量較大時，可使用分片分散資料。它由應用程式 clickhouse-operator 執行，因此必須先安裝該應用程式。密碼會隨機產生。刪除應用程式後，其資料和密碼會保留，因此在同一專案中以相同名稱重新安裝時，會沿用這些資料。設定字典 <release>-connection 存放連線資訊，供堆疊的下一個任務使用。
-ja: ClickHouseは、大量の行に対するクエリを高速に処理する列指向データベースです。このアプリはクラスター構成で、同じデータを保存する2つのサーバーと、データの整合性を保つ3つのKeeperがあるため、サーバーに障害が発生してもデータベースは動作し続けます。データが大きい場合は、シャードに分散できます。アプリclickhouse-operatorが管理するため、このオペレーターを先にインストールする必要があります。パスワードはランダムに生成されます。アプリを削除しても、データとパスワードは残り、同じプロジェクトに同じ名前で再度インストールすると、そのまま引き継がれます。スタックの次のタスクで使用する接続情報は、ConfigMap <release>-connectionにあります。
+summary:
+  en: ClickHouse on two servers with the same data and three Keepers. It goes on when one of them stops.
+  ko: 컬럼 기반 데이터베이스 ClickHouse를 같은 데이터를 가진 서버 2대와 Keeper 3대로 실행합니다. 한 대가 멈춰도 계속 작동합니다.
+  zh: 由 2 台数据相同的服务器和 3 个 Keeper 组成的 ClickHouse 列式数据库集群，一台服务器停止时仍可继续运行。
+  tc: 由 2 台資料相同的伺服器和 3 個 Keeper 組成的 ClickHouse，其中一台停止時仍可繼續運作。
+  ja: 同じデータを持つ2個のサーバーと3個のKeeperで構成するClickHouseデータベースです。1個が停止しても動き続けます。
+en: |-
+  ClickHouse is a column-oriented database for fast queries over large numbers of rows, here installed as a cluster. Two servers hold the same data, and three ClickHouse Keeper nodes coordinate them, so the database stays available when one server fails.
+
+  You can add shards to spread larger amounts of data. Install the app clickhouse-operator first, because it runs the cluster. The password is randomly generated. The data and the password are kept when the app is deleted. To use them again, reinstall the app with the same name in the same project. The ConfigMap <release>-connection provides the connection details for the next task of a stack.
+ko: |-
+  ClickHouse는 대량의 행을 빠르게 쿼리하는 컬럼 기반 데이터베이스이며, 이 앱은 클러스터로 설치합니다. 같은 데이터를 저장하는 서버 2대와 데이터 일치를 조율하는 Keeper 3대로 구성되어, 서버 1대에 장애가 발생해도 데이터베이스가 계속 작동합니다.
+
+  데이터가 많으면 샤드로 분산할 수 있습니다. 이 클러스터를 운영하는 clickhouse-operator 앱을 먼저 설치해야 합니다. 비밀번호는 무작위로 생성됩니다. 앱을 삭제해도 데이터와 비밀번호는 남으므로, 같은 프로젝트에 같은 이름으로 다시 설치하면 그대로 이어서 사용할 수 있습니다. 스택의 다음 작업에서 사용할 연결 정보는 <release>-connection 컨피그맵에 있습니다.
+zh: |-
+  ClickHouse 是列式数据库，可快速查询大量数据行，此应用以集群方式运行：两台服务器保存相同的数据，三个 Keeper 负责保持数据一致，因此一台服务器发生故障时数据库仍可继续工作。
+
+  数据量更大时，可以用分片分散数据。集群由应用 clickhouse-operator 负责运行，请先安装该应用。密码随机生成。删除应用后，数据和密码会保留，在同一项目中以相同名称重新安装即可继续使用。配置字典 <release>-connection 中存放连接信息，供堆栈的下一个任务使用。
+tc: |-
+  ClickHouse 是可快速查詢大量資料列的欄式資料庫，此應用程式以叢集形式執行：兩台伺服器存放相同的資料，三個 Keeper 負責協調資料的一致性，因此一台伺服器故障時，資料庫仍可繼續運作。
+
+  資料量較大時，可使用分片分散資料。它由應用程式 clickhouse-operator 執行，因此必須先安裝該應用程式。密碼會隨機產生。刪除應用程式後，其資料和密碼會保留，因此在同一專案中以相同名稱重新安裝時，會沿用這些資料。設定字典 <release>-connection 存放連線資訊，供堆疊的下一個任務使用。
+ja: |-
+  ClickHouseは、大量の行に対するクエリを高速に処理する列指向データベースです。このアプリはクラスター構成で、同じデータを保存する2個のサーバーと、データの整合性を保つ3個のKeeperがあるため、サーバーに障害が発生してもデータベースは動作し続けます。
+
+  データが大きい場合は、シャードに分散できます。アプリclickhouse-operatorが管理するため、このオペレーターを先にインストールする必要があります。パスワードはランダムに生成されます。アプリを削除しても、データとパスワードは残り、同じプロジェクトに同じ名前で再度インストールすると、そのまま引き継がれます。スタックの次のタスクで使用する接続情報は、ConfigMap <release>-connectionにあります。

@@ -1,6 +1,27 @@
 chart: 'Jitsi Meet, video meetings in the browser. Set url to the address people open, by HTTPS, and give it a route to the Service <release>, port 80. Two people talk directly, from browser to browser; from three on, the video goes through the video bridge by UDP, port 10000, which no gateway for HTTP carries: set videobridge.service.type to LoadBalancer or NodePort, and videobridge.addresses to the address that people reach. A host opens a meeting, with the name and random password in the Secret <release>-admin; guests then come in by the link alone. The hosts'' accounts stay when the app is deleted. With auth.type jwt, another program makes the hosts, by links with a token.'
-en: Jitsi Meet provides video meetings in the browser. Set url to the HTTPS address that people open, and add a route for its hostname to the Service <release>, port 80. In a meeting of two people, the browsers connect directly to each other. With three or more people, the video goes through the video bridge over UDP, port 10000, which an HTTP gateway cannot carry. For such meetings, set videobridge.service.type to LoadBalancer or NodePort, and videobridge.addresses to the address at which people can reach the bridge. A host starts a meeting with the username and random password in the Secret <release>-admin. Guests then join with only the link. The accounts of the hosts are kept when the app is deleted. If you set auth.type to jwt, another program decides who is a host by giving out links with a token.
-ko: Jitsi Meet은 브라우저에서 사용하는 화상 회의 앱입니다. url에는 사용자가 접속할 HTTPS 주소를 설정하고, <release> 서비스의 포트 80으로 연결하는 라우트를 추가하세요. 2명이 회의할 때는 브라우저끼리 직접 연결됩니다. 3명부터는 영상이 UDP 포트 10000으로 비디오 브리지를 거치며, HTTP 게이트웨이는 이 트래픽을 전달하지 못합니다. 3명 이상이 회의하려면 videobridge.service.type을 LoadBalancer 또는 NodePort로 설정하고, videobridge.addresses에 사용자가 접근할 수 있는 주소를 설정하세요. 회의는 호스트가 로그인하여 시작하며, 이후 게스트는 링크만으로 참가합니다. 호스트의 이름과 무작위로 생성된 비밀번호는 <release>-admin 시크릿에 있습니다. 앱을 삭제해도 호스트의 계정은 남습니다. auth.type을 jwt로 설정하면 다른 프로그램이 토큰이 포함된 링크로 호스트를 지정합니다.
-zh: Jitsi Meet 用于在浏览器中进行视频会议。请将 url 设为用户访问的 HTTPS 地址，并为其添加指向服务 <release>（端口 80）的路由。两人会议时，浏览器之间直接通信；三人及以上时，视频通过视频桥以 UDP 端口 10000 传输，HTTP 网关无法转发：请将 videobridge.service.type 设为 LoadBalancer 或 NodePort，并将 videobridge.addresses 设为用户可以访问的地址。主持人使用保密字典 <release>-admin 中的用户名和随机密码开启会议，之后访客只需打开链接即可加入。删除应用后，主持人的账户会保留。auth.type 为 jwt 时，由其他程序通过带令牌的链接指定主持人。
-tc: Jitsi Meet 提供在瀏覽器中使用的視訊會議。請將 url 設為使用者以 HTTPS 開啟的位址，並新增指向服務 <release> 連接埠 80 的路由。兩人通話時，瀏覽器之間會直接連線；三人以上時，視訊會以 UDP 經由視訊橋接器的連接埠 10000 傳輸，而 HTTP 閘道無法傳輸此流量：請將 videobridge.service.type 設為 LoadBalancer 或 NodePort，並將 videobridge.addresses 設為使用者可連線的位址。主持人使用祕密 <release>-admin 中的使用者名稱和隨機密碼開啟會議，之後訪客只需連結即可加入。刪除應用程式後，主持人的帳戶會保留。若將 auth.type 設為 jwt，則由其他程式透過含有權杖的連結指定主持人。
-ja: Jitsi Meetは、ブラウザーで使用するビデオ会議アプリです。urlにユーザーが開くHTTPSのアドレスを設定し、サービス<release>のポート80へのルートを追加してください。2人の会議では、ブラウザー同士が直接通信します。3人以上の場合、ビデオはUDPのポート10000でビデオブリッジを経由しますが、HTTP用のゲートウェイはUDPを転送できません。videobridge.service.typeをLoadBalancerまたはNodePortに、videobridge.addressesをユーザーが接続できるアドレスに設定してください。会議はホストが、シークレット<release>-adminにある名前とランダムなパスワードで開始し、ゲストはリンクだけで参加できます。アプリを削除しても、ホストのアカウントは残ります。auth.typeをjwtにすると、別のプログラムがトークン付きのリンクでホストを作成します。
+summary:
+  en: Video meetings that open in the browser, with nothing to install.
+  ko: 브라우저에서 바로 여는 화상 회의입니다. 따로 설치할 프로그램이 없습니다.
+  zh: 直接在浏览器中打开的视频会议，无需另外安装软件。
+  tc: 直接在瀏覽器中開啟的視訊會議，無需另外安裝軟體。
+  ja: ブラウザーですぐに開けるビデオ会議です。別のソフトウェアをインストールする必要はありません。
+en: |-
+  Jitsi Meet provides video meetings in the browser.
+
+  Set url to the HTTPS address that people open, and add a route for its hostname to the Service <release>, port 80. In a meeting of two people, the browsers connect directly to each other. With three or more people, the video goes through the video bridge over UDP, port 10000, which an HTTP gateway cannot carry. For such meetings, set videobridge.service.type to LoadBalancer or NodePort, and videobridge.addresses to the address at which people can reach the bridge. A host starts a meeting with the username and random password in the Secret <release>-admin. Guests then join with only the link. The accounts of the hosts are kept when the app is deleted. If you set auth.type to jwt, another program decides who is a host by giving out links with a token.
+ko: |-
+  Jitsi Meet은 브라우저에서 사용하는 화상 회의 앱입니다.
+
+  url 값에는 사용자가 접속할 HTTPS 주소를 설정하고, <release> 서비스의 포트 80으로 연결하는 라우트를 추가하세요. 2명이 회의할 때는 브라우저끼리 직접 연결됩니다. 3명부터는 영상이 UDP 포트 10000으로 비디오 브리지를 거치며, HTTP 게이트웨이는 이 트래픽을 전달하지 못합니다. 3명 이상이 회의하려면 videobridge.service.type을 LoadBalancer 또는 NodePort로 설정하고, videobridge.addresses에 사용자가 접근할 수 있는 주소를 설정하세요. 회의는 호스트가 로그인하여 시작하며, 이후 게스트는 링크만으로 참가합니다. 호스트의 이름과 무작위로 생성된 비밀번호는 <release>-admin 시크릿에 있습니다. 앱을 삭제해도 호스트의 계정은 남습니다. auth.type을 jwt로 설정하면 다른 프로그램이 토큰이 포함된 링크로 호스트를 지정합니다.
+zh: |-
+  Jitsi Meet 用于在浏览器中进行视频会议。
+
+  请将 url 设为用户访问的 HTTPS 地址，并为其添加指向服务 <release>（端口 80）的路由。两人会议时，浏览器之间直接通信；三人及以上时，视频经由视频桥通过 UDP 端口 10000 传输，HTTP 网关无法转发：请将 videobridge.service.type 设为 LoadBalancer 或 NodePort，并将 videobridge.addresses 设为用户可以访问的地址。主持人使用保密字典 <release>-admin 中的用户名和随机密码开启会议，之后访客只需打开链接即可加入。删除应用后，主持人的账户会保留。auth.type 为 jwt 时，由其他程序通过带令牌的链接指定主持人。
+tc: |-
+  Jitsi Meet 提供在瀏覽器中使用的視訊會議。
+
+  請將 url 設為使用者以 HTTPS 開啟的位址，並新增指向服務 <release> 連接埠 80 的路由。兩人通話時，瀏覽器之間會直接連線；三人以上時，視訊會以 UDP 經由視訊橋接器的連接埠 10000 傳輸，而 HTTP 閘道無法傳輸此流量：請將 videobridge.service.type 設為 LoadBalancer 或 NodePort，並將 videobridge.addresses 設為使用者可連線的位址。主持人使用祕密 <release>-admin 中的使用者名稱和隨機密碼開啟會議，之後訪客只需連結即可加入。刪除應用程式後，主持人的帳戶會保留。若將 auth.type 設為 jwt，則由其他程式透過含有權杖的連結指定主持人。
+ja: |-
+  Jitsi Meetは、ブラウザーで使用するビデオ会議アプリです。
+
+  urlにユーザーが開くHTTPSのアドレスを設定し、サービス<release>のポート80へのルートを追加してください。2人の会議では、ブラウザー同士が直接通信します。3人以上の場合、ビデオはUDPのポート10000でビデオブリッジを経由しますが、HTTP用のゲートウェイはUDPを転送できません。そのため、3人以上で使用する場合は、videobridge.service.typeをLoadBalancerまたはNodePortに、videobridge.addressesをユーザーが接続できるアドレスに設定してください。会議は、ホストがシークレット<release>-adminにあるユーザー名とランダムなパスワードを使用して開始し、ゲストはリンクだけで参加できます。アプリを削除しても、ホストのアカウントは残ります。auth.typeをjwtにすると、別のプログラムがトークン付きのリンクでホストを作成します。

@@ -20,13 +20,19 @@ spec:
     interval: 30s
     rules:
     {{- range $kinds }}
+    {{- $seconds := 0.0 }}
+    {{- if eq . "prefill" }}
+    {{- $seconds = float64 ($scaling.prefill.firstTokenSeconds | default 0) }}
+    {{- else if eq . "decode" }}
+    {{- $seconds = divf (float64 ($scaling.decode.betweenTokensMilliseconds | default 0)) 1000 }}
+    {{- end }}
     - record: hpa_dynamo_load
       labels:
         namespace: {{ $.Release.Namespace }}
         dynamo_graph: {{ $.Release.Name }}
         dynamo_component_type: {{ . }}
       expr: |
-        {{- include "dynamo-model.load" (dict "ns" $.Release.Namespace "release" $.Release.Name "kind" . "waiting" (int $scaling.waitingPerReplica)) | nindent 8 }}
+        {{- include "dynamo-model.load" (dict "ns" $.Release.Namespace "release" $.Release.Name "kind" . "waiting" (int $scaling.waitingPerReplica) "seconds" $seconds) | nindent 8 }}
     {{- end }}
 {{- end }}
 {{- range $kinds }}

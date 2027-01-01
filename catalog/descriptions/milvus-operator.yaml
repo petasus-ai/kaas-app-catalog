@@ -1,6 +1,27 @@
 chart: 'The operator of Milvus, a vector database for very large collections: it runs a Milvus for each Milvus resource, in any project. One per cluster. A Milvus needs an etcd and S3 storage, such as the app seaweedfs: the ConfigMap <release>-example has a small one to start from. Deleting the app leaves the databases and the resources in place.'
-en: Milvus Operator runs Milvus, a vector database for very large collections. The operator creates a Milvus database for each Milvus resource in any project. Install only one per cluster. Milvus needs etcd and S3 storage, such as the app seaweedfs. The ConfigMap <release>-example contains a small Milvus database as a starting point. The databases and the resources are kept when the app is deleted.
-ko: '대규모 컬렉션을 위한 벡터 데이터베이스 Milvus의 오퍼레이터로, 프로젝트에 관계없이 Milvus 리소스마다 Milvus를 하나씩 실행합니다. 클러스터에 하나만 설치합니다. Milvus에는 etcd와 S3 스토리지(예: seaweedfs 앱)가 필요합니다. 처음 시작할 때 사용할 수 있는 소규모 예제가 <release>-example 컨피그맵에 있습니다. 앱을 삭제해도 데이터베이스와 리소스는 그대로 남습니다.'
-zh: 向量数据库 Milvus 的 Operator，为任何项目中的每个 Milvus 资源运行一个 Milvus。Milvus 适用于超大规模的向量数据。每个集群只能安装一个。Milvus 需要 etcd 和 S3 存储（例如应用 seaweedfs）：配置字典 <release>-example 中提供了一个小型 Milvus 示例，可作为起点。删除应用后，数据库和资源会保留。
-tc: 向量資料庫 Milvus 的 Operator，會為任何專案中的每個 Milvus 資源執行一個 Milvus。Milvus 適用於極大型的集合。每個叢集僅限安裝一個。Milvus 需要 etcd 和 S3 儲存（例如應用程式 seaweedfs）：設定字典 <release>-example 提供可作為起點的小型 Milvus。刪除應用程式後，資料庫和資源會保留。
-ja: Milvusのオペレーターです。Milvusは、非常に大規模なコレクション向けのベクトルデータベースです。オペレーターは、どのプロジェクトでも、MilvusリソースごとにMilvusを実行します。クラスターごとに1つだけインストールします。Milvusには、etcdと、アプリseaweedfsなどのS3ストレージが必要です。ひな形として使用できる小規模なMilvusの例が、ConfigMap <release>-exampleにあります。アプリを削除しても、データベースとリソースは残ります。
+summary:
+  en: Makes and runs Milvus, a vector database for very much data, as resources.
+  ko: 대규모 데이터를 위한 벡터 데이터베이스 Milvus를 리소스로 만들고 운영하는 오퍼레이터입니다.
+  zh: 以资源形式创建并运维超大规模向量数据库 Milvus 的 Operator。
+  tc: 以 Kubernetes 資源的形式建立並維運超大規模向量資料庫 Milvus。
+  ja: 大量のベクトルを扱うデータベースMilvusをリソースとして作成、運用します。
+en: |-
+  Milvus Operator runs Milvus, a vector database for very large collections. The operator creates a Milvus database for each Milvus resource in any project.
+
+  Install only one per cluster. Milvus needs etcd and S3 storage, such as the app seaweedfs. The ConfigMap <release>-example contains a small Milvus database as a starting point. The databases and the resources are kept when the app is deleted.
+ko: |-
+  대규모 컬렉션을 위한 벡터 데이터베이스 Milvus의 오퍼레이터로, 프로젝트에 관계없이 Milvus 리소스마다 Milvus를 하나씩 실행합니다.
+
+  클러스터에 하나만 설치합니다. Milvus에는 etcd와 S3 스토리지(예: seaweedfs 앱)가 필요합니다. 처음 시작할 때 사용할 수 있는 소규모 예제가 <release>-example 컨피그맵에 있습니다. 앱을 삭제해도 데이터베이스와 리소스는 그대로 남습니다.
+zh: |-
+  向量数据库 Milvus 的 Operator，为任何项目中的每个 Milvus 资源运行一个 Milvus。Milvus 适用于超大规模的向量数据。
+
+  每个集群只能安装一个。Milvus 需要 etcd 和 S3 存储（例如应用 seaweedfs）：配置字典 <release>-example 中提供了一个小型 Milvus 示例，可作为起点。删除应用后，数据库和资源会保留。
+tc: |-
+  向量資料庫 Milvus 的 Operator，會為任何專案中的每個 Milvus 資源執行一個 Milvus。Milvus 適用於極大型的集合。
+
+  每個叢集僅限安裝一個。Milvus 需要 etcd 和 S3 儲存（例如應用程式 seaweedfs）：設定字典 <release>-example 提供可作為起點的小型 Milvus。刪除應用程式後，資料庫和資源會保留。
+ja: |-
+  Milvusのオペレーターです。Milvusは、非常に大規模なコレクション向けのベクトルデータベースです。オペレーターは、どのプロジェクトでも、MilvusリソースごとにMilvusを実行します。
+
+  クラスターごとに1つだけインストールします。Milvusには、etcdと、アプリseaweedfsなどのS3ストレージが必要です。ひな形として使用できる小規模なMilvusの例が、ConfigMap <release>-exampleにあります。アプリを削除しても、データベースとリソースは残ります。

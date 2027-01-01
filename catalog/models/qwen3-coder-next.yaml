@@ -3,13 +3,13 @@ name: qwen3-coder-next
 displayName: Qwen3-Coder-Next
 description: Qwen3-Coder-Next, a language model for writing code and for agents that work on a repository.
 descriptions:
-  ko: 코드 작성과 저장소 작업에 맞춘 코딩 모델.
+  ko: 코드 작성과 저장소 작업에 맞춘 코딩 모델입니다.
   zh: 适合编写代码和处理代码仓库的编程模型。
   tc: 適合撰寫程式碼與處理程式碼存放庫的程式設計模型。
-  ja: コード作成とリポジトリ作業に合わせたコーディングモデル。
+  ja: コード作成とリポジトリ作業に合わせたコーディングモデルです。
 # Offered before its tests on a GPU, and named so in the App Store. 1.0.0, without offerUntested, comes
 # once every profile here has passed.
-chartVersion: 0.1.1
+chartVersion: 0.1.2
 offerUntested: true
 kind: chat
 use: coding

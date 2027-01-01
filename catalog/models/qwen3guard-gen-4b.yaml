@@ -4,13 +4,13 @@ name: qwen3guard-gen-4b
 displayName: Qwen3Guard-Gen-4B
 description: Qwen3Guard-Gen-4B is a guardrail safety model that detects harmful content and jailbreak attempts in questions and answers.
 descriptions:
-  ko: 질문과 답변에서 유해한 내용과 우회 시도를 찾는 가드레일 모델.
+  ko: 질문과 답변에서 유해한 내용과 탈옥 시도를 찾는 가드레일 모델입니다.
   zh: 在提问和回答中查找有害内容和越狱尝试的护栏模型。
   tc: 用於防護機制的安全模型，可找出提問與回答中的有害內容與越獄嘗試。
-  ja: 質問と回答から有害な内容と脱獄の試みを検出するガードレールモデル。
+  ja: 質問と回答から有害な内容と脱獄の試みを検出するガードレールモデルです。
 # Offered before its tests on a GPU, and named so in the App Store. 1.0.0, without offerUntested, comes
 # once every profile here has passed.
-chartVersion: 0.1.7
+chartVersion: 0.1.8
 offerUntested: true
 kind: chat
 use: guardrail

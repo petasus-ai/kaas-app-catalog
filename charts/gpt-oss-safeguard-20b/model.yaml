@@ -43,13 +43,13 @@ apis:
     path: /v1/rerank
 contextLength: 131072
 descriptions:
-  ja: 企業が定めたルールで質問と回答を判定するガードレールモデル。
-  ko: 회사가 정한 규칙으로 질문과 답변을 판정하는 가드레일 모델.
+  ja: 企業が定めたルールで質問と回答を判定するガードレールモデルです。
+  ko: 회사가 정한 규칙으로 질문과 답변을 판정하는 가드레일 모델입니다.
   tc: 用於防護機制的模型，依企業制定的規則判斷提問與回答。
   zh: 按企业制定的规则判断提问和回答的护栏模型。
 displayName: gpt-oss-safeguard-20b
 engine:
-  chart: 1.9.1
+  chart: 1.9.2
   name: vllm
   version: 0.36.0
 kind: chat

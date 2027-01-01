@@ -1,14 +1,18 @@
 # Which LoRA adapters vLLM may load, asked before it starts: it does not start at all when it cannot read
 # one of them. One that is not for this model is left out, and the model and the others go on. The arguments
 # are those of vllm serve, whose first is the model. The adapters are in $ADAPTERS, a JSON list of name, path
-# and baseModel. What vLLM is given for them goes to the file $ADAPTER_ARGS, and what came of each, as JSON, into
-# the termination message, where the platform reads it: a code and its values to say it in the user's language,
-# and a sentence in English.
+# and baseModel, or in the file $ADAPTER_LIST where they change while vLLM runs (petasus_adapters.py). What vLLM is given
+# for them goes to the file $ADAPTER_ARGS, and what came of each, as JSON, into the termination message, where the
+# platform reads it: a code and its values to say it in the user's language, and a sentence in English.
 import json
 import os
 import re
 import sys
 import tempfile
+
+
+# As many as values.schema.json allows.
+MOST = 30
 
 
 def model_name(name):
@@ -138,7 +142,12 @@ def supports(args):
 
 def main():
     model, root = sys.argv[1], os.environ["ADAPTER_ROOT"]
-    adapters = json.loads(os.environ["ADAPTERS"])
+    live = os.environ.get("ADAPTER_LIST", "")
+    if live:
+        with open(live, encoding="utf-8") as f:
+            adapters = json.load(f)
+    else:
+        adapters = json.loads(os.environ["ADAPTERS"])
     able, vllm = supports(sys.argv[1:])
     config = {}
     try:
@@ -162,12 +171,15 @@ def main():
         else:
             served.append((adapter["name"], directory))
     lines = []
-    if served:
+    if served or live and able is not False:
         # The names and paths have no spaces (values.schema.json), so the shell can split them.
         lines = ["--enable-lora", f"--max-lora-rank={os.environ['ADAPTER_MAX_RANK']}", f"--max-loras={os.environ['ADAPTER_MAX_LORAS']}",
                  # All stay in the container's memory: else each change of one would read the volume.
-                 f"--max-cpu-loras={max(len(served), int(os.environ['ADAPTER_MAX_LORAS']))}",
-                 "--lora-modules", *(f"{name}={directory}" for name, directory in served)]
+                 f"--max-cpu-loras={MOST if live else max(len(served), int(os.environ['ADAPTER_MAX_LORAS']))}"]
+        if live:
+            lines.append("--middleware=petasus_adapters.OnlyFromHere")
+        if served:
+            lines += ["--lora-modules", *(f"{name}={directory}" for name, directory in served)]
     with open(os.environ["ADAPTER_ARGS"], "w", encoding="utf-8") as f:
         f.write("\n".join(lines))
     result = {"served": [name for name, _ in served], "refused": refused}

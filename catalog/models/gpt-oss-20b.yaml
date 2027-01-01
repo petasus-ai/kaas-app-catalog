@@ -3,13 +3,13 @@ name: gpt-oss-20b
 displayName: gpt-oss-20b
 description: gpt-oss-20b, OpenAI's small open language model for work that needs reasoning and tools.
 descriptions:
-  ko: 추론과 도구 호출에 쓰는 작은 모델.
+  ko: 추론과 도구 호출에 쓰는 작은 모델입니다.
   zh: 用于推理和工具调用的小型模型。
   tc: 用於推理與工具呼叫的小型模型。
-  ja: 推論とツール呼び出しに使う小型モデル。
+  ja: 推論とツール呼び出しに使う小型モデルです。
 # Offered before its tests on a GPU, and named so in the App Store. 1.0.0, without offerUntested, comes
 # once every profile here has passed.
-chartVersion: 0.1.1
+chartVersion: 0.1.2
 offerUntested: true
 kind: chat
 use: reasoning

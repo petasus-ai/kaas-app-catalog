@@ -23,7 +23,8 @@
 # The platform may have the questions and answers themselves kept for its records, for some services or for all.
 # Nobody does without its word: what is in the database by then, and what a new version finds there, is "no".
 # They are masked before they are written, whatever the policies let through, and one that cannot be masked is not
-# written. They wait in the database until the platform has copied them, and go then.
+# written. Only where the platform's administrator chose to have them as they were is nothing looked for. They wait in
+# the database until the platform has copied them, and go then.
 # The platform may also have calls refused while its records cannot be stored. That holds for some minutes at a
 # time, and ends by itself where the platform does not say it again.
 import asyncio
@@ -45,6 +46,8 @@ import petasus_guard_scan as scan  # noqa: E402
 
 BASE = "/petasus/guardrails"
 POLL, FLUSH, ALIVE = 3, 1, 30
+# How often a gateway writes down that a model which rests is asked for, in seconds.
+WANTS = 3
 # Rows of findings that wait for the database. More are counted, and not kept.
 WAITING = 20_000
 PLACES = ("Question", "Answer", "ToolCall")
@@ -181,13 +184,17 @@ class Bundle:
                 if p.get("common")
                 or (team and team in (p.get("teams") or ()))
                 or (reach.unknown and (p.get("hosts") or p.get("external")))
-                or reach.hosts.intersection(p.get("hosts") or ())
+                # A policy of some providers outside names the relay too, for a gateway that does not know of them.
+                or reach.providers.intersection(p.get("providers") or ())
+                or (not p.get("providers") and reach.hosts.intersection(p.get("hosts") or ()))
                 or (reach.external and p.get("external"))
             ]
         )
 
 
 CLUSTER = re.compile(r"https?://([a-z0-9-]+\.[a-z0-9-]+)\.svc(?:\.[a-z0-9.-]+)?(?::[0-9]+)?(?:/|$)")
+
+OUTSIDE = re.compile(r"(?:openai/)?external/([a-z0-9-]+)/")
 
 
 def others(data):
@@ -216,6 +223,8 @@ class Reach:
         from litellm.proxy.proxy_server import llm_router
 
         self.hosts, self.external, self.unknown = set(), False, llm_router is None
+        # The companies outside, whose models the platform's relay knows as external/<provider>/<model>.
+        self.providers = set()
         todo, seen = [n for n in names if isinstance(n, str)], set()
         if not todo:
             self.unknown = True
@@ -242,6 +251,9 @@ class Reach:
                     todo += more
                     self.unknown = self.unknown or not more
                     continue
+                outside = OUTSIDE.match(str(params.get("model") or ""))
+                if outside:
+                    self.providers.add(outside.group(1))
                 m = CLUSTER.match(str(params.get("api_base") or ""))
                 if m:
                     self.hosts.add(m.group(1))
@@ -432,6 +444,12 @@ class Call:
             GUARD.store.add(self)
         self.rows = {}
 
+    def looked(self, place):
+        """Counts a text for each policy that looks at such."""
+        for p in self.set.policies:
+            if any(place in r.on for r in p["_rules"]):
+                GUARD.store.looked[p["name"], place] += 1
+
 
 def _is_json(text):
     try:
@@ -463,6 +481,14 @@ JSON object and nothing else: {"violation": 1} if it breaks the policy above, {"
 
 class NoVerdict(Exception):
     pass
+
+
+def _in_parts(text):
+    """A text in the lengths that a model that checks can read."""
+    parts = [text[i : i + PART] for i in range(0, len(text), PART - 200)] if len(text) > PART else [text]
+    if len(parts) > PARTS:
+        raise NoVerdict("the text is too long")
+    return parts
 
 
 class Checkers:
@@ -521,28 +547,44 @@ class Checkers:
     async def look(self, call, place, stage, rules, text):
         """The rules of one stage that a text breaks."""
         bundle = call.set.bundle
-        parts = [text[i : i + PART] for i in range(0, len(text), PART - 200)] if len(text) > PART else [text]
-        if len(parts) > PARTS:
-            raise NoVerdict("the text is too long")
+        parts = _in_parts(text)
         begins = time.perf_counter()
         try:
             if stage == SAFETY:
                 question = None if place == "Question" else call.question
                 answers = await asyncio.gather(*(self.safety(bundle.safety, p, question) for p in parts))
-                hit = []
-                for kinds, controversial in answers:
-                    for r in rules:
-                        if r.kind in kinds and (r.spec.get("strict") or not controversial) and r not in hit:
-                            hit.append(r)
-                    if "Other" in kinds and not controversial and not hit:
-                        # A kind that it names in another way than its model card: the strictest rule.
-                        hit.append(max(rules, key=lambda r: scan.RANK[r.action]))
-                return hit
-            asked = [(r, p) for r in rules for p in parts]
+                hit = self.broken(rules, answers)
+                # Once more without what a rule leaves out, where the text has that.
+                return [r for r in hit if not await self.excepted(bundle.safety, r, text, question)]
+            asked = []
+            for r in rules:
+                left = r.exceptions.without(text) if r.exceptions else None
+                asked += [(r, p) for p in (parts if left is None else _in_parts(left) if left else ())]
             answers = await asyncio.gather(*(self.company(bundle.company, p, r.spec["text"]) for r, p in asked))
             return list(dict.fromkeys(r for (r, _), yes in zip(asked, answers) if yes))
         finally:
             GUARD.took(stage, begins)
+
+    @staticmethod
+    def broken(rules, answers):
+        """The rules that the safety model's answers say are broken."""
+        hit = []
+        for kinds, controversial in answers:
+            for r in rules:
+                if r.kind in kinds and (r.spec.get("strict") or not controversial) and r not in hit:
+                    hit.append(r)
+            if "Other" in kinds and not controversial and not hit:
+                # A kind that it names in another way than its model card: the strictest rule.
+                hit.append(max(rules, key=lambda r: scan.RANK[r.action]))
+        return hit
+
+    async def excepted(self, settings, rule, text, question):
+        """Whether only what the rule leaves out broke it."""
+        left = rule.exceptions.without(text) if rule.exceptions else None
+        if not left:
+            return left is not None
+        answers = await asyncio.gather(*(self.safety(settings, p, question) for p in _in_parts(left)))
+        return not self.broken([rule], answers)
 
     async def check(self, call, place, text, last=True):
         """Asks the models one after the other. For rules that only record, without waiting for them, and only once
@@ -1069,6 +1111,8 @@ class Answer:
         finally:
             call = self.note.get("call")
             if call:
+                if self.mode in ("stream", "json", "text"):
+                    call.looked("Answer")
                 call.store()
 
     async def stop(self, e, send):
@@ -1369,24 +1413,26 @@ class Bodies:
 
     async def row(self, body, call):
         """One call as it is written, or None where that is not to be."""
+        # The platform's administrator has chosen it, and nothing else does: then nothing is looked for.
+        original = self.settings.get("personal") == "Keep"
         try:
-            if call is not None and call.tasks:
+            if call is not None and call.tasks and not original:
                 # The models that check, and look beside the call.
                 if any(isinstance(r, Exception) for r in await asyncio.gather(*call.tasks, return_exceptions=True)):
                     raise NoVerdict("a check has failed")
             kinds = set(call.kinds) if call is not None else set()
-            if "PersonalInformation" in kinds:
+            if "PersonalInformation" in kinds and not original:
                 # The model says that there is some, and not where.
                 self.unkept["Personal"] += 1
                 return None
-            if "CheckerFailure" in kinds:
+            if "CheckerFailure" in kinds and not original:
                 raise NoVerdict("a check has failed")
-            question, answer, cut, found = await asyncio.to_thread(self.masked, body)
+            question, answer, cut, found = await asyncio.to_thread(self.masked, body, original)
         except Exception as e:
             log(f"a question and its answer are not kept, as they could not be masked: {type(e).__name__}", trace=False)
             self.unkept["Unmasked"] += 1
             return None
-        if self.settings.get("personal") != "Mask" and (kinds | found) & PERSONAL:
+        if not original and self.settings.get("personal") != "Mask" and (kinds | found) & PERSONAL:
             self.unkept["Personal"] += 1
             return None
         who, size = body.who, len(question.encode()) + len(answer.encode())
@@ -1404,8 +1450,8 @@ class Bodies:
             self.rules = bundle, scan.Rules(own)
         return self.rules[1]
 
-    def masked(self, body):
-        """The question and the answer as JSON, masked and not too long: of a question its newest texts."""
+    def masked(self, body, original=False):
+        """The question and the answer as JSON, not too long: of a question its newest texts. Masked, or as they were."""
         rules, found, cut, out = self.all_rules(), set(), False, []
 
         def clean(text, room):
@@ -1430,7 +1476,7 @@ class Bodies:
                     cut = True
                     break
                 cut = cut or len(text) > room
-                kept.append({"role": role, "text": clean(text, room)})
+                kept.append({"role": role, "text": text[:room].replace("\x00", "") if original else clean(text, room)})
                 room -= len(text)
             out.append(json.dumps(kept[::-1] if newest else kept, ensure_ascii=False))
         # A caller may choose these.
@@ -1457,7 +1503,7 @@ class Bodies:
         """What the platform wants, all of it each time, and how it stands. Without settings, only how it stands."""
         if q.get("settings") is not None:
             s = q["settings"]
-            if type(s["keep"]) is not bool or type(s["stop"]) is not bool or s["personal"] not in ("Mask", "Skip") or not 1 <= int(s["days"]) <= 36500:
+            if type(s["keep"]) is not bool or type(s["stop"]) is not bool or s["personal"] not in ("Mask", "Skip", "Keep") or not 1 <= int(s["days"]) <= 36500:
                 raise ValueError
             if s["services"] is not None and not (isinstance(s["services"], list) and all(isinstance(x, str) for x in s["services"])):
                 raise ValueError
@@ -1504,8 +1550,13 @@ CREATE TABLE IF NOT EXISTS records (id int PRIMARY KEY, settings jsonb NOT NULL,
 CREATE TABLE IF NOT EXISTS bodies (id uuid PRIMARY KEY, at timestamptz NOT NULL DEFAULT now(), began timestamptz NOT NULL, request text, model text, service text, team text,
   workspace text, key_name text, person text, question jsonb NOT NULL, answer jsonb NOT NULL, cut boolean NOT NULL, ended boolean NOT NULL, size int NOT NULL);
 CREATE INDEX IF NOT EXISTS bodies_at ON bodies (at, id);
+ALTER TABLE gateways ADD COLUMN IF NOT EXISTS knows jsonb;
+CREATE TABLE IF NOT EXISTS checked (day date NOT NULL, policy text NOT NULL, place text NOT NULL, count bigint NOT NULL, PRIMARY KEY (day, policy, place));
+CREATE TABLE IF NOT EXISTS calls (model text PRIMARY KEY, called timestamptz, wanted timestamptz);
 CREATE TABLE IF NOT EXISTS unkept (day date NOT NULL, why text NOT NULL, count bigint NOT NULL, PRIMARY KEY (day, why));
 """
+# What a policy may ask for that an older gateway cannot read: the platform leaves it out for one that does not say it.
+KNOWS = sorted([*scan.FORMS, "PatternException", "RuleException"])
 COLUMNS = ("id", "at", "request", "place", "stage", "kind", "name", "policy", "action", "count", "model", "workspace", "key", "key_name", "person", "excerpt", "report")
 
 
@@ -1514,6 +1565,10 @@ class Store:
         self.guard, self.name = guard, f"{os.environ.get('HOSTNAME', 'gateway')}-{os.getpid()}"
         self.connection, self.lock, self.ready = None, asyncio.Lock(), False
         self.rows, self.lost, self.locks, self.error, self.cleaned = collections.deque(), 0, {}, None, 0
+        # How many texts each policy has looked at since the last time that it was written down.
+        self.looked = collections.Counter()
+        # The models that someone has called since the last writing, and when a model that rests was last asked for.
+        self.calls, self.wants = {}, {}
 
     async def run(self, sql, args=(), many=False):
         """One statement. A connection that is gone is made again once."""
@@ -1556,6 +1611,20 @@ class Store:
                 continue
             self.rows.append((uuid.uuid4(), call.id, place, stage, kind, name, policy, action, count, call.model, call.team, call.workspace, call.key, call.key_name, call.user, text))
 
+    async def count(self):
+        looked, self.looked = self.looked, collections.Counter()
+        if not looked:
+            return
+        try:
+            await self.run(
+                "INSERT INTO checked (day, policy, place, count) VALUES ((now() AT TIME ZONE 'Asia/Seoul')::date, %s, %s, %s)"
+                " ON CONFLICT (day, policy, place) DO UPDATE SET count = checked.count + excluded.count",
+                [(*k, n) for k, n in looked.items()], many=True,
+            )  # fmt: skip
+        except Exception:
+            self.looked.update(looked)
+            raise
+
     async def flush(self):
         while self.rows:
             rows = [self.rows[i] for i in range(min(500, len(self.rows)))]
@@ -1569,6 +1638,31 @@ class Store:
             keys = {r[12] for r in rows if r[4] == "Jailbreak" and r[12]}
             if keys:
                 await self.tries(keys)
+
+    async def called(self):
+        """Writes down which models were called (petasus_hooks), for the time after which one without calls rests."""
+        names, self.calls = list(self.calls), {}
+        try:
+            await self.run(
+                "INSERT INTO calls (model, called) SELECT unnest(%s::text[]), now() ON CONFLICT (model) DO UPDATE SET called = excluded.called", (names,)
+            )
+        except Exception:
+            self.calls = {**dict.fromkeys(names), **self.calls}
+            raise
+
+    async def want(self, model):
+        """Has a model that rests started. Its callers try again and again, and one of them every few seconds is enough."""
+        if time.monotonic() - self.wants.get(model, -WANTS) < WANTS:
+            return
+        await self.run("INSERT INTO calls (model, wanted) VALUES (%s, now()) ON CONFLICT (model) DO UPDATE SET wanted = excluded.wanted", (model,))
+        self.wants[model] = time.monotonic()
+
+    async def since(self):
+        """The seconds since each model was called, and since one that rested was asked for. By the clock of the database alone."""
+        rows = await self.run(
+            "SELECT model, extract(epoch FROM now() - called)::float AS called, extract(epoch FROM now() - wanted)::float AS wanted FROM calls"
+        )
+        return {"models": {r["model"]: {"called": r["called"], "wanted": r["wanted"]} for r in rows}}
 
     async def tries(self, keys):
         limit = (self.guard.bundle.repeats or {}) if self.guard.bundle else {}
@@ -1604,9 +1698,9 @@ class Store:
                 self.error = f"the policies cannot be read: {type(e).__name__}"
         guard.known = guard.known or not row or guard.bundle is not None
         await self.run(
-            "INSERT INTO gateways (name, revision, error, took, lost, seen) VALUES (%s, %s, %s, %s, %s, now()) ON CONFLICT (name) DO UPDATE"
-            " SET revision = excluded.revision, error = excluded.error, took = excluded.took, lost = excluded.lost, seen = now()",
-            (self.name, guard.bundle.revision if guard.bundle else "", self.error, json.dumps(guard.times()), self.lost),
+            "INSERT INTO gateways (name, revision, error, took, lost, knows, seen) VALUES (%s, %s, %s, %s, %s, %s, now()) ON CONFLICT (name) DO UPDATE"
+            " SET revision = excluded.revision, error = excluded.error, took = excluded.took, lost = excluded.lost, knows = excluded.knows, seen = now()",
+            (self.name, guard.bundle.revision if guard.bundle else "", self.error, json.dumps(guard.times()), self.lost, json.dumps(KNOWS)),
         )
         await guard.bodies.poll(self)
         self.locks = {r["key"]: r["until"].timestamp() for r in await self.run("SELECT key, until FROM locks WHERE until > now()")}
@@ -1614,9 +1708,11 @@ class Store:
             self.cleaned = time.time()
             days = int(((guard.bundle.log if guard.bundle else {}) or {}).get("days") or 30)
             await self.run("DELETE FROM findings WHERE at < now() - make_interval(days => %s)", (days,))
+            await self.run("DELETE FROM checked WHERE day < current_date - %s::int", (days,))
             await self.run("DELETE FROM gateways WHERE seen < now() - interval '1 day'")
             await self.run("DELETE FROM locks WHERE until < now() - interval '1 day'")
             await self.run("DELETE FROM unkept WHERE day < current_date - 30")
+            await self.run("DELETE FROM calls WHERE greatest(called, wanted) < now() - interval '90 days'")
 
 
 # --- What the platform calls.
@@ -1628,6 +1724,10 @@ def _filters(q):
         if q.get(field):
             where.append(f"{field} = %s")
             args.append(str(q[field]))
+    if q.get("key"):
+        # A part of the key's name, whatever its case.
+        where.append("position(lower(%s) in lower(coalesce(key_name, ''))) > 0")
+        args.append(str(q["key"]))
     if q.get("reported"):
         where.append("report <> ''")
     return " AND ".join(where), args
@@ -1673,7 +1773,7 @@ async def api(request):
         if guard.store is not None and guard.store.error == "NoDatabase":
             if what != "status":
                 raise HTTPException(503, "the database of the guardrails is not there")
-            answer = {"revision": "", "savedAt": None, "gateways": [], "pollSeconds": POLL, "error": "NoDatabase"}
+            answer = {"revision": "", "savedAt": None, "gateways": [], "knows": KNOWS, "pollSeconds": POLL, "error": "NoDatabase"}
         elif what == "status":
             answer = await guard.status()
         elif what == "policies":
@@ -1686,6 +1786,8 @@ async def api(request):
             answer = await guard.summary(body)
         elif what == "report":
             answer = await guard.report(body)
+        elif what == "calls":
+            answer = await guard.store.since()
         elif what == "records":
             answer = await guard.bodies.set(guard.store, body)
         elif what == "bodies":
@@ -1747,8 +1849,11 @@ class Guard(CustomLogger):
                 if time.monotonic() - polled >= POLL:
                     polled = time.monotonic()
                     await self.store.poll()
-                if self.store.rows and self.store.error != "NoDatabase":
+                if self.store.error != "NoDatabase":
                     await self.store.flush()
+                    await self.store.count()
+                if self.store.calls and self.store.error != "NoDatabase":
+                    await self.store.called()
             except asyncio.CancelledError:
                 raise
             except Exception as e:
@@ -1862,6 +1967,7 @@ class Guard(CustomLogger):
         if token_ids(data) and (call.set.texts["Question"].changes or call.set.waits("Question")):
             raise Refused("Send the text itself: token IDs cannot be checked by the guardrail policies.", "guardrail_unsupported")
         note["call"] = call
+        call.looked("Question")
         said = []
         for g in groups(_View(data), "Question"):
             texts = call.check(g)
@@ -1950,10 +2056,14 @@ class Guard(CustomLogger):
         return {"revision": bundle.revision}
 
     async def status(self):
-        rows = await self.store.run("SELECT name, revision, error, took, lost, seen FROM gateways WHERE seen > now() - make_interval(secs => %s) ORDER BY name", (ALIVE,))
+        rows = await self.store.run("SELECT name, revision, error, took, lost, knows, seen FROM gateways WHERE seen > now() - make_interval(secs => %s) ORDER BY name", (ALIVE,))
         kept = await self.store.run("SELECT revision, at FROM policies WHERE id = 1")
+        # Each of them reads the same policies: what one of an older version cannot read, none gets.
+        knows = [k for k in KNOWS if all(k in (r["knows"] or ()) for r in rows)]
+        for r in rows:
+            del r["knows"]
         return {"revision": kept[0]["revision"] if kept else "", "savedAt": kept[0]["at"].isoformat() if kept else None,
-                "gateways": [{**r, "seen": r["seen"].isoformat()} for r in rows], "pollSeconds": POLL}  # fmt: skip
+                "gateways": [{**r, "seen": r["seen"].isoformat()} for r in rows], "knows": knows, "pollSeconds": POLL}  # fmt: skip
 
     async def findings(self, q):
         where, args = _filters(q)
@@ -1976,9 +2086,11 @@ class Guard(CustomLogger):
         for name, columns in by.items():
             fields = ", ".join(c.rpartition(" AS ")[2] for c in columns.split(", ")) if " AS " not in columns else "day, action"
             out[name] = await self.store.run(f"SELECT {columns}, sum(count)::bigint AS count FROM findings WHERE {where} GROUP BY {fields} ORDER BY count DESC LIMIT 1000", args)
+        days = "day >= (%s::timestamptz AT TIME ZONE 'Asia/Seoul')::date AND day <= (%s::timestamptz AT TIME ZONE 'Asia/Seoul')::date"
+        out["checked"] = await self.store.run(f"SELECT policy, place, sum(count)::bigint AS count FROM checked WHERE {days} GROUP BY policy, place ORDER BY count DESC LIMIT 1000", (q["from"], q["to"]))
         out["reports"] = (await self.store.run("SELECT count(*) AS n FROM findings WHERE report = 'Open'"))[0]["n"]
         out["tries"] = await self.store.run(
-            f"SELECT key_name, workspace, sum(count)::bigint AS count, max(at)::text AS last FROM findings WHERE {where} AND kind = 'Jailbreak' GROUP BY key_name, workspace ORDER BY count DESC LIMIT 20", args)  # fmt: skip
+            f"SELECT key_name, workspace, max(person) AS person, sum(count)::bigint AS count, max(at)::text AS last FROM findings WHERE {where} AND kind = 'Jailbreak' GROUP BY key_name, workspace ORDER BY count DESC LIMIT 20", args)  # fmt: skip
         return out
 
     async def report(self, q):

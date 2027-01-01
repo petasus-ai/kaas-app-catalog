@@ -1,6 +1,27 @@
 chart: Redash, a web page to write queries for many kinds of databases, and to share the results as charts, dashboards and alerts, with its PostgreSQL and Valkey. Add a route to the Service <release>, port 80. The Secret <release>-admin has the email and the password of the administrator. The queries, the connections and the password stay when the app is deleted, so installing it again with the same name in the same project picks them up. On arm64 the image lacks the drivers of SQL Server (ODBC) and of Databricks.
-en: Redash is a web page for writing queries for many kinds of databases and sharing the results as charts, dashboards, and alerts. It includes its own PostgreSQL and Valkey. Add a route to the Service <release>, port 80. The Secret <release>-admin contains the administrator's email address and password. The queries, connections, and password are kept when the app is deleted. To use them again, reinstall the app with the same name in the same project. On arm64, the image does not contain the drivers for SQL Server (ODBC) and Databricks.
-ko: Redash는 여러 종류의 데이터베이스에 쿼리를 작성하고 그 결과를 차트, 대시보드 및 경고로 공유하는 웹 페이지입니다. PostgreSQL과 Valkey가 함께 설치됩니다. <release> 서비스의 포트 80으로 연결하는 라우트를 추가하세요. 관리자의 이메일과 비밀번호는 <release>-admin 시크릿에 있습니다. 앱을 삭제해도 쿼리, 연결 및 비밀번호는 남으므로, 같은 프로젝트에 같은 이름으로 다시 설치하면 그대로 이어서 사용할 수 있습니다. arm64용 이미지에는 SQL Server(ODBC)와 Databricks의 드라이버가 없습니다.
-zh: Redash 是 Web 查询工具，可针对多种数据库编写查询，并以图表、仪表板和告警的形式共享结果，自带 PostgreSQL 和 Valkey。请添加指向服务 <release>（端口 80）的路由。管理员的邮箱和密码存放在保密字典 <release>-admin 中。删除应用后，查询、连接和密码会保留，在同一项目中以相同名称重新安装即可继续使用。arm64 镜像中不包含 SQL Server（ODBC）和 Databricks 的驱动程序。
-tc: Redash 是可為多種資料庫撰寫查詢，並以圖表、儀表板和警示分享結果的網頁，內含 PostgreSQL 和 Valkey。請新增指向服務 <release> 連接埠 80 的路由。祕密 <release>-admin 存放管理員的電子郵件地址和密碼。刪除應用程式後，查詢、連線和密碼會保留，因此在同一專案中以相同名稱重新安裝時，會沿用這些資料。在 arm64 上，映像檔不含 SQL Server（ODBC）和 Databricks 的驅動程式。
-ja: Redashは、多くの種類のデータベースに対するクエリを作成し、結果をグラフ、ダッシュボード、アラートとして共有するウェブページです。PostgreSQLとValkeyが含まれます。サービス<release>のポート80へのルートを追加してください。管理者のメールアドレスとパスワードは、シークレット<release>-adminにあります。アプリを削除しても、クエリ、接続、パスワードは残り、同じプロジェクトに同じ名前で再度インストールすると、そのまま引き継がれます。arm64のイメージには、SQL Server(ODBC)とDatabricksのドライバーが含まれません。
+summary:
+  en: A web UI to write queries for many databases and share the results as charts, dashboards and alerts.
+  ko: 여러 데이터베이스에 쿼리를 작성하고, 결과를 차트와 대시보드, 경고로 공유하는 웹 UI입니다.
+  zh: 针对多种数据库编写查询，并将结果以图表、仪表板和告警形式分享的 Web 界面。
+  tc: 向多種資料庫撰寫查詢，並將結果以圖表、儀表板和警示形式分享的網頁介面。
+  ja: さまざまなデータベースに対するクエリを作成し、結果をグラフ、ダッシュボード、アラートで共有するウェブUIです。
+en: |-
+  Redash is a web page for writing queries for many kinds of databases and sharing the results as charts, dashboards, and alerts. It includes its own PostgreSQL and Valkey.
+
+  Add a route to the Service <release>, port 80. The Secret <release>-admin contains the administrator's email address and password. The queries, connections, and password are kept when the app is deleted. To use them again, reinstall the app with the same name in the same project. On arm64, the image does not contain the drivers for SQL Server (ODBC) and Databricks.
+ko: |-
+  Redash는 여러 종류의 데이터베이스에 쿼리를 작성하고 그 결과를 차트, 대시보드 및 경고로 공유하는 웹 UI입니다. PostgreSQL과 Valkey가 함께 설치됩니다.
+
+  <release> 서비스의 포트 80으로 연결하는 라우트를 추가하세요. 관리자의 이메일과 비밀번호는 <release>-admin 시크릿에 있습니다. 앱을 삭제해도 쿼리, 연결 및 비밀번호는 남으므로, 같은 프로젝트에 같은 이름으로 다시 설치하면 그대로 이어서 사용할 수 있습니다. arm64용 이미지에는 SQL Server(ODBC)와 Databricks의 드라이버가 없습니다.
+zh: |-
+  Redash 是 Web 查询工具，可针对多种数据库编写查询，并以图表、仪表板和告警的形式共享结果，自带 PostgreSQL 和 Valkey。
+
+  请添加指向服务 <release>（端口 80）的路由。管理员的邮箱和密码存放在保密字典 <release>-admin 中。删除应用后，查询、连接和密码会保留，在同一项目中以相同名称重新安装即可继续使用。arm64 镜像中不包含 SQL Server（ODBC）和 Databricks 的驱动程序。
+tc: |-
+  Redash 是可為多種資料庫撰寫查詢，並以圖表、儀表板和警示分享結果的網頁，內含 PostgreSQL 和 Valkey。
+
+  請新增指向服務 <release> 連接埠 80 的路由。祕密 <release>-admin 存放管理員的電子郵件地址和密碼。刪除應用程式後，查詢、連線和密碼會保留，因此在同一專案中以相同名稱重新安裝時，會沿用這些資料。在 arm64 上，映像檔不含 SQL Server（ODBC）和 Databricks 的驅動程式。
+ja: |-
+  Redashは、多くの種類のデータベースに対するクエリを作成し、結果をグラフ、ダッシュボード、アラートとして共有するウェブUIです。PostgreSQLとValkeyが含まれます。
+
+  サービス<release>のポート80へのルートを追加してください。管理者のメールアドレスとパスワードは、シークレット<release>-adminにあります。アプリを削除しても、クエリ、接続、パスワードは残り、同じプロジェクトに同じ名前で再度インストールすると、そのまま引き継がれます。arm64のイメージには、SQL Server(ODBC)とDatabricksのドライバーが含まれません。

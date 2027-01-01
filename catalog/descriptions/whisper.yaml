@@ -1,6 +1,27 @@
 chart: Speech to text with OpenAI's Whisper models, by the server Speaches and faster-whisper, on processors alone or on a GPU, behind an OpenAI-compatible API that asks for a key. The models come from Hugging Face at the first start, to a volume that stays when the app is deleted. The ConfigMap <release>-connection holds how to connect, for the next task of a stack.
-en: Whisper, a family of speech recognition models from OpenAI, turns speech into text; this app serves the models with the Speaches server and faster-whisper. It runs on CPUs only or on a GPU, and provides an OpenAI-compatible API that requires a key. At the first start, the models are downloaded from Hugging Face to a volume that is kept when the app is deleted. The ConfigMap <release>-connection provides the connection details for the next task of a stack.
-ko: OpenAI의 Whisper 모델로 음성을 텍스트로 변환합니다. Speaches 서버와 faster-whisper를 사용하며, CPU만 사용하거나 GPU를 사용할 수 있습니다. 키를 요구하는 OpenAI 호환 API로 제공합니다. 모델은 처음 시작할 때 Hugging Face에서 볼륨으로 다운로드하며, 이 볼륨은 앱을 삭제해도 남습니다. 스택의 다음 작업에서 사용할 연결 정보는 <release>-connection 컨피그맵에 있습니다.
-zh: 使用 OpenAI 的 Whisper 模型将语音转换为文本，基于 Speaches 服务器和 faster-whisper 运行，可仅使用 CPU，也可使用 GPU，通过兼容 OpenAI 的 API 访问，访问需要密钥。模型在首次启动时从 Hugging Face 下载并保存到卷中，删除应用后该卷会保留。配置字典 <release>-connection 中存放连接信息，供堆栈的下一个任务使用。
-tc: 使用 OpenAI 的 Whisper 模型將語音轉換為文字，由伺服器 Speaches 和 faster-whisper 執行，可只使用 CPU，也可使用一個 GPU，並提供與 OpenAI 相容且需要金鑰的 API。模型會在首次啟動時從 Hugging Face 下載，並存放在磁碟區中，刪除應用程式後，該磁碟區仍會保留。設定字典 <release>-connection 存放連線資訊，供堆疊的下一個任務使用。
-ja: OpenAIのWhisperモデルで、音声をテキストに変換します。サーバーのSpeachesとfaster-whisperを使用し、CPUのみ、またはGPUで動作します。キーを要求するOpenAI互換APIで提供します。モデルは初回起動時にHugging Faceからボリュームにダウンロードされ、ボリュームはアプリを削除しても残ります。スタックの次のタスクで使用する接続情報は、ConfigMap <release>-connectionにあります。
+summary:
+  en: Turns speech into text, on a CPU or a GPU, through an OpenAI-compatible API.
+  ko: 음성을 글로 바꾸는 서버입니다. CPU나 GPU에서 돌고, OpenAI 호환 API로 호출합니다.
+  zh: 将语音转换为文字的服务器，可在 CPU 或 GPU 上运行，并通过兼容 OpenAI 的 API 调用。
+  tc: 將語音轉換為文字的伺服器，可在 CPU 或 GPU 上執行，並透過 OpenAI 相容 API 呼叫。
+  ja: 音声を文字に変えるサーバーです。CPUでもGPUでも動き、OpenAI互換APIで呼び出します。
+en: |-
+  Whisper, a family of speech recognition models from OpenAI, turns speech into text; this app serves the models with the Speaches server and faster-whisper. It runs on CPUs only or on a GPU, and provides an OpenAI-compatible API that requires a key.
+
+  At the first start, the models are downloaded from Hugging Face to a volume that is kept when the app is deleted. The ConfigMap <release>-connection provides the connection details for the next task of a stack.
+ko: |-
+  OpenAI의 Whisper 모델로 음성을 텍스트로 변환합니다. Speaches 서버와 faster-whisper를 사용하며, CPU만 사용하거나 GPU를 사용할 수 있습니다. 키를 요구하는 OpenAI 호환 API로 제공합니다.
+
+  모델은 처음 시작할 때 Hugging Face에서 볼륨으로 다운로드하며, 이 볼륨은 앱을 삭제해도 남습니다. 스택의 다음 작업에서 사용할 연결 정보는 <release>-connection 컨피그맵에 있습니다.
+zh: |-
+  使用 OpenAI 的 Whisper 模型将语音转换为文字，基于 Speaches 服务器和 faster-whisper 运行，可仅使用 CPU，也可使用 GPU，通过兼容 OpenAI 的 API 访问，访问需要密钥。
+
+  模型在首次启动时从 Hugging Face 下载并保存到卷中，删除应用后该卷会保留。配置字典 <release>-connection 中存放连接信息，供堆栈的下一个任务使用。
+tc: |-
+  使用 OpenAI 的 Whisper 模型將語音轉換為文字，由伺服器 Speaches 和 faster-whisper 執行，可只使用 CPU，也可使用一個 GPU，並提供與 OpenAI 相容且需要金鑰的 API。
+
+  模型會在首次啟動時從 Hugging Face 下載，並存放在磁碟區中，刪除應用程式後，該磁碟區仍會保留。設定字典 <release>-connection 存放連線資訊，供堆疊的下一個任務使用。
+ja: |-
+  OpenAIのWhisperモデルで、音声をテキストに変換します。サーバーのSpeachesとfaster-whisperを使用し、CPUのみ、またはGPUで動作します。キーを要求するOpenAI互換APIで呼び出します。
+
+  モデルは初回起動時にHugging Faceからボリュームにダウンロードされ、ボリュームはアプリを削除しても残ります。スタックの次のタスクで使用する接続情報は、ConfigMap <release>-connectionにあります。

@@ -1,6 +1,27 @@
 chart: The resource types of KServe, which serves machine learning models that you write as resources of the cluster (InferenceService). A cluster takes one, installed before the app kserve-resources, which is the controller. They stay when the app is deleted, and with them every model that KServe serves; to install it again, take the same name and project.
-en: This app installs the CRDs of KServe, which serves machine learning models that you define as Kubernetes resources (InferenceService). Install it only once per cluster, before the app kserve-resources, which contains the controller. The CRDs and all models that KServe serves are kept when the app is deleted. If you reinstall the app, use the same name in the same project.
-ko: 클러스터의 리소스(InferenceService)로 정의한 머신러닝 모델을 서빙하는 KServe의 리소스 유형입니다. 클러스터에 하나만 설치합니다. 컨트롤러인 kserve-resources 앱보다 먼저 설치하세요. 앱을 삭제해도 리소스 유형과 KServe가 서빙하는 모든 모델은 남습니다. 다시 설치할 때는 같은 프로젝트에 같은 이름을 사용하세요.
-zh: KServe 的资源类型；KServe 可将以集群资源（InferenceService）形式定义的机器学习模型部署为推理服务。每个集群只能安装一个，请在安装控制器应用 kserve-resources 之前安装。删除应用后，资源类型以及 KServe 部署的所有模型都会保留；如需重新安装，请使用相同的名称和项目。
-tc: KServe 所需的資源類型；KServe 可為您以叢集資源（InferenceService）定義的機器學習模型提供服務。每個叢集僅限安裝一個，請先安裝它，再安裝作為控制器的應用程式 kserve-resources。刪除應用程式後，這些資源類型會保留，以 KServe 提供服務的所有模型也會一併保留；若要重新安裝，請在同一專案中使用相同名稱。
-ja: クラスターのリソース(InferenceService)として記述した機械学習モデルを提供する、KServeのリソース種別です。クラスターごとに1つだけ、コントローラーであるアプリkserve-resourcesより先にインストールします。アプリを削除しても、リソース種別と、KServeが提供するすべてのモデルは残ります。再度インストールする場合は、同じプロジェクトに同じ名前でインストールしてください。
+summary:
+  en: The kinds of resources of KServe, which serves machine learning models. Install it before kserve-resources.
+  ko: 머신러닝 모델을 서빙하는 KServe의 CRD입니다. kserve-resources보다 먼저 설치합니다.
+  zh: 机器学习模型推理平台 KServe 的 CRD，请先于应用 kserve-resources 安装。
+  tc: KServe（將機器學習模型作為 API 提供）所需的資源類型，請在 kserve-resources 之前安裝。
+  ja: 機械学習モデルをリソースとして公開するKServeのリソース種別です。kserve-resourcesより先にインストールします。
+en: |-
+  This app installs the CRDs of KServe, which serves machine learning models that you define as Kubernetes resources (InferenceService). Install it only once per cluster, before the app kserve-resources, which contains the controller.
+
+  The CRDs and all models that KServe serves are kept when the app is deleted. If you reinstall the app, use the same name in the same project.
+ko: |-
+  클러스터의 리소스(InferenceService)로 정의한 머신러닝 모델을 서빙하는 KServe의 CRD입니다. 클러스터에 하나만 설치합니다. 컨트롤러인 kserve-resources 앱보다 먼저 설치하세요.
+
+  앱을 삭제해도 CRD과 KServe가 서빙하는 모든 모델은 남습니다. 다시 설치할 때는 같은 프로젝트에 같은 이름을 사용하세요.
+zh: |-
+  KServe 的 CRD。KServe 可将以集群资源（InferenceService）形式定义的机器学习模型部署为推理服务。每个集群只能安装一个，请在安装控制器应用 kserve-resources 之前安装。
+
+  删除应用后，CRD 以及 KServe 部署的所有模型都会保留；如需重新安装，请使用相同的名称和项目。
+tc: |-
+  KServe 所需的資源類型；KServe 可將您以 Kubernetes 資源（InferenceService）定義的機器學習模型部署為服務。每個叢集僅限安裝一個，請先安裝它，再安裝作為控制器的應用程式 kserve-resources。
+
+  刪除應用程式後，這些資源類型會保留，以 KServe 提供服務的所有模型也會一併保留；若要重新安裝，請在同一專案中使用相同名稱。
+ja: |-
+  クラスターのリソース(InferenceService)として記述した機械学習モデルを提供する、KServeのリソース種別です。クラスターごとに1つだけ、コントローラーであるアプリkserve-resourcesより先にインストールします。
+
+  アプリを削除しても、リソース種別と、KServeが提供するすべてのモデルは残ります。再度インストールする場合は、同じプロジェクトに同じ名前でインストールしてください。

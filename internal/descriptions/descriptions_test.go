@@ -3,6 +3,7 @@ package descriptions
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"helm.sh/helm/v3/pkg/chart"
@@ -18,7 +19,7 @@ func write(t *testing.T, dir, name, text string) {
 func TestTheDescriptionsOfAChart(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
-	write(t, dir, "valkey.yaml", "en: A cache.\nko: 캐시입니다.\nja: \"\"\n")
+	write(t, dir, "valkey.yaml", "summary: {en: Keeps values., ko: 값을 둡니다.}\nen: |-\n  A cache.\n\n  It has a password.\nko: 캐시입니다.\nja: \"\"\n")
 	texts, err := Load(dir)
 	if err != nil {
 		t.Fatal(err)
@@ -27,17 +28,21 @@ func TestTheDescriptionsOfAChart(t *testing.T) {
 	for name, tc := range map[string]struct {
 		chart, description string
 		files              []*chart.File
-		want               string
+		want, summaries    string
 	}{
-		"of its file":                 {"valkey", "A cache.", nil, `{"ko":"캐시입니다."}`},
-		"of another English":          {"valkey", "A cache, and more.", nil, ""},
-		"without a file":              {"gitea", "Git.", nil, ""},
-		"a model, of its own record":  {"qwen", "A model.", model, `{"ko":"대화 모델."}`},
-		"a model's record is no YAML": {"qwen", "A model.", []*chart.File{{Name: "model.yaml", Data: []byte("{")}}, ""},
+		"of its file, in one line":    {"valkey", "A cache. It has a password.", nil, `{"ko":"캐시입니다."}`, `{"en":"Keeps values.","ko":"값을 둡니다."}`},
+		"of another English":          {"valkey", "A cache, and more.", nil, "", ""},
+		"without a file":              {"gitea", "Git.", nil, "", ""},
+		"a model, of its own record":  {"qwen", "A model.", model, `{"ko":"대화 모델."}`, `{"en":"A model.","ko":"대화 모델."}`},
+		"a model's record is no YAML": {"qwen", "A model.", []*chart.File{{Name: "model.yaml", Data: []byte("{")}}, "", ""},
 	} {
-		got, err := texts.Annotation(&chart.Chart{Metadata: &chart.Metadata{Name: tc.chart, Description: tc.description}, Files: tc.files})
+		chrt := &chart.Chart{Metadata: &chart.Metadata{Name: tc.chart, Description: tc.description}, Files: tc.files}
+		got, err := Annotation(texts.Of(chrt))
 		if err != nil || got != tc.want {
 			t.Errorf("%s: %q, %v, want %q", name, got, err, tc.want)
+		}
+		if got, err = Annotation(texts.Summaries(chrt)); err != nil || got != tc.summaries {
+			t.Errorf("%s: the summaries %q, %v, want %q", name, got, err, tc.summaries)
 		}
 	}
 }
@@ -46,8 +51,8 @@ func TestTheDescriptionsOfAChart(t *testing.T) {
 func TestTheEnglishOfAChart(t *testing.T) {
 	t.Parallel()
 	texts := Texts{
-		"valkey": {"chart": "A cache, it is.", "en": "Valkey is a cache.", "ko": "캐시입니다."},
-		"gitea":  {"en": "Git.", "ko": "Git입니다."},
+		"valkey": {OfChart: "A cache, it is.", Descriptions: map[string]string{"en": "Valkey is a cache.", "ko": "캐시입니다."}},
+		"gitea":  {Descriptions: map[string]string{"en": "Git.", "ko": "Git입니다."}},
 	}
 	for name, tc := range map[string]struct {
 		chart, description, want string
@@ -69,6 +74,29 @@ func TestTheEnglishOfAChart(t *testing.T) {
 	}
 }
 
+// A model's chart has one English text; its page shows it in two paragraphs, in each language, with the
+// record's line first, which alone is its summary.
+func TestTheTextsOfAModel(t *testing.T) {
+	t.Parallel()
+	chrt := &chart.Chart{
+		Metadata: &chart.Metadata{Name: "qwen3.8-27b", Description: "Qwen3.8-27B is a model. " + ModelUntested[English] +
+			" The app runs Qwen3.8-27B with vLLM, and offers it to the cluster's model gateway. " + ModelVolume[English]},
+		Files: []*chart.File{{Name: "model.yaml", Data: []byte("displayName: Qwen3.8-27B\ndescriptions: {ko: 대화 모델., ja: チャットモデル。}\n")}},
+	}
+	texts := Texts{}
+	first, second, _ := strings.Cut(texts.English(chrt), "\n\n")
+	if !Same(first+" "+second, chrt.Metadata.Description) || second != ModelVolume[English] {
+		t.Errorf("the English %q", texts.English(chrt))
+	}
+	of := texts.Of(chrt)
+	if want := "대화 모델. " + ModelUntested["ko"] + " 앱은 Qwen3.8-27B 모델을 vLLM으로 실행하고, 클러스터의 모델 게이트웨이에서 사용할 수 있게 합니다.\n\n" + ModelVolume["ko"]; of["ko"] != want || of["zh"] != "" {
+		t.Errorf("the others %q", of)
+	}
+	if short := texts.Summaries(chrt); short[English] != "Qwen3.8-27B is a model." || short["ja"] != "チャットモデル。" || len(short) != 3 {
+		t.Errorf("the summaries %q", short)
+	}
+}
+
 func TestLoadRefusesWhatIsNoDescriptions(t *testing.T) {
 	t.Parallel()
 	if _, err := Load(t.TempDir()); err == nil {
@@ -78,5 +106,9 @@ func TestLoadRefusesWhatIsNoDescriptions(t *testing.T) {
 	write(t, dir, "valkey.yaml", "ko: [a, b]\n")
 	if _, err := Load(dir); err == nil {
 		t.Error("a list was read as a description")
+	}
+	write(t, dir, "valkey.yaml", "en: A cache.\nfr: Un cache.\n")
+	if _, err := Load(dir); err == nil {
+		t.Error("a language that the console does not have was read")
 	}
 }

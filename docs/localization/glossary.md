@@ -12,7 +12,7 @@ settled without naming a page: when you find one that says otherwise, change the
 |---|---|---|---|---|---|
 | agent (a program of a language model that uses tools) | 에이전트 | 智能体 | 代理程式 | エージェント | Review. In zh, 代理 is a proxy or a program on a node |
 | broker (Kafka) | 브로커 | 代理 | 代理程式 | ブローカー | The console's. Name Kafka beside it, as zh and tc use the word for an agent too |
-| chat page | 채팅 화면 | 聊天页面 | 聊天頁面 | チャットページ | The console's for ko, zh and tc |
+| chat page | 채팅 화면 | 聊天页面 | 聊天頁面 | チャット画面 | The console's |
 | cluster without Internet access | 인터넷에 연결되지 않은 클러스터 | 无法访问互联网的集群 | 沒有網際網路連線的叢集 | インターネットに接続できないクラスター | Review. In ja, サイト for "site" reads as a website |
 | compute node, login node (Slurm) | 컴퓨트 노드, 로그인 노드 | 计算节点, 登录节点 | 運算節點, 登入節點 | 計算ノード, ログインノード | Review |
 | custom resource definition (CRD) | CRD | CRD, 定制资源定义 | CRD, 自訂資源定義 | CRD, カスタムリソース定義, リソース種別 | The console's. CRD alone is right for these readers |
@@ -112,6 +112,18 @@ These come back in many texts. Use them word for word, with the names of the cas
 | zh | 配置字典 &lt;release>-connection 中存放连接信息，供堆栈的下一个任务使用。 |
 | tc | 設定字典 &lt;release>-connection 存放連線資訊，供堆疊的下一個任務使用。 |
 | ja | スタックの次のタスクで使用する接続情報は、ConfigMap &lt;release>-connectionにあります。 |
+
+### A model app
+
+The first sentence goes once the model has passed its test on a GPU. `internal/descriptions/model.go` has them.
+
+| | |
+|---|---|
+| en | Not tested on a GPU yet: what it needs of one is an estimate. The app runs X with vLLM, and offers it to the cluster's model gateway. The model comes from Hugging Face, once, to a volume that stays when the app is deleted. |
+| ko | 아직 GPU에서 테스트하지 않았으므로, 필요한 GPU 사양은 추정한 값입니다. 앱은 X 모델을 vLLM으로 실행하고, 클러스터의 모델 게이트웨이에서 사용할 수 있게 합니다. 모델은 Hugging Face에서 볼륨으로 한 번만 다운로드하며, 앱을 삭제해도 이 볼륨은 남습니다. |
+| zh | 尚未在 GPU 上测试，因此所需的 GPU 规格为估算值。应用使用 vLLM 运行 X，并通过集群的模型网关提供该模型。模型只需从 Hugging Face 下载到卷中一次，删除应用后，该卷会保留。 |
+| tc | 尚未在 GPU 上測試，因此所需的 GPU 規格為預估值。應用程式使用 vLLM 執行 X，並透過叢集的模型閘道提供該模型。模型只需從 Hugging Face 下載到磁碟區一次，刪除應用程式後，該磁碟區會保留。 |
+| ja | GPUではまだテストしていないため、必要なGPUの仕様は推定値です。アプリはXをvLLMで実行し、クラスターのモデルゲートウェイで使用できるようにします。モデルはHugging Faceからボリュームに1回だけダウンロードされ、アプリを削除してもこのボリュームは残ります。 |
 
 ### Hostname field
 

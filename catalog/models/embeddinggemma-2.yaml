@@ -3,13 +3,13 @@ name: embeddinggemma-2
 displayName: embeddinggemma-2
 description: embeddinggemma-2, a small model that makes vectors of texts, for the search of long documents.
 descriptions:
-  ko: 긴 문서 검색에 쓰는 작은 임베딩 모델.
+  ko: 긴 문서 검색에 쓰는 작은 임베딩 모델입니다.
   zh: 可一次读取长文档的小型嵌入模型。
   tc: 可一次讀取長文件的小型嵌入模型。
-  ja: 長い文書を一度に読む小さな埋め込みモデル。
+  ja: 長い文書を一度に読む小さな埋め込みモデルです。
 # Offered before its tests on a GPU, and named so in the App Store. 1.0.0, without offerUntested, comes
 # once every profile here has passed.
-chartVersion: 0.1.1
+chartVersion: 0.1.2
 offerUntested: true
 kind: embedding
 use: embedding

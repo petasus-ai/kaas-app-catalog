@@ -3,13 +3,13 @@ name: midm-2.0-base
 displayName: Midm-2.0-Base
 description: Midm-2.0-Base, KT's language model for chats and documents in Korean.
 descriptions:
-  ko: 한국어 대화와 문서 업무에 맞춘 모델.
+  ko: 한국어 대화와 문서 업무에 맞춘 모델입니다.
   zh: 适合韩语对话和文档工作的模型。
   tc: 適合韓語對話與文件工作的模型。
-  ja: 韓国語の会話と文書業務に合わせたモデル。
+  ja: 韓国語の会話と文書業務に合わせたモデルです。
 # Offered before its tests on a GPU, and named so in the App Store. 1.0.0, without offerUntested, comes
 # once every profile here has passed.
-chartVersion: 0.1.1
+chartVersion: 0.1.2
 offerUntested: true
 kind: chat
 use: korean

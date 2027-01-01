@@ -6,6 +6,7 @@ The gateway runs here with the callbacks of the chart, and a model whose server 
 what it is asked. A call with an address has to end with 400 and never come there, and one with the thing itself, or with
 an address that nobody opens, has to come there.
 """
+import base64
 import http.client
 import json
 import os
@@ -95,6 +96,58 @@ def refused(at):
     }
 
 
+def head(kind, width, height):
+    """The beginning of a picture, which has its sides, and something after it."""
+    at = lambda n, size, order="big": n.to_bytes(size, order)  # noqa: E731
+    data = {
+        "png": b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR" + at(width, 4) + at(height, 4),
+        "gif": b"GIF89a" + at(width, 2, "little") + at(height, 2, "little"),
+        "jpeg": b"\xff\xd8\xff\xe1" + at(70_000 % 65_536 + 2, 2) + b"\xff\xc0" * (70_000 % 65_536 // 2) + b"\xff\xff\xc2\0\x11\x08" + at(height, 2) + at(width, 2),
+        "webp": b"RIFF\0\0\0\0WEBPVP8X" + bytes(8) + at(width - 1, 3, "little") + at(height - 1, 3, "little"),
+        "webp, lossless": b"RIFF\0\0\0\0WEBPVP8L\0\0\0\0\x2f" + at(width - 1 | height - 1 << 14, 4, "little") + bytes(9),
+        "webp, lossy": b"RIFF\0\0\0\0WEBPVP8 \0\0\0\0\0\0\0\x9d\x01\x2a" + at(width, 2, "little") + at(height, 2, "little"),
+        "bmp": b"BM" + bytes(60),
+    }[kind] + bytes(40)
+    return base64.b64encode(data).decode()
+
+
+def limits():
+    """The apps of the models say how large a picture may be: 1 MB and 1000 pixels here, and no pictures at all."""
+    def call(data, model, api):
+        if api == MESSAGES:
+            body = {"max_tokens": 5, **user({"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": data}})}
+        elif api == RESPONSES:
+            body = {"input": [{"role": "user", "content": [{"type": "input_image", "image_url": "data:image/png;base64," + data}]}]}
+        else:
+            body = user({"type": "image_url", "image_url": {"url": "data:image/png;base64," + data}})
+        before = len(asked)
+        status, text = ask("POST", api, {**body, "model": model})
+        return status, text, len(asked) - before
+
+    for api in (CHAT, MESSAGES, RESPONSES):
+        for kind in ("png", "gif", "jpeg", "webp", "webp, lossless", "webp, lossy"):
+            for width, height, want in ((1000, 20, 200), (1001, 20, 400), (20, 1001, 400)):
+                status, text, came = call(head(kind, width, height), "small", api)
+                if (status, came) != (want, int(want == 200)) or want == 400 and "1000 pixels at most, and one has 1001" not in text:
+                    wrong.append(f"{api}, {kind}, {width}x{height}: {status}, {came} times: {text[:200]}")
+        for name, data, model, want in (
+            ("a kind without a size", head("bmp", 1, 1), "small", "cannot be read"),
+            ("what is no picture", "!!", "small", "cannot be read"),
+            ("more than 1 MB", "A" * 1_400_000, "small", "1 MB at most"),
+            ("a model of texts", head("png", 10, 10), "text", "takes only text"),
+            ("the smaller limit of two", head("png", 900, 10), "both", "800 pixels at most"),
+        ):
+            status, text, came = call(data, model, api)
+            if status != 400 or came or want not in text:
+                wrong.append(f"{api}, {name}: {status}, {came} times: {text[:200]}")
+        for model in ("m", "any"):
+            if call("A" * 1_400_000, model, api)[::2] != (200, 1):
+                wrong.append(f"{api}, {model}: a picture without a limit")
+    for model in ("small", "text"):
+        if ask("POST", CHAT, {**user(), "model": model})[0] != 200:
+            wrong.append(f"{model}: a text alone is refused")
+
+
 allowed = {
     "an address in a text": (CHAT, user()),
     "a picture inside": (CHAT, user({"type": "image_url", "image_url": {"url": PICTURE}})),
@@ -132,8 +185,11 @@ os.makedirs(folder)
 for name in ("petasus_errors.py", "petasus_media.py"):
     shutil.copy("/plugin/" + name, folder)
 with open(folder + "/config.yaml", "w") as f:
-    json.dump({"model_list": [{"model_name": "m", "litellm_params": {
-                   "model": "hosted_vllm/m", "api_key": "sk-model", "num_retries": 0, "api_base": f"http://127.0.0.1:{model.server_port}/v1"}}],
+    params = {"model": "hosted_vllm/m", "api_key": "sk-model", "num_retries": 0, "api_base": f"http://127.0.0.1:{model.server_port}/v1"}
+    small = {"offered": True, "maxMegabytes": 1, "maxSidePixels": 1000}
+    says = [("m", {}), ("any", {"offered": True, "maxMegabytes": 0, "maxSidePixels": 0}), ("small", small), ("text", {"offered": False, "maxMegabytes": 1}),
+            ("both", small), ("both", {"offered": True, "maxSidePixels": 800}), ("both", {"offered": False})]
+    json.dump({"model_list": [{"model_name": name, "litellm_params": params, "model_info": {"petasus_images": x}} for name, x in says],
                "litellm_settings": {"callbacks": ["petasus_errors.handler", "petasus_media.handler"]},
                "general_settings": {"master_key": "sk-media"}}, f)
 log = open(folder + "/log", "w+")
@@ -153,6 +209,7 @@ try:
         log.seek(0)
         sys.exit("the gateway did not start:\n" + log.read()[-3000:])
     test()
+    limits()
 finally:
     run.terminate()
     run.wait()

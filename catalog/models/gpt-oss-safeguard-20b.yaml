@@ -4,13 +4,13 @@ name: gpt-oss-safeguard-20b
 displayName: gpt-oss-safeguard-20b
 description: gpt-oss-safeguard-20b is a guardrail model that checks questions and answers against rules that a company writes.
 descriptions:
-  ko: 회사가 정한 규칙으로 질문과 답변을 판정하는 가드레일 모델.
+  ko: 회사가 정한 규칙으로 질문과 답변을 판정하는 가드레일 모델입니다.
   zh: 按企业制定的规则判断提问和回答的护栏模型。
   tc: 用於防護機制的模型，依企業制定的規則判斷提問與回答。
-  ja: 企業が定めたルールで質問と回答を判定するガードレールモデル。
+  ja: 企業が定めたルールで質問と回答を判定するガードレールモデルです。
 # Offered before its tests on a GPU, and named so in the App Store. 1.0.0, without offerUntested, comes
 # once every profile here has passed.
-chartVersion: 0.1.7
+chartVersion: 0.1.8
 offerUntested: true
 kind: chat
 use: guardrail

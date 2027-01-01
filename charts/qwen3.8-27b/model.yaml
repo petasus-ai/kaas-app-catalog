@@ -50,13 +50,13 @@ apis:
     path: /v1/rerank
 contextLength: 262144
 descriptions:
-  ja: 社内アシスタントや文書業務に幅広く使える標準モデル。
-  ko: 사내 비서와 문서 업무에 두루 쓰는 표준 모델.
-  tc: 適合企業內部助理與文件工作的標準模型。
-  zh: 适合企业内部助手和文档工作的标准模型。
+  ja: 社内アシスタントや文書業務に幅広く使える汎用モデルです。
+  ko: 사내 비서와 문서 업무에 두루 쓰는 대화 모델입니다.
+  tc: 適合企業內部助理與文件工作的通用模型。
+  zh: 适合企业内部助手和文档工作的通用模型。
 displayName: Qwen3.8-27B
 engine:
-  chart: 1.9.1
+  chart: 1.9.2
   name: vllm
   version: 0.36.0
 featured: true

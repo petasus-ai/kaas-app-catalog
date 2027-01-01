@@ -23,7 +23,10 @@ TEXT, TOOL = f"The number {NUMBER} is mine.", json.dumps({"to": f"n {NUMBER}", "
 MASKED, MASKED_TOOL = f"The number {LABEL} is mine.", {"to": f"n {LABEL}", "id": LABEL}
 USAGE = {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2}
 sent, wrong = [], []
-POLICIES = {"revision": "1", "labels": {"ResidentNumber": LABEL}, "policies": [{"name": "common", "common": True, "rules": [
+MAIL, MAIL_LABEL = "kim@example.com", "[mail]"
+POLICIES = {"revision": "1", "labels": {"ResidentNumber": LABEL, "Email": MAIL_LABEL}, "policies": [
+    {"name": "Masking", "hosts": ["relay.platform"], "providers": ["acme"], "rules": [{"kind": "Email", "action": "Mask", "on": ["Question"]}]},
+    {"name": "common", "common": True, "rules": [
     {"kind": "ResidentNumber", "action": "Mask", "on": ["Question", "Answer", "ToolCall"]}, {"kind": "CardNumber", "action": "Block", "on": ["Question", "Answer"]}]}]}
 PRELOAD = f"""
 from litellm.integrations.custom_logger import CustomLogger
@@ -145,6 +148,8 @@ def gateway(name, callbacks, test):
     base = f"http://127.0.0.1:{model.server_port}"
     models = [{"model_name": n + suffix, "litellm_params": {"model": f"{p}/{n}{suffix}", "api_key": "sk-model", "api_base": base + v, "num_retries": 0}}
               for n, p, v in (("a", "hosted_vllm", "/v1"), ("openai", "openai", "/v1"), ("anthropic", "anthropic", "")) for suffix in ("", "-card")]
+    # The models outside, as the platform names them.
+    models += [{"model_name": p, "litellm_params": {"model": f"openai/external/{p}/mini", "api_key": "sk-model", "api_base": base + "/v1", "num_retries": 0}} for p in ("acme", "other")]
     with open(folder + "/config.yaml", "w") as f:
         json.dump({"model_list": models, "litellm_settings": {"callbacks": callbacks}, "general_settings": {"master_key": "sk-guard"}}, f)
     log = open(folder + "/log", "w+")
@@ -235,6 +240,9 @@ def whole():
                 check(f"{what}: a blocked answer", (status, "content_blocked" in answer, "4111" in answer, "and more" in answer), (200 if stream else 400, True, False, False))
     status, answer = ask("/v1/chat/completions", {"model": "a", "messages": [{"role": "user", "content": CARD}]})
     check("a blocked question", (status, len(sent), "content_blocked" in answer, "4111" in answer), (400, 0, True, False))
+    for name, goes in (("acme", MAIL_LABEL), ("other", MAIL), ("a", MAIL)):
+        status, _ = ask("/v1/chat/completions", {"model": name, "messages": [{"role": "user", "content": f"Write to {MAIL} now."}]})
+        check(f"a mail address to {name}", (status, sent[-1]["messages"][0]["content"]), (200, f"Write to {goes} now."))
     status, _ = ask("/v1/embeddings", {"model": "a", "input": [TEXT]})
     check("embeddings", (status, sent[-1]["input"]), (200, [MASKED]))
     status, _ = ask("/v1/completions", {"model": "a", "prompt": [1, 2]})

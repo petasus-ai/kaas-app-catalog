@@ -377,19 +377,32 @@ and while a worker is starting. Nothing when no worker has metrics: the autoscal
 A worker has vLLM's metrics from when it has loaded the model, and of one over several nodes the first node alone.
 So as long as there are fewer with metrics than the autoscaler wants, one is starting, or its metrics are missing,
 and none is added. One that waits for a GPU may still be taken away.
-Called with a dict of ns, release, kind and waiting.
+With a limit of time, what 95 of 100 callers waited in the last five minutes counts as the waiting requests do: over
+the limit, by how many times. Prefill has the time to the first token, decode that between two tokens.
+Called with a dict of ns, release, kind, waiting and seconds, the limit, 0 for none.
 */ -}}
 {{- define "dynamo-model.load" -}}
 {{- $m := printf "{namespace=%q,dynamo_graph=%q,dynamo_component_type=%q}" .ns .release .kind -}}
 {{- $waiting := printf "sum(vllm:num_requests_waiting%s)" $m -}}
 {{- $workers := printf "count(count by (pod) (vllm:num_requests_waiting%s))" $m -}}
+{{- $metric := eq .kind "prefill" | ternary "time_to_first_token" "inter_token_latency" -}}
+{{- $time := printf "histogram_quantile(0.95, sum by (le) (rate(dynamo_frontend_%s_seconds_bucket{namespace=%q,service=%q}[5m])))" $metric .ns .release -}}
+{{- $there := printf "max({__name__=~\"kube_horizontalpodautoscaler_status_(current|desired)_replicas\",namespace=%q,horizontalpodautoscaler=%q})" .ns (printf "%s-%s" .release .kind) -}}
 (
   ({{ $waiting }} / {{ $workers }} / {{ .waiting }}) > 1
-  and {{ $workers }} >= max({__name__=~"kube_horizontalpodautoscaler_status_(current|desired)_replicas",namespace={{ .ns | quote }},horizontalpodautoscaler={{ printf "%s-%s" .release .kind | quote }}})
+  and {{ $workers }} >= {{ $there }}
+  {{- if .seconds }}
+  or
+  ({{ $time }} / {{ .seconds }}) > 1
+  and {{ $workers }} >= {{ $there }}
+  {{- end }}
   or
   0 * (
     {{ $waiting }} == 0
     and sum(vllm:kv_cache_usage_perc{{ $m }}) <= 0.5 * ({{ $workers }} - 1)
+    {{- if .seconds }}
+    unless {{ $time }} > {{ .seconds }}
+    {{- end }}
   )
   or
   0 * {{ $waiting }} + 1

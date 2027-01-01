@@ -1,6 +1,27 @@
 chart: Grafana Tempo, a store for traces that takes them over OTLP and that Grafana searches, as a single binary with one replica. It keeps the traces on its volume, or in S3 storage such as the app seaweedfs. They stay when the app is deleted, so installing it again with the same name in the same project picks them up. The ConfigMap <release>-connection holds its addresses, for the next task of a stack.
-en: Grafana Tempo is a trace store that receives traces over OTLP and lets you search them in Grafana. It runs as a single binary with one replica. It stores the traces on its volume or in S3 storage, such as the app seaweedfs. The traces are kept when the app is deleted. To use them again, reinstall the app with the same name in the same project. The ConfigMap <release>-connection provides its addresses for the next task of a stack.
-ko: 'Grafana Tempo는 OTLP로 받은 트레이스를 저장하며, 저장된 트레이스는 Grafana에서 검색합니다. 단일 바이너리를 복제본 1개로 실행합니다. 트레이스는 볼륨 또는 S3 스토리지(예: seaweedfs 앱)에 저장합니다. 앱을 삭제해도 트레이스는 남으므로, 같은 프로젝트에 같은 이름으로 다시 설치하면 그대로 이어서 사용할 수 있습니다. 스택의 다음 작업에서 사용할 주소는 <release>-connection 컨피그맵에 있습니다.'
-zh: Grafana Tempo 用于存储链路追踪数据，通过 OTLP 接收数据，可在 Grafana 中搜索，以单个二进制文件、单副本运行。追踪数据保存在卷中，或保存在应用 seaweedfs 等 S3 存储中。删除应用后，追踪数据会保留，在同一项目中以相同名称重新安装即可继续使用。配置字典 <release>-connection 中存放其地址，供堆栈的下一个任务使用。
-tc: Grafana Tempo 是追蹤資料的儲存系統，以 OTLP 接收追蹤資料並供 Grafana 搜尋，以單一執行檔和單一複本執行。它將追蹤資料保存在磁碟區中，或保存在 S3 儲存（例如應用程式 seaweedfs）中。刪除應用程式後，追蹤資料會保留，因此在同一專案中以相同名稱重新安裝時，會沿用這些資料。設定字典 <release>-connection 存放其位址，供堆疊的下一個任務使用。
-ja: Grafana Tempoは、OTLPで受信したトレースを保存し、Grafanaから検索できるようにします。単一のバイナリとして動作し、レプリカは1個です。トレースは、ボリューム、またはアプリseaweedfsなどのS3ストレージに保存します。アプリを削除しても、トレースは残り、同じプロジェクトに同じ名前で再度インストールすると、そのまま引き継がれます。スタックの次のタスクで使用するアドレスは、ConfigMap <release>-connectionにあります。
+summary:
+  en: Storage for traces, the way requests took. They are searched in Grafana.
+  ko: 요청이 지나간 경로인 트레이스를 저장합니다. Grafana에서 검색합니다.
+  zh: 存储记录请求所经路径的追踪数据，可在 Grafana 中搜索。
+  tc: 保存追蹤資料（請求所經的路徑）的儲存系統，可在 Grafana 中搜尋。
+  ja: リクエストが通った経路を保存するトレースストレージです。Grafanaで検索します。
+en: |-
+  Grafana Tempo is a trace store that receives traces over OTLP and lets you search them in Grafana. It runs as a single binary with one replica. It stores the traces on its volume or in S3 storage, such as the app seaweedfs.
+
+  The traces are kept when the app is deleted. To use them again, reinstall the app with the same name in the same project. The ConfigMap <release>-connection provides its addresses for the next task of a stack.
+ko: |-
+  Grafana Tempo는 OTLP로 받은 트레이스를 저장하며, 저장된 트레이스는 Grafana에서 검색합니다. 단일 바이너리를 복제본 1개로 실행합니다. 트레이스는 볼륨 또는 S3 스토리지(예: seaweedfs 앱)에 저장합니다.
+
+  앱을 삭제해도 트레이스는 남으므로, 같은 프로젝트에 같은 이름으로 다시 설치하면 그대로 이어서 사용할 수 있습니다. 스택의 다음 작업에서 사용할 주소는 <release>-connection 컨피그맵에 있습니다.
+zh: |-
+  Grafana Tempo 用于存储追踪数据，通过 OTLP 接收数据，可在 Grafana 中搜索，以单个二进制文件、单副本运行。追踪数据保存在卷中，或保存在应用 seaweedfs 等 S3 存储中。
+
+  删除应用后，追踪数据会保留，在同一项目中以相同名称重新安装即可继续使用。配置字典 <release>-connection 中存放其地址，供堆栈的下一个任务使用。
+tc: |-
+  Grafana Tempo 是追蹤資料的儲存系統，以 OTLP 接收追蹤資料並供 Grafana 搜尋，以單一執行檔和單一複本執行。它將追蹤資料保存在磁碟區中，或保存在 S3 儲存（例如應用程式 seaweedfs）中。
+
+  刪除應用程式後，追蹤資料會保留，因此在同一專案中以相同名稱重新安裝時，會沿用這些資料。設定字典 <release>-connection 存放其位址，供堆疊的下一個任務使用。
+ja: |-
+  Grafana Tempoは、OTLPで受信したトレースを保存し、Grafanaから検索できるようにします。単一のバイナリとして動作し、レプリカは1個です。トレースは、ボリューム、またはアプリseaweedfsなどのS3ストレージに保存します。
+
+  アプリを削除しても、トレースは残り、同じプロジェクトに同じ名前で再度インストールすると、そのまま引き継がれます。スタックの次のタスクで使用するアドレスは、ConfigMap <release>-connectionにあります。

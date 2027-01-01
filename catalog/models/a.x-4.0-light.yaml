@@ -3,13 +3,13 @@ name: a.x-4.0-light
 displayName: A.X-4.0-Light
 description: A.X-4.0-Light is a small language model for Korean from SK Telecom.
 descriptions:
-  ko: 한국어 이해와 문서 작성에 맞춘 경량 모델.
+  ko: 한국어 이해와 문서 작성에 맞춘 경량 모델입니다.
   zh: 针对韩语理解和文档撰写的轻量模型。
-  tc: 針對韓語理解與文件撰寫的輕量模型。
-  ja: 韓国語の理解と文書作成に合わせた軽量モデル。
+  tc: 針對韓語理解與文件撰寫設計的輕量模型。
+  ja: 韓国語の理解と文書作成に合わせた軽量モデルです。
 # Offered before its tests on a GPU, and named so in the App Store. 1.0.0, without offerUntested, comes
 # once every profile here has passed.
-chartVersion: 0.1.8
+chartVersion: 0.1.9
 offerUntested: true
 kind: chat
 use: korean

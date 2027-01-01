@@ -8,7 +8,7 @@ apiVersion: v2
 appVersion: 0.36.0
 dependencies:
 - name: vllm
-  version: 1.9.1
+  version: 1.9.2
 description: 'K-EXAONE-2.0, LG AI Research''s very large language model for reasoning
   in Korean and nine other languages. Not tested on a GPU yet: what it needs of one
   is an estimate. The app runs K-EXAONE-2.0 with vLLM, and offers it to the cluster''s
@@ -29,5 +29,5 @@ sources:
 - https://github.com/petasus-ai/kaas-app-catalog
 - https://github.com/vllm-project/vllm
 type: application
-version: 0.1.1
+version: 0.1.2
 icon: data:image/svg+xml;base64,PHN2ZyBoZWlnaHQ9IjI0IiB2aWV3Qm94PSIwIDAgMjQgMjQiIHdpZHRoPSIyNCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cGF0aCBkPSJNMTIgMGExMiAxMiAwIDExMCAyNCAxMiAxMiAwIDAxMC0yNHptNy4xNjcgMTkuMThhMTAuMDgyIDEwLjA4MiAwIDAwMi45NzEtNy4xNjl2LS41NDhsLS40OTkuMDAyaC02LjY4djEuMTJoNi4wMzhsLS4wMDIuMDM0YTkuMDM4IDkuMDM4IDAgMDEtOC45OTMgOC40MSA4Ljk1NyA4Ljk1NyAwIDAxLTYuMzc1LTIuNjQyIDguOTYzIDguOTYzIDAgMDEtMi42NC02LjM3NmMwLTIuNDA2LjkzOS00LjY3IDIuNjQtNi4zNzNBOC45NjEgOC45NjEgMCAwMTEyIDIuOTk4bC41NzIuMDA3VjEuODgybC0uNTctLjAwNkExMC4xNSAxMC4xNSAwIDAwMS44NjQgMTIuMDFjMCAyLjcwOCAxLjA1NSA1LjI1MyAyLjk3IDcuMTdBMTAuMDc4IDEwLjA3OCAwIDAwMTIgMjIuMTVhMTAuMDggMTAuMDggMCAwMDcuMTcxLTIuOTdtLTYuNi0yLjk0MlY2LjY1N2gtMS4xNHYxMC43MDVoMy41Mjl2LTEuMTIzSDEyLjU3ek05LjcwNCA4LjE4M2ExLjUzMyAxLjUzMyAwIDEwLTMuMDY3LS4wMSAxLjUzMyAxLjUzMyAwIDAwMy4wNjcuMDF6IiBmaWxsPSIjQzAwQzNGIj48L3BhdGg+PC9zdmc+

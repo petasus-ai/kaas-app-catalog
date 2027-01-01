@@ -26,13 +26,13 @@ apis:
     path: /v1/rerank
 contextLength: 32768
 descriptions:
-  ja: 検索の正確さが重要なときに使う大きな埋め込みモデル。
-  ko: 검색 정확도가 중요할 때 쓰는 큰 임베딩 모델.
-  tc: 適合注重檢索準確度的大型嵌入模型。
-  zh: 适合注重检索准确度的大型嵌入模型。
+  ja: 検索の正確さが重要なときに使う大きな埋め込みモデルです。
+  ko: 검색 정확도가 중요할 때 쓰는 큰 임베딩 모델입니다.
+  tc: 適合注重準確度之文件檢索的大型嵌入模型。
+  zh: 面向高准确度文档检索的大型嵌入模型。
 displayName: Qwen3-Embedding-8B
 engine:
-  chart: 1.9.1
+  chart: 1.9.2
   name: vllm
   version: 0.36.0
 kind: embedding

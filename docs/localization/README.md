@@ -30,13 +30,18 @@ Without access to ks-console, take the words of the texts that are here: they fo
 | Parentheses | `name (note)` | `이름(설명)` | `名称（说明）` | `名稱（說明）`, but 自訂資源定義 (CRD) | `名前(説明)` |
 | Beside Latin letters and digits | | 조사 joins: `GPU는` | A space: `GPU 节点` | A space: `GPU 節點` | No space: `GPUノード` |
 
-- **The first sentence says what it is.** A card shows it alone.
-- **One line for each text.** YAML makes a space of a line break, which Chinese and Japanese do not have. English may be folded (`>-`).
+- **The first sentence says what it is.**
+- **An app and a stack template have a summary too**, one line of at most 160 characters: what it does, for a reader who chooses. The card and the head of
+  the page show it, and the page has the description below. So the summary is no copy of the first sentence.
+- **A description has one paragraph or two**, with an empty line between them: what it is and runs, then its data, the connection to it and how to go on.
+  Every language has as many as the English. Write it as a block (`|-`), each paragraph on one line: YAML makes a space of a line break, which Chinese and
+  Japanese do not have. English may be folded (`>-`, with two empty lines between paragraphs). Every other text is one line.
 - **Literals stay as they are**: names of products, objects and keys, commands, values the user types, `<release>-admin`, ports, versions.
 - **At most 1,024 characters** for a description.
 - **Say what "it" is.** Each language names the thing where the reader could take another one for it.
 - **An example may fit the reader**: a time in Seoul is one in Tokyo, Beijing or Taipei in that language, with the hour of that place.
-- **A model's descriptions** are short noun phrases for its card. They say what the model is for, and need not repeat the English.
+- **A model's descriptions** are short noun phrases for its card. They say what the model is for, and need not repeat the English. They are the summary of its app. The app's
+  description is that line and the sentences of [A model app](glossary.md#a-model-app), which `internal/descriptions/model.go` adds.
 
 ## Adding a term
 

@@ -3,7 +3,9 @@
 #
 #   the salt        vLLM lets calls with the same cache_salt share its KV cache, and a part of a prompt that is in
 #                   the cache is answered sooner. So each workspace has a salt of its own, and learns nothing of
-#                   what others have asked. What the caller sends of the kind is taken away.
+#                   what others have asked. What the caller sends of the kind is taken away. A service with a part
+#                   of its own of the AI storage has one for each workspace that calls it (petasus_cache_tag in its
+#                   model_info).
 #   the class       Where several calls wait, a model answers those of a realtime key first and those of a batch key
 #                   last (petasus_class in the key's metadata). vLLM has it as the priority of a call, and refuses one
 #                   unless it was started for that (petasus_priority in the model_info). A caller's own is taken away.
@@ -14,11 +16,13 @@
 #   the end         A model that has ended is answered by its successor, or refused with the successor's name
 #                   (petasus_end in its model_info).
 #   the stop        A model or a group whose workspace has stopped its calls refuses them, until it is opened again
-#                   (halted in the petasus_end of its model_info).
-#   the rest        A model that has no workers at night refuses the calls meanwhile, and says so (rests in the
-#                   petasus_end of its model_info, a time). The console sees that it was called, and starts it.
-#                   A call that a stop or a rest refuses is a request of the day in LiteLLM's numbers, and not one
-#                   that failed.
+#                   (halted in the petasus_end of its model_info). Such a call is a request of the day in LiteLLM's
+#                   numbers, and not one that failed.
+#   the rest        A model that its project lets rest has given its GPUs back and has no servers (rests in the
+#                   petasus_end of its model_info). Its calls are refused with the time that a start takes, and written
+#                   down where the console's controller finds them, which starts it. Each call of a model is written down
+#                   there, so that the controller knows since when it has none. In LiteLLM's numbers the refused ones are
+#                   as those of a stop.
 #   the length      Of the two models that a name chooses between by how hard the question is, one answers what is
 #                   too long for the other.
 #
@@ -29,8 +33,9 @@
 #   the limit       The model that was asked for answers: LiteLLM's own budget still ends the key's calls. But a
 #                   smaller model that the key may not call, or of which that cannot be found out, never answers.
 #   the end         The call goes to the entry of the model, which leads nowhere once it has ended.
-#   the stop        As at the end: the entry leads nowhere. So does that of a rest. In the numbers of the day the
-#                   calls have failed then.
+#   the stop        As at the end: the entry leads nowhere. In the numbers of the day the calls have failed then.
+#   the rest        The call is refused and told that it starts nothing. The controller then lets no model rest for want
+#                   of calls, and starts those that do. One that rests at set times starts at their end.
 #   the length      The call is refused as too long.
 #
 # It keeps nothing between calls, so any number of gateways may run. No salt and no text goes to a log.
@@ -38,9 +43,11 @@ import email.utils
 import hashlib
 import hmac
 import json
+import math
 import os
+import re
 import secrets
-from datetime import datetime
+from datetime import datetime, timezone
 
 from litellm.integrations.custom_logger import CustomLogger
 
@@ -62,6 +69,10 @@ ASKED, WHY, PAIR = "petasus_asked_model", "petasus_replaced", "petasus_pair"
 REMOVED = "removed: it has the salt of the workspace's cache"
 LONG = "context_window_fallbacks"
 FALLBACKS = ("fallbacks", LONG, "content_policy_fallbacks")
+# The user of the key with which the console's controller tries the models (keys.py).
+REGISTRATION = "petasus-registration"
+# What is said of a start in seconds, where none was measured yet, and at the least.
+UNKNOWN_START, SHORTEST_START = 300, 10
 
 
 def warn(what):
@@ -141,6 +152,14 @@ def salt_of(meta):
     return hmac.new(KEY.encode(), who.encode(), hashlib.sha256).hexdigest()
 
 
+def tagged(salt, info):
+    """The salt of a call of a service whose part of the AI storage is its own: it ends with the tag of the service,
+    by which the keeper of the storage counts what is of it (charts/lmcache/files/petasus_keeper.py). The beginning
+    is of the workspace, which 48 digits tell from every other one as well."""
+    tag = info.get("petasus_cache_tag") if isinstance(info, dict) else None
+    return salt[:48] + tag if isinstance(tag, str) and re.fullmatch("[0-9a-f]{16}", tag) else salt
+
+
 def priority_of(kwargs, kind):
     """The priority of a sending, or None: that of its key's class, for a model that goes by it."""
     info = kwargs.get("model_info")
@@ -162,7 +181,7 @@ def salted(kwargs, call_type):
             return kwargs
         raise RuntimeError(f"a call of {kind} carries no salt")
     body = kwargs.get("extra_body")
-    own = {SALT: salt_of(metadata(kwargs))}
+    own = {SALT: tagged(salt_of(metadata(kwargs)), kwargs.get("model_info"))}
     priority = priority_of(kwargs, kind)
     if priority is not None:
         own[PRIORITY] = priority
@@ -204,24 +223,83 @@ def end_of(model):
     return next((end for end in ends if end.get("ended") is True), ends[0] if ends else None)
 
 
-def not_halted(model):
-    """Refuses a call of a model whose workspace has stopped its calls (pkg/modelregistrar/halts.go of the console), or
-    that rests now (rests.go). One entry that says so is enough, while the others go or come back. petasus_errors adds
-    the code, service_halted or service_resting, and the log and the page of failed requests know these calls by the
-    message and by the class in the metrics."""
+def told(model, mark):
+    """What the platform has written on a model under one of the marks of its petasus_end. One entry that says so is
+    enough, while the others go or come back."""
+    ends = ((e.get("model_info") or {}).get("petasus_end") for e in entries(model))
+    return next((end[mark] for end in ends if isinstance(end, dict) and end.get(mark)), None)
+
+
+def refusal(text, why, metric):
+    """A call refused on purpose. petasus_errors adds the code, and the log and the page of failed requests know it by the
+    message (ON_PURPOSE) and by the class in the metrics, which is LiteLLM's label exception_class. A database that is
+    away is a ProxyException with the status 503 too."""
     from litellm.proxy._types import ProxyException
 
-    if any(((e.get("model_info") or {}).get("petasus_end") or {}).get("halted") is True for e in entries(model)):
-        halted = ProxyException(message=f"The service {model} was stopped by its workspace for now.", type="service_halted", param="model", code=503)
-        # LiteLLM's label exception_class. A database that is away is a ProxyException with the status 503 too.
-        halted.prometheus_exception_class_name = "ServiceHalted"
-        raise halted
-    until = next((end["rests"] for e in entries(model) if isinstance(end := (e.get("model_info") or {}).get("petasus_end"), dict) and isinstance(end.get("rests"), str)), None)
-    if until:
-        text = f"The service {model} rests until {until}. It starts before then when it is called, which takes some minutes. Try again."
-        resting = ProxyException(message=text, type="service_resting", param="model", code=503)
-        resting.prometheus_exception_class_name = "ServiceResting"
-        raise resting
+    error = ProxyException(message=text, type=why, param="model", code=503)
+    error.prometheus_exception_class_name = metric
+    return error
+
+
+def not_halted(model):
+    """Refuses a call of a model whose workspace has stopped its calls (pkg/modelregistrar/halts.go of the console)."""
+    if told(model, "halted") is True:
+        raise refusal(f"The service {model} was stopped by its workspace for now.", "service_halted", "ServiceHalted")
+
+
+def guard():
+    """petasus_guard, which has a database for what the gateways tell the console."""
+    from litellm.proxy.proxy_server import app
+
+    return getattr(app.state, "petasus_guard", None)
+
+
+def noted(model, user):
+    """Writes down that someone calls a model. The console's controller tries each model every few minutes, which is no
+    use of it."""
+    there = guard()
+    if there is not None and there.store is not None and user != REGISTRATION and entries(model):
+        there.store.calls[model] = None
+
+
+def moment(text):
+    return datetime.fromisoformat(text.replace("Z", "+00:00"))
+
+
+def start_takes(rests, now=None):
+    """The seconds until a model that rests, or has just been started, is expected to answer."""
+    takes = rests.get("start")
+    takes = float(takes) if isinstance(takes, (int, float)) and not isinstance(takes, bool) and takes > 0 else float(UNKNOWN_START)
+    if rests.get("woken"):
+        takes -= ((now or datetime.now(timezone.utc)) - moment(rests["woken"])).total_seconds()
+    return max(math.ceil(takes), SHORTEST_START)
+
+
+async def not_resting(model, auth):
+    """Refuses a call of a model that rests (pkg/modelregistrar/rests.go of the console), and has it started. petasus_errors
+    adds the seconds, which it reads in the error. Where the call cannot be written down it starts nothing: a model that
+    rests until a time is there again then, and any other has failed."""
+    from litellm.proxy._types import ProxyException
+
+    rests = told(model, "rests")
+    if not isinstance(rests, dict):
+        return
+    if auth.user_id != REGISTRATION and not rests.get("woken"):
+        try:
+            await guard().store.want(model)
+        except Exception:
+            warn("a model that rests is not started")
+            until = rests.get("until")
+            if not until:
+                raise ProxyException(message=f"The service {model} rests, and cannot be started for now.",
+                                     type="internal_server_error", param="model", code=503) from None
+            error = refusal(f"The service {model} rests until {until}. It cannot be started before then for now.", "service_resting", "ServiceResting")
+            error.petasus_wait = max(math.ceil((moment(until) - datetime.now(timezone.utc)).total_seconds()), SHORTEST_START)
+            raise error from None
+    wait = start_takes(rests)
+    error = refusal(f"The service {model} rests. It starts now, and answers in about {wait} seconds.", "service_resting", "ServiceResting")
+    error.petasus_wait = wait
+    raise error
 
 
 async def may_call(model, auth):
@@ -378,11 +456,11 @@ def keep_together(data, auth, call_type):
 
 
 # What a call was told that was refused on purpose: no model failed.
-ON_PURPOSE = ("was stopped by its workspace for now", "It starts before then when it is called")
+ON_PURPOSE = (" was stopped by its workspace for now", " rests. It starts now, and answers in about ", " rests until ")
 
 
 def refused_on_purpose(payload):
-    """Whether a call of LiteLLM's log is one that not_halted refused."""
+    """Whether a call of LiteLLM's log is one that not_halted or not_resting refused."""
     meta = payload.get("metadata")
     error = (json.loads(meta) if isinstance(meta, str) else meta or {}).get("error_information") or {}
     return error.get("error_class") == "ProxyException" and any(text in str(error.get("error_message")) for text in ON_PURPOSE)
@@ -433,6 +511,11 @@ class Hooks(CustomLogger):
             not_halted(data["model"])
             await over_limit(data, user_api_key_dict, call_type)
             not_halted(data["model"])
+            await not_resting(data["model"], user_api_key_dict)
+            try:
+                noted(data["model"], user_api_key_dict.user_id)
+            except Exception:
+                warn("a call is not written down")
             try:
                 by_length(data)
             except Exception:
@@ -457,6 +540,12 @@ class Hooks(CustomLogger):
     async def async_logging_hook(self, kwargs, result, call_type):
         """Before any logger hears of a call that went well."""
         forget(kwargs)
+        try:
+            # An answer may take longer than the time after which a model without calls rests.
+            meta = metadata(kwargs.get("litellm_params") or {})
+            noted(meta.get("model_group"), meta.get("user_api_key_user_id"))
+        except Exception:
+            warn("the end of a call is not written down")
         return kwargs, result
 
     async def async_log_failure_event(self, kwargs, response_obj, start_time, end_time):

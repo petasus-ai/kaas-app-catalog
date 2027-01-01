@@ -1,6 +1,27 @@
 chart: SeaweedFS, an object store that speaks the S3 protocol, on one node, from the official image. It makes the buckets the values name. Its data and keys stay when the app is deleted, so installing it again with the same name in the same project picks them up. The ConfigMap <release>-connection holds how to connect, for the next task of a stack.
-en: SeaweedFS is an object store that is compatible with the S3 protocol. It runs on one node from the official image, and creates the buckets that you list in the app's values. The data and keys are kept when the app is deleted. To use them again, reinstall the app with the same name in the same project. The ConfigMap <release>-connection provides the connection details for the next task of a stack.
-ko: SeaweedFS는 S3 프로토콜을 지원하는 오브젝트 스토리지입니다. 공식 이미지를 사용하며 노드 1개에서 실행됩니다. 값으로 지정한 버킷을 생성합니다. 앱을 삭제해도 데이터와 키는 남으므로, 같은 프로젝트에 같은 이름으로 다시 설치하면 그대로 이어서 사용할 수 있습니다. 스택의 다음 작업에서 사용할 연결 정보는 <release>-connection 컨피그맵에 있습니다.
-zh: SeaweedFS 是使用 S3 协议的对象存储，在单个节点上运行，使用官方镜像。安装时会创建应用设置中指定的存储桶。删除应用后，数据和密钥会保留，在同一项目中以相同名称重新安装即可继续使用。配置字典 <release>-connection 中存放连接信息，供堆栈的下一个任务使用。
-tc: SeaweedFS 是支援 S3 通訊協定的物件儲存，在一個節點上執行，使用官方映像檔。它會建立 values 中指定的儲存貯體。刪除應用程式後，其資料和金鑰會保留，因此在同一專案中以相同名稱重新安裝時，會沿用這些資料。設定字典 <release>-connection 存放連線資訊，供堆疊的下一個任務使用。
-ja: SeaweedFSは、S3プロトコルに対応するオブジェクトストレージです。1個のノードで動作し、公式イメージを使用します。valuesで指定したバケットを作成します。アプリを削除しても、データとキーは残り、同じプロジェクトに同じ名前で再度インストールすると、そのまま引き継がれます。スタックの次のタスクで使用する接続情報は、ConfigMap <release>-connectionにあります。
+summary:
+  en: Object storage with the S3 API. It runs on one node.
+  ko: S3 방식으로 쓰는 객체 스토리지입니다. 노드 1개로 돌아갑니다.
+  zh: 兼容 S3 协议的对象存储，在一个节点上运行。
+  tc: 支援 S3 API 的物件儲存，在一個節點上執行。
+  ja: S3互換のオブジェクトストレージです。1個のノードで動作します。
+en: |-
+  SeaweedFS is an object store that is compatible with the S3 protocol. It runs on one node from the official image, and creates the buckets that you list in the app's values.
+
+  The data and keys are kept when the app is deleted. To use them again, reinstall the app with the same name in the same project. The ConfigMap <release>-connection provides the connection details for the next task of a stack.
+ko: |-
+  SeaweedFS는 S3 프로토콜을 지원하는 객체 스토리지입니다. 공식 이미지를 사용하며 노드 1개에서 실행됩니다. 값으로 지정한 버킷을 생성합니다.
+
+  앱을 삭제해도 데이터와 키는 남으므로, 같은 프로젝트에 같은 이름으로 다시 설치하면 그대로 이어서 사용할 수 있습니다. 스택의 다음 작업에서 사용할 연결 정보는 <release>-connection 컨피그맵에 있습니다.
+zh: |-
+  SeaweedFS 是使用 S3 协议的对象存储，在单个节点上运行，使用官方镜像。安装时会创建应用设置中指定的存储桶。
+
+  删除应用后，数据和密钥会保留，在同一项目中以相同名称重新安装即可继续使用。配置字典 <release>-connection 中存放连接信息，供堆栈的下一个任务使用。
+tc: |-
+  SeaweedFS 是支援 S3 通訊協定的物件儲存，在一個節點上執行，使用官方映像檔。它會建立 values 中指定的儲存貯體。
+
+  刪除應用程式後，其資料和金鑰會保留，因此在同一專案中以相同名稱重新安裝時，會沿用這些資料。設定字典 <release>-connection 存放連線資訊，供堆疊的下一個任務使用。
+ja: |-
+  SeaweedFSは、S3プロトコルに対応するオブジェクトストレージです。1個のノードで動作し、公式イメージを使用します。valuesで指定したバケットを作成します。
+
+  アプリを削除しても、データとキーは残り、同じプロジェクトに同じ名前で再度インストールすると、そのまま引き継がれます。スタックの次のタスクで使用する接続情報は、ConfigMap <release>-connectionにあります。

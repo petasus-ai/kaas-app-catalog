@@ -1,6 +1,27 @@
 chart: 'Velero, which backs up the Kubernetes objects of projects, and their volumes, to an S3 bucket outside the cluster, and restores them. A cluster takes one. It installs without a bucket and backs up nothing until it has one: give the bucket as values, or make a BackupStorageLocation. Backups, restores and schedules are Kubernetes resources, or the commands of the program velero. It may read and change everything in the cluster, so keep its project to administrators. When it is deleted, the backups stay in the bucket, and a Velero with the same bucket finds them again, in this cluster or another.'
-en: Velero backs up the Kubernetes objects and volumes of projects to an S3 bucket outside the cluster, and restores them. Install only one per cluster. You can install Velero without a bucket, but it backs up nothing until you set a bucket in the app's values or create a BackupStorageLocation. Manage backups, restores, and schedules as Kubernetes resources or with the velero command. Velero can read and change everything in the cluster, so allow only administrators to access its project. When the app is deleted, the backups stay in the bucket. If you install Velero with the same bucket again, in this cluster or another one, it finds them.
-ko: Velero는 프로젝트의 Kubernetes 개체와 볼륨을 클러스터 외부의 S3 버킷에 백업하고 복원합니다. 클러스터에 하나만 설치합니다. 버킷 없이도 설치되지만 버킷을 지정할 때까지 아무것도 백업하지 않습니다. 버킷을 값으로 지정하거나 BackupStorageLocation을 생성하세요. 백업, 복원 및 스케줄은 Kubernetes 리소스나 velero 명령으로 관리합니다. Velero는 클러스터의 모든 것을 읽고 변경할 수 있으므로, 설치된 프로젝트는 관리자만 사용하게 하세요. 앱을 삭제해도 백업은 버킷에 남으며, 이 클러스터나 다른 클러스터에서 같은 버킷을 사용하는 Velero가 백업을 다시 찾습니다.
-zh: Velero 将项目的 Kubernetes 对象及其卷备份到集群外部的 S3 存储桶，并可从中恢复。每个集群只能安装一个。安装时可以不指定存储桶，但在指定之前不会备份任何内容：请在应用设置中指定存储桶，或创建 BackupStorageLocation。备份、恢复和计划可作为 Kubernetes 资源创建，也可通过 velero 程序的命令执行。Velero 可以读取和更改集群中的所有内容，因此请仅允许管理员访问其项目。删除应用后，备份会保留在存储桶中，在此集群或其他集群中使用同一存储桶的 Velero 可以找到并使用这些备份。
-tc: Velero 可將專案的 Kubernetes 物件及其磁碟區備份到叢集外部的 S3 儲存貯體，也可以將其還原。每個叢集僅限安裝一個。沒有儲存貯體也可以安裝，但在指定儲存貯體之前不會備份任何內容：請在 values 中指定儲存貯體，或建立 BackupStorageLocation。備份、還原和排程是 Kubernetes 資源，也可以使用程式 velero 的命令操作。它可以讀取和變更叢集中的所有內容，因此請只讓管理員存取其專案。刪除應用程式後，備份會保留在儲存貯體中；無論在此叢集或其他叢集，使用同一儲存貯體的 Velero 都能再次找到它們。
-ja: Veleroは、プロジェクトのKubernetesオブジェクトとそのボリュームを、クラスター外のS3バケットにバックアップし、復元します。クラスターごとに1つだけインストールします。バケットなしでもインストールできますが、バケットを設定するまでバックアップは行われません。valuesでバケットを指定するか、BackupStorageLocationを作成してください。バックアップ、復元、スケジュールは、Kubernetesリソース、またはプログラムveleroのコマンドで操作します。クラスター内のすべてを読み取り、変更できるため、Veleroのプロジェクトへのアクセスは管理者に限定してください。アプリを削除しても、バックアップはバケットに残り、同じバケットを使用するVeleroは、このクラスターでも別のクラスターでもそれらを再び検出します。
+summary:
+  en: Backs up the resources and volumes of projects to an S3 bucket outside the cluster, and restores them.
+  ko: 프로젝트의 리소스와 볼륨을 클러스터 밖의 S3 버킷에 백업하고 복원합니다.
+  zh: 将项目的资源和卷备份到集群外的 S3 存储桶，并可恢复。
+  tc: 將專案的資源和磁碟區備份到叢集外的 S3 儲存貯體，並可還原。
+  ja: プロジェクトのリソースとボリュームをクラスター外のS3バケットにバックアップし、復元します。
+en: |-
+  Velero backs up the Kubernetes objects and volumes of projects to an S3 bucket outside the cluster, and restores them.
+
+  Install only one per cluster. You can install Velero without a bucket, but it backs up nothing until you set a bucket in the app's values or create a BackupStorageLocation. Manage backups, restores, and schedules as Kubernetes resources or with the velero command. Velero can read and change everything in the cluster, so allow only administrators to access its project. When the app is deleted, the backups stay in the bucket. If you install Velero with the same bucket again, in this cluster or another one, it finds them.
+ko: |-
+  Velero는 프로젝트의 Kubernetes 개체와 볼륨을 클러스터 외부의 S3 버킷에 백업하고 복원합니다.
+
+  클러스터에 하나만 설치합니다. 버킷 없이도 설치되지만 버킷을 지정할 때까지 아무것도 백업하지 않습니다. 버킷을 값으로 지정하거나 BackupStorageLocation을 생성하세요. 백업, 복원 및 스케줄은 Kubernetes 리소스나 velero 명령으로 관리합니다. Velero는 클러스터의 모든 것을 읽고 변경할 수 있으므로, 설치된 프로젝트는 관리자만 사용하게 하세요. 앱을 삭제해도 백업은 버킷에 남으며, 이 클러스터나 다른 클러스터에서 같은 버킷을 사용하는 Velero가 백업을 다시 찾습니다.
+zh: |-
+  Velero 将项目的 Kubernetes 对象及其卷备份到集群外部的 S3 存储桶，并可从中恢复。
+
+  每个集群只能安装一个。安装时可以不指定存储桶，但在指定之前不会备份任何内容：请在应用设置中指定存储桶，或创建 BackupStorageLocation。备份、恢复和计划可作为 Kubernetes 资源创建，也可通过 velero 程序的命令执行。Velero 可以读取和更改集群中的所有内容，因此请仅允许管理员访问其项目。删除应用后，备份会保留在存储桶中，在此集群或其他集群中使用同一存储桶的 Velero 可以找到并使用这些备份。
+tc: |-
+  Velero 可將專案的 Kubernetes 物件及其磁碟區備份到叢集外部的 S3 儲存貯體，也可以將其還原。
+
+  每個叢集僅限安裝一個。沒有儲存貯體也可以安裝，但在指定儲存貯體之前不會備份任何內容：請在 values 中指定儲存貯體，或建立 BackupStorageLocation。備份、還原和排程是 Kubernetes 資源，也可以使用 velero 命令操作。它可以讀取和變更叢集中的所有內容，因此請只讓管理員存取其專案。刪除應用程式後，備份會保留在儲存貯體中；無論在此叢集或其他叢集，使用同一儲存貯體的 Velero 都能再次找到它們。
+ja: |-
+  Veleroは、プロジェクトのKubernetesオブジェクトとそのボリュームを、クラスター外のS3バケットにバックアップし、復元します。
+
+  クラスターごとに1つだけインストールします。バケットなしでもインストールできますが、バケットを設定するまでバックアップは行われません。valuesでバケットを指定するか、BackupStorageLocationを作成してください。バックアップ、復元、スケジュールは、Kubernetesリソース、またはプログラムveleroのコマンドで操作します。クラスター内のすべてを読み取り、変更できるため、Veleroのプロジェクトへのアクセスは管理者に限定してください。アプリを削除しても、バックアップはバケットに残り、同じバケットを使用するVeleroは、このクラスターでも別のクラスターでもそれらを再び検出します。

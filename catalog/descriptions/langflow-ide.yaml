@@ -1,6 +1,27 @@
 chart: Langflow, an editor in the browser for agents and other flows of language models, which also serves each flow as an API and an MCP server, with its PostgreSQL. Give it a language model's address and the Secret of its key, and a Qdrant, and every user finds them ready to use. The Secret <release>-admin has the first administrator. Whoever may edit flows can run Python in Langflow's own pod, so give accounts to people you trust. Add a route of the project's gateway for the host name of url to the Service <release>, port 80. The flows, the files and the passwords stay when the app is deleted, so installing it again with the same name in the same project picks them up.
-en: Langflow is a browser-based editor for agents and other language model workflows (flows), and it serves each flow as an API and an MCP server. It includes its own PostgreSQL database. If you set the address of a language model API with the Secret of its key, and a Qdrant database, both are ready to use for every user. The Secret <release>-admin contains the username and password of the first administrator. Anyone who can edit flows can run Python code in Langflow's own pod, so create accounts only for people you trust. On the project's gateway, add a route for the hostname in url to the Service <release>, port 80. The flows, files, and passwords are kept when the app is deleted. To use them again, reinstall the app with the same name in the same project.
-ko: Langflow는 브라우저에서 에이전트와 그 밖의 언어 모델 플로를 만드는 편집기로, 각 플로를 API와 MCP 서버로도 제공합니다. PostgreSQL이 함께 설치됩니다. 언어 모델의 주소와 그 키가 있는 시크릿, 그리고 Qdrant를 지정하면 모든 사용자가 바로 사용할 수 있습니다. 초기 관리자 계정은 <release>-admin 시크릿에 있습니다. 플로를 편집할 수 있는 사람은 누구나 Langflow의 파드에서 Python을 실행할 수 있으므로, 신뢰하는 사람에게만 계정을 부여하세요. url의 호스트 이름을 <release> 서비스의 포트 80으로 연결하는 라우트를 프로젝트의 게이트웨이에 추가하세요. 앱을 삭제해도 플로, 파일 및 비밀번호는 남으므로, 같은 프로젝트에 같은 이름으로 다시 설치하면 그대로 이어서 사용할 수 있습니다.
-zh: Langflow 是基于浏览器的编辑器，用于编排语言模型智能体和其他流程，还可将每个流程作为 API 和 MCP 服务器提供，自带 PostgreSQL。指定语言模型的地址、存放其密钥的保密字典以及 Qdrant 后，所有用户都可以直接使用。首位管理员的账户存放在保密字典 <release>-admin 中。能编辑流程的人都可以在 Langflow 自身的容器组中运行 Python，因此请只为可信任的人员创建账户。请在项目网关上为 url 的主机名添加指向服务 <release>（端口 80）的路由。删除应用后，流程、文件和密码会保留，在同一项目中以相同名称重新安装即可继续使用。
-tc: Langflow 是在瀏覽器中編輯代理程式和其他語言模型流程的編輯器，也能將每個流程作為 API 和 MCP 伺服器提供，並內含 PostgreSQL。只要提供語言模型的位址、存放其金鑰的祕密和 Qdrant，每位使用者即可直接使用該模型和 Qdrant。祕密 <release>-admin 存放第一位管理員的登入資訊。任何可以編輯流程的人，都能在 Langflow 本身的容器組中執行 Python，因此請只將帳戶提供給您信任的人。請為 url 的主機名稱新增專案閘道的路由，指向服務 <release> 的連接埠 80。刪除應用程式後，流程、檔案和密碼會保留，因此在同一專案中以相同名稱重新安裝時，會沿用這些資料。
-ja: Langflowは、エージェントなど、言語モデルのフローをブラウザーで作成するエディターです。各フローをAPIおよびMCPサーバーとしても提供します。PostgreSQLが含まれます。言語モデルのアドレス、そのキーのシークレット、Qdrantを指定すると、すべてのユーザーがすぐに使用できます。最初の管理者の認証情報は、シークレット<release>-adminにあります。フローを編集できるユーザーはLangflow自体のPodでPythonを実行できるため、信頼できるユーザーにのみアカウントを付与してください。プロジェクトのゲートウェイに、urlのホスト名からサービス<release>のポート80へのルートを追加してください。アプリを削除しても、フロー、ファイル、パスワードは残り、同じプロジェクトに同じ名前で再度インストールすると、そのまま引き継がれます。
+summary:
+  en: Draws flows of language models and agents in the browser, and offers them as APIs or MCP servers.
+  ko: 언어 모델과 에이전트의 플로를 브라우저에서 그려 만들고, API나 MCP 서버로 제공합니다.
+  zh: 在浏览器中绘制语言模型和智能体的流程，并将其作为 API 或 MCP 服务器提供。
+  tc: 在瀏覽器中繪製語言模型和代理程式的流程，並將其作為 API 或 MCP 伺服器提供。
+  ja: 言語モデルとエージェントのフローをブラウザーで描き、APIやMCPサーバーとして公開します。
+en: |-
+  Langflow is a browser-based editor for agents and other language model workflows (flows), and it serves each flow as an API and an MCP server. It includes its own PostgreSQL database. If you set the address of a language model API with the Secret of its key, and a Qdrant database, both are ready to use for every user.
+
+  The Secret <release>-admin contains the username and password of the first administrator. Anyone who can edit flows can run Python code in Langflow's own pod, so create accounts only for people you trust. On the project's gateway, add a route for the hostname in url to the Service <release>, port 80. The flows, files, and passwords are kept when the app is deleted. To use them again, reinstall the app with the same name in the same project.
+ko: |-
+  Langflow는 브라우저에서 에이전트와 그 밖의 언어 모델 플로를 만드는 편집기로, 각 플로를 API와 MCP 서버로도 제공합니다. PostgreSQL이 함께 설치됩니다. 언어 모델의 주소와 그 키가 있는 시크릿, 그리고 Qdrant를 지정하면 모든 사용자가 바로 사용할 수 있습니다.
+
+  초기 관리자 계정은 <release>-admin 시크릿에 있습니다. 플로를 편집할 수 있는 사람은 누구나 Langflow의 파드에서 Python을 실행할 수 있으므로, 신뢰하는 사람에게만 계정을 부여하세요. url 값의 호스트 이름을 <release> 서비스의 포트 80으로 연결하는 라우트를 프로젝트의 게이트웨이에 추가하세요. 앱을 삭제해도 플로, 파일 및 비밀번호는 남으므로, 같은 프로젝트에 같은 이름으로 다시 설치하면 그대로 이어서 사용할 수 있습니다.
+zh: |-
+  Langflow 是基于浏览器的编辑器，用于编排语言模型智能体和其他流程，还可将每个流程作为 API 和 MCP 服务器提供，自带 PostgreSQL。指定语言模型的地址、存放其密钥的保密字典以及 Qdrant 后，所有用户都可以直接使用。
+
+  首位管理员的账户存放在保密字典 <release>-admin 中。能编辑流程的人都可以在 Langflow 自身的容器组中运行 Python，因此请只为可信任的人员创建账户。请在项目网关上为 url 的主机名添加指向服务 <release>（端口 80）的路由。删除应用后，流程、文件和密码会保留，在同一项目中以相同名称重新安装即可继续使用。
+tc: |-
+  Langflow 是在瀏覽器中編輯代理程式和其他語言模型流程的編輯器，也能將每個流程作為 API 和 MCP 伺服器提供，並內含 PostgreSQL。只要提供語言模型的位址、存放其金鑰的祕密和 Qdrant，每位使用者即可直接使用該模型和 Qdrant。
+
+  祕密 <release>-admin 存放第一位管理員的登入資訊。任何可以編輯流程的人，都能在 Langflow 本身的容器組中執行 Python，因此請只將帳戶提供給您信任的人。請為 url 的主機名稱新增專案閘道的路由，指向服務 <release> 的連接埠 80。刪除應用程式後，流程、檔案和密碼會保留，因此在同一專案中以相同名稱重新安裝時，會沿用這些資料。
+ja: |-
+  Langflowは、エージェントなど、言語モデルのフローをブラウザーで作成するエディターです。各フローをAPIおよびMCPサーバーとしても提供します。PostgreSQLが含まれます。言語モデルのアドレス、そのキーのシークレット、Qdrantを指定すると、すべてのユーザーがすぐに使用できます。
+
+  最初の管理者の認証情報は、シークレット<release>-adminにあります。フローを編集できるユーザーはLangflow自体のPodでPythonを実行できるため、信頼できるユーザーにのみアカウントを付与してください。プロジェクトのゲートウェイに、urlのホスト名からサービス<release>のポート80へのルートを追加してください。アプリを削除しても、フロー、ファイル、パスワードは残り、同じプロジェクトに同じ名前で再度インストールすると、そのまま引き継がれます。

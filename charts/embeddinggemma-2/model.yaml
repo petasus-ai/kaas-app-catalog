@@ -26,13 +26,13 @@ apis:
     path: /v1/rerank
 contextLength: 8192
 descriptions:
-  ja: 長い文書を一度に読む小さな埋め込みモデル。
-  ko: 긴 문서 검색에 쓰는 작은 임베딩 모델.
+  ja: 長い文書を一度に読む小さな埋め込みモデルです。
+  ko: 긴 문서 검색에 쓰는 작은 임베딩 모델입니다.
   tc: 可一次讀取長文件的小型嵌入模型。
   zh: 可一次读取长文档的小型嵌入模型。
 displayName: embeddinggemma-2
 engine:
-  chart: 1.9.1
+  chart: 1.9.2
   name: vllm
   version: 0.36.0
 kind: embedding

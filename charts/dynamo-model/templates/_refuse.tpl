@@ -57,6 +57,9 @@ What does not work together, or works and ends in silence later. The platform sa
 {{- end -}}
 {{- end -}}
 {{- end -}}
+{{- if or (lt (float64 ($v.autoscaling.prefill.firstTokenSeconds | default 0)) 0.0) (lt (float64 ($v.autoscaling.decode.betweenTokensMilliseconds | default 0)) 0.0) -}}
+{{- fail "autoscaling.prefill.firstTokenSeconds and autoscaling.decode.betweenTokensMilliseconds are 0, for none, or more" -}}
+{{- end -}}
 {{- if and $v.weightLoading.streamer (lt (int $v.weightLoading.concurrency) 1) -}}
 {{- fail "weightLoading.concurrency is 1 or more" -}}
 {{- end -}}

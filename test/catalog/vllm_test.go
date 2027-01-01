@@ -281,7 +281,8 @@ func TestVLLMConnection(t *testing.T) {
 	if got := at(t, c, "metadata", "labels", label); got != nil {
 		t.Errorf("a model is registered unasked: %v", got)
 	}
-	if want := (values{"baseURL": "http://m.p.svc:8000/v1", "model": "Qwen/Qwen3-8B", "apiKeySecret": "m", "kind": "chat"}); !reflect.DeepEqual(c["data"], want) {
+	if want := (values{"baseURL": "http://m.p.svc:8000/v1", "model": "Qwen/Qwen3-8B", "apiKeySecret": "m", "kind": "chat",
+		"images": `{"maxMegabytes":0,"maxSidePixels":0,"offered":false}`}); !reflect.DeepEqual(c["data"], want) {
 		t.Errorf("the data are %v", c["data"])
 	}
 

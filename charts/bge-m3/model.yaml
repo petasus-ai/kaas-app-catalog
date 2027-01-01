@@ -26,13 +26,13 @@ apis:
     path: /v1/rerank
 contextLength: 8192
 descriptions:
-  ja: 多言語の文書検索に使う埋め込みモデル。
-  ko: 여러 언어 문서 검색에 쓰는 임베딩 모델.
+  ja: 多言語の文書検索に使う埋め込みモデルです。
+  ko: 여러 언어 문서 검색에 쓰는 임베딩 모델입니다.
   tc: 適合多語言文件檢索的嵌入模型。
   zh: 用于多语言文档检索的嵌入模型。
 displayName: bge-m3
 engine:
-  chart: 1.9.1
+  chart: 1.9.2
   name: vllm
   version: 0.36.0
 featured: true

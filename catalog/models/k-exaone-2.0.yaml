@@ -3,13 +3,13 @@ name: k-exaone-2.0
 displayName: K-EXAONE-2.0
 description: K-EXAONE-2.0, LG AI Research's very large language model for reasoning in Korean and nine other languages.
 descriptions:
-  ko: 한국어에 강한 초대형 추론 모델.
+  ko: 한국어에 강한 초대형 추론 모델입니다.
   zh: 擅长韩语的超大型推理模型。
-  tc: 擅長韓語的超大型推理模型。
-  ja: 韓国語に強い超大型推論モデル。
+  tc: 擅長韓語，並支援其他九種語言的超大型推理模型。
+  ja: 韓国語に強い超大型推論モデルです。
 # Offered before its tests on a GPU, and named so in the App Store. 1.0.0, without offerUntested, comes
 # once every profile here has passed.
-chartVersion: 0.1.1
+chartVersion: 0.1.2
 offerUntested: true
 kind: chat
 use: korean

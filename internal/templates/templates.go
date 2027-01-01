@@ -14,8 +14,8 @@
 //  5. it requires the shared Gateway kubelb/kubelb, and the cluster has none yet;
 //  6. it requires an operator's CustomResourceDefinition, and the cluster has none yet.
 //
-// A template the catalog made before gets the icon and the area its file has now: they are how
-// the App Store shows it, not what it installs.
+// A template the catalog made before gets the icon, the area, the summaries and the paragraphs of the
+// description its file has now: they are how the App Store shows it, not what it installs.
 //
 // A template that is made has its placeholders filled (Fill), the label
 // stacks.petasus.io/builtin, and the catalog's version as a label.
@@ -25,6 +25,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"sort"
@@ -44,6 +45,7 @@ import (
 
 	"github.com/petasus-ai/kaas-app-catalog/internal/apis/application/v1alpha1"
 	"github.com/petasus-ai/kaas-app-catalog/internal/constants"
+	"github.com/petasus-ai/kaas-app-catalog/internal/descriptions"
 	"github.com/petasus-ai/kaas-app-catalog/internal/level"
 	"github.com/petasus-ai/kaas-app-catalog/internal/requires"
 )
@@ -315,14 +317,21 @@ func (s *Syncer) Sync(ctx context.Context, templates []*Template) (*Result, erro
 }
 
 // restyle gives a template the catalog made the icon and the area of its file, when it has others, and what the file
-// says of the backups, when it has nothing: a console from before that field has left it out. A released template
-// takes all three.
+// says of the backups, when it has nothing: a console from before that field has left it out. While its description
+// has the words of the file, it gets the file's summaries, paragraphs and translations too: one that someone changed
+// stays, and the catalog has no summary of it. A released template takes all of them.
 func (s *Syncer) restyle(ctx context.Context, t *Template, there *unstructured.Unstructured) error {
 	if there.GetLabels()[LabelBuiltin] != "true" {
 		return nil
 	}
 	want, have, change := t.Object.GetAnnotations(), there.GetAnnotations(), map[string]string{}
-	for _, key := range []string{constants.IconAnnotationKey, constants.AreaAnnotationKey} {
+	said, _, _ := unstructured.NestedString(t.Object.Object, "spec", "description")
+	says, _, _ := unstructured.NestedString(there.Object, "spec", "description")
+	keys, own := []string{constants.IconAnnotationKey, constants.AreaAnnotationKey}, !descriptions.Same(said, says)
+	if !own {
+		keys = append(keys, constants.SummariesAnnotationKey)
+	}
+	for _, key := range keys {
 		if want[key] != "" && want[key] != have[key] {
 			change[key] = want[key]
 		}
@@ -331,9 +340,22 @@ func (s *Syncer) restyle(ctx context.Context, t *Template, there *unstructured.U
 	if len(change) > 0 {
 		patch["metadata"] = map[string]interface{}{"annotations": change}
 	}
-	backup, says, _ := unstructured.NestedSlice(t.Object.Object, "spec", "backup")
-	if _, has, _ := unstructured.NestedSlice(there.Object, "spec", "backup"); says && !has {
-		patch["spec"] = map[string]interface{}{"backup": backup}
+	spec := map[string]interface{}{}
+	backup, tells, _ := unstructured.NestedSlice(t.Object.Object, "spec", "backup")
+	if _, has, _ := unstructured.NestedSlice(there.Object, "spec", "backup"); tells && !has {
+		spec["backup"] = backup
+	}
+	if !own {
+		if said != says {
+			spec["description"] = said
+		}
+		words, has, _ := unstructured.NestedStringMap(t.Object.Object, "spec", "descriptions")
+		if old, _, _ := unstructured.NestedStringMap(there.Object, "spec", "descriptions"); has && !maps.Equal(words, old) {
+			spec["descriptions"] = words
+		}
+	}
+	if len(spec) > 0 {
+		patch["spec"] = spec
 	}
 	if len(patch) == 0 {
 		return nil

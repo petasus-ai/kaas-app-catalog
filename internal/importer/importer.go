@@ -122,7 +122,7 @@ type Importer struct {
 	Client client.Client
 	Store  s3.Uploader
 	Config *Config
-	// Descriptions are the apps' in the console's languages; nil leaves the apps in English.
+	// Descriptions are the apps' texts in the console's languages; nil leaves the apps in English.
 	Descriptions descriptions.Texts
 	// Filter chooses the charts of the cluster's level; nil imports every level's.
 	Filter *level.Filter
@@ -203,13 +203,18 @@ func (im *Importer) ImportFile(ctx context.Context, file string) error {
 // requirement and description too.
 func (im *Importer) ensureApp(ctx context.Context, chrt *chart.Chart) (*v1alpha1.HelmApplication, error) {
 	name := im.Config.AppName(chrt)
-	translated, err := im.Descriptions.Annotation(chrt)
+	translated, err := descriptions.Annotation(im.Descriptions.Of(chrt))
+	if err != nil {
+		return nil, err
+	}
+	summaries, err := descriptions.Annotation(im.Descriptions.Summaries(chrt))
 	if err != nil {
 		return nil, err
 	}
 	look := look{name: name, icon: chrt.Metadata.Icon, badge: chrt.Metadata.Annotations[constants.BadgeAnnotationKey],
 		requires:    chrt.Metadata.Annotations[requires.Annotation],
-		description: im.Descriptions.English(chrt), descriptions: translated, ofChart: chrt.Metadata.Description}
+		description: im.Descriptions.English(chrt), descriptions: translated, summaries: summaries,
+		ofChart: chrt.Metadata.Description}
 	apps := &v1alpha1.HelmApplicationList{}
 	if err := im.Client.List(ctx, apps, client.MatchingLabels{BuiltinKey: "true", constants.CatalogChartLabelKey: chrt.Name()}); err != nil {
 		return nil, fmt.Errorf("list the catalog's apps: %w", err)
@@ -264,6 +269,9 @@ func (im *Importer) ensureApp(ctx context.Context, chrt *chart.Chart) (*v1alpha1
 	}
 	if look.descriptions != "" {
 		annotations[constants.DescriptionsAnnotationKey] = look.descriptions
+	}
+	if look.summaries != "" {
+		annotations[constants.SummariesAnnotationKey] = look.summaries
 	}
 	app := &v1alpha1.HelmApplication{
 		ObjectMeta: metav1.ObjectMeta{
@@ -424,18 +432,25 @@ type look struct {
 	// description is in English, and descriptions the same in the console's other languages, as the
 	// annotation holds them.
 	description, descriptions string
+	// summaries are the same in one line each, English too, as the annotation holds them.
+	summaries string
 	// ofChart is the chart's own description, which an app has from an import without this one.
 	ofChart string
 }
 
+// ownDescription is the summaries of an app whose description someone wrote in the App Store. The
+// console shows that one, and no text of the catalog's.
+const ownDescription = "{}"
+
 // restyle gives the app the look, when it has another. A description that someone wrote in the App
-// Store stays, without the translations, which are of the chart's.
+// Store stays, without the translations and the summaries, which are of the chart's.
 func (im *Importer) restyle(ctx context.Context, app *v1alpha1.HelmApplication, l look, versions []v1alpha1.HelmApplicationVersion) error {
 	was := look{name: app.Spec.Name, icon: app.Spec.Icon, badge: app.Annotations[constants.BadgeAnnotationKey],
 		requires:    app.Annotations[requires.Annotation],
-		description: app.Spec.Description, descriptions: app.Annotations[constants.DescriptionsAnnotationKey], ofChart: l.ofChart}
+		description: app.Spec.Description, descriptions: app.Annotations[constants.DescriptionsAnnotationKey],
+		summaries: app.Annotations[constants.SummariesAnnotationKey], ofChart: l.ofChart}
 	if !fromTheCatalog(was, l, versions) {
-		l.description, l.descriptions = was.description, ""
+		l.description, l.descriptions, l.summaries = was.description, "", ownDescription
 	}
 	if was == l {
 		return nil
@@ -444,7 +459,7 @@ func (im *Importer) restyle(ctx context.Context, app *v1alpha1.HelmApplication, 
 	patch := client.MergeFrom(app.DeepCopy())
 	app.Spec.Name, app.Spec.Icon, app.Spec.Description = l.name, l.icon, l.description
 	for key, value := range map[string]string{constants.BadgeAnnotationKey: l.badge, requires.Annotation: l.requires,
-		constants.DescriptionsAnnotationKey: l.descriptions} {
+		constants.DescriptionsAnnotationKey: l.descriptions, constants.SummariesAnnotationKey: l.summaries} {
 		if value == "" {
 			delete(app.Annotations, key)
 		} else {
@@ -460,7 +475,7 @@ func (im *Importer) restyle(ctx context.Context, app *v1alpha1.HelmApplication, 
 // fromTheCatalog says whether the description an app has came from the catalog: it has translations,
 // which go with an edit, or it is the catalog's or the chart's, or that of a version imported before.
 func fromTheCatalog(was, l look, versions []v1alpha1.HelmApplicationVersion) bool {
-	if was.descriptions != "" || was.description == "" || was.description == l.description || was.description == l.ofChart {
+	if was.descriptions != "" || was.description == "" || descriptions.Same(was.description, l.description) || descriptions.Same(was.description, l.ofChart) {
 		return true
 	}
 	for i := range versions {

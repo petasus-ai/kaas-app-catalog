@@ -1,6 +1,27 @@
 chart: 'Meilisearch, a search engine for the search box of a website or an app, which forgives typing errors, with one replica, from the image of its Community Edition. Its API needs a key: the master key is in the Secret <name>-master-key, where <name> is the release''s, with -meilisearch after it unless it has meilisearch in it. The data and the key stay when the app is deleted, so installing it again with the same name in the same project picks them up. The ConfigMap <release>-connection holds how to connect, for the next task of a stack.'
-en: Meilisearch is a typo-tolerant search engine for websites and applications. It runs as one replica from the Community Edition image. Its API requires a key. The master key is in the Secret <name>-master-key. <name> is the release name if it contains meilisearch, and <release>-meilisearch otherwise. The data and the key are kept when the app is deleted. To use them again, reinstall the app with the same name in the same project. The ConfigMap <release>-connection provides the connection details for the next task of a stack.
-ko: Meilisearch는 웹사이트나 앱의 검색창에 사용하는 검색 엔진으로, 오타가 있어도 결과를 찾아 줍니다. Community Edition 이미지를 사용하며 복제본 1개로 실행됩니다. API에는 키가 필요하며, 마스터 키는 <name>-master-key 시크릿에 있습니다. <name>은 릴리스 이름이며, 릴리스 이름에 meilisearch가 없으면 뒤에 -meilisearch가 붙습니다. 앱을 삭제해도 데이터와 키는 남으므로, 같은 프로젝트에 같은 이름으로 다시 설치하면 그대로 이어서 사용할 수 있습니다. 스택의 다음 작업에서 사용할 연결 정보는 <release>-connection 컨피그맵에 있습니다.
-zh: Meilisearch 是用于网站或应用搜索框的搜索引擎，能容忍输入错误，单副本运行，使用其社区版（Community Edition）的镜像。其 API 需要密钥：主密钥存放在保密字典 <name>-master-key 中，其中 <name> 为应用名称；如果应用名称中不含 meilisearch，则在其后加上 -meilisearch。删除应用后，数据和密钥会保留，在同一项目中以相同名称重新安装即可继续使用。配置字典 <release>-connection 中存放连接信息，供堆栈的下一个任务使用。
-tc: Meilisearch 是用於網站或應用程式搜尋方塊的搜尋引擎，能容許輸入錯誤，以單一複本執行，使用其 Community Edition 的映像檔。其 API 需要金鑰：主要金鑰存放在祕密 <name>-master-key 中，其中 <name> 為發行版本的名稱，若名稱不含 meilisearch，則後面會加上 -meilisearch。刪除應用程式後，資料和金鑰會保留，因此在同一專案中以相同名稱重新安裝時，會沿用這些資料。設定字典 <release>-connection 存放連線資訊，供堆疊的下一個任務使用。
-ja: Meilisearchは、入力ミスを許容する、ウェブサイトやアプリの検索ボックス向けの検索エンジンです。レプリカは1個で、Community Editionのイメージを使用します。APIにはキーが必要です。マスターキーはシークレット<name>-master-keyにあります。<name>はリリースの名前で、meilisearchが含まれていない場合は末尾に-meilisearchが付きます。アプリを削除しても、データとキーは残り、同じプロジェクトに同じ名前で再度インストールすると、そのまま引き継がれます。スタックの次のタスクで使用する接続情報は、ConfigMap <release>-connectionにあります。
+summary:
+  en: A search engine for the search box of websites and apps. It finds words with typos too.
+  ko: 웹사이트와 앱의 검색창에 쓰는 검색 엔진입니다. 오타가 있어도 찾아 줍니다.
+  zh: 用于网站和应用搜索框的搜索引擎，输入有误也能找到。
+  tc: 用於網站和應用程式搜尋方塊的搜尋引擎，即使打錯字也能找到結果。
+  ja: ウェブサイトやアプリの検索欄に使う検索エンジンです。入力ミスがあっても見つけます。
+en: |-
+  Meilisearch is a typo-tolerant search engine for websites and applications. It runs as one replica from the Community Edition image. Its API requires a key.
+
+  The master key is in the Secret <name>-master-key. <name> is the release name if it contains meilisearch, and <release>-meilisearch otherwise. The data and the key are kept when the app is deleted. To use them again, reinstall the app with the same name in the same project. The ConfigMap <release>-connection provides the connection details for the next task of a stack.
+ko: |-
+  Meilisearch는 웹사이트나 앱의 검색창에 사용하는 검색 엔진으로, 오타가 있어도 결과를 찾아 줍니다. Community Edition 이미지를 사용하며 복제본 1개로 실행됩니다.
+
+  API에는 키가 필요하며, 마스터 키는 <name>-master-key 시크릿에 있습니다. <name>은 릴리스 이름이며, 릴리스 이름에 meilisearch가 없으면 뒤에 -meilisearch가 붙습니다. 앱을 삭제해도 데이터와 키는 남으므로, 같은 프로젝트에 같은 이름으로 다시 설치하면 그대로 이어서 사용할 수 있습니다. 스택의 다음 작업에서 사용할 연결 정보는 <release>-connection 컨피그맵에 있습니다.
+zh: |-
+  Meilisearch 是用于网站或应用搜索框的搜索引擎，能容忍输入错误，单副本运行，使用其社区版（Community Edition）的镜像。
+
+  其 API 需要密钥：主密钥存放在保密字典 <name>-master-key 中，其中 <name> 为应用名称；如果应用名称中不含 meilisearch，则在其后加上 -meilisearch。删除应用后，数据和密钥会保留，在同一项目中以相同名称重新安装即可继续使用。配置字典 <release>-connection 中存放连接信息，供堆栈的下一个任务使用。
+tc: |-
+  Meilisearch 是用於網站或應用程式搜尋方塊的搜尋引擎，能容許輸入錯誤，以單一複本執行，使用其 Community Edition 的映像檔。
+
+  其 API 需要金鑰：主要金鑰存放在祕密 <name>-master-key 中，其中 <name> 為發行版本的名稱，若名稱不含 meilisearch，則後面會加上 -meilisearch。刪除應用程式後，資料和金鑰會保留，因此在同一專案中以相同名稱重新安裝時，會沿用這些資料。設定字典 <release>-connection 存放連線資訊，供堆疊的下一個任務使用。
+ja: |-
+  Meilisearchは、入力ミスを許容する、ウェブサイトやアプリの検索ボックス向けの検索エンジンです。レプリカは1個で、Community Editionのイメージを使用します。APIにはキーが必要です。
+
+  マスターキーはシークレット<name>-master-keyにあります。<name>はリリースの名前で、meilisearchが含まれていない場合は末尾に-meilisearchが付きます。アプリを削除しても、データとキーは残り、同じプロジェクトに同じ名前で再度インストールすると、そのまま引き継がれます。スタックの次のタスクで使用する接続情報は、ConfigMap <release>-connectionにあります。

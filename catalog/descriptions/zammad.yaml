@@ -1,6 +1,27 @@
 chart: 'Zammad, a help desk: the mails, calls, chats and messages of customers as tickets that a team answers, with its PostgreSQL and Valkey. The administrator''s address and random password are in the Secret <release>-admin. Set url to the address people open, and give it a route to the Service <release>, port 80. It searches in PostgreSQL, by the words of a ticket''s title and the like; for the search in all texts and attachments, and for the reports, name an Elasticsearch in elasticsearch.host. It needs 3 GiB of memory. The tickets, with their attachments, stay when the app is deleted, so installing it again with the same name in the same project picks them up.'
-en: Zammad is a help desk system that turns customer emails, calls, chats, and messages into tickets that a team answers. It includes its own PostgreSQL and Valkey. The Secret <release>-admin contains the administrator's email address and random password. Set url to the address that people open. On the project's gateway, add a route for its hostname to the Service <release>, port 80. By default, Zammad searches in PostgreSQL, which covers only ticket titles and similar fields. To search all text and attachments and to use reports, set an Elasticsearch server in elasticsearch.host. Zammad needs 3 GiB of memory. The tickets and their attachments are kept when the app is deleted. To use them again, reinstall the app with the same name in the same project.
-ko: Zammad는 고객의 메일, 통화, 채팅 및 메시지를 티켓으로 받아 팀이 답변하는 헬프 데스크입니다. PostgreSQL과 Valkey가 함께 설치됩니다. 관리자의 이메일 주소와 무작위로 생성된 비밀번호는 <release>-admin 시크릿에 있습니다. url에는 사용자가 접속할 주소를 설정하고, <release> 서비스의 포트 80으로 연결하는 라우트를 추가하세요. 검색에는 PostgreSQL을 사용하며, 티켓 제목 등에 있는 단어로 검색합니다. 모든 텍스트와 첨부 파일을 검색하고 보고서를 사용하려면 elasticsearch.host에 Elasticsearch를 지정하세요. 3GiB의 메모리가 필요합니다. 앱을 삭제해도 티켓과 첨부 파일은 남으므로, 같은 프로젝트에 같은 이름으로 다시 설치하면 그대로 이어서 사용할 수 있습니다.
-zh: Zammad 是客户服务平台，将客户的邮件、电话、聊天和消息作为工单由团队处理，自带 PostgreSQL 和 Valkey。管理员的邮箱地址和随机密码存放在保密字典 <release>-admin 中。请将 url 设为用户访问的地址，并为其添加指向服务 <release>（端口 80）的路由。默认在 PostgreSQL 中按工单标题等信息中的词语搜索；如需搜索所有文本和附件并使用报表，请在 elasticsearch.host 中指定 Elasticsearch。需要 3 GiB 内存。删除应用后，工单及其附件会保留，在同一项目中以相同名称重新安装即可继续使用。
-tc: Zammad 是客戶服務系統：將客戶的郵件、來電、聊天和訊息轉為工單，由團隊回覆，並內含 PostgreSQL 和 Valkey。管理員的電子郵件地址和隨機密碼存放在祕密 <release>-admin 中。請將 url 設為使用者開啟的位址，並新增指向服務 <release> 連接埠 80 的路由。它在 PostgreSQL 中搜尋，範圍為工單標題等欄位中的字詞；若要搜尋所有文字和附件，以及使用報告，請在 elasticsearch.host 中指定 Elasticsearch。它需要 3 GiB 記憶體。刪除應用程式後，工單及其附件會保留，因此在同一專案中以相同名稱重新安裝時，會沿用這些資料。
-ja: Zammadは、顧客からのメール、電話、チャット、メッセージをチケットとして管理し、チームが回答するヘルプデスクです。PostgreSQLとValkeyが含まれます。管理者のメールアドレスとランダムなパスワードは、シークレット<release>-adminにあります。urlにユーザーが開くアドレスを設定し、サービス<release>のポート80へのルートを追加してください。検索はPostgreSQLで行い、チケットのタイトルなどに含まれる語が対象です。すべての本文と添付ファイルの検索と、レポートを使用するには、elasticsearch.hostにElasticsearchを指定してください。3GiBのメモリが必要です。アプリを削除しても、チケットと添付ファイルは残り、同じプロジェクトに同じ名前で再度インストールすると、そのまま引き継がれます。
+summary:
+  en: A help desk that gathers customers' mail, calls and chats as tickets for the team to answer.
+  ko: 메일, 전화, 채팅으로 온 고객 문의를 티켓으로 모아 팀이 함께 답하는 헬프 데스크입니다.
+  zh: 将来自邮件、电话和聊天的客户咨询汇集为工单，由团队共同回复的服务台。
+  tc: 將來自電子郵件、電話和聊天的客戶諮詢彙集為工單，由團隊共同回覆的服務台。
+  ja: メール、電話、チャットで届いた顧客の問い合わせをチケットにまとめ、チームで答えるヘルプデスクです。
+en: |-
+  Zammad is a help desk system that turns customer emails, calls, chats, and messages into tickets that a team answers. It includes its own PostgreSQL and Valkey.
+
+  The Secret <release>-admin contains the administrator's email address and random password. Set url to the address that people open. On the project's gateway, add a route for its hostname to the Service <release>, port 80. By default, Zammad searches in PostgreSQL, which covers only ticket titles and similar fields. To search all text and attachments and to use reports, set an Elasticsearch server in elasticsearch.host. Zammad needs 3 GiB of memory. The tickets and their attachments are kept when the app is deleted. To use them again, reinstall the app with the same name in the same project.
+ko: |-
+  Zammad는 고객의 메일, 통화, 채팅 및 메시지를 티켓으로 받아 팀이 답변하는 헬프 데스크입니다. PostgreSQL과 Valkey가 함께 설치됩니다.
+
+  관리자의 이메일 주소와 무작위로 생성된 비밀번호는 <release>-admin 시크릿에 있습니다. url 값에는 사용자가 접속할 주소를 설정하고, <release> 서비스의 포트 80으로 연결하는 라우트를 추가하세요. 검색에는 PostgreSQL을 사용하며, 티켓 제목 등에 있는 단어로 검색합니다. 모든 텍스트와 첨부 파일을 검색하고 보고서를 사용하려면 elasticsearch.host에 Elasticsearch를 지정하세요. 3GiB의 메모리가 필요합니다. 앱을 삭제해도 티켓과 첨부 파일은 남으므로, 같은 프로젝트에 같은 이름으로 다시 설치하면 그대로 이어서 사용할 수 있습니다.
+zh: |-
+  Zammad 是客户服务平台，将客户的邮件、电话、聊天和消息作为工单由团队处理，自带 PostgreSQL 和 Valkey。
+
+  管理员的邮箱地址和随机密码存放在保密字典 <release>-admin 中。请将 url 设为用户访问的地址，并为其添加指向服务 <release>（端口 80）的路由。默认在 PostgreSQL 中按工单标题等信息中的词语搜索；如需搜索所有文本和附件并使用报表，请在 elasticsearch.host 中指定 Elasticsearch。需要 3 GiB 内存。删除应用后，工单及其附件会保留，在同一项目中以相同名称重新安装即可继续使用。
+tc: |-
+  Zammad 是客戶服務系統：將客戶的電子郵件、來電、聊天和訊息轉為工單，由團隊回覆，並內含 PostgreSQL 和 Valkey。
+
+  管理員的電子郵件地址和隨機密碼存放在祕密 <release>-admin 中。請將 url 設為使用者開啟的網址，並新增指向服務 <release> 連接埠 80 的路由。它在 PostgreSQL 中搜尋，範圍為工單標題等欄位中的字詞；若要搜尋所有文字和附件，以及使用報告，請在 elasticsearch.host 中指定 Elasticsearch。它需要 3 GiB 記憶體。刪除應用程式後，工單及其附件會保留，因此在同一專案中以相同名稱重新安裝時，會沿用這些資料。
+ja: |-
+  Zammadは、顧客からのメール、電話、チャット、メッセージをチケットとして管理し、チームが回答するヘルプデスクです。PostgreSQLとValkeyが含まれます。
+
+  管理者のメールアドレスとランダムなパスワードは、シークレット<release>-adminにあります。urlにユーザーが開くアドレスを設定し、サービス<release>のポート80へのルートを追加してください。検索はPostgreSQLで行い、チケットのタイトルなどに含まれる語が対象です。すべての本文と添付ファイルの検索と、レポートを使用するには、elasticsearch.hostにElasticsearchを指定してください。3GiBのメモリが必要です。アプリを削除しても、チケットと添付ファイルは残り、同じプロジェクトに同じ名前で再度インストールすると、そのまま引き継がれます。

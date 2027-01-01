@@ -1,6 +1,27 @@
 chart: 'kagent, agents of language models that look after a Kubernetes cluster, made and talked to on a page or as resources of the cluster, with a first one that answers questions about it. It needs the app kagent-crds first. One per cluster, in a project of its own. It has no sign-in, and whoever reaches the page can start programs in any project: so only the pods of its own project are let in, and it gets no route. Open it with kubectl port-forward svc/kagent-ui 8080. The talks and the password of the database stay when the app is deleted, and so do the agents people made themselves; to install it again, use the same name in the same project.'
-en: kagent runs AI agents that help you operate a Kubernetes cluster. You create agents and talk to them on a web page, or create them as Kubernetes resources. The app includes a first agent, which answers questions about the cluster. Install the app kagent-crds first. Install only one per cluster, in a project of its own. kagent has no sign-in, and anyone who can reach its page can start programs in any project, so only pods in its own project can reach it. Do not add a route. Open the page with kubectl port-forward svc/kagent-ui 8080. The conversations, the database password, and the agents that people created are kept when the app is deleted. To use them again, reinstall the app with the same name in the same project.
-ko: kagent는 Kubernetes 클러스터를 관리하는 언어 모델 에이전트입니다. 웹 페이지나 클러스터의 리소스를 통해 에이전트를 만들고 대화할 수 있으며, 클러스터에 대한 질문에 답하는 기본 에이전트가 포함됩니다. kagent-crds 앱을 먼저 설치해야 합니다. 클러스터에 하나만, 전용 프로젝트에 설치합니다. 로그인 기능이 없고, 페이지에 접근할 수 있는 사람은 누구나 모든 프로젝트에서 프로그램을 시작할 수 있습니다. 따라서 같은 프로젝트의 파드만 접근할 수 있으며, 라우트는 추가하지 않습니다. kubectl port-forward svc/kagent-ui 8080을 실행하여 접속하세요. 앱을 삭제해도 대화, 데이터베이스의 비밀번호 및 직접 만든 에이전트는 남습니다. 다시 설치할 때는 같은 프로젝트에 같은 이름을 사용하세요.
-zh: kagent 提供管理 Kubernetes 集群的语言模型智能体，可在页面上或以集群资源的形式创建智能体并与其对话，自带一个可回答集群相关问题的智能体。需要先安装应用 kagent-crds。每个集群只能安装一个，请安装在专用项目中。它没有登录认证，能访问页面的人都可以在任何项目中启动程序，因此只允许所在项目的容器组访问，请勿为其添加路由。请使用 kubectl port-forward svc/kagent-ui 8080 打开。删除应用后，对话、数据库的密码以及用户自己创建的智能体都会保留；如需重新安装，请在同一项目中使用相同名称。
-tc: kagent 提供以語言模型運作、負責管理 Kubernetes 叢集的代理程式。您可以在頁面上或以叢集資源的形式建立代理程式，並與其對話；另內建一個可回答叢集相關問題的代理程式。必須先安裝應用程式 kagent-crds。每個叢集僅限安裝一個，且須安裝在獨立的專案中。它沒有登入功能，而且任何能連線至該頁面的人都能在任何專案中啟動程式，因此只允許其專案的容器組存取，也不為其建立路由。請使用 kubectl port-forward svc/kagent-ui 8080 開啟。刪除應用程式後，對話、資料庫的密碼以及使用者自行建立的代理程式都會保留；若要重新安裝，請在同一專案中使用相同名稱。
-ja: kagentは、Kubernetesクラスターを管理する言語モデルのエージェントです。エージェントはページで、またはクラスターのリソースとして作成して対話でき、クラスターに関する質問に答えるエージェントが最初から1つ用意されています。アプリkagent-crdsを先にインストールする必要があります。クラスターごとに1つだけ、専用のプロジェクトにインストールします。ログイン機能がなく、ページにアクセスできるユーザーは任意のプロジェクトでプログラムを起動できます。そのため、アクセスできるのは同じプロジェクトのPodのみです。ルートは追加しないでください。ページはkubectl port-forward svc/kagent-ui 8080で開いてください。アプリを削除しても、会話、データベースのパスワード、ユーザーが作成したエージェントは残ります。再度インストールする場合は、同じプロジェクトに同じ名前でインストールしてください。
+summary:
+  en: AI agents that look after Kubernetes clusters, made and talked to on screen. Some are ready to use.
+  ko: Kubernetes 클러스터를 돌보는 AI 에이전트를 화면에서 만들고 그 에이전트와 대화합니다. 기본 에이전트가 들어 있습니다.
+  zh: 在界面上创建管理 Kubernetes 集群的 AI 智能体并与其对话，内置默认智能体。
+  tc: 在網頁上建立協助管理 Kubernetes 叢集的 AI 代理程式並與其對話，另內建可立即使用的代理程式。
+  ja: Kubernetesクラスターを管理するAIエージェントを画面上で作成し、対話します。デフォルトのエージェントが含まれています。
+en: |-
+  kagent runs AI agents that help you operate a Kubernetes cluster. You create agents and talk to them on a web page, or create them as Kubernetes resources. The app includes a first agent, which answers questions about the cluster.
+
+  Install the app kagent-crds first. Install only one per cluster, in a project of its own. kagent has no sign-in, and anyone who can reach its page can start programs in any project, so only pods in its own project can reach it. Do not add a route. Open the page with kubectl port-forward svc/kagent-ui 8080. The conversations, the database password, and the agents that people created are kept when the app is deleted. To use them again, reinstall the app with the same name in the same project.
+ko: |-
+  kagent는 Kubernetes 클러스터를 관리하는 언어 모델 에이전트입니다. 웹 페이지나 클러스터의 리소스를 통해 에이전트를 만들고 그 에이전트와 대화할 수 있으며, 클러스터에 대한 질문에 답하는 기본 에이전트가 포함됩니다.
+
+  kagent-crds 앱을 먼저 설치해야 합니다. 클러스터에 하나만, 전용 프로젝트에 설치합니다. 로그인 기능이 없고, 페이지에 접근할 수 있는 사람은 누구나 모든 프로젝트에서 프로그램을 시작할 수 있습니다. 따라서 같은 프로젝트의 파드만 접근할 수 있으며, 라우트는 추가하지 않습니다. kubectl port-forward svc/kagent-ui 8080을 실행하여 접속하세요. 앱을 삭제해도 대화, 데이터베이스의 비밀번호 및 직접 만든 에이전트는 남습니다. 다시 설치할 때는 같은 프로젝트에 같은 이름을 사용하세요.
+zh: |-
+  kagent 提供管理 Kubernetes 集群的语言模型智能体，可在页面上或以集群资源的形式创建智能体并与其对话，自带一个可回答集群相关问题的智能体。
+
+  需要先安装应用 kagent-crds。每个集群只能安装一个，请安装在专用项目中。它没有登录认证，能访问页面的人都可以在任何项目中启动程序，因此只允许所在项目的容器组访问，请勿为其添加路由。请使用 kubectl port-forward svc/kagent-ui 8080 打开。删除应用后，对话、数据库的密码以及用户自己创建的智能体都会保留；如需重新安装，请在同一项目中使用相同名称。
+tc: |-
+  kagent 提供以語言模型運作、負責管理 Kubernetes 叢集的代理程式。您可以在頁面上或以 Kubernetes 資源的形式建立代理程式，並與其對話；另內建一個可回答叢集相關問題的代理程式。
+
+  必須先安裝應用程式 kagent-crds。每個叢集僅限安裝一個，且須安裝在獨立的專案中。它沒有登入功能，而且任何能連線至該頁面的人都能在任何專案中啟動程式，因此只允許其專案的容器組存取，請勿為其新增路由。請使用 kubectl port-forward svc/kagent-ui 8080 開啟。刪除應用程式後，對話、資料庫的密碼以及使用者自行建立的代理程式都會保留；若要重新安裝，請在同一專案中使用相同名稱。
+ja: |-
+  kagentは、Kubernetesクラスターを管理する言語モデルのエージェントです。エージェントは、ページで、またはクラスターのリソースとして作成でき、ページで対話します。クラスターに関する質問に答えるエージェントが、最初から1つ用意されています。
+
+  アプリkagent-crdsを先にインストールする必要があります。クラスターごとに1つだけ、専用のプロジェクトにインストールします。ログイン機能がなく、ページにアクセスできるユーザーは任意のプロジェクトでプログラムを起動できます。そのため、アクセスできるのは同じプロジェクトのPodのみです。ルートは追加しないでください。ページはkubectl port-forward svc/kagent-ui 8080で開いてください。アプリを削除しても、会話、データベースのパスワード、ユーザーが作成したエージェントは残ります。再度インストールする場合は、同じプロジェクトに同じ名前でインストールしてください。

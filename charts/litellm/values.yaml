@@ -115,7 +115,8 @@ guardrails:
 # A key for the program that keeps the platform's records: the Secret <release>-records-key, under api-key, which
 # <release>-connection names as recordsKeySecret. With it, and with nothing else, the platform may have questions and
 # answers kept, and calls refused while its records cannot be stored. Neither happens before it says so, and this does
-# not turn it on. They are masked before they are written, wait in the database of the guardrails (1 GiB and 7 days at
+# not turn it on. They are masked before they are written, unless an administrator of the platform has chosen to keep
+# them as they were. They wait in the database of the guardrails (1 GiB and 7 days at
 # most) until the platform has copied them, and only this key reads them. It needs guardrails.
 records:
   enabled: false

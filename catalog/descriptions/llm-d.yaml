@@ -1,6 +1,27 @@
 chart: 'llm-d serving one language model on several vLLM servers, behind one OpenAI-compatible API that asks for a key: its router sends each request to the server that has the start of the prompt in its cache already, or the least work waiting. It needs no Gateway, no resource types and no rights outside its project, so a project may have several. The models come from Hugging Face, once for each server, to volumes that stay when the app is deleted, or from an OCI image on a closed site. The ConfigMap <release>-connection holds how to connect, for the next task of a stack.'
-en: llm-d serves one language model on several vLLM servers behind one OpenAI-compatible API that requires a key. Its router sends each request to the server that already has the beginning of the prompt in its cache, or to the server with the least work waiting. It needs no Gateway, no CRDs, and no permissions outside its project, so you can install more than one in a project. Each server downloads the model once from Hugging Face to a volume that is kept when the app is deleted. In a cluster without Internet access, the model comes from an OCI image instead. The ConfigMap <release>-connection provides the connection details for the next task of a stack.
-ko: llm-d는 언어 모델 하나를 여러 vLLM 서버에서 서빙하며, 키를 요구하는 하나의 OpenAI 호환 API로 제공합니다. 라우터는 프롬프트의 앞부분이 이미 캐시에 있는 서버나 대기 중인 작업이 가장 적은 서버로 요청을 보냅니다. 게이트웨이, 리소스 유형 및 프로젝트 외부 권한이 필요하지 않으므로, 한 프로젝트에 여러 개를 설치할 수 있습니다. 모델은 서버마다 한 번씩 Hugging Face에서 볼륨으로 다운로드하며, 이 볼륨은 앱을 삭제해도 남습니다. 인터넷에 연결되지 않은 환경에서는 OCI 이미지에서 가져옵니다. 스택의 다음 작업에서 사용할 연결 정보는 <release>-connection 컨피그맵에 있습니다.
-zh: llm-d 在多台 vLLM 服务器上运行一个语言模型，并通过一个兼容 OpenAI 的 API 提供服务，访问需要密钥：路由器将每个请求发送到缓存中已有提示词开头部分的服务器，或排队请求最少的服务器。它不需要 Gateway、资源类型或所在项目之外的权限，因此一个项目中可以安装多个。模型从 Hugging Face 下载，每台服务器下载一次并保存到卷中，删除应用后这些卷会保留；在无法访问互联网的环境中，可使用 OCI 镜像。配置字典 <release>-connection 中存放连接信息，供堆栈的下一个任务使用。
-tc: llm-d 以多個 vLLM 伺服器執行一個語言模型，並透過一個與 OpenAI 相容且需要金鑰的 API 提供服務：其路由器會將每個請求傳送到快取中已有該提示開頭部分的伺服器，或等待工作最少的伺服器。它不需要 Gateway 或額外的資源類型，也不需要專案以外的權限，因此一個專案可以安裝多個。模型會從 Hugging Face 下載，每個伺服器各下載一次並存放在磁碟區中，刪除應用程式後，這些磁碟區仍會保留；在封閉網路環境中，則使用 OCI 映像檔。設定字典 <release>-connection 存放連線資訊，供堆疊的下一個任務使用。
-ja: llm-dは、1つの言語モデルを複数のvLLMサーバーで実行し、キーを要求する1つのOpenAI互換APIで提供します。ルーターは各リクエストを、プロンプトの先頭部分がすでにキャッシュにあるサーバー、または待機中の処理が最も少ないサーバーに送信します。Gatewayも、リソース種別の追加も、プロジェクト外の権限も不要なため、1つのプロジェクトに複数インストールできます。モデルは、サーバーごとに1回ずつHugging Faceからボリュームにダウンロードするか、外部に接続できない環境ではOCIイメージから取得します。ボリュームは、アプリを削除しても残ります。スタックの次のタスクで使用する接続情報は、ConfigMap <release>-connectionにあります。
+summary:
+  en: Runs one language model on many vLLM servers, and sends a request to the one that remembers its beginning.
+  ko: 언어 모델 하나를 여러 vLLM 서버로 실행하고, 프롬프트의 앞부분이 이미 캐시에 있는 서버로 요청을 보냅니다.
+  zh: 在多个 vLLM 服务器上运行一个语言模型，并把请求发送给已缓存其开头内容的服务器。
+  tc: 在多台 vLLM 伺服器上執行一個語言模型，並將請求傳送到快取中已有其開頭部分的伺服器。
+  ja: 1つの言語モデルを複数のvLLMサーバーで実行し、入力の先頭部分をすでに記憶しているサーバーにリクエストを送ります。
+en: |-
+  llm-d serves one language model on several vLLM servers behind one OpenAI-compatible API that requires a key. Its router sends each request to the server that already has the beginning of the prompt in its cache, or to the server with the least work waiting. It needs no Gateway, no CRDs, and no permissions outside its project, so you can install more than one in a project.
+
+  Each server downloads the model once from Hugging Face to a volume that is kept when the app is deleted. In a cluster without Internet access, the model comes from an OCI image instead. The ConfigMap <release>-connection provides the connection details for the next task of a stack.
+ko: |-
+  llm-d는 언어 모델 하나를 여러 vLLM 서버에서 서빙하며, 키를 요구하는 하나의 OpenAI 호환 API로 제공합니다. 라우터는 프롬프트의 앞부분이 이미 캐시에 있는 서버나 대기 중인 작업이 가장 적은 서버로 요청을 보냅니다. 게이트웨이, CRD 및 프로젝트 외부 권한이 필요하지 않으므로, 한 프로젝트에 여러 개를 설치할 수 있습니다.
+
+  모델은 서버마다 한 번씩 Hugging Face에서 볼륨으로 다운로드하며, 이 볼륨은 앱을 삭제해도 남습니다. 인터넷에 연결되지 않은 클러스터에서는 OCI 이미지에서 가져옵니다. 스택의 다음 작업에서 사용할 연결 정보는 <release>-connection 컨피그맵에 있습니다.
+zh: |-
+  llm-d 在多台 vLLM 服务器上运行一个语言模型，并通过一个兼容 OpenAI 的 API 提供服务，访问需要密钥：路由器将每个请求发送到缓存中已有提示词开头部分的服务器，或排队请求最少的服务器。它不需要 Gateway、CRD 或所在项目之外的权限，因此一个项目中可以安装多个。
+
+  模型从 Hugging Face 下载，每台服务器下载一次并保存到卷中，删除应用后这些卷会保留；在无法访问互联网的环境中，可使用 OCI 镜像。配置字典 <release>-connection 中存放连接信息，供堆栈的下一个任务使用。
+tc: |-
+  llm-d 以多個 vLLM 伺服器執行一個語言模型，並透過一個與 OpenAI 相容且需要金鑰的 API 提供服務：其路由器會將每個請求傳送到快取中已有該提示開頭部分的伺服器，或等待工作最少的伺服器。它不需要 Gateway 或額外的資源類型，也不需要專案以外的權限，因此一個專案可以安裝多個。
+
+  模型會從 Hugging Face 下載，每個伺服器各下載一次並存放在磁碟區中，刪除應用程式後，這些磁碟區仍會保留；在沒有網際網路連線的叢集中，則使用 OCI 映像檔。設定字典 <release>-connection 存放連線資訊，供堆疊的下一個任務使用。
+ja: |-
+  llm-dは、1つの言語モデルを複数のvLLMサーバーで実行し、キーを要求する1つのOpenAI互換APIで提供します。ルーターは各リクエストを、プロンプトの先頭部分がすでにキャッシュにあるサーバー、または待機中の処理が最も少ないサーバーに送信します。Gatewayも、リソース種別の追加も、プロジェクト外の権限も不要なため、1つのプロジェクトに複数インストールできます。
+
+  モデルは、サーバーごとに1回ずつHugging Faceからボリュームにダウンロードするか、インターネットに接続できないクラスターではOCIイメージから取得します。ボリュームは、アプリを削除しても残ります。スタックの次のタスクで使用する接続情報は、ConfigMap <release>-connectionにあります。

@@ -19,7 +19,8 @@ The upgrade to 1.5.0 starts every model anew. Those from 1.5.0 up to 1.9.0 start
 
 | Changed | Pods |
 |---|---|
-| `replicas`, `keepReplicas`, `autoscaling`, `headlessService`, `metrics`, `gateway`, `networkPolicy` | None restarts |
+| `replicas`, `keepReplicas`, `autoscaling`, `prefetch`, `sameReplica`, `headlessService`, `metrics`, `gateway`, `networkPolicy` | None restarts |
+| `adapters.list` with `adapters.live` | None restarts |
 | `versions.other` | Those of the other version only |
 | `versions.slot`, together with the values of both versions | None restarts |
 | `persistence.size` | None restarts |
@@ -41,7 +42,7 @@ and the others go on with the old values.
 | `gpuMemoryUtilization` | `--gpu-memory-utilization` | `0` |
 | `speculativeConfig` | `--speculative-config` | `{}` |
 | `weightLoading.streamer`, `.concurrency` | `--load-format=runai_streamer`, `--model-loader-extra-config` | `false` |
-| `imageInput.enabled`, `.maxImages` | see [below](#pictures) | `false` |
+| `imageInput.enabled`, `.maxImages`, `.maxMegabytes`, `.maxSidePixels` | see [below](#pictures) | `false` |
 
 Off means that the argument is not there, and vLLM has its own default.
 
@@ -71,7 +72,9 @@ The gateway takes away a priority that the caller sends. It sends its own only w
 
 `imageInput.enabled` lets a request bring up to `maxImages` pictures inside it, as `data:` addresses. vLLM refuses every
 `http` address and every file, and videos and sounds. With a profile it needs `imageInput.offered`, which only a model
-file sets, for a model that takes pictures.
+file sets, for a model that takes pictures. `maxMegabytes` and `maxSidePixels` bound one picture, and the chart only writes them
+in the ConfigMap `<release>-connection`: the platform's gateway reads the head of each picture and refuses a larger one with 400.
+It makes none smaller. Without the gateway they have no effect.
 
 ## Refused arguments
 
@@ -102,6 +105,11 @@ sizes then have to be in Gi or Ti. The console checks before that the node and t
 `storage.extraArgs` is for a model file, for what the model needs with it. `storage.keySecret` is the Secret of the project with
 the server's key. The model service makes it for the workspaces that have room on the storage, and writes these values itself, by
 the switch in the console.
+
+`storage.scope` is who shares the cache of this model: `workspace`, `project` or `service`. `storage.retentionDays` deletes it after fewer
+days without use than the AI storage's own period; 0 leaves it at that. The connector adds both to the salt of the workspace, so the keeper of
+the app `lmcache` has to know them: the AI storage says so in `status.scopes`. With `sameReplica: false` the gateway spreads the requests evenly
+over the pods, and does not send a chat to the pod that has its cache.
 
 The model answers without its AI storage too. vLLM starts without it when the server has not answered for three minutes, or did
 not take the model's KV cache at the last start: the log then has a line with `petasus_lmcache`, and the next start tries again.
@@ -164,6 +172,20 @@ as they are. It keeps the number of pods at upgrades as
 
 The chart does not act on the schedules. A controller sets `spec.minReplicas` by them. While there are schedules an
 upgrade writes the higher of that and the values' one, but no more than `maxReplicas`. `to` may be before `from`, for a time over midnight, and `24:00`.
+
+### Images and models ahead of the pods
+
+| Value | Default | |
+|---|---|---|
+| `prefetch.enabled` | `false` | A DaemonSet `<release>-prefetch` keeps the engine's image, and the model's where it is one, on every node with GPUs. Its pods do nothing and take no GPU |
+| `versions.other.downloadFirst` | `false` | The model of the second version is downloaded by a Job without a GPU, and the version is written with no pod until then. The Job is named by the annotation `models.petasus.io/download-job` of its Deployment. Who sets this sets the number of pods when the Job is done. Only where the volume is for several nodes |
+
+### A model that gives its GPUs back
+
+No value of the chart does it. It is set in the console and kept in the `ModelServiceObjective` of the app's name, and the platform's
+controller sets `spec.replicas` to 0 and back. No autoscaler does anything while it is 0. An upgrade with `keepReplicas` or `autoscaling`
+leaves the 0, and any other writes `replicas` again, which starts the model. Calls that go past the gateway do not count, and find no
+server meanwhile. Requests that run are answered first, for `drainSeconds` at most.
 
 Whether the metric arrives, and whether the quota has room for `maxReplicas`, the chart cannot tell: check both before.
 
@@ -244,6 +266,13 @@ One that fails is left out, and the model starts without it. The container ends 
 4096 bytes. The script and its arguments are whole in the container, and it only reads the volume, so a Job can run the same check
 before a change.
 
+With `live: true` a change of `list` starts no pod. The list is then in the ConfigMap `<release>-adapters`, and a container `adapters-live` beside vLLM
+checks what is new in it, as above, and has vLLM load or unload it. That takes up to about two minutes, mostly until Kubernetes has brought the
+ConfigMap to the pod. What came of each, a pod says at `/v1/petasus/adapters`, with the model's key and in the form above. It has one more code,
+`changed`: the directory has other files than when vLLM first loaded it, which wait for a start. vLLM's own addresses to load and unload are open to the pod
+itself alone, so `extraEnv` cannot open them. `claim`, `maxRank`, `maxLoras` and `live` itself restart the pods. `live` does not go with
+`model.trustRemoteCode` or `speculativeConfig`. `make check-adapters` tries it with a real vLLM, without a GPU.
+
 The names are in vLLM's `/v1/models` too. Adapters do not go with `model.trustRemoteCode`. With `speculativeConfig` vLLM does not support
 them: the console warns.
 
@@ -294,9 +323,11 @@ they say something:
 |---|---|
 | `versions` | With `other.enabled` or the slot `b`. A JSON list: `slot`, `current`, `deployment`, `service`, `baseURL` and `model` of each |
 | `adapters` | With adapters. A JSON list of the names wanted. Which are served, vLLM's `/v1/models` says |
+| `adaptersLive` | `"true"` with `adapters.live`: each pod says at `/v1/petasus/adapters` what came of each |
+| `images` | With `kind: chat`. JSON: `offered`, whether it takes pictures, and `maxMegabytes` and `maxSidePixels` of one |
 | `podsURL` | With several pods, `autoscaling` or `headlessService.enabled`, `http://<release>-pods.<project>.svc:8000/v1` |
 
 ## Not tested
 
-No GPU has run these yet, and all are off: `kvOffload`, `imageInput`, `weightLoading.streamer`, `priorityScheduling`, and what the engine settings and
+No GPU has run these yet, and all are off: `kvOffload`, `imageInput`, `weightLoading.streamer`, `adapters.live`, `priorityScheduling`, and what the engine settings and
 adapters do to the GPU's memory and to the speed.

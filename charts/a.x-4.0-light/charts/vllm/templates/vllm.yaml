@@ -36,7 +36,11 @@ docs/model-server-values.md of the catalog says what the values do.
 {{- $other := merge (dict "Values" (include "vllm.values" (dict "Values" $values "Files" .Files) | fromJson) "Slot" $otherSlot) $base }}
 {{- $_ := set $other "Several" (gt (int $versions.other.replicas) 1) }}
 {{- $_ := set $other "OneByOne" (or $keep (gt (int $versions.other.replicas) 1)) }}
-{{- $_ := set $other "Replicas" (include "vllm.replicas" (dict "ns" .Release.Namespace "name" (include "vllm.fullname" $other) "want" $versions.other.replicas "keep" $keep)) }}
+{{- if and $versions.other.downloadFirst $other.Values.model.download (not $other.Values.model.image) }}
+{{- $modes := dig "spec" "accessModes" list (lookup "v1" "PersistentVolumeClaim" .Release.Namespace (include "vllm.claimName" $other) | default dict) }}
+{{- $_ := set $other "First" (or (has "ReadWriteMany" $modes) (and (not $other.Values.persistence.existingClaim) (ne $other.Values.persistence.sharedStorageClass "")) | ternary "true" "") }}
+{{- end }}
+{{- $_ := set $other "Replicas" (include "vllm.replicas" (dict "ns" .Release.Namespace "name" (include "vllm.fullname" $other) "want" (empty $other.First | ternary $versions.other.replicas 0) "keep" (or $keep (not (empty $other.First))))) }}
 {{- $running = append $running $other }}
 {{- end }}
 {{- $marked := or (gt (len $running) 1) (eq $slot "b") }}
@@ -107,6 +111,12 @@ data:
   model: {{ include "vllm.servedName" . | quote }}
   apiKeySecret: {{ $keySecret | quote }}
   kind: {{ .Values.model.kind | quote }}
+  {{- if eq .Values.model.kind "chat" }}
+  {{- with .Values.imageInput }}
+  # What the gateway lets through to the model.
+  images: {{ dict "offered" .enabled "maxMegabytes" (int .maxMegabytes) "maxSidePixels" (int .maxSidePixels) | toJson | quote }}
+  {{- end }}
+  {{- end }}
   {{- if $marked }}
   {{- $list := list }}
   {{- range $running }}
@@ -117,6 +127,10 @@ data:
   # Each version, for what divides the requests between two.
   versions: {{ toJson $list | quote }}
   {{- end }}
+  {{- if .Values.adapters.live }}
+  # A pod says at /v1/petasus/adapters what came of each, as they change while it runs.
+  adaptersLive: "true"
+  {{- end }}
   {{- with .Values.adapters.list }}
   {{- $names := list }}
   {{- range . }}
@@ -124,7 +138,7 @@ data:
   {{- end }}
   adapters: {{ toJson $names | quote }}
   {{- end }}
-  {{- if $byPod }}
+  {{- if and $byPod .Values.sameReplica }}
   podsURL: {{ printf "http://%s-pods.%s.svc:8000/v1" $name .Release.Namespace | quote }}
   {{- end }}
 ---
@@ -147,6 +161,30 @@ data:
   {{- break }}
   {{- end }}
   {{- end }}
+  {{- range $running }}
+  {{- if .Values.adapters.live }}
+  petasus_adapters.py: |
+    {{- $.Files.Get "files/petasus_adapters.py" | nindent 4 }}
+  check_adapters.py: |
+    {{- $.Files.Get "files/check-adapters.py" | nindent 4 }}
+  {{- break }}
+  {{- end }}
+  {{- end }}
+{{- range $running }}
+{{- if .Values.adapters.live }}
+---
+# The adapters, which the pods read again and again. It is not in the pods' template: a change starts none anew.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "vllm.fullname" . }}-adapters
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "vllm.labels" . | nindent 4 }}
+data:
+  adapters.json: {{ toJson (.Values.adapters.list | default list) | quote }}
+{{- end }}
+{{- end }}
 ---
 apiVersion: v1
 kind: Service
@@ -327,4 +365,10 @@ spec:
 {{- $models = get $holds (include "vllm.claimName" .) }}
 {{- end }}
 {{- include "vllm.version" (merge (dict "Models" $models "Marked" $marked) .) }}
+{{- if .First }}
+{{ include "vllm.downloadFirst" . }}
+{{- end }}
+{{- end }}
+{{- if .Values.prefetch.enabled }}
+{{ include "vllm.prefetch" (list $current $running) }}
 {{- end }}

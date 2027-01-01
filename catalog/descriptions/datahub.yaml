@@ -1,6 +1,27 @@
 chart: 'DataHub, a catalog of an organization''s data: it reads which tables, dashboards and pipelines there are, shows where each one''s data comes from, and who owns it, with a PostgreSQL, an OpenSearch and a Kafka of its own. It needs 6 GiB of memory. Sign in as the administrator, whose password is in the Secret <release>-admin. The data stays when the app is deleted, so installing it again with the same name in the same project picks it up. The page is the Service <release>, port 80; the API for programs is <release>-gms, port 8080.'
-en: DataHub is a catalog of an organization's data. It reads which tables, dashboards, and pipelines exist, and shows where the data of each one comes from and who owns it. It includes its own PostgreSQL, OpenSearch, and Kafka, and needs 6 GiB of memory. Sign in as the administrator with the password in the Secret <release>-admin. The data is kept when the app is deleted. To use it again, reinstall the app with the same name in the same project. The web page is at the Service <release>, port 80. The API for programs is at the Service <release>-gms, port 8080.
-ko: DataHub는 조직의 데이터 카탈로그입니다. 조직에 있는 테이블, 대시보드 및 파이프라인 정보를 읽어, 각 데이터의 출처와 소유자를 보여 줍니다. PostgreSQL, OpenSearch 및 Kafka가 함께 설치됩니다. 6GiB의 메모리가 필요합니다. 관리자로 로그인하세요. 관리자의 비밀번호는 <release>-admin 시크릿에 있습니다. 앱을 삭제해도 데이터는 남으므로, 같은 프로젝트에 같은 이름으로 다시 설치하면 그대로 이어서 사용할 수 있습니다. 페이지는 <release> 서비스의 포트 80, 프로그램용 API는 <release>-gms 서비스의 포트 8080에 있습니다.
-zh: DataHub 是组织的数据目录：读取现有的表、仪表板和流水线，显示各项数据的来源和负责人，自带 PostgreSQL、OpenSearch 和 Kafka。需要 6 GiB 内存。请以管理员身份登录，密码存放在保密字典 <release>-admin 中。删除应用后，数据会保留，在同一项目中以相同名称重新安装即可继续使用。Web 页面对应服务 <release>（端口 80），供程序使用的 API 对应服务 <release>-gms（端口 8080）。
-tc: DataHub 是組織的資料目錄：讀取現有的資料表、儀表板和管線，並顯示各項資料的來源和擁有者。它內含專用的 PostgreSQL、OpenSearch 和 Kafka，需要 6 GiB 記憶體。請以管理員身分登入，其密碼存放在祕密 <release>-admin 中。刪除應用程式後，資料會保留，因此在同一專案中以相同名稱重新安裝時，會沿用這些資料。頁面位於服務 <release> 的連接埠 80；供程式使用的 API 位於 <release>-gms 的連接埠 8080。
-ja: DataHubは、組織のデータのカタログです。どのようなテーブル、ダッシュボード、パイプラインがあるかを読み取り、それぞれのデータの取得元とオーナーを表示します。専用のPostgreSQL、OpenSearch、Kafkaが含まれます。6GiBのメモリが必要です。管理者としてログインしてください。パスワードはシークレット<release>-adminにあります。アプリを削除しても、データは残り、同じプロジェクトに同じ名前で再度インストールすると、そのまま引き継がれます。ページはサービス<release>のポート80、プログラム用のAPIは<release>-gmsのポート8080です。
+summary:
+  en: A catalog that shows which tables and dashboards a company has, where the data came from and who owns it.
+  ko: 사내에 어떤 테이블과 대시보드가 있는지, 데이터가 어디서 왔고 누가 소유하는지 보여 주는 데이터 카탈로그입니다.
+  zh: 展示公司内有哪些表和仪表板、数据来自何处以及由谁负责的数据目录。
+  tc: 顯示公司內有哪些資料表和儀表板、資料來自何處以及由誰負責的目錄。
+  ja: 社内にどんなテーブルやダッシュボードがあり、データがどこから来て、誰が担当するかを示すカタログです。
+en: |-
+  DataHub is a catalog of an organization's data. It reads which tables, dashboards, and pipelines exist, and shows where the data of each one comes from and who owns it. It includes its own PostgreSQL, OpenSearch, and Kafka, and needs 6 GiB of memory.
+
+  Sign in as the administrator with the password in the Secret <release>-admin. The data is kept when the app is deleted. To use it again, reinstall the app with the same name in the same project. The web page is at the Service <release>, port 80. The API for programs is at the Service <release>-gms, port 8080.
+ko: |-
+  DataHub는 조직의 데이터 카탈로그입니다. 조직에 있는 테이블, 대시보드 및 파이프라인 정보를 읽어, 각 데이터의 출처와 소유자를 보여 줍니다. PostgreSQL, OpenSearch 및 Kafka가 함께 설치됩니다. 6GiB의 메모리가 필요합니다.
+
+  관리자로 로그인하세요. 관리자의 비밀번호는 <release>-admin 시크릿에 있습니다. 앱을 삭제해도 데이터는 남으므로, 같은 프로젝트에 같은 이름으로 다시 설치하면 그대로 이어서 사용할 수 있습니다. 페이지는 <release> 서비스의 포트 80, 프로그램용 API는 <release>-gms 서비스의 포트 8080에 있습니다.
+zh: |-
+  DataHub 是组织的数据目录：读取现有的表、仪表板和流水线，显示各项数据的来源和负责人，自带 PostgreSQL、OpenSearch 和 Kafka。需要 6 GiB 内存。
+
+  请以管理员身份登录，密码存放在保密字典 <release>-admin 中。删除应用后，数据会保留，在同一项目中以相同名称重新安装即可继续使用。Web 页面对应服务 <release>（端口 80），供程序使用的 API 对应服务 <release>-gms（端口 8080）。
+tc: |-
+  DataHub 是組織的資料目錄：讀取現有的資料表、儀表板和管線，並顯示各項資料的來源和擁有者。它內含專用的 PostgreSQL、OpenSearch 和 Kafka，需要 6 GiB 記憶體。
+
+  請以管理員身分登入，其密碼存放在祕密 <release>-admin 中。刪除應用程式後，資料會保留，因此在同一專案中以相同名稱重新安裝時，會沿用這些資料。頁面位於服務 <release> 的連接埠 80；供程式使用的 API 位於 <release>-gms 的連接埠 8080。
+ja: |-
+  DataHubは、組織のデータのカタログです。どのようなテーブル、ダッシュボード、パイプラインがあるかを読み取り、それぞれのデータの取得元とオーナーを表示します。専用のPostgreSQL、OpenSearch、Kafkaが含まれます。6GiBのメモリが必要です。
+
+  管理者としてログインしてください。パスワードはシークレット<release>-adminにあります。アプリを削除しても、データは残り、同じプロジェクトに同じ名前で再度インストールすると、そのまま引き継がれます。ページはサービス<release>のポート80、プログラム用のAPIは<release>-gmsのポート8080です。

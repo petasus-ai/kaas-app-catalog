@@ -1,6 +1,27 @@
 chart: Kubeflow Spark Operator, which runs Apache Spark jobs that you write as resources of the cluster (SparkApplication), once or on a schedule, in every project. A cluster takes one. Its resource types stay when the app is deleted, and so do the jobs.
-en: Kubeflow Spark Operator runs Apache Spark jobs that you define as Kubernetes resources (SparkApplication), once or on a schedule. It serves all projects, so install only one per cluster. Its CRDs and the jobs are kept when the app is deleted.
-ko: Kubeflow Spark Operator는 클러스터의 리소스(SparkApplication)로 정의한 Apache Spark 작업을 모든 프로젝트에서 한 번 또는 스케줄에 따라 실행합니다. 클러스터에 하나만 설치합니다. 앱을 삭제해도 리소스 유형과 작업은 남습니다.
-zh: Kubeflow Spark Operator 在所有项目中运行以集群资源（SparkApplication）形式定义的 Apache Spark 作业，可运行一次，也可按计划运行。每个集群只能安装一个。删除应用后，其资源类型和作业都会保留。
-tc: Kubeflow Spark Operator 在所有專案中執行您以叢集資源（SparkApplication）定義的 Apache Spark 作業，可執行一次或依排程執行。每個叢集僅限安裝一個。刪除應用程式後，其資源類型和作業都會保留。
-ja: Kubeflow Spark Operatorは、クラスターのリソース(SparkApplication)として記述したApache Sparkジョブを、すべてのプロジェクトで、1回だけ、またはスケジュールに従って実行します。クラスターごとに1つだけインストールします。アプリを削除しても、リソース種別とジョブは残ります。
+summary:
+  en: Runs Apache Spark jobs written as resources in every project, once or on a schedule.
+  ko: 리소스로 정의한 Apache Spark 작업을 한 번 또는 스케줄에 따라 모든 프로젝트에서 실행합니다.
+  zh: 在所有项目中运行以资源形式定义的 Apache Spark 作业，可执行一次或按计划执行。
+  tc: 在所有專案中執行以 Kubernetes 資源的形式定義的 Apache Spark 作業，可執行一次或依排程執行。
+  ja: リソースに書いたApache Sparkのジョブを、すべてのプロジェクトで1回またはスケジュールに合わせて実行します。
+en: |-
+  Kubeflow Spark Operator runs Apache Spark jobs that you define as Kubernetes resources (SparkApplication), once or on a schedule.
+
+  It serves all projects, so install only one per cluster. Its CRDs and the jobs are kept when the app is deleted.
+ko: |-
+  Kubeflow Spark Operator는 클러스터의 리소스(SparkApplication)로 정의한 Apache Spark 작업을 모든 프로젝트에서 한 번 또는 스케줄에 따라 실행합니다.
+
+  클러스터에 하나만 설치합니다. 앱을 삭제해도 CRD과 작업은 남습니다.
+zh: |-
+  Kubeflow Spark Operator 在所有项目中运行以集群资源（SparkApplication）形式定义的 Apache Spark 作业，可运行一次，也可按计划运行。
+
+  每个集群只能安装一个。删除应用后，其 CRD 和作业都会保留。
+tc: |-
+  Kubeflow Spark Operator 在所有專案中執行您以 Kubernetes 資源（SparkApplication）定義的 Apache Spark 作業，可執行一次或依排程執行。
+
+  每個叢集僅限安裝一個。刪除應用程式後，其 CRD 和作業都會保留。
+ja: |-
+  Kubeflow Spark Operatorは、クラスターのリソース(SparkApplication)として記述したApache Sparkジョブを、すべてのプロジェクトで、1回だけ、またはスケジュールに従って実行します。
+
+  クラスターごとに1つだけインストールします。アプリを削除しても、リソース種別とジョブは残ります。

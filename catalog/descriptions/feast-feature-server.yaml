@@ -1,6 +1,27 @@
 chart: 'Feast, a feature store: it keeps what a model needs to know of each customer or product, and gives the same values to training and, by HTTP, to a model that answers. With its PostgreSQL, which holds the registry and the online values, and a web page that shows them. It has no sign-in, so a NetworkPolicy lets in the pods of its project alone, and it is not for a route. Features are defined in Python, by feast apply in a pod of the project, such as a notebook; the ConfigMap <release> has the feature_store.yaml for it. The database and its password stay when the app is deleted, so installing it again with the same name in the same project picks them up.'
-en: 'Feast is a feature store: it stores the values that a model needs to know about each customer or product, and provides the same values for training and, over HTTP, for live predictions. It includes a PostgreSQL database, which stores the registry and the online values, and a web page that shows them. Feast has no sign-in, so a NetworkPolicy allows access only from pods in its own project. Do not add a route to it. Define features in Python and register them with feast apply from a pod in the project, such as a notebook. The ConfigMap <release> contains the feature_store.yaml file for this. The database and its password are kept when the app is deleted. To use them again, reinstall the app with the same name in the same project.'
-ko: 'Feast는 피처 스토어입니다. 모델이 고객이나 제품마다 알아야 하는 값을 보관하고, 학습할 때와 모델이 추론 중에 HTTP로 요청할 때 모두 같은 값을 제공합니다. 레지스트리와 온라인 값을 저장하는 PostgreSQL과, 이를 보여 주는 웹 페이지가 함께 설치됩니다. 로그인 기능이 없으므로 네트워크 정책으로 같은 프로젝트의 파드만 허용합니다. 라우트는 추가하지 마세요. 피처는 Python으로 정의하고, 프로젝트의 파드(예: 노트북)에서 feast apply로 적용합니다. 이때 필요한 feature_store.yaml은 <release> 컨피그맵에 있습니다. 앱을 삭제해도 데이터베이스와 비밀번호는 남으므로, 같은 프로젝트에 같은 이름으로 다시 설치하면 그대로 이어서 사용할 수 있습니다.'
-zh: Feast 是特征存储：保存模型所需的每个客户或产品的信息，并为训练和在线推理（通过 HTTP）提供相同的值。自带 PostgreSQL（存放注册表和在线特征值）以及用于查看这些内容的 Web 页面。它没有登录认证，因此网络策略只允许所在项目的容器组访问，请勿为其添加路由。特征用 Python 定义，在项目的容器组（例如 Notebook）中通过 feast apply 应用；所需的 feature_store.yaml 存放在配置字典 <release> 中。删除应用后，数据库及其密码会保留，在同一项目中以相同名称重新安装即可继续使用。
-tc: Feast 是特徵存放區：保存模型所需的每位客戶或每項產品的資訊，並將相同的值提供給訓練作業，也透過 HTTP 提供給執行推論的模型。它內含存放登錄庫和線上特徵值的 PostgreSQL，以及顯示這些內容的網頁。它沒有登入功能，因此網路原則只允許其專案的容器組存取，請勿為其新增路由。特徵以 Python 定義，在專案的容器組（例如筆記本）中執行 feast apply 即可套用；設定字典 <release> 存放所需的 feature_store.yaml。刪除應用程式後，資料庫及其密碼會保留，因此在同一專案中以相同名稱重新安裝時，會沿用這些資料。
-ja: Feastは、モデルが必要とする顧客や製品ごとの情報を保存し、学習時と推論時に同じ値を提供する特徴量ストアです。推論時の値はHTTPで提供します。レジストリとオンラインの値を保存するPostgreSQLと、それらを表示するウェブページが含まれます。ログイン機能がないため、ネットワークポリシーにより、同じプロジェクトのPodのみがアクセスできます。ルートでは公開しないでください。特徴量はPythonで定義し、ノートブックなど、プロジェクトのPodでfeast applyを実行して登録します。そのためのfeature_store.yamlは、ConfigMap <release>にあります。アプリを削除しても、データベースとパスワードは残り、同じプロジェクトに同じ名前で再度インストールすると、そのまま引き継がれます。
+summary:
+  en: Keeps the features of customers or products, and gives training and prediction the same values.
+  ko: 고객이나 제품의 피처 값을 보관하고, 학습할 때와 예측할 때 같은 값을 제공하는 피처 스토어입니다.
+  zh: 机器学习的特征存储：保存客户或产品的特征值，并在训练和预测时提供相同的值。
+  tc: 保存客戶或商品的特徵值，並在訓練和預測時提供相同的值。
+  ja: 顧客や商品の特徴量を保管し、学習時と予測時に同じ値を渡します。
+en: |-
+  Feast is a feature store: it stores the values that a model needs to know about each customer or product, and provides the same values for training and, over HTTP, for live predictions. It includes a PostgreSQL database, which stores the registry and the online values, and a web page that shows them.
+
+  Feast has no sign-in, so a NetworkPolicy allows access only from pods in its own project. Do not add a route to it. Define features in Python and register them with feast apply from a pod in the project, such as a notebook. The ConfigMap <release> contains the feature_store.yaml file for this. The database and its password are kept when the app is deleted. To use them again, reinstall the app with the same name in the same project.
+ko: |-
+  Feast는 피처 스토어입니다. 모델이 고객이나 제품마다 알아야 하는 값을 보관하고, 학습할 때와 모델이 추론 중에 HTTP로 요청할 때 모두 같은 값을 제공합니다. 레지스트리와 온라인 값을 저장하는 PostgreSQL과, 이를 보여 주는 웹 페이지가 함께 설치됩니다.
+
+  로그인 기능이 없으므로 네트워크 정책으로 같은 프로젝트의 파드만 허용합니다. 라우트는 추가하지 마세요. 피처는 Python으로 정의하고, 프로젝트의 파드(예: 노트북)에서 feast apply로 적용합니다. 이때 필요한 feature_store.yaml은 <release> 컨피그맵에 있습니다. 앱을 삭제해도 데이터베이스와 비밀번호는 남으므로, 같은 프로젝트에 같은 이름으로 다시 설치하면 그대로 이어서 사용할 수 있습니다.
+zh: |-
+  Feast 是特征存储：保存模型所需的每个客户或产品的信息，并为训练和在线推理（通过 HTTP）提供相同的值。自带 PostgreSQL（存放注册表和在线特征值）以及用于查看这些内容的 Web 页面。
+
+  它没有登录认证，因此网络策略只允许所在项目的容器组访问，请勿为其添加路由。特征用 Python 定义，在项目的容器组（例如 Notebook）中通过 feast apply 应用；所需的 feature_store.yaml 存放在配置字典 <release> 中。删除应用后，数据库及其密码会保留，在同一项目中以相同名称重新安装即可继续使用。
+tc: |-
+  Feast 是特徵存放區：保存模型所需的每位客戶或每項產品的資訊，並將相同的值提供給訓練作業，也透過 HTTP 提供給執行推論的模型。它內含存放登錄庫和線上特徵值的 PostgreSQL，以及顯示這些內容的網頁。
+
+  它沒有登入功能，因此網路原則只允許其專案的容器組存取，請勿為其新增路由。特徵以 Python 定義，在專案的容器組（例如筆記本）中執行 feast apply 即可套用；設定字典 <release> 存放所需的 feature_store.yaml。刪除應用程式後，資料庫及其密碼會保留，因此在同一專案中以相同名稱重新安裝時，會沿用這些資料。
+ja: |-
+  Feastは、モデルが必要とする顧客や商品ごとの情報を保存し、学習時と推論時に同じ値を提供する特徴量ストアです。推論時の値はHTTPで提供します。レジストリとオンラインの値を保存するPostgreSQLと、それらを表示するウェブページが含まれます。
+
+  ログイン機能がないため、ネットワークポリシーにより、同じプロジェクトのPodのみがアクセスできます。ルートでは公開しないでください。特徴量はPythonで定義し、ノートブックなど、プロジェクトのPodでfeast applyを実行して登録します。そのためのfeature_store.yamlは、ConfigMap <release>にあります。アプリを削除しても、データベースとパスワードは残り、同じプロジェクトに同じ名前で再度インストールすると、そのまま引き継がれます。

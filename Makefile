@@ -5,7 +5,7 @@ ENVTEST_VERSION ?= v0.25.3
 CONTROLLER_GEN_VERSION ?= v0.20.1
 IMAGE ?= quay.io/edgestack/kaas-app-catalog:dev
 
-.PHONY: all build fmt vet generate vendor models check-engine check-engine-dynamo check-lmcache check-apis icons apps test test-integration images check-images mirror litellm-image litellm-image-name package image check-image verify-digests check-format check-generated check-chart check bump model-news
+.PHONY: all build fmt vet generate vendor models check-engine check-engine-dynamo check-lmcache check-adapters check-apis icons apps test test-integration images check-images mirror litellm-image litellm-image-name package image check-image verify-digests check-format check-generated check-chart check bump model-news
 
 all: check
 
@@ -87,6 +87,13 @@ check-lmcache:
 	docker run --rm -i --network none --entrypoint python3 -e PYTHONPATH=/lmcache:/vllm -e LMCACHE_TRACK_USAGE=false \
 		-v $(CURDIR)/charts/lmcache/files:/lmcache:ro -v $(CURDIR)/charts/vllm/files:/vllm:ro $(VLLM_IMAGE) -P - < images/lmcache/check.py
 
+# Adapters that come and go while vLLM runs (charts/vllm adapters.live), with a real vLLM on a processor and a model of
+# random weights. It needs Docker and 6 GB for the image; not a GPU.
+check-adapters:
+	docker run --rm -i --shm-size 2g --entrypoint python3 -e PYTHONPATH=/petasus -v $(CURDIR)/charts/vllm/files:/files:ro \
+		-v $(CURDIR)/charts/vllm/files/petasus_adapters.py:/petasus/petasus_adapters.py:ro -v $(CURDIR)/charts/vllm/files/check-adapters.py:/petasus/check_adapters.py:ro \
+		docker.io/vllm/vllm-openai-cpu:v$(VLLM_VERSION) -P - < images/vllm/adapters.py
+
 # Which of the gateway's APIs the models of catalog/models answer to, into catalog/apis, on a processor and without
 # their weights. It needs Docker, 14 GB of memory, and Hugging Face, and for the models with linear attention (Qwen3.5
 # and later) a processor with bfloat16: it leaves out what does not run. It is due when check-engine is, and with
@@ -134,6 +141,7 @@ litellm-image:
 	docker run --rm -i --network none -v "$(CURDIR)/charts/litellm/files:/plugin:ro" --entrypoint python $(LITELLM_IMAGE) - < images/litellm/errors.py
 	docker run --rm -i --network none -v "$(CURDIR)/charts/litellm/files:/plugin:ro" --entrypoint python $(LITELLM_IMAGE) - < images/litellm/media.py
 	docker run --rm -i --network none -v "$(CURDIR)/charts/litellm/files:/plugin:ro" --entrypoint python $(LITELLM_IMAGE) - < images/litellm/hooks.py
+	docker run --rm -i --network none -v "$(CURDIR)/charts/litellm/files:/plugin:ro" --entrypoint python $(LITELLM_IMAGE) - < images/litellm/counts.py
 	docker run --rm -i --network none -v "$(CURDIR)/charts/litellm/files:/plugin:ro" --entrypoint python $(LITELLM_IMAGE) - < images/litellm/guard_scan.py
 	docker run --rm -i --network none -v "$(CURDIR)/charts/litellm/files:/plugin:ro" --entrypoint python $(LITELLM_IMAGE) - < images/litellm/guard.py
 	docker run -d --rm --name litellm-bodies-db --network none --add-host chat.shop.svc:127.0.0.1 -e POSTGRES_HOST_AUTH_METHOD=trust -e POSTGRES_DB=guardrails docker.io/library/postgres:17-alpine

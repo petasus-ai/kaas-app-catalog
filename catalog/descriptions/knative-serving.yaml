@@ -1,6 +1,27 @@
 chart: 'Knative Serving, which runs a container as a service that scales with its requests, down to no pod when there are none, with Kourier, which takes its requests in. Install the app knative-operator first, and this one in a project of its own: a cluster takes one, for all its projects. People then make objects of the kind Service (serving.knative.dev). Set domain, and add a route of the project''s gateway for its host names to the Service kourier, port 80. Delete the app before the operator. The Services people made stay, without their pods, and answer again when it is installed again.'
-en: 'Knative Serving runs containers as services that scale with the number of requests, and scales them to zero when there are none. It includes Kourier, which receives the requests. Install the app knative-operator first. Knative Serving serves all projects: install only one per cluster, in a project of its own. To run a container, create an object of the kind Service (serving.knative.dev). Set domain, and add a route on the project''s gateway for the hostnames of the services to the Service kourier, port 80. Delete this app before the operator. The services are then kept without their pods, and respond again after you reinstall the app.'
-ko: Knative Serving은 컨테이너를 요청에 따라 스케일링되는 서비스로 실행하며, 요청이 없으면 파드를 0개까지 줄입니다. 요청을 받는 Kourier가 함께 설치됩니다. knative-operator 앱을 먼저 설치하고, 이 앱은 전용 프로젝트에 설치하세요. 클러스터에 하나만 설치하며, 모든 프로젝트에서 사용합니다. 설치한 후 사용자는 Service(serving.knative.dev) 종류의 개체를 생성합니다. domain을 설정하고, 그 호스트 이름을 kourier 서비스의 포트 80으로 연결하는 라우트를 프로젝트의 게이트웨이에 추가하세요. 오퍼레이터보다 이 앱을 먼저 삭제하세요. 사용자가 생성한 Service는 파드 없이 남으며, 앱을 다시 설치하면 다시 응답합니다.
-zh: Knative Serving 将容器作为服务运行，随请求扩缩，没有请求时缩容到零，并包含负责接收请求的 Kourier。请先安装应用 knative-operator，再将此应用安装在专用项目中：每个集群只能安装一个，供所有项目使用。之后，用户即可创建类型为 Service（serving.knative.dev）的对象。请设置 domain，并在项目网关上为其主机名添加指向服务 kourier（端口 80）的路由。请在删除 Operator 之前删除此应用。删除应用后，用户创建的 Service 会保留，但其容器组会被移除，重新安装后即可恢复响应。
-tc: Knative Serving 將容器作為服務執行，隨請求數量調整規模，沒有請求時可縮減至零，並由 Kourier 接收請求。請先安裝應用程式 knative-operator，再將此應用程式安裝在獨立的專案中：每個叢集僅限安裝一個，供所有專案使用。之後使用者即可建立 kind 為 Service（serving.knative.dev）的物件。請設定 domain，並為其主機名稱新增專案閘道的路由，指向服務 kourier 的連接埠 80。請先刪除此應用程式，再刪除 Operator。使用者建立的 Service 會保留，但沒有容器組；重新安裝此應用程式後，即會再次回應請求。
-ja: Knative Servingは、コンテナをサービスとして実行し、リクエスト数に応じてスケールします。リクエストがないときは、Podが0個になります。リクエストを受け付けるKourierが含まれます。アプリknative-operatorを先にインストールする必要があります。クラスターごとに1つだけ、専用のプロジェクトにインストールし、すべてのプロジェクトで使用します。その後、ユーザーはService(serving.knative.dev)という種類のオブジェクトを作成します。domainを設定し、そのホスト名からサービスkourierのポート80へのルートをプロジェクトのゲートウェイに追加してください。削除する場合は、オペレーターより先にこのアプリを削除してください。ユーザーが作成したServiceはPodのない状態で残り、再度インストールすると再び応答します。
+summary:
+  en: Runs containers as services that grow and shrink with their requests, down to none.
+  ko: 컨테이너를 요청 수에 따라 늘어나고 줄어드는 서비스로 실행합니다. 요청이 없으면 0개가 됩니다.
+  zh: 将容器作为服务运行，随请求数扩缩，没有请求时缩容到零。
+  tc: 將容器作為服務執行，隨請求數增減，沒有請求時縮減至零。
+  ja: コンテナを、リクエスト数に応じて増減するサービスとして実行します。リクエストがなければ0個になります。
+en: |-
+  Knative Serving runs containers as services that scale with the number of requests, and scales them to zero when there are none. It includes Kourier, which receives the requests.
+
+  Install the app knative-operator first. Knative Serving serves all projects: install only one per cluster, in a project of its own. To run a container, create an object of the kind Service (serving.knative.dev). Set domain, and add a route on the project's gateway for the hostnames of the services to the Service kourier, port 80. Delete this app before the operator. The services are then kept without their pods, and respond again after you reinstall the app.
+ko: |-
+  Knative Serving은 컨테이너를 요청에 따라 스케일링되는 서비스로 실행하며, 요청이 없으면 파드를 0개까지 줄입니다. 요청을 받는 Kourier가 함께 설치됩니다.
+
+  knative-operator 앱을 먼저 설치하고, 이 앱은 전용 프로젝트에 설치하세요. 클러스터에 하나만 설치하며, 모든 프로젝트에서 사용합니다. 설치한 후 사용자는 Service(serving.knative.dev) 종류의 개체를 생성합니다. domain을 설정하고, 그 호스트 이름을 kourier 서비스의 포트 80으로 연결하는 라우트를 프로젝트의 게이트웨이에 추가하세요. 오퍼레이터보다 이 앱을 먼저 삭제하세요. 사용자가 생성한 Service는 파드 없이 남으며, 앱을 다시 설치하면 다시 응답합니다.
+zh: |-
+  Knative Serving 将容器作为服务运行，随请求扩缩，没有请求时缩容到零，并包含负责接收请求的 Kourier。
+
+  请先安装应用 knative-operator，再将此应用安装在专用项目中：每个集群只能安装一个，供所有项目使用。之后，用户即可创建类型为 Service（serving.knative.dev）的对象。请设置 domain，并在项目网关上为其主机名添加指向服务 kourier（端口 80）的路由。请在删除 Operator 之前删除此应用。删除应用后，用户创建的 Service 会保留，但其容器组会被移除，重新安装后即可恢复响应。
+tc: |-
+  Knative Serving 將容器作為服務執行，隨請求數量調整規模，沒有請求時可縮減至零，並由 Kourier 接收請求。
+
+  請先安裝應用程式 knative-operator，再將此應用程式安裝在獨立的專案中：每個叢集僅限安裝一個，供所有專案使用。之後使用者即可建立 kind 為 Service（serving.knative.dev）的物件。請設定 domain，並為其主機名稱新增專案閘道的路由，指向服務 kourier 的連接埠 80。請先刪除此應用程式，再刪除 Operator。使用者建立的 Service 會保留，但沒有容器組；重新安裝此應用程式後，即會再次回應請求。
+ja: |-
+  Knative Servingは、コンテナをサービスとして実行し、リクエスト数に応じてスケールします。リクエストがないときは、Podが0個になります。リクエストを受け付けるKourierが含まれます。
+
+  アプリknative-operatorを先にインストールする必要があります。クラスターごとに1つだけ、専用のプロジェクトにインストールし、すべてのプロジェクトで使用します。その後、ユーザーはService(serving.knative.dev)という種類のオブジェクトを作成します。domainを設定し、そのホスト名からサービスkourierのポート80へのルートをプロジェクトのゲートウェイに追加してください。削除する場合は、オペレーターより先にこのアプリを削除してください。ユーザーが作成したServiceはPodのない状態で残り、再度インストールすると再び応答します。

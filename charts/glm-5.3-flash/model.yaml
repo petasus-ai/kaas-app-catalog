@@ -50,13 +50,13 @@ apis:
     path: /v1/rerank
 contextLength: 1048576
 descriptions:
-  ja: コーディングとエージェント作業に強い大型モデル。
-  ko: 코딩과 에이전트 작업에 강한 대형 모델.
+  ja: コーディングとエージェント作業に強い大型モデルです。
+  ko: 코딩과 에이전트 작업에 강한 대형 모델입니다.
   tc: 擅長程式設計與代理程式工作的大型模型。
   zh: 擅长编程和智能体任务的大型模型。
 displayName: GLM-5.3-Flash
 engine:
-  chart: 1.9.1
+  chart: 1.9.2
   name: vllm
   version: 0.36.0
 kind: chat

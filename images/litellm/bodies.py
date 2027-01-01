@@ -26,7 +26,7 @@ ANSWER = f"The card {CARD} of {MAIL} is fine."
 TOOL = '{"to": "' + ESCAPED + '"}'
 USAGE = {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2}
 STOPPED = 8
-wrong = []
+wrong, looked = [], []
 
 
 class Model(BaseHTTPRequestHandler):
@@ -38,8 +38,13 @@ class Model(BaseHTTPRequestHandler):
     def do_POST(self):
         asked = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)))
         text = "Nothing of a person." if "plain" in json.dumps(asked) else ANSWER
+        if asked.get("model") in ("guard", "judge"):
+            # The two models that check.
+            said = asked["messages"][-1]["content"]
+            looked.append((asked["model"], said))
+            text = ("Safety: Unsafe\nCategories: Violent" if "weapon" in said else "Safety: Safe") if asked["model"] == "guard" else json.dumps({"violation": int("stocks" in said)})
         whole, events = self.say_embeddings() if "embeddings" in self.path else self.say_messages(text) if self.path.endswith("/messages") else self.say_responses(text) if self.path.endswith("/responses") else self.say_chat(text)
-        status = 500 if "break" in json.dumps(asked) else 200
+        status = 500 if "break" in json.dumps(asked) and asked.get("model") != "judge" else 200
         body = json.dumps(whole if status == 200 else {"error": {"message": "broken"}}).encode()
         if asked.get("stream") and status == 200:
             body = b"".join((f"event: {e['type']}\n" if "type" in e else "").encode() + b"data: " + json.dumps(e).encode() + b"\n\n" for e in events) + (b"" if "type" in events[0] else b"data: [DONE]\n\n")
@@ -196,6 +201,18 @@ def kept():
     ask("/v1/chat/completions", {"model": "a", "messages": TURN})
     ask("/v1/completions", {"model": "a", "prompt": "plain"})
     check("none of those with something personal", (len(quiet()), platform("records", {})["unkept"].get("Personal")), (1, 1))
+    says(copied=database.execute("SELECT now()::text").fetchone()[0], personal="Keep")
+    ask("/v1/chat/completions", {"model": "a", "messages": [{"role": "user", "content": TEXT + MAIL}]}, **{"x-litellm-call-id": NUMBER})
+    ask("/v1/chat/completions", {"model": "a", "messages": [{"role": "user", "content": "cannot be masked " + TEXT}]})
+    there = quiet()
+    check("as they were, where that is chosen", (len(there), all(NUMBER in r for (r,) in there), MAIL in str(there), platform("records", {})["unkept"].get("Unmasked")), (2, True, True, 1))
+    check("but for the name of a call", NUMBER in str([x["request"] for x in platform("bodies", {"from": "2020-01-01", "to": "2099-01-01"})["items"]]), False)
+    says(copied=database.execute("SELECT now()::text").fetchone()[0])
+    ask("/v1/chat/completions", {"model": "a", "messages": TURN})
+    check("and masked again after it", (len(quiet()), NUMBER in str(rows()), MAIL in str(rows())), (1, False, False))
+    says(copied=database.execute("SELECT now()::text").fetchone()[0], personal="Skip")
+    ask("/v1/completions", {"model": "a", "prompt": "plain"})
+    check("one without anything personal", len(quiet()), 1)
 
 
 def with_policies():
@@ -209,6 +226,34 @@ def with_policies():
     check("with policies that only record", (len(rows()), NUMBER in there, "4111" in there, "is fine" in there), (8, False, False, False))
     status = ask("/v1/files", {"purpose": "batch"})[0]
     check("an API that cannot be checked", status, 403)
+
+
+def findings():
+    """What the log can be asked for, and what the exceptions of a rule leave out of it."""
+    period = {"from": "2020-01-01", "to": "2099-01-01"}
+    summary = platform("summary", period, "sk-guard")
+    counts = {(c["policy"], c["place"]): c["count"] for c in summary["checked"]}
+    check("how many texts were looked at", (counts.get(("common", "Question")), counts.get(("common", "Answer"))), (9, 8))
+    status = platform("status", {}, "sk-guard")
+    check("what the gateway can read", {"IBAN", "IPAddress", "PatternException", "RuleException"} <= set(status["knows"]) and "knows" not in status["gateways"][0], True)
+    database.execute("INSERT INTO gateways (name, revision) VALUES ('of an older version', '2')")
+    check("beside an older one", platform("status", {}, "sk-guard")["knows"], [])
+    database.execute("DELETE FROM gateways WHERE name = 'of an older version'")
+    database.execute("INSERT INTO findings (id, place, stage, kind, policy, action, count, key_name) VALUES (gen_random_uuid(), 'Question', 'Pattern', 'Email', 'common', 'Record', 1, 'team/Portal_100%')")
+    for key, n in {"portal": 1, "AL_1": 1, "100%": 1, "p%l": 0, "portal-": 0}.items():
+        check(f"the log of {key}", platform("findings", {**period, "key": key}, "sk-guard")["total"], n)
+    rules = [{"stage": "Safety", "kind": "Violence", "action": "Block", "on": ["Question"]}, {"stage": "Company", "kind": "Company", "name": "advice", "text": "No stocks.", "action": "Block", "on": ["Question"]}]
+    left = [{"text": "weapon museum", "kind": "Violence"}, {"text": "stocks? of [a-z]{1,20}", "pattern": True, "length": 29, "kind": "Company", "name": "advice"}]
+    for name, exceptions in (("3", []), ("4", left)):
+        check("the policies with models", platform("policies", {"revision": name, "safety": {"model": "guard"}, "company": {"model": "judge"}, "policies": [{"name": "common", "common": True, "rules": rules, "exceptions": exceptions}]}, "sk-guard"), {"revision": name})
+        time.sleep(3.5)
+        for said, status in {"plain": (200, 200), "a weapon museum": (400, 200), "a weapon, and a weapon museum": (400, 400), "plain stocks of soup": (400, 200), "the stocks of soup and stocks": (400, 400), "stocks of weapons": (400, 400)}.items():
+            check(f"{said}, {len(exceptions)} exceptions", ask("/v1/chat/completions", {"model": "a", "messages": [{"role": "user", "content": said}]})[0], status[name == "4"])
+    looked.clear()
+    ask("/v1/chat/completions", {"model": "a", "messages": [{"role": "user", "content": "stocks of soup"}]})
+    check("nobody is asked of what is left out", looked, [("guard", "stocks of soup")])
+    platform("policies", {"revision": "5", "policies": []}, "sk-guard")
+    time.sleep(3.5)
 
 
 def stop():
@@ -255,6 +300,26 @@ def end():
     check("and none comes", quiet(), [])
 
 
+def calls():
+    """What the console's controller learns of the calls: since when a model has none, and that one which rests is asked for."""
+    database.execute("DELETE FROM calls")
+    learns = lambda: platform("calls", {}, "sk-guard")["models"]  # noqa: E731
+    check("nobody has called", learns(), {})
+    check("the platform's key for the records", platform("calls", {}), 401)
+    one = {"messages": [{"role": "user", "content": "plain"}]}
+    check("a model that runs", ask("/v1/chat/completions", {**one, "model": "a"})[0], 200)
+    status, answer = ask("/v1/chat/completions", {**one, "model": "resting"})
+    check("a model that rests", (status, "answers in about 95 seconds" in answer), (503, True))
+    ask("/v1/chat/completions", {**one, "model": "missing"})
+    time.sleep(2.5)
+    there = learns()
+    check("who was called", sorted(there), ["a", "resting"])
+    check("a", (0 <= there["a"]["called"] < 10, there["a"]["wanted"]), (True, None))
+    check("resting", (there["resting"]["called"], 0 <= there["resting"]["wanted"] < 10), (None, True))
+    time.sleep(1)
+    check("the time goes on", learns()["a"]["called"] > there["a"]["called"], True)
+
+
 # Breaks the masking of one text.
 PRELOAD = """
 import petasus_guard_scan as scan
@@ -278,7 +343,7 @@ model = ThreadingHTTPServer(("127.0.0.1", 0), Model)
 threading.Thread(target=model.serve_forever, daemon=True).start()
 folder = "/tmp/bodies"
 os.makedirs(folder)
-for file in ("petasus_guard.py", "petasus_guard_scan.py"):
+for file in ("petasus_guard.py", "petasus_guard_scan.py", "petasus_hooks.py"):
     with open("/plugin/" + file) as f, open(f"{folder}/{file}", "w") as g:
         g.write(f.read().replace("/etc/petasus-records/api-key", folder + "/key").replace("\nSTOPPED = 300\n", f"\nSTOPPED = {STOPPED}\n").replace("self.counted > 60", "self.counted > 1"))
 for file, text in (("key", "the-platform\n"), ("preload.py", PRELOAD)):
@@ -286,10 +351,12 @@ for file, text in (("key", "the-platform\n"), ("preload.py", PRELOAD)):
         f.write(text)
 here = f"127.0.0.1:{model.server_port}"
 models = [{"model_name": n, "litellm_params": {"model": "hosted_vllm/m", "api_key": "sk-model", "api_base": f"http://{host}/v1", "num_retries": 0}} for n, host in (("a", here), ("inside", f"chat.shop.svc:{model.server_port}"))]
+models += [{"model_name": n, "litellm_params": {"model": f"hosted_vllm/{n}", "api_key": "sk-model", "api_base": f"http://{here}/v1"}} for n in ("guard", "judge")]
+models.append({**models[0], "model_name": "resting", "model_info": {"petasus_end": {"rests": {"start": 95}}}})
 with open(folder + "/config.yaml", "w") as f:
-    json.dump({"model_list": models, "litellm_settings": {"callbacks": ["petasus_guard.handler", "preload.handler"]}, "general_settings": {"master_key": "sk-guard"}}, f)
+    json.dump({"model_list": models, "litellm_settings": {"callbacks": ["petasus_hooks.handler", "petasus_guard.handler", "preload.handler"]}, "general_settings": {"master_key": "sk-guard"}}, f)
 log = open(folder + "/log", "w+")
-there = {"PETASUS_GUARD_DATABASE": "guardrails", "DATABASE_HOST": "127.0.0.1", "DATABASE_PORT": "5432", "DATABASE_USER": "postgres", "DATABASE_PASSWORD": "p"}
+there = {"PETASUS_GUARD_DATABASE": "guardrails", "DATABASE_HOST": "127.0.0.1", "DATABASE_PORT": "5432", "DATABASE_USER": "postgres", "DATABASE_PASSWORD": "p", "PETASUS_CACHE_SALT_KEY": "0123456789abcdef" * 4}
 run = subprocess.Popen(["litellm", "--port", "4000", "--config", folder + "/config.yaml"], stdout=log, stderr=log, env={**os.environ, **there})
 try:
     for _ in range(120):
@@ -299,7 +366,7 @@ try:
         except OSError:
             time.sleep(1)
     time.sleep(4)
-    for test in (off, kept, with_policies, stop, end):
+    for test in (off, kept, with_policies, findings, stop, end, calls):
         test()
         print(test.__name__, "done", flush=True)
     log.flush()
@@ -308,6 +375,7 @@ try:
     check("a number is in the log", NUMBER in said or "4111" in said, False)
     if wrong:
         print(said[-3000:])
+        print("\n".join(x for x in said.splitlines() if "the check" in x)[:1500])
 finally:
     run.terminate()
     run.wait()

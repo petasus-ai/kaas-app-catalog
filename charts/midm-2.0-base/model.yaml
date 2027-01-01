@@ -48,13 +48,13 @@ apis:
     path: /v1/rerank
 contextLength: 32768
 descriptions:
-  ja: 韓国語の会話と文書業務に合わせたモデル。
-  ko: 한국어 대화와 문서 업무에 맞춘 모델.
+  ja: 韓国語の会話と文書業務に合わせたモデルです。
+  ko: 한국어 대화와 문서 업무에 맞춘 모델입니다.
   tc: 適合韓語對話與文件工作的模型。
   zh: 适合韩语对话和文档工作的模型。
 displayName: Midm-2.0-Base
 engine:
-  chart: 1.9.1
+  chart: 1.9.2
   name: vllm
   version: 0.36.0
 kind: chat

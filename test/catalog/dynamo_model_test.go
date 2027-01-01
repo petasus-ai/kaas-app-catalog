@@ -395,6 +395,34 @@ func TestDynamoAutoscaling(t *testing.T) {
 	}
 }
 
+// One more worker by the time that callers wait, only where a limit is set, each kind by its own, and never while
+// another of them is still starting.
+func TestDynamoModelScalesByTime(t *testing.T) {
+	t.Parallel()
+	ch := load(t).Charts["dynamo-model"]
+	const on = "autoscaling: {enabled: true, prefill: {firstTokenSeconds: %s}, decode: {betweenTokensMilliseconds: %s}}"
+	const first, between = "dynamo_frontend_time_to_first_token_seconds_bucket", "dynamo_frontend_inter_token_latency_seconds_bucket"
+	for _, tc := range []struct{ prefill, decode, ofPrefill, ofDecode string }{
+		{"0", "0", "", ""},
+		{"1.5", "0", "/ 1.5) > 1", ""},
+		{"0", "35", "", "/ 0.035) > 1"},
+	} {
+		objs := renderKnowing(t, ch, true, parse(t, fmt.Sprintf(on, tc.prefill, tc.decode)))
+		for _, rule := range at(t, named(objs, "PrometheusRule", "m-load"), "spec", "groups", 0, "rules").([]interface{}) {
+			expr, metric, other, want := at(t, rule, "expr").(string), first, between, tc.ofPrefill
+			if at(t, rule, "labels", "dynamo_component_type") == "decode" {
+				metric, other, want = between, first, tc.ofDecode
+			}
+			if strings.Contains(expr, other) || strings.Contains(expr, metric) != (want != "") || !strings.Contains(expr, want) {
+				t.Errorf("%+v: %s", tc, expr)
+			}
+			if got, guards := strings.Count(expr, "> 1\n"), strings.Count(expr, "kube_horizontalpodautoscaler_status_"); got != guards {
+				t.Errorf("%+v: %d reasons for one more, and %d look whether one is starting", tc, got, guards)
+			}
+		}
+	}
+}
+
 // Dynamo refuses an upgrade with another number of workers than the adapter has set, the one that turns it off too.
 func TestDynamoUpgradeKeepsTheNumberOfWorkers(t *testing.T) {
 	t.Parallel()
@@ -498,6 +526,8 @@ func TestDynamoRefuses(t *testing.T) {
 		"{autoscaling: {enabled: true}, decode: {replicas: 0}}":                          "decode.replicas is the least",
 		"{topology: aggregated, autoscaling: {enabled: true, worker: {maxReplicas: 1}}}": "autoscaling.worker.maxReplicas",
 		"autoscaling: {enabled: true, waitingPerReplica: 0}":                             "waitingPerReplica is 1 or more",
+		"autoscaling: {prefill: {firstTokenSeconds: -1}}":                                "firstTokenSeconds",
+		"autoscaling: {decode: {betweenTokensMilliseconds: -1}}":                         "betweenTokensMilliseconds",
 		"{persistence: {existingClaim: mine}, model: {image: 'r.example.com/m:1'}}":      "two places for one model",
 		"persistence: {existingClaim: mine, sharedStorageClass: nfs}":                    "set one of them",
 		"{weightLoading: {streamer: true}, extraArgs: --load-format auto}":               "weightLoading.streamer",

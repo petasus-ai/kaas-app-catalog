@@ -457,6 +457,13 @@ that asks for something else makes a new one, and the pod is made again on it.
       key: {{ .keySecret.key }}
       # Without it the model starts without the AI storage: its workspace has no part of it any more.
       optional: true
+{{- if or (ne .scope "workspace") (int .retentionDays) }}
+# Who shares the cache, and for how long it is kept (files/petasus_lmcache.py).
+- name: PETASUS_CACHE_SCOPE
+  value: {{ eq .scope "workspace" | ternary "" (eq .scope "project" | ternary $.Release.Namespace (printf "%s/%s" $.Release.Namespace $.Release.Name)) | quote }}
+- name: PETASUS_CACHE_DAYS
+  value: {{ int .retentionDays | quote }}
+{{- end }}
 - name: LMCACHE_TRACK_USAGE
   value: "false"
 - name: LMCACHE_DISABLE_BANNER

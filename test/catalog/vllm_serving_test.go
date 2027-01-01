@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -239,6 +240,20 @@ func TestVLLMKeepsTheNumberOfPods(t *testing.T) {
 	}
 }
 
+// TestVLLMSaysWhichPictures tells the gateway what it is to let through.
+func TestVLLMSaysWhichPictures(t *testing.T) {
+	t.Parallel()
+	for values, want := range map[string]interface{}{
+		"": `{"maxMegabytes":0,"maxSidePixels":0,"offered":false}`,
+		"imageInput: {offered: true, enabled: true, maxMegabytes: 10, maxSidePixels: 2048}": `{"maxMegabytes":10,"maxSidePixels":2048,"offered":true}`,
+		"model: {kind: embedding}": nil,
+	} {
+		if got := at(t, named(rendered(t, values), "ConfigMap", "m-connection"), "data", "images"); got != want {
+			t.Errorf("%q: the gateway is told %v, want %v", values, got, want)
+		}
+	}
+}
+
 func TestVLLMMarksTheVolume(t *testing.T) {
 	t.Parallel()
 	const mark = "models.petasus.io/models"
@@ -335,6 +350,7 @@ func TestVLLMServiceOfThePods(t *testing.T) {
 		{"", nil, false, false},
 		{"headlessService: {enabled: true}", nil, true, true},
 		{shared + "replicas: 2", nil, true, true},
+		{shared + "replicas: 2\nsameReplica: false", nil, true, false},
 		{shared + "autoscaling: {enabled: true}", nil, true, true},
 		{"autoscaling: {enabled: true, maxReplicas: 1}", nil, false, false},
 		{shared + "keepReplicas: true", []string{"apiVersion: apps/v1\nkind: Deployment\nmetadata: {name: m, namespace: p}\nspec: {replicas: 2}"}, true, true},
@@ -430,6 +446,20 @@ func TestVLLMKVCacheOutsideTheGPU(t *testing.T) {
 	if !strings.Contains(string(env), `{"name":"LMCACHE_API_KEY","valueFrom":{"secretKeyRef":{"key":"engine-key","name":"petasus-ai-storage","optional":true}}}`) ||
 		!strings.Contains(string(env), `{"name":"LMCACHE_TRACK_USAGE","value":"false"}`) {
 		t.Errorf("the container has %s", env)
+	}
+	if strings.Contains(string(env), "PETASUS_CACHE_") {
+		t.Errorf("a model that shares with its workspace says more than before: %s", env)
+	}
+	for values, want := range map[string]string{
+		"scope: service":                     `{"name":"PETASUS_CACHE_SCOPE","value":"p/m"},{"name":"PETASUS_CACHE_DAYS","value":"0"}`,
+		"scope: project, retentionDays: 7":   `{"name":"PETASUS_CACHE_SCOPE","value":"p"},{"name":"PETASUS_CACHE_DAYS","value":"7"}`,
+		"scope: workspace, retentionDays: 1": `{"name":"PETASUS_CACHE_SCOPE","value":""},{"name":"PETASUS_CACHE_DAYS","value":"1"}`,
+	} {
+		scoped := rendered(t, "kvOffload: {storage: {enabled: true, address: 'tcp://lmcache.ai.svc', "+values+"}}")
+		env, _ := json.Marshal(at(t, named(scoped, "Deployment", "m"), "spec", "template", "spec", "containers", 0, "env"))
+		if !strings.Contains(string(env), want) {
+			t.Errorf("%s: %s", values, env)
+		}
 	}
 	if code, _ := at(t, named(storage, "ConfigMap", "m-files"), "data", "petasus_lmcache_start.py").(string); !strings.Contains(code, `os.execvp("vllm", ["vllm", "serve", *args])`) {
 		t.Error("the script is not in the ConfigMap")
@@ -756,6 +786,43 @@ func TestVLLMAdapters(t *testing.T) {
 	}
 }
 
+// Adapters that come and go while vLLM runs: the list is no part of the pods, and their addresses are the pod's alone.
+func TestVLLMLiveAdapters(t *testing.T) {
+	t.Parallel()
+	const live = "adapters: {live: true, claim: loras, list: %s}"
+	objs := rendered(t, fmt.Sprintf(live, "[{name: legal, path: l}]"))
+	pod := at(t, named(objs, "Deployment", "m"), "spec", "template")
+	if other := at(t, named(rendered(t, fmt.Sprintf(live, "[]")), "Deployment", "m"), "spec", "template"); !reflect.DeepEqual(pod, other) {
+		t.Error("a change of the list starts the pods anew")
+	}
+	if got := at(t, named(objs, "ConfigMap", "m-adapters"), "data", "adapters.json"); got != `[{"name":"legal","path":"l"}]` {
+		t.Errorf("the list is %v", got)
+	}
+	if got := at(t, named(objs, "ConfigMap", "m-connection"), "data", "adaptersLive"); got != "true" {
+		t.Errorf("the connection says %v", got)
+	}
+	text, _ := json.Marshal(pod)
+	for _, want := range []string{`"name":"adapters-live"`, `"name":"VLLM_ALLOW_RUNTIME_LORA_UPDATING","value":"True"`, `"name":"m-adapters"`, `"name":"ADAPTER_LIST"`} {
+		if !strings.Contains(string(text), want) {
+			t.Errorf("the pod has no %s", want)
+		}
+	}
+	for _, values := range []string{"", "adapters: {list: [{name: legal, path: l}]}"} {
+		objs := rendered(t, values)
+		if text, _ := json.Marshal(objs); strings.Contains(string(text), "adapters-live") || strings.Contains(string(text), "RUNTIME_LORA") || strings.Contains(string(text), "m-adapters") {
+			t.Errorf("without live, %q has parts of it", values)
+		}
+	}
+	for _, values := range []string{"speculativeConfig: {method: ngram, num_speculative_tokens: 3}\n", "model: {trustRemoteCode: true, revision: " + commit + "}\n"} {
+		if _, err := renderVLLM(t, values+"adapters: {live: true}"); err == nil {
+			t.Errorf("%s is taken", values)
+		}
+	}
+	if _, err := renderVLLM(t, "extraEnv: [{name: VLLM_ALLOW_RUNTIME_LORA_UPDATING, value: 'True'}]"); err == nil {
+		t.Error("the addresses can be opened without what closes them to others")
+	}
+}
+
 // checkAdapters runs the check of the init container. Without vLLM it says less.
 func checkAdapters(t *testing.T, volume, args string, list []map[string]string) (served []string, refused map[string]string, message string) {
 	t.Helper()
@@ -913,5 +980,71 @@ func TestVLLMDownloadsOnce(t *testing.T) {
 	}
 	if mark, _ := os.ReadFile(filepath.Join(dir, "models/a/b@v1/.downloaded")); string(mark) != "a/b@v1\n" {
 		t.Errorf("the mark is %q", mark)
+	}
+}
+
+// A version whose model is another one gets its pod, and so its GPU, when the model is there.
+func TestVLLMDownloadsFirst(t *testing.T) {
+	t.Parallel()
+	const other = "\nversions: {other: {enabled: true, downloadFirst: true, values: {model: {revision: v2}}}}"
+	objs, err := renderVLLM(t, "persistence: {sharedStorageClass: nfs}"+other)
+	if err != nil {
+		t.Fatal(err)
+	}
+	job := one(t, objs, "Job")
+	second := named(objs, "Deployment", "m-b")
+	if at(t, second, "spec", "replicas") != 0.0 && at(t, second, "spec", "replicas") != 0 {
+		t.Errorf("the second version has %v pods", at(t, second, "spec", "replicas"))
+	}
+	if got := at(t, second, "metadata", "annotations", "models.petasus.io/download-job"); got != job.Name() {
+		t.Errorf("the annotation names %v, and the Job is %s", got, job.Name())
+	}
+	pod := at(t, job, "spec", "template", "spec").(map[string]interface{})
+	if pod["resourceClaims"] != nil {
+		t.Error("the download takes a GPU")
+	}
+	ours := at(t, job, "spec", "template", "spec", "containers", 0)
+	theirs := at(t, second, "spec", "template", "spec", "initContainers", 0)
+	if !reflect.DeepEqual(ours, theirs) {
+		t.Errorf("the Job downloads otherwise than the pod would:\n%v\n%v", ours, theirs)
+	}
+	if got := at(t, named(objs, "Deployment", "m"), "metadata", "annotations"); got != nil {
+		t.Errorf("the first version has the annotations %v", got)
+	}
+
+	// On a volume for one node the pod's own node has to have it.
+	if objs, err = renderVLLM(t, "persistence: {storageClass: local, perRevision: true}"+other); err != nil {
+		t.Fatal(err)
+	}
+	for _, o := range objs {
+		if o.Kind() == "Job" {
+			t.Error("a Job downloads to a volume for one node")
+		}
+	}
+	if got := at(t, named(objs, "Deployment", "m-b"), "spec", "replicas"); got == 0 || got == 0.0 {
+		t.Error("nobody would give the second version its pod")
+	}
+}
+
+// The images of both versions are kept on the nodes with GPUs, by pods that take none.
+func TestVLLMPrefetch(t *testing.T) {
+	t.Parallel()
+	objs, err := renderVLLM(t, "prefetch: {enabled: true}\nmodel: {image: registry.example.com/models/x:1}\nversions: {other: {enabled: true, values: {image: {tag: v0.37.0}, nodeSelector: {disk: fast}}}}")
+	if err != nil {
+		t.Fatal(err)
+	}
+	spec := at(t, one(t, objs, "DaemonSet"), "spec", "template", "spec").(map[string]interface{})
+	var images []string
+	for _, c := range spec["containers"].([]interface{}) {
+		images = append(images, c.(map[string]interface{})["image"].(string))
+	}
+	if len(images) != 2 || !strings.HasSuffix(images[1], ":v0.37.0") {
+		t.Errorf("the images are %v", images)
+	}
+	if volumes, _ := spec["volumes"].([]interface{}); len(volumes) != 2 || spec["resourceClaims"] != nil {
+		t.Errorf("the volumes are %v, the claims %v", volumes, spec["resourceClaims"])
+	}
+	if got := spec["nodeSelector"]; !reflect.DeepEqual(got, map[string]interface{}{"nvidia.com/gpu.present": "true"}) {
+		t.Errorf("the nodes are %v", got)
 	}
 }

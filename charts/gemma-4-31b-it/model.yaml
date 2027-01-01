@@ -46,13 +46,13 @@ apis:
     path: /v1/rerank
 contextLength: 262144
 descriptions:
-  ja: 多くの言語に対応する汎用チャットモデル。
-  ko: 여러 언어를 지원하는 범용 대화 모델.
+  ja: 多くの言語に対応する汎用チャットモデルです。
+  ko: 여러 언어를 지원하는 범용 대화 모델입니다.
   tc: 支援多種語言的通用對話模型。
-  zh: 支持多种语言的通用对话模型。
+  zh: 支持多种语言的通用聊天模型。
 displayName: gemma-4-31B-it
 engine:
-  chart: 1.9.1
+  chart: 1.9.2
   name: vllm
   version: 0.36.0
 imageInput: true

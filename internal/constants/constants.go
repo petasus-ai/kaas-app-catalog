@@ -52,6 +52,10 @@ const (
 	// JSON object by language (catalog/descriptions). The console's API server takes it off when
 	// someone writes another description for the app.
 	DescriptionsAnnotationKey = "catalog.petasus.io/descriptions"
+	// SummariesAnnotationKey, on an app and on a stack template, is what it is in one line, for its
+	// card and the head of its page: a JSON object by language, English too. An empty object says
+	// that the description is someone's own, which has no summary.
+	SummariesAnnotationKey = "catalog.petasus.io/summaries"
 	// SingleInstanceAnnotationKey, "true" on a chart, says a cluster takes one release of it: it has
 	// custom resource definitions, or other objects of the cluster under names of their own.
 	SingleInstanceAnnotationKey = "catalog.petasus.io/single-instance"

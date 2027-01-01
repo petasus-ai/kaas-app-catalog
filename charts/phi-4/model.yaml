@@ -48,13 +48,13 @@ apis:
     path: /v1/rerank
 contextLength: 16384
 descriptions:
-  ja: 数学と論理の問題に適した英語モデル。
-  ko: 수학과 논리 문제에 맞춘 영어 모델.
+  ja: 数学と論理の問題に適した英語モデルです。
+  ko: 수학과 논리 문제에 맞춘 영어 모델입니다.
   tc: 適合數學與邏輯問題的英文模型。
   zh: 适合数学和逻辑问题的英语模型。
 displayName: phi-4
 engine:
-  chart: 1.9.1
+  chart: 1.9.2
   name: vllm
   version: 0.36.0
 kind: chat

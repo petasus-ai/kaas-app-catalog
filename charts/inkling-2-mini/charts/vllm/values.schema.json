@@ -22,6 +22,9 @@
     "kvOffload": {
       "$ref": "#/definitions/engine/properties/kvOffload"
     },
+    "sameReplica": {
+      "$ref": "#/definitions/engine/properties/sameReplica"
+    },
     "imageInput": {
       "$ref": "#/definitions/engine/properties/imageInput"
     },
@@ -108,6 +111,10 @@
         "maxLoras": {
           "type": "integer",
           "minimum": 1
+        },
+        "live": {
+          "type": "boolean",
+          "description": "Take and let go adapters while vLLM runs. Not tested on a GPU yet."
         }
       },
       "additionalProperties": false
@@ -226,11 +233,27 @@
               "type": "integer",
               "minimum": 1
             },
+            "downloadFirst": {
+              "type": "boolean"
+            },
             "values": {
               "$ref": "#/definitions/other"
             }
           },
           "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "prefetch": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "nodesAtOnce": {
+          "type": "integer",
+          "minimum": 1
         }
       },
       "additionalProperties": false
@@ -355,6 +378,21 @@
                   },
                   "additionalProperties": false
                 },
+                "scope": {
+                  "type": "string",
+                  "enum": [
+                    "service",
+                    "project",
+                    "workspace"
+                  ],
+                  "description": "Who finds what this model keeps there."
+                },
+                "retentionDays": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 365,
+                  "description": "Days after which what nobody has read goes. 0: those of the cluster's AI storage."
+                },
                 "extraArgs": {
                   "type": "array",
                   "items": {
@@ -366,6 +404,10 @@
             }
           },
           "additionalProperties": false
+        },
+        "sameReplica": {
+          "type": "boolean",
+          "description": "With several pods, a conversation goes to the pod that has its beginning in its KV cache."
         },
         "imageInput": {
           "type": "object",
@@ -380,6 +422,16 @@
             "maxImages": {
               "type": "integer",
               "minimum": 1
+            },
+            "maxMegabytes": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100
+            },
+            "maxSidePixels": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 65535
             }
           },
           "additionalProperties": false
@@ -429,6 +481,9 @@
         },
         "kvOffload": {
           "$ref": "#/properties/kvOffload"
+        },
+        "sameReplica": {
+          "$ref": "#/properties/sameReplica"
         },
         "imageInput": {
           "$ref": "#/properties/imageInput"

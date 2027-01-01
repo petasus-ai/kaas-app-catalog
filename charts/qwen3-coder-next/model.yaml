@@ -50,13 +50,13 @@ apis:
     path: /v1/rerank
 contextLength: 262144
 descriptions:
-  ja: コード作成とリポジトリ作業に合わせたコーディングモデル。
-  ko: 코드 작성과 저장소 작업에 맞춘 코딩 모델.
+  ja: コード作成とリポジトリ作業に合わせたコーディングモデルです。
+  ko: 코드 작성과 저장소 작업에 맞춘 코딩 모델입니다.
   tc: 適合撰寫程式碼與處理程式碼存放庫的程式設計模型。
   zh: 适合编写代码和处理代码仓库的编程模型。
 displayName: Qwen3-Coder-Next
 engine:
-  chart: 1.9.1
+  chart: 1.9.2
   name: vllm
   version: 0.36.0
 featured: true

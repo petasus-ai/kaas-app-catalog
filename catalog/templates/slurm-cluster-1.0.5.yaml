@@ -1,0 +1,298 @@
+# The Slurm cluster example: MariaDB for the records of past jobs and Slinky's Slurm operator side by
+# side, then a Slurm cluster (charts/slurm): the controller, a login node, compute nodes and the REST
+# API, each a pod. It needs nothing of the cluster but a default storage class; GPUs and a home
+# directory that every node shares are a parameter each. sync-templates (internal/templates) makes
+# it, released and labelled built-in. A released version never changes: a fix is a new file, the
+# next version.
+#
+# The display name is in English. The description, the outputs' descriptions and the parameters'
+# labels and descriptions are in the console's five languages, in the terms of ks-console's
+# glossaries (docs/localization/glossary-*.md).
+apiVersion: stacks.petasus.io/v1alpha1
+kind: StackTemplate
+metadata:
+  name: slurm-cluster-1.0.5
+  annotations:
+    # The color of its frame in the App Store, and its drawing, from catalog/icons (make icons).
+    catalog.petasus.io/area: ai
+    catalog.petasus.io/icon: data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMDAwIiBzdHJva2Utd2lkdGg9IjEuOSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cmVjdCB4PSIyLjUiIHk9IjMiIHdpZHRoPSI1IiBoZWlnaHQ9IjE4IiByeD0iMSIvPjxwYXRoIGQ9Ik00LjAgN2gyTTQuMCAxMC4zaDIiLz48Y2lyY2xlIGN4PSI1LjAiIGN5PSIxNy4zIiByPSIxIiBmaWxsPSIjMDAwIiBzdHJva2U9Im5vbmUiLz48cmVjdCB4PSI5LjUiIHk9IjMiIHdpZHRoPSI1IiBoZWlnaHQ9IjE4IiByeD0iMSIvPjxwYXRoIGQ9Ik0xMS4wIDdoMk0xMS4wIDEwLjNoMiIvPjxjaXJjbGUgY3g9IjEyLjAiIGN5PSIxNy4zIiByPSIxIiBmaWxsPSIjMDAwIiBzdHJva2U9Im5vbmUiLz48cmVjdCB4PSIxNi41IiB5PSIzIiB3aWR0aD0iNSIgaGVpZ2h0PSIxOCIgcng9IjEiLz48cGF0aCBkPSJNMTguMCA3aDJNMTguMCAxMC4zaDIiLz48Y2lyY2xlIGN4PSIxOS4wIiBjeT0iMTcuMyIgcj0iMSIgZmlsbD0iIzAwMCIgc3Ryb2tlPSJub25lIi8+PC9zdmc+Cg==
+    # One line in each language, for its card in the App Store and the head of its page.
+    catalog.petasus.io/summaries: |-
+      {
+        "en": "Batch jobs sent from the login node run on compute nodes that are pods. MariaDB keeps the record of past jobs.",
+        "ko": "로그인 노드에서 배치 작업을 제출하면 파드로 된 컴퓨트 노드가 실행합니다. 지난 작업 기록은 MariaDB에 남습니다.",
+        "zh": "从登录节点提交批处理作业，由以容器组形式运行的计算节点执行。历史作业记录保存在 MariaDB 中。",
+        "tc": "從登入節點提交批次作業，由以容器組構成的運算節點執行。歷史作業記錄保存在 MariaDB 中。",
+        "ja": "ログインノードからバッチジョブを送ると、Podとして動作する計算ノードが実行します。過去のジョブの記録はMariaDBに残ります。"
+      }
+spec:
+  name: slurm-cluster
+  version: 1.0.5
+  state: Released
+  displayName: Slurm Cluster
+  description: >-
+    Deploys a Slurm cluster for batch jobs. The cluster has a login node from which users submit
+    jobs, compute nodes that run as pods, and a MariaDB database with the records of past jobs.
+    Slinky Slurm Operator runs the cluster. The compute nodes have CPUs, and also GPUs if you
+    request them.
+
+
+    Only one can be installed per cluster, in the project slurm-cluster. When you delete the stack,
+    the home directories, job records, and keys are kept in the project. If you reinstall the stack,
+    it uses them again.
+  descriptions:
+    ko: |-
+      배치 작업을 위한 Slurm을 설치합니다. 작업을 제출하는 로그인 노드, 파드로 실행되는 컴퓨트 노드, 완료된 작업의 기록을 저장하는 MariaDB로 구성되며, Slinky의 오퍼레이터가 Slurm을 운영합니다. 컴퓨트 노드에는 CPU가 할당되고, 요청하면 GPU도 할당됩니다.
+
+      클러스터에 하나만, slurm-cluster 프로젝트에 설치합니다. 스택을 삭제해도 홈 디렉터리, 작업 기록 및 키는 프로젝트에 남으며, 스택을 다시 설치하면 그대로 이어서 사용할 수 있습니다.
+    zh: |-
+      安装用于运行批处理作业的 Slurm，包括用于提交作业的登录节点和以容器组形式运行的计算节点，历史作业记录保存在 MariaDB 中。Slurm 由 Slinky 的 Operator 运行。计算节点使用 CPU，也可按需使用 GPU。
+
+      每个集群只能安装一个，安装在项目 slurm-cluster 中。删除堆栈后，主目录、作业记录和密钥会保留在项目中，重新安装即可继续使用。
+    tc: |-
+      安裝用於批次作業的 Slurm：包含用來提交作業的登入節點、以容器組形式執行的運算節點，以及存放在 MariaDB 中的歷史作業記錄。它由 Slinky 的 Operator 執行。運算節點會取得 CPU，在您要求時也會取得 GPU。
+
+      每個叢集僅限安裝一個，位於專案 slurm-cluster 中。刪除堆疊後，主目錄、作業記錄和金鑰會保留在專案中，重新安裝時會沿用這些資料。
+    ja: |-
+      バッチジョブ用のSlurmをインストールします。ジョブを送信するログインノード、Podとして動作する計算ノード、過去のジョブの記録を保存するMariaDBで構成され、Slinkyのオペレーターが管理します。計算ノードにはCPUが割り当てられ、指定するとGPUも割り当てられます。
+
+      クラスターごとに1つだけ、プロジェクトslurm-clusterにインストールします。スタックを削除しても、ホームディレクトリ、ジョブの記録、鍵はプロジェクトに残り、再度インストールすると、そのまま引き継がれます。
+  parameters:
+  - name: username
+    type: string
+    required: true
+    default: user
+    pattern: '^[a-z][a-z0-9_-]{0,31}$'
+    label: {en: Username, ko: 사용자 이름, zh: 用户名, tc: 使用者名稱, ja: ユーザー名}
+    description:
+      en: Name of the user who signs in to the login node and submits jobs. You cannot use root, slurm, or nobody.
+      ko: 로그인 노드에 로그인하여 작업을 제출하는 사용자의 이름입니다. root, slurm 및 nobody는 사용할 수 없습니다.
+      zh: 用于在登录节点上登录并提交作业的用户名。不能使用 root、slurm 或 nobody。
+      tc: 在登入節點上登入並提交作業的使用者名稱。不可使用 root、slurm 或 nobody。
+      ja: ログインノードにログインしてジョブを送信するユーザーの名前です。root、slurm、nobodyは使用できません。
+  - name: sshPublicKey
+    type: string
+    default: ""
+    pattern: '^((ssh|ecdsa|sk)-[A-Za-z0-9@.-]+ [A-Za-z0-9+/=]+( .*)?)?$'
+    label: {en: SSH public key, ko: SSH 공개 키, zh: SSH 公钥, tc: SSH 公開金鑰, ja: SSH公開鍵}
+    description:
+      en: >-
+        SSH public key of the user, on one line, such as ssh-ed25519 AAAA... If this field is empty,
+        nobody can sign in over SSH: use the terminal of the pod instead. Passwords are not
+        supported.
+      ko: '사용자의 공개 키 한 줄입니다(예: ssh-ed25519 AAAA...). 비워 두면 SSH로 로그인할 수 없으므로 파드의 터미널을 사용하세요. 비밀번호로는 로그인할 수 없습니다.'
+      zh: 用户的公钥，为一行文本，例如 ssh-ed25519 AAAA...。留空时无法通过 SSH 登录，请使用容器组的终端。不支持密码登录。
+      tc: 使用者的公開金鑰，為一行文字，例如 ssh-ed25519 AAAA...。留空時無法透過 SSH 登入，請使用容器組的終端機。不支援密碼登入。
+      ja: 'ユーザーの公開鍵を1行で入力します(例: ssh-ed25519 AAAA...)。空の場合はSSHでログインできないため、Podのターミナルを使用してください。パスワードではログインできません。'
+  - name: access
+    type: string
+    required: true
+    default: ClusterIP
+    enum: [ClusterIP, LoadBalancer, NodePort]
+    label: {en: External access, ko: 외부 액세스, zh: 外部访问, tc: 外部存取, ja: 外部アクセス}
+    description:
+      en: >-
+        How users reach the login node over SSH. With ClusterIP, they can reach it only inside the
+        cluster or through kubectl port-forward. With LoadBalancer, it gets its own IP address on a
+        cluster with a Service Hub. With NodePort, it gets a port on every node.
+      ko: SSH로 로그인 노드에 액세스하는 방식입니다. ClusterIP이면 클러스터 내부에서 또는 kubectl port-forward로만 액세스할 수 있습니다. LoadBalancer이면 Service Hub가 있는 클러스터에서 전용 IP 주소가 할당됩니다. NodePort이면 모든 노드의 포트를 사용합니다.
+      zh: 通过 SSH 访问登录节点的方式。ClusterIP 仅可在集群内部或通过 kubectl port-forward 访问。LoadBalancer 在有 Service Hub 的集群中提供独立的 IP 地址。NodePort 使用每个节点的端口。
+      tc: 透過 SSH 存取登入節點的方式。ClusterIP 僅供叢集內部存取，或透過 kubectl port-forward 存取。在有 Service Hub 的叢集中，LoadBalancer 會提供專屬的 IP 位址。NodePort 使用每個節點的連接埠。
+      ja: SSHでログインノードにアクセスする方法です。ClusterIPは、クラスターの内部またはkubectl port-forwardからのみアクセスできます。LoadBalancerは、Service Hubがあるクラスターで専用のIPアドレスを提供します。NodePortは、すべてのノードのポートを使用します。
+  - name: nodes
+    type: integer
+    default: 1
+    minimum: 1
+    maximum: 100
+    label: {en: Compute nodes, ko: 컴퓨트 노드 수, zh: 计算节点数, tc: 運算節點數, ja: 計算ノード数}
+    description:
+      en: Number of compute nodes. Each compute node is a pod that runs on its own Kubernetes node, so do not enter more than the number of nodes in the cluster.
+      ko: 컴퓨트 노드의 수입니다. 각 컴퓨트 노드는 서로 다른 Kubernetes 노드에서 실행되는 파드이므로 클러스터의 노드 수를 넘을 수 없습니다.
+      zh: 计算节点的数量。每个计算节点是一个容器组，分别运行在不同的 Kubernetes 节点上，因此不能超过集群的节点数。
+      tc: 運算節點的數量。每個運算節點是一個容器組，分別執行在不同的 Kubernetes 節點上，因此不能超過叢集的節點數。
+      ja: 計算ノードの数です。各計算ノードはそれぞれ別のKubernetesノードで実行されるPodのため、クラスターのノード数以下の値を入力してください。
+  - name: cpusPerNode
+    type: integer
+    default: 2
+    minimum: 1
+    maximum: 512
+    label: {en: CPUs per compute node, ko: 컴퓨트 노드당 CPU 수, zh: 每个计算节点的 CPU 数量, tc: 每個運算節點的 CPU 數, ja: 計算ノードあたりのCPU数}
+    description:
+      en: Number of CPUs to reserve for each compute node.
+      ko: 각 컴퓨트 노드에 예약되는 CPU의 수입니다.
+      zh: 为每个计算节点预留的 CPU 数量。
+      tc: 為每個運算節點保留的 CPU 數量。
+      ja: 各計算ノードに予約されるCPUの数です。
+  - name: memoryPerNode
+    type: string
+    default: 4Gi
+    pattern: '^[1-9][0-9]*Gi$'
+    label: {en: Memory per compute node, ko: 컴퓨트 노드당 메모리, zh: 每个计算节点的内存, tc: 每個運算節點的記憶體, ja: 計算ノードあたりのメモリ}
+    description:
+      en: Amount of memory to reserve for each compute node, such as 4Gi. A job gets 1 GiB for each CPU unless it requests more.
+      ko: '각 컴퓨트 노드에 예약되는 메모리입니다(예: 4Gi). 작업에서 더 요청하지 않으면 CPU당 1GiB가 할당됩니다.'
+      zh: 为每个计算节点预留的内存，例如 4Gi。作业未另行指定时，按每个 CPU 1 GiB 分配内存。
+      tc: 為每個運算節點保留的記憶體，例如 4Gi。作業若未另行要求，每個 CPU 會分配到 1 GiB。
+      ja: '各計算ノードに予約されるメモリです(例: 4Gi)。ジョブが指定しない場合、CPUごとに1GiBが割り当てられます。'
+  - name: gpusPerNode
+    type: integer
+    default: 0
+    minimum: 0
+    maximum: 16
+    label: {en: GPUs per compute node, ko: 컴퓨트 노드당 GPU 수, zh: 每个计算节点的 GPU 数量, tc: 每個運算節點的 GPU 數, ja: 計算ノードあたりのGPU数}
+    description:
+      en: >-
+        Number of NVIDIA GPUs for each compute node. Enter the total number of GPUs on a Kubernetes
+        node. With a smaller number, Slurm may assign a job a GPU that the compute node does not
+        have. Enter 0 to use only CPUs.
+      ko: 컴퓨트 노드마다 사용할 NVIDIA GPU의 수입니다. Kubernetes 노드 하나에 있는 전체 GPU의 수를 입력하세요. 그보다 적게 입력하면 Slurm이 컴퓨트 노드에 없는 GPU를 작업에 할당할 수 있습니다. 0이면 CPU만 사용합니다.
+      zh: 每个计算节点的 NVIDIA GPU 数量。请输入单个 Kubernetes 节点的全部 GPU 数量：如果输入的数量较少，Slurm 可能会将计算节点没有的 GPU 分配给作业。0 表示仅使用 CPU。
+      tc: 每個運算節點的 NVIDIA GPU 數量。請輸入 Kubernetes 節點的全部 GPU 數量：若輸入較少的數量，Slurm 可能會將運算節點沒有的 GPU 分配給作業。0 表示僅使用 CPU。
+      ja: 各計算ノードのNVIDIA GPUの数です。KubernetesノードにあるGPUの総数を入力してください。それより少ないと、計算ノードにないGPUをSlurmがジョブに割り当てる場合があります。0の場合はCPUのみを使用します。
+  - name: sharedStorageClass
+    type: string
+    default: ""
+    pattern: '^([a-z0-9]([-a-z0-9.]*[a-z0-9])?)?$'
+    label: {en: Storage class for shared home directories, ko: 공유 홈 디렉터리의 스토리지 클래스, zh: 共享主目录的存储类, tc: 共用主目錄的儲存類別, ja: 共有ホームディレクトリのStorageClass}
+    description:
+      en: >-
+        Storage class that supports ReadWriteMany, such as NFS, so that all nodes share the same
+        home directories. If this field is empty, the home directories are only on the login node,
+        and the files of a job stay on its compute node until that node restarts. You cannot change
+        this value after the installation.
+      ko: >-
+        NFS와 같이 ReadWriteMany를 지원하는 스토리지 클래스입니다. 지정하면 모든 노드가 같은 홈 디렉터리를
+        사용합니다. 비워 두면 홈 디렉터리는 로그인 노드에만 있고, 작업의 파일은 컴퓨트 노드가 다시 시작될 때까지
+        그 노드에만 남습니다. 설치한 후에는 변경할 수 없습니다.
+      zh: 支持 ReadWriteMany 的存储类，例如 NFS：使用后，所有节点共享相同的主目录。留空时，主目录仅在登录节点上，作业的文件只保留在其计算节点上，直到该节点重启。安装后无法更改。
+      tc: 支援 ReadWriteMany 的儲存類別，例如 NFS，可讓所有節點使用相同的主目錄。留空時，主目錄僅位於登入節點上，作業的檔案只會留在其運算節點上，直到該節點重新啟動為止。安裝後無法變更。
+      ja: NFSなど、ReadWriteManyに対応するStorageClassです。指定すると、すべてのノードが同じホームディレクトリを使用します。空の場合、ホームディレクトリはログインノードにのみあり、ジョブのファイルは計算ノードが再起動するまでそのノードにのみ残ります。インストール後は変更できません。
+  - name: homeStorage
+    type: string
+    default: 10Gi
+    pattern: '^[1-9][0-9]*Gi$'
+    label: {en: Home volume capacity, ko: 홈 볼륨 용량, zh: 主目录卷容量, tc: 主目錄磁碟區容量, ja: ホームのボリューム容量}
+    description:
+      en: Capacity of the volume for the home directories, such as 10Gi.
+      ko: '홈 디렉터리 볼륨의 용량입니다(예: 10Gi).'
+      zh: 主目录卷的容量，例如 10Gi。
+      tc: 主目錄磁碟區的容量，例如 10Gi。
+      ja: 'ホームディレクトリのボリュームの容量です(例: 10Gi)。'
+  tasks:
+  - name: db
+    helm:
+      app: mariadb
+      version: 1.2.0
+      project: slurm-cluster
+      releaseName: slurm-db
+      # Without the first option, Slurm's database daemon ends whenever two writes meet; the second
+      # is Slurm's advice.
+      values: |
+        auth: {database: slurm_acct_db, username: slurm}
+        args: ["--innodb-snapshot-isolation=OFF", "--innodb-lock-wait-timeout=900"]
+    outputs:
+    - {name: host, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: slurm-cluster, name: slurm-db-connection, jsonPath: .data.host}}
+    - {name: port, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: slurm-cluster, name: slurm-db-connection, jsonPath: .data.port}}
+    - {name: database, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: slurm-cluster, name: slurm-db-connection, jsonPath: .data.database}}
+    - {name: username, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: slurm-cluster, name: slurm-db-connection, jsonPath: .data.username}}
+    - {name: passwordSecret, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: slurm-cluster, name: slurm-db-connection, jsonPath: .data.passwordSecret}}
+  - name: operator
+    helm:
+      app: slurm-operator
+      version: 1.0.0
+      project: slurm-cluster
+      releaseName: slurm-operator
+  - name: slurm
+    dependsOn: [db, operator]
+    helm:
+      app: slurm
+      version: 1.1.0
+      project: slurm-cluster
+      releaseName: slurm
+      values: |
+        # More users: a copy of the template can list them here, each with a uid of its own.
+        users:
+        - name: "{{ .Values.username }}"
+          uid: 10001
+          sshKeys: ["{{ .Values.sshPublicKey }}"]
+        home:
+          accessMode: "{{ if .Values.sharedStorageClass }}ReadWriteMany{{ else }}ReadWriteOnce{{ end }}"
+          storageClass: "{{ .Values.sharedStorageClass }}"
+          size: "{{ .Values.homeStorage }}"
+        slurm:
+          accounting:
+            enabled: true
+            # Not the port: an output is text, Slurm's resource wants a number, and 3306 is its default.
+            storageConfig:
+              host: "{{ .Outputs.db.host }}"
+              database: "{{ .Outputs.db.database }}"
+              username: "{{ .Outputs.db.username }}"
+              passwordKeyRef: {name: "{{ .Outputs.db.passwordSecret }}", key: password}
+          controller:
+            extraConfMap:
+              GresTypes: "{{ if .Values.gpusPerNode }}gpu{{ end }}"
+          loginsetDefaults:
+            service: {spec: {type: "{{ .Values.access }}"}}
+          nodesetDefaults:
+            replicas: "{{ .Values.nodes }}"
+            slurmd:
+              resources:
+                requests: {cpu: "{{ .Values.cpusPerNode }}", memory: "{{ .Values.memoryPerNode }}"}
+                limits: {cpu: "{{ .Values.cpusPerNode }}", memory: "{{ .Values.memoryPerNode }}", nvidia.com/gpu: "{{ .Values.gpusPerNode }}"}
+            extraConfMap:
+              Gres: "{{ if .Values.gpusPerNode }}gpu:{{ .Values.gpusPerNode }}{{ end }}"
+            podSpec:
+              volumes:
+              # The shared home directories, if there are any. A list is replaced as a whole.
+              - name: home
+                persistentVolumeClaim: {claimName: "{{ if .Values.sharedStorageClass }}slurm-home{{ end }}"}
+              - name: shm
+                emptyDir: {medium: Memory, sizeLimit: 1Gi}
+    outputs:
+    - {name: restURL, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: slurm-cluster, name: slurm-connection, jsonPath: .data.url}}
+  outputs:
+  - name: signIn
+    description: >-
+      The command that opens a session on the login node with kubectl. In the console, open the
+      terminal of the pod slurm-login-main, and enter the part of the command after the two dashes.
+    descriptions:
+      ko: kubectl로 로그인 노드에서 세션을 여는 방법입니다. 콘솔에서는 slurm-login-main 파드의 터미널을 열고 하이픈 2개(--) 뒤의 부분을 입력하세요.
+      zh: 使用 kubectl 在登录节点上打开会话的方法。在控制台中，请打开容器组 slurm-login-main 的终端，并输入命令中两个连字符（--）之后的部分。
+      tc: 使用 kubectl 在登入節點上開啟工作階段的命令。在主控台中，請開啟容器組 slurm-login-main 的終端機，並輸入命令中兩個連字號之後的部分。
+      ja: kubectlでログインノードのセッションを開く方法です。コンソールでは、Pod slurm-login-mainのターミナルを開き、2つのハイフンの後の部分を入力してください。
+    value: "kubectl -n slurm-cluster exec -it deploy/slurm-login-main -c login -- su - {{ .Values.username }}"
+  - name: ssh
+    description: >-
+      The login node's SSH address inside the cluster. From outside the cluster, with LoadBalancer,
+      use the external IP address of the Service slurm-login-main. With NodePort, use the IP address
+      of a node and the node port of that Service.
+    descriptions:
+      ko: 로그인 노드의 클러스터 내부 SSH 주소입니다. 클러스터 외부에서 액세스할 때는 다음 주소를 사용하세요. LoadBalancer이면 slurm-login-main 서비스의 외부 IP 주소이고, NodePort이면 노드의 IP 주소와 서비스의 노드 포트입니다.
+      zh: 登录节点的集群内 SSH 地址。从集群外部访问时，如果访问方式为 LoadBalancer，请使用服务 slurm-login-main 的外部 IP 地址；如果为 NodePort，请使用任一节点的 IP 地址和该服务的节点端口。
+      tc: 登入節點在叢集內的 SSH 位址。從叢集外部連線時，LoadBalancer 請使用服務 slurm-login-main 的外部 IP 位址，NodePort 請使用節點的 IP 位址和該服務的節點連接埠。
+      ja: ログインノードのSSHのクラスター内アドレスです。LoadBalancerの場合は、サービスslurm-login-mainの外部IPアドレスを使用してください。NodePortの場合は、ノードのIPアドレスとサービスのノードポートを使用してください。
+    value: "{{ .Values.username }}@slurm-login-main.slurm-cluster.svc"
+  - name: restURL
+    description: The address of Slurm's REST API inside the cluster.
+    descriptions:
+      ko: Slurm REST API의 클러스터 내부 주소입니다.
+      zh: Slurm REST API 的集群内地址。
+      tc: Slurm 的 REST API 在叢集內的位址。
+      ja: SlurmのREST APIのクラスター内アドレスです。
+    value: "{{ .Outputs.slurm.restURL }}"
+  - name: database
+    description: The address of the accounting database inside the cluster.
+    descriptions:
+      ko: 작업 기록(accounting) 데이터베이스의 클러스터 내부 주소입니다.
+      zh: 记账数据库的集群内地址。
+      tc: 帳務資料庫在叢集內的位址。
+      ja: アカウンティングデータベースのクラスター内アドレスです。
+    value: "{{ .Outputs.db.host }}:{{ .Outputs.db.port }}/{{ .Outputs.db.database }}"
+  - name: databaseSecret
+    description: The Secret that holds the username and password of the database.
+    descriptions:
+      ko: 데이터베이스의 사용자 이름과 비밀번호가 들어 있는 시크릿입니다.
+      zh: 存放数据库用户名和密码的保密字典。
+      tc: 存放資料庫使用者名稱和密碼的祕密。
+      ja: データベースのユーザー名とパスワードを保存したシークレットです。
+    value: "slurm-cluster/{{ .Outputs.db.passwordSecret }}"

@@ -1,6 +1,27 @@
 chart: Apache Airflow 3, a platform to write, schedule and watch workflows in Python, with a PostgreSQL of its own. Tasks run in the scheduler's pod (LocalExecutor), or in a pod each. DAGs come from Git or from the app's values. The Secret <release>-admin has the administrator's name and password. The database, the logs and the passwords stay when the app is deleted, so installing it again with the same name in the same project picks them up.
-en: Apache Airflow 3 is a platform for writing, scheduling, and monitoring workflows in Python. It includes its own PostgreSQL database. Tasks run in the scheduler's pod (LocalExecutor), or each task runs in a pod of its own. DAGs come from Git or from the app's values. The Secret <release>-admin contains the administrator's username and password. The database, logs, and passwords are kept when the app is deleted. To use them again, reinstall the app with the same name in the same project.
-ko: Apache Airflow 3은 Python으로 워크플로를 작성, 스케줄링 및 모니터링하는 플랫폼으로, PostgreSQL이 함께 설치됩니다. 태스크는 스케줄러의 파드에서 실행되거나(LocalExecutor) 태스크마다 별도의 파드에서 실행됩니다. DAG는 Git 저장소에서 가져오거나 앱의 값에 직접 입력합니다. 관리자의 사용자 이름과 비밀번호는 <release>-admin 시크릿에 있습니다. 앱을 삭제해도 데이터베이스, 로그 및 비밀번호는 남으므로, 같은 프로젝트에 같은 이름으로 다시 설치하면 그대로 이어서 사용할 수 있습니다.
-zh: Apache Airflow 3 是工作流平台，可使用 Python 编写工作流，并对其进行调度和监控，自带 PostgreSQL。任务在调度器的容器组中运行（LocalExecutor），或各自在单独的容器组中运行。DAG 来自 Git 或应用设置。管理员的用户名和密码存放在保密字典 <release>-admin 中。删除应用后，数据库、日志和密码会保留，在同一项目中以相同名称重新安装即可继续使用。
-tc: Apache Airflow 3 是以 Python 撰寫、排程和監控工作流程的平台，內含專用的 PostgreSQL。任務在排程器的容器組中執行（LocalExecutor），或各自在獨立的容器組中執行。DAG 來自 Git 或應用程式的 values。祕密 <release>-admin 存放管理員的使用者名稱和密碼。刪除應用程式後，資料庫、記錄和密碼會保留，因此在同一專案中以相同名稱重新安裝時，會沿用這些資料。
-ja: Apache Airflow 3は、Pythonでワークフローを作成、スケジュール、監視するプラットフォームです。専用のPostgreSQLが含まれます。タスクはスケジューラーのPodで実行されるか(LocalExecutor)、タスクごとのPodで実行されます。DAGはGit、またはアプリのvaluesから読み込みます。管理者のユーザー名とパスワードは、シークレット<release>-adminにあります。アプリを削除しても、データベース、ログ、パスワードは残り、同じプロジェクトに同じ名前で再度インストールすると、そのまま引き継がれます。
+summary:
+  en: A platform to write, schedule and watch data workflows in Python. PostgreSQL is installed with it.
+  ko: Python으로 데이터 워크플로를 작성하고, 스케줄링하고, 모니터링하는 플랫폼입니다. PostgreSQL이 함께 설치됩니다.
+  zh: 用 Python 编写、调度和监控数据工作流的平台，会一并安装 PostgreSQL。
+  tc: 用 Python 撰寫、排程和監控資料工作流程的平台，會一併安裝 PostgreSQL。
+  ja: データのワークフローをPythonで書き、スケジュールし、監視するプラットフォームです。PostgreSQLも一緒にインストールされます。
+en: |-
+  Apache Airflow 3 is a platform for writing, scheduling, and monitoring workflows in Python. It includes its own PostgreSQL database. Tasks run in the scheduler's pod (LocalExecutor), or each task runs in a pod of its own. DAGs come from Git or from the app's values.
+
+  The Secret <release>-admin contains the administrator's username and password. The database, logs, and passwords are kept when the app is deleted. To use them again, reinstall the app with the same name in the same project.
+ko: |-
+  Apache Airflow 3은 Python으로 워크플로를 작성, 스케줄링 및 모니터링하는 플랫폼으로, PostgreSQL이 함께 설치됩니다. 태스크는 스케줄러의 파드에서 실행되거나(LocalExecutor) 태스크마다 별도의 파드에서 실행됩니다. DAG는 Git 저장소에서 가져오거나 앱의 값에 직접 입력합니다.
+
+  관리자의 사용자 이름과 비밀번호는 <release>-admin 시크릿에 있습니다. 앱을 삭제해도 데이터베이스, 로그 및 비밀번호는 남으므로, 같은 프로젝트에 같은 이름으로 다시 설치하면 그대로 이어서 사용할 수 있습니다.
+zh: |-
+  Apache Airflow 3 是工作流平台，可使用 Python 编写工作流，并对其进行调度和监控，自带 PostgreSQL。任务在调度器的容器组中运行（LocalExecutor），或各自在单独的容器组中运行。DAG 来自 Git 或应用设置。
+
+  管理员的用户名和密码存放在保密字典 <release>-admin 中。删除应用后，数据库、日志和密码会保留，在同一项目中以相同名称重新安装即可继续使用。
+tc: |-
+  Apache Airflow 3 是以 Python 撰寫、排程和監控工作流程的平台，內含專用的 PostgreSQL。任務在排程器的容器組中執行（LocalExecutor），或各自在獨立的容器組中執行。DAG 來自 Git 或應用程式的 values。
+
+  祕密 <release>-admin 存放管理員的使用者名稱和密碼。刪除應用程式後，資料庫、記錄和密碼會保留，因此在同一專案中以相同名稱重新安裝時，會沿用這些資料。
+ja: |-
+  Apache Airflow 3は、Pythonでワークフローを作成、スケジュール、監視するプラットフォームです。専用のPostgreSQLが含まれます。タスクは、スケジューラーのPod(LocalExecutor)、またはタスクごとのPodで実行されます。DAGはGit、またはアプリのvaluesから読み込みます。
+
+  管理者のユーザー名とパスワードは、シークレット<release>-adminにあります。アプリを削除しても、データベース、ログ、パスワードは残り、同じプロジェクトに同じ名前で再度インストールすると、そのまま引き継がれます。

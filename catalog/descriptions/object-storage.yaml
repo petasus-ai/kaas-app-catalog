@@ -1,6 +1,27 @@
 chart: 'The S3 storage of another app: SeaweedFS in the project, or a bucket of an S3 storage outside, by its address and a Secret with its keys. A bucket outside is tried before anything changes. It is for stacks, whose next task reads from the ConfigMap <release>-connection how to connect, the same for both. Data, keys and address of a SeaweedFS stay while a storage outside is used, and when the app is deleted.'
-en: 'This app provides S3 storage for another app: either SeaweedFS in the project, or a bucket in external S3 storage. For an external bucket, set its address and a Secret with its keys. The app tests the external bucket before it changes anything. This app is for stacks: the next task reads the connection details from the ConfigMap <release>-connection, which has the same format in both cases. The data, keys, and address of SeaweedFS are kept while you use external storage and when the app is deleted.'
-ko: 다른 앱에서 사용하는 S3 스토리지입니다. 프로젝트에 SeaweedFS를 설치하거나, 주소와 키가 있는 시크릿으로 외부 S3 스토리지의 버킷을 지정합니다. 외부 버킷은 변경을 적용하기 전에 먼저 테스트합니다. 스택에서 사용하는 앱이며, 스택의 다음 작업은 <release>-connection 컨피그맵에서 연결 정보를 읽습니다. 형식은 두 경우 모두 같습니다. SeaweedFS의 데이터, 키 및 주소는 외부 스토리지를 사용하는 동안에도, 앱을 삭제한 후에도 남습니다.
-zh: 供其他应用使用的 S3 存储：项目中的 SeaweedFS，或通过地址和存放密钥的保密字典指定的外部 S3 存储的存储桶。使用外部存储桶时，会在进行任何更改之前先测试该存储桶。此应用供堆栈使用：堆栈的下一个任务从配置字典 <release>-connection 中读取连接信息，两种存储的连接信息格式相同。使用外部存储期间以及删除应用后，SeaweedFS 的数据、密钥和地址都会保留。
-tc: 供其他應用程式使用的 S3 儲存：可以是專案中的 SeaweedFS，或外部 S3 儲存的儲存貯體（以其位址和存放金鑰的祕密指定）。使用外部儲存貯體時，會先測試連線，再進行任何變更。它供堆疊使用，堆疊的下一個任務會從設定字典 <release>-connection 讀取連線資訊，兩種儲存的讀取方式相同。使用外部儲存期間，以及刪除應用程式後，SeaweedFS 的資料、金鑰和位址都會保留。
-ja: ほかのアプリが使用するS3ストレージです。プロジェクト内のSeaweedFS、または、アドレスとキーのシークレットで指定した外部のS3ストレージのバケットを使用します。外部のバケットは、変更を行う前に接続を確認します。スタック向けのアプリで、スタックの次のタスクは、どちらの場合も同じ形式の接続情報をConfigMap <release>-connectionから読み取ります。SeaweedFSのデータ、キー、アドレスは、外部のストレージを使用している間も、アプリを削除した後も残ります。
+summary:
+  en: 'The S3 storage of another app: SeaweedFS in the project, or a bucket outside that you connect by its address and keys.'
+  ko: 다른 앱이 쓰는 S3 스토리지입니다. 프로젝트 안의 SeaweedFS나, 주소와 키로 연결하는 외부 버킷을 씁니다.
+  zh: 供其他应用使用的 S3 存储：项目内的 SeaweedFS，或以地址和密钥连接的外部存储桶。
+  tc: 供其他應用程式使用的 S3 儲存：專案內的 SeaweedFS，或以位址和金鑰連線的外部儲存貯體。
+  ja: 別のアプリが使うS3ストレージです。プロジェクト内のSeaweedFSか、アドレスとキーで接続する外部のバケットを使います。
+en: |-
+  This app provides S3 storage for another app: either SeaweedFS in the project, or a bucket in external S3 storage. For an external bucket, set its address and a Secret with its keys. The app tests the external bucket before it changes anything.
+
+  This app is for stacks: the next task reads the connection details from the ConfigMap <release>-connection, which has the same format in both cases. The data, keys, and address of SeaweedFS are kept while you use external storage and when the app is deleted.
+ko: |-
+  다른 앱에서 사용하는 S3 스토리지입니다. 프로젝트에 SeaweedFS를 설치하거나, 주소와 키가 있는 시크릿으로 외부 S3 스토리지의 버킷을 지정합니다. 외부 버킷은 변경을 적용하기 전에 먼저 테스트합니다.
+
+  스택에서 사용하는 앱이며, 스택의 다음 작업은 <release>-connection 컨피그맵에서 연결 정보를 읽습니다. 형식은 두 경우 모두 같습니다. SeaweedFS의 데이터, 키 및 주소는 외부 스토리지를 사용하는 동안에도, 앱을 삭제한 후에도 남습니다.
+zh: |-
+  此应用可在项目中运行 SeaweedFS，也可使用外部 S3 存储中的存储桶。使用外部存储桶时，请指定其地址和存放密钥的保密字典；应用会先测试该存储桶，再进行任何更改。
+
+  此应用供堆栈使用：堆栈的下一个任务从配置字典 <release>-connection 中读取连接信息，两种存储的连接信息格式相同。使用外部存储期间以及删除应用后，SeaweedFS 的数据、密钥和地址都会保留。
+tc: |-
+  供其他應用程式使用的 S3 儲存：可以是專案中的 SeaweedFS，或外部 S3 儲存的儲存貯體（以其位址和存放金鑰的祕密指定）。使用外部儲存貯體時，會先測試連線，再進行任何變更。
+
+  它供堆疊使用，堆疊的下一個任務會從設定字典 <release>-connection 讀取連線資訊，兩種儲存的讀取方式相同。使用外部儲存期間，以及刪除應用程式後，SeaweedFS 的資料、金鑰和位址都會保留。
+ja: |-
+  ほかのアプリが使用するS3ストレージです。プロジェクト内のSeaweedFS、または、アドレスとキーのシークレットで指定した外部のS3ストレージのバケットを使用します。外部のバケットは、変更を行う前に接続を確認します。
+
+  スタック向けのアプリで、スタックの次のタスクは、どちらの場合も同じ形式の接続情報をConfigMap <release>-connectionから読み取ります。SeaweedFSのデータ、キー、アドレスは、外部のストレージを使用している間も、アプリを削除した後も残ります。

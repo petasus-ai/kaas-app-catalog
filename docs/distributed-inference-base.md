@@ -190,10 +190,13 @@ each, and takes one away when one less would do. **Not tested by us with a model
 |---|---|
 | `prefill.replicas`, `decode.replicas`, `worker.replicas` | The least of the kind |
 | `autoscaling.prefill.maxReplicas`, `autoscaling.decode.maxReplicas`, `autoscaling.worker.maxReplicas` | The most of the kind |
+| `autoscaling.prefill.firstTokenSeconds` | One more prefill worker, too, when 95 of 100 callers do not have their first token within so many seconds. 0, the default: not by that. |
+| `autoscaling.decode.betweenTokensMilliseconds` | One more decode worker, too, when the time between two tokens is over so many milliseconds for 95 of 100. 0, the default: not by that. |
 | `autoscaling.scaleUp`, `autoscaling.scaleDown` | After how many seconds one is added, or taken away |
 
 - It goes by the metric `hpa_dynamo_load`, which the app makes in the platform's Prometheus. Without the platform's monitoring, or without a
   value, the number stays as it is.
+- The two limits of time look at the last five minutes. While one of them is broken, no worker of its kind is taken away.
 - None is added while one is still starting. A worker over several nodes is one.
 - Dynamo's object `DynamoGraphDeploymentScalingAdapter` holds the number, and Dynamo refuses any other change of it. An upgrade keeps the
   number that is there. So does the one that turns autoscaling off: the next upgrade sets `replicas` again.

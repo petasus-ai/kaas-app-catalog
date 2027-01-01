@@ -56,6 +56,7 @@ The annotations:
 | `catalog.petasus.io/requires: gpu` | Nothing in it runs without a GPU. Only sites with GPUs get it. A chart may require nothing else. |
 | `catalog.petasus.io/ready-timeout` | How long a start may take, such as `4h`, where 15 minutes are too short, as for a model that is downloaded and loaded: see [When a release is ready](#when-the-platform-calls-it-ready) |
 | `catalog.petasus.io/badge` | Up to four letters on the icon, where apps share a logo: `OP` for an operator, `HA` for a cluster |
+| `artifacthub.io/containsSecurityUpdates: "true"` | This version fixes a security problem of the version before it. The health check of the model service and its update then say so. Write it only where the release notes of the program say so, and take it out with the next version. |
 | `catalog.petasus.io/image-paths` | See [images](#images) |
 | `catalog.petasus.io/not-images` | What looks like an image in the chart's objects and is none |
 
@@ -453,17 +454,27 @@ The category is a line of `catalog/import-config.yaml`: `AI/ML`, `Big Data`, `CI
 
 ## The description in five languages
 
-`catalog/descriptions/<chart>.yaml` has the description of `Chart.yaml` in the languages of the console, each on one line:
+`catalog/descriptions/<chart>.yaml` has a summary of one line and the description of `Chart.yaml`, each in the languages of the console:
 
 ```yaml
-en: Memos is a web app for short notes in Markdown, for one person or a team. ...
+summary:
+  en: Keeps short notes in Markdown, for one person or a team.
+  ko: ...
+  zh: ...
+  tc: ...
+  ja: ...
+en: |-
+  Memos is a web app for short notes in Markdown, for one person or a team. ...
+
+  The data is kept when the app is deleted. ...
 ko: ...
 zh: ...
 tc: ...
 ja: ...
 ```
 
-- `en` is what the App Store shows in English. It is the `description` of the chart's `Chart.yaml`, word for word. To word it better without a new version of
+- `summary` is for the app's card and the head of its page. The page shows the description below it, in one paragraph or two.
+- `en` is what the App Store shows in English. It is the `description` of the chart's `Chart.yaml`, word for word, but for the paragraphs. To word it better without a new version of
   the chart, change `en` and keep the chart's own text in a line `chart:` above it. The next version of the chart takes the text of `en`, and the
   line goes. A test fails when neither is the chart's: the translations are then of another text.
 - Each says what the English says, all of it, in the terms of the glossaries: see [The languages of the catalog](localization/README.md). Names of

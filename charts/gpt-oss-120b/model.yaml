@@ -45,13 +45,13 @@ apis:
     path: /v1/rerank
 contextLength: 131072
 descriptions:
-  ja: 段階的な推論とツール呼び出しに強いモデル。
-  ko: 단계별 추론과 도구 호출이 강한 모델.
+  ja: 段階的な推論とツール呼び出しに強いモデルです。
+  ko: 단계별 추론과 도구 호출에 강한 모델입니다.
   tc: 擅長逐步推理與工具呼叫的模型。
   zh: 擅长分步推理和工具调用的模型。
 displayName: gpt-oss-120b
 engine:
-  chart: 1.9.1
+  chart: 1.9.2
   name: vllm
   version: 0.36.0
 kind: chat

@@ -1,6 +1,27 @@
 chart: The RabbitMQ Cluster Operator, which runs RabbitMQ clusters, a message broker, in every project. Install it once per cluster, then make a cluster in a project with a RabbitmqCluster resource (apiVersion rabbitmq.com/v1beta1, kind RabbitmqCluster, a name, and spec.replicas, an odd number). The Secret <name>-default-user holds how to connect.
-en: RabbitMQ Cluster Operator runs clusters of the message broker RabbitMQ in all projects. Install only one per Kubernetes cluster. Then create a RabbitMQ cluster in a project with a RabbitmqCluster resource (apiVersion rabbitmq.com/v1beta1, kind RabbitmqCluster, a name, and spec.replicas, which must be an odd number). The Secret <name>-default-user contains the connection details, where <name> is the name of that resource.
-ko: RabbitMQ Cluster Operator는 메시지 브로커인 RabbitMQ의 클러스터를 모든 프로젝트에서 운영합니다. Kubernetes 클러스터에 하나만 설치합니다. 그런 다음 프로젝트에 RabbitmqCluster 리소스로 클러스터를 생성하세요(apiVersion rabbitmq.com/v1beta1, kind RabbitmqCluster, 이름, 홀수로 지정하는 spec.replicas). 연결 정보는 <name>-default-user 시크릿에 있으며, <name>은 이 리소스의 이름입니다.
-zh: RabbitMQ Cluster Operator 在所有项目中运行 RabbitMQ（消息代理）集群。每个集群安装一次，然后在项目中通过 RabbitmqCluster 资源创建 RabbitMQ 集群（apiVersion 为 rabbitmq.com/v1beta1，kind 为 RabbitmqCluster，并指定名称和 spec.replicas，后者须为奇数）。连接信息存放在保密字典 <name>-default-user 中，其中 <name> 为该 RabbitmqCluster 资源的名称。
-tc: RabbitMQ Cluster Operator 可在所有專案中執行訊息代理程式 RabbitMQ 的叢集。每個叢集安裝一次，然後在專案中以 RabbitmqCluster 資源建立叢集（apiVersion 為 rabbitmq.com/v1beta1、kind 為 RabbitmqCluster、名稱，以及設為奇數的 spec.replicas）。祕密 <name>-default-user 存放連線資訊，其中 <name> 為該資源的名稱。
-ja: RabbitMQ Cluster Operatorは、すべてのプロジェクトで、メッセージブローカーであるRabbitMQのクラスターを実行します。クラスターごとに1つだけインストールします。その後、プロジェクトにRabbitmqClusterリソース(apiVersionはrabbitmq.com/v1beta1、kindはRabbitmqCluster、名前、奇数のspec.replicas)を作成すると、クラスターが作成されます。接続情報はシークレット<name>-default-userにあります(<name>はこのリソースの名前)。
+summary:
+  en: An operator that runs RabbitMQ clusters in every project.
+  ko: RabbitMQ 클러스터를 모든 프로젝트에서 운영하는 오퍼레이터입니다.
+  zh: 在所有项目中运维 RabbitMQ 集群的 Operator。
+  tc: 在所有專案中維運 RabbitMQ 叢集的 Operator。
+  ja: RabbitMQクラスターをすべてのプロジェクトで運用するオペレーターです。
+en: |-
+  RabbitMQ Cluster Operator runs clusters of the message broker RabbitMQ in all projects.
+
+  Install only one per Kubernetes cluster. Then create a RabbitMQ cluster in a project with a RabbitmqCluster resource (apiVersion rabbitmq.com/v1beta1, kind RabbitmqCluster, a name, and spec.replicas, which must be an odd number). The Secret <name>-default-user contains the connection details, where <name> is the name of that resource.
+ko: |-
+  RabbitMQ Cluster Operator는 메시지 브로커인 RabbitMQ의 클러스터를 모든 프로젝트에서 운영합니다.
+
+  Kubernetes 클러스터에 하나만 설치합니다. 그런 다음 프로젝트에 RabbitmqCluster 리소스로 클러스터를 생성하세요(apiVersion rabbitmq.com/v1beta1, kind RabbitmqCluster, 이름, 홀수로 지정하는 spec.replicas). 연결 정보는 <name>-default-user 시크릿에 있으며, <name>은 이 리소스의 이름입니다.
+zh: |-
+  RabbitMQ Cluster Operator 在所有项目中运行 RabbitMQ（消息代理）集群。
+
+  每个 Kubernetes 集群只能安装一个。安装后，在项目中通过 RabbitmqCluster 资源创建 RabbitMQ 集群（apiVersion 为 rabbitmq.com/v1beta1，kind 为 RabbitmqCluster，并指定名称和 spec.replicas，后者须为奇数）。连接信息存放在保密字典 <name>-default-user 中，其中 <name> 为该 RabbitmqCluster 资源的名称。
+tc: |-
+  RabbitMQ Cluster Operator 可在所有專案中執行訊息代理程式 RabbitMQ 的叢集。
+
+  每個 Kubernetes 叢集僅限安裝一個。安裝後，在專案中以 RabbitmqCluster 資源建立 RabbitMQ 叢集（需指定 apiVersion：rabbitmq.com/v1beta1、kind：RabbitmqCluster、名稱，以及 spec.replicas，其值必須為奇數）。祕密 <name>-default-user 存放連線資訊，其中 <name> 為該資源的名稱。
+ja: |-
+  RabbitMQ Cluster Operatorは、すべてのプロジェクトで、メッセージブローカーであるRabbitMQのクラスターを実行します。
+
+  クラスターごとに1つだけインストールします。その後、プロジェクトにRabbitmqClusterリソース(apiVersionはrabbitmq.com/v1beta1、kindはRabbitmqCluster、名前、奇数のspec.replicas)を作成すると、クラスターが作成されます。接続情報はシークレット<name>-default-userにあります(<name>はこのリソースの名前)。

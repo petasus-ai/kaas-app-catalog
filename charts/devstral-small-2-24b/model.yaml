@@ -48,13 +48,13 @@ apis:
     path: /v1/rerank
 contextLength: 262144
 descriptions:
-  ja: コードを読んで書き換えるエージェント向けのモデル。
-  ko: 코드를 읽고 고치는 에이전트용 코딩 모델.
+  ja: コードを読んで書き換えるエージェント向けのモデルです。
+  ko: 코드를 읽고 고치는 에이전트용 코딩 모델입니다.
   tc: 適合代理程式讀取與修改程式碼的模型。
   zh: 适合智能体阅读和修改代码的编程模型。
 displayName: Devstral-Small-2-24B
 engine:
-  chart: 1.9.1
+  chart: 1.9.2
   name: vllm
   version: 0.36.0
 imageInput: true

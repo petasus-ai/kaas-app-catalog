@@ -49,13 +49,13 @@ apis:
     path: /v1/rerank
 contextLength: 524288
 descriptions:
-  ja: 計算量を抑えた軽量チャットモデル。
-  ko: 계산량을 줄인 가벼운 대화 모델.
-  tc: 計算量較小的輕量對話模型。
-  zh: 计算量较小的轻量对话模型。
+  ja: 計算量を抑えた軽量チャットモデルです。
+  ko: 계산량을 줄인 가벼운 대화 모델입니다.
+  tc: 支援英文與中文、運算量較小的輕量對話模型。
+  zh: 计算量较小的轻量聊天模型。
 displayName: MiniCPM5-15B-A2.5B
 engine:
-  chart: 1.9.1
+  chart: 1.9.2
   name: vllm
   version: 0.36.0
 kind: chat

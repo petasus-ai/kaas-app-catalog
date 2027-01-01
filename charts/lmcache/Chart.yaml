@@ -6,7 +6,7 @@ description: >-
   each workspace to its limit. For the administrator of a cluster: the page AI Storage of the model service
   installs it, checks the speed of the volume, and settles who may use it. Not tested on a GPU yet.
 type: application
-version: 1.1.0
+version: 1.1.1
 # The LMCache that the vLLM of charts/vllm names in its requirements, and has in its image. Both sides are to be the
 # same: change them together.
 appVersion: "0.5.8"

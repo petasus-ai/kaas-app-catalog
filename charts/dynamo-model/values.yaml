@@ -132,8 +132,12 @@ autoscaling:
   # The most of each kind: prefill and decode with disaggregated, worker with aggregated.
   prefill:
     maxReplicas: 4
+    # One more, too, when 95 of 100 callers do not have their first token within so many seconds. 0: not by that.
+    firstTokenSeconds: 0
   decode:
     maxReplicas: 8
+    # One more, too, when the time between two tokens is over so many milliseconds for 95 of 100. 0: not by that.
+    betweenTokensMilliseconds: 0
   worker:
     maxReplicas: 4
   # How many requests may wait, on average, for each worker of a kind.

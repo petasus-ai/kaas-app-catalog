@@ -1,6 +1,27 @@
 chart: A Ray cluster, for distributed Python and AI work, with a head and a group of workers. It needs the app kuberay-operator in the cluster, which runs it. The workers have CPUs alone by default, and GPUs when the values ask for them. Its token, which every client and the dashboard ask for, stays when the app is deleted. The ConfigMap <release>-connection holds how to connect.
-en: Ray is a framework for distributed Python and AI workloads; this app creates a Ray cluster with a head and a group of workers. Install the app kuberay-operator first, because it runs the Ray cluster. By default, the workers use only CPUs. To use GPUs, request them in the app's values. All clients and the dashboard require a token, which is kept when the app is deleted. The ConfigMap <release>-connection provides the connection details.
-ko: 분산 Python 및 AI 작업을 위한 Ray 클러스터로, 헤드와 워커 그룹으로 구성됩니다. Ray 클러스터를 운영하는 kuberay-operator 앱이 클러스터에 설치되어 있어야 합니다. 워커는 기본적으로 CPU만 사용하며, 값으로 요청하면 GPU도 사용합니다. 모든 클라이언트와 대시보드가 요구하는 토큰은 앱을 삭제해도 남습니다. 연결 정보는 <release>-connection 컨피그맵에 있습니다.
-zh: 用于分布式 Python 和 AI 工作的 Ray 集群，由一个头节点和一组 worker 构成。此集群由应用 kuberay-operator 运行，请先安装该应用。worker 默认仅使用 CPU，在应用设置中请求后可使用 GPU。所有客户端和 Ray 监控面板都需要令牌才能访问，删除应用后该令牌会保留。配置字典 <release>-connection 中存放连接信息。
-tc: Ray 叢集，用於分散式 Python 和 AI 工作，包含一個前端節點和一組工作節點。叢集中必須有負責執行它的應用程式 kuberay-operator。工作節點預設只使用 CPU，在 values 中要求時才會使用 GPU。所有用戶端和儀表板都需要其權杖，刪除應用程式後該權杖會保留。設定字典 <release>-connection 存放連線資訊。
-ja: PythonとAIの分散処理向けのRayクラスターで、ヘッドとワーカーのグループで構成されます。Rayクラスターを管理するアプリkuberay-operatorを先にインストールする必要があります。ワーカーはデフォルトではCPUのみを使用し、valuesで指定するとGPUも使用します。すべてのクライアントとダッシュボードが要求するトークンは、アプリを削除しても残ります。接続情報はConfigMap <release>-connectionにあります。
+summary:
+  en: A Ray cluster for distributed Python and AI work, with a head and a group of workers.
+  ko: 분산 Python과 AI 작업에 쓰는 Ray 클러스터입니다. 헤드 하나와 워커 그룹 하나로 구성됩니다.
+  zh: 用于分布式 Python 和 AI 作业的 Ray 集群，由一个头节点和一组 worker 组成。
+  tc: 用於分散式 Python 和 AI 工作的 Ray 叢集，由一個前端節點和一組工作節點組成。
+  ja: PythonとAIの分散処理に使うRayクラスターです。ヘッドと1つのワーカーグループで動作します。
+en: |-
+  Ray is a framework for distributed Python and AI workloads; this app creates a Ray cluster with a head and a group of workers.
+
+  Install the app kuberay-operator first, because it runs the Ray cluster. By default, the workers use only CPUs. To use GPUs, request them in the app's values. All clients and the dashboard require a token, which is kept when the app is deleted. The ConfigMap <release>-connection provides the connection details.
+ko: |-
+  분산 Python 및 AI 작업을 위한 Ray 클러스터로, 헤드와 워커 그룹으로 구성됩니다.
+
+  Ray 클러스터를 운영하는 kuberay-operator 앱이 클러스터에 설치되어 있어야 합니다. 워커는 기본적으로 CPU만 사용하며, 값으로 요청하면 GPU도 사용합니다. 모든 클라이언트와 대시보드가 요구하는 토큰은 앱을 삭제해도 남습니다. 연결 정보는 <release>-connection 컨피그맵에 있습니다.
+zh: |-
+  用于分布式 Python 和 AI 工作的 Ray 集群，由一个头节点和一组 worker 构成。
+
+  此集群由应用 kuberay-operator 运行，请先安装该应用。worker 默认仅使用 CPU，在应用设置中请求后可使用 GPU。所有客户端和 Ray 监控面板都需要令牌才能访问，删除应用后该令牌会保留。配置字典 <release>-connection 中存放连接信息。
+tc: |-
+  Ray 叢集，用於分散式 Python 和 AI 工作，包含一個前端節點和一組工作節點。
+
+  叢集中必須有負責執行它的應用程式 kuberay-operator。工作節點預設只使用 CPU，在 values 中要求時才會使用 GPU。所有用戶端和儀表板都需要其權杖，刪除應用程式後該權杖會保留。設定字典 <release>-connection 存放連線資訊。
+ja: |-
+  PythonとAIの分散処理向けのRayクラスターで、ヘッドとワーカーのグループで構成されます。
+
+  Rayクラスターを管理するアプリkuberay-operatorを先にインストールする必要があります。ワーカーはデフォルトではCPUのみを使用し、valuesで指定するとGPUも使用します。すべてのクライアントとダッシュボードが要求するトークンは、アプリを削除しても残ります。接続情報はConfigMap <release>-connectionにあります。

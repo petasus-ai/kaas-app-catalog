@@ -3,13 +3,13 @@ name: inkling-2-mini
 displayName: Inkling-2-Mini
 description: Inkling-2-Mini, a language model for reasoning over long texts that needs little of a GPU.
 descriptions:
-  ko: 적은 GPU로 긴 입력을 다루는 추론 모델.
+  ko: 적은 GPU로 긴 입력을 다루는 추론 모델입니다.
   zh: 用较少 GPU 处理长输入的推理模型。
   tc: 以較少 GPU 處理長輸入的推理模型。
-  ja: 少ないGPUで長い入力を扱う推論モデル。
+  ja: 少ないGPUで長い入力を扱う推論モデルです。
 # Offered before its tests on a GPU, and named so in the App Store. 1.0.0, without offerUntested, comes
 # once every profile here has passed.
-chartVersion: 0.1.1
+chartVersion: 0.1.2
 offerUntested: true
 kind: chat
 use: reasoning

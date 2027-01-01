@@ -3,13 +3,13 @@ name: qwen4-35b-a3b
 displayName: Qwen4-35B-A3B
 description: Qwen4-35B-A3B is a language model for chats and for agents that use tools in tasks of many steps.
 descriptions:
-  ko: 도구를 사용해 여러 단계의 업무를 처리하는 에이전트에 적합한 모델.
+  ko: 도구를 사용해 여러 단계의 업무를 처리하는 에이전트에 적합한 모델입니다.
   zh: 适合智能体的模型，可调用工具完成多步骤任务。
   tc: 適合代理程式的模型，可呼叫工具完成多步驟的工作。
-  ja: ツールを使って複数ステップの業務を進めるエージェントに適したモデル。
+  ja: ツールを使って複数ステップの業務を進めるエージェントに適したモデルです。
 # Offered before its tests on a GPU, and named so in the App Store. 1.0.0, without offerUntested, comes
 # once every profile here has passed.
-chartVersion: 0.1.2
+chartVersion: 0.1.3
 offerUntested: true
 kind: chat
 use: chat

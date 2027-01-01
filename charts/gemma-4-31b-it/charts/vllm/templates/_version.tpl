@@ -7,6 +7,7 @@ a dict of Values (with the profile's in it), Release, Chart, Files, Capabilities
   OneByOne  whether an upgrade changes one pod at a time
   Marked    whether the Deployment says its slot, for the controller that sets the number of pods
   Models    the ids of the models on its claim, for the one version that makes the claim
+  First     whether its model is downloaded before it gets a pod, and so a GPU
 */ -}}
 {{- define "vllm.version" -}}
 {{- $name := include "vllm.fullname" . }}
@@ -101,6 +102,12 @@ under the same name, and any app of the project may write there: only the weight
 {{- fail "adapters.list with model.image needs adapters.claim, a volume with the adapters" }}
 {{- end }}
 {{- end }}
+{{- /* Live, the pod is the same with any list, also with none. */ -}}
+{{- $live := $adapters.live }}
+{{- if and $live (or $trust .Values.speculativeConfig) }}
+{{- fail "adapters.live is without model.trustRemoteCode and speculativeConfig" }}
+{{- end }}
+{{- $lora := or $adapters.list $live }}
 {{- $adapterRoot := empty $adapters.claim | ternary "/models" "/adapters" }}
 {{- /* Several pods read the volumes at once, on nodes of their own. */ -}}
 {{- if .Several }}
@@ -114,7 +121,7 @@ under the same name, and any app of the project may write there: only the weight
 {{- end }}
 {{- $claims = append $claims $claim }}
 {{- end }}
-{{- if and $adapters.list $adapters.claim }}
+{{- if and $lora $adapters.claim }}
 {{- $claims = append $claims $adapters.claim }}
 {{- end }}
 {{- range $claims }}
@@ -242,6 +249,11 @@ metadata:
     {{- if .Marked }}
     models.petasus.io/version-slot: {{ .Slot }}
     {{- end }}
+    {{- if .First }}
+  annotations:
+    # What moves the requests gives it pods when this Job is done.
+    models.petasus.io/download-job: {{ include "vllm.downloadJob" . }}
+    {{- end }}
 spec:
   replicas: {{ .Replicas }}
   strategy:
@@ -268,6 +280,9 @@ spec:
         {{- include "vllm.selectorLabels" . | nindent 8 }}
       annotations:
         checksum/files: {{ .Files.Get "files/petasus_draining.py" | sha256sum }}
+        {{- if $live }}
+        checksum/adapter-files: {{ printf "%s%s" (.Files.Get "files/petasus_adapters.py") (.Files.Get "files/check-adapters.py") | sha256sum }}
+        {{- end }}
         {{- if $storage }}
         checksum/storage-files: {{ printf "%s%s" (.Files.Get "files/petasus_lmcache.py") (.Files.Get "files/petasus_lmcache_start.py") | sha256sum }}
         {{- end }}
@@ -311,167 +326,11 @@ spec:
       - name: gpu
         resourceClaimTemplateName: {{ include "vllm.claimTemplateName" . }}
       {{- end }}
-      {{- if or $download .Values.model.check $adapters.list }}
+      {{- if or $download .Values.model.check $lora }}
       initContainers:
       {{- end }}
-      {{- if $s3 }}
-      # The file .downloaded says which folder and revision the directory holds, whole: with it the pod starts
-      # without the storage. A download cut short goes on with the files that are not there yet.
-      - name: download
-        image: {{ .Values.image.registry }}/{{ .Values.image.repository }}:{{ .Values.image.tag }}
-        imagePullPolicy: {{ .Values.image.pullPolicy }}
-        # -P: no module comes from the working directory.
-        command: [python3, -P, -c]
-        args:
-        - |
-          {{- .Files.Get "files/download-s3.py" | nindent 10 }}
-        - {{ $dir | quote }}
-        {{- if include "vllm.perRevision" . }}
-        - --lock
-        {{- end }}
-        {{- range .Values.model.exclude }}
-        - {{ printf "--exclude=%s" . | quote }}
-        {{- end }}
-        env:
-        - name: HOME
-          value: /home/vllm
-        {{- with .Values.model.s3 }}
-        - name: MODEL_S3_URI
-          value: {{ .uri | quote }}
-        - name: MODEL_REVISION
-          value: {{ $.Values.model.revision | quote }}
-        {{- with .endpoint }}
-        - name: MODEL_S3_ENDPOINT
-          value: {{ . | quote }}
-        {{- end }}
-        {{- with .region }}
-        - name: MODEL_S3_REGION
-          value: {{ . | quote }}
-        {{- end }}
-        # No key but the one below: none of the node's, and none of a file.
-        - name: AWS_EC2_METADATA_DISABLED
-          value: "true"
-        {{- if .accessKeySecret.name }}
-        - name: AWS_ACCESS_KEY_ID
-          valueFrom:
-            secretKeyRef:
-              name: {{ .accessKeySecret.name }}
-              key: {{ .accessKeySecret.accessKey }}
-        - name: AWS_SECRET_ACCESS_KEY
-          valueFrom:
-            secretKeyRef:
-              name: {{ .accessKeySecret.name }}
-              key: {{ .accessKeySecret.secretKey }}
-        {{- end }}
-        {{- end }}
-        resources:
-          {{- toYaml .Values.resources | nindent 10 }}
-        securityContext:
-          {{- include "vllm.containerSecurityContext" . | nindent 10 }}
-        volumeMounts:
-        - name: models
-          mountPath: /models
-        - name: home
-          mountPath: /home/vllm
-      {{- else if $download }}
-      # The file .downloaded says which model and revision the directory holds, whole: with it the
-      # pod starts without Hugging Face. A download cut short goes on where it stopped.
-      - name: download
-        image: {{ .Values.image.registry }}/{{ .Values.image.repository }}:{{ .Values.image.tag }}
-        imagePullPolicy: {{ .Values.image.pullPolicy }}
-        command: [sh, -euc]
-        args:
-        - |
-          {{- if include "vllm.perRevision" . }}
-          dir="/models/$MODEL_ID@$MODEL_REVISION"
-          want="$MODEL_ID@$MODEL_REVISION"
-          # One pod downloads, and the others wait. The lock goes with the pod that has it.
-          mkdir -p "$dir"
-          exec 9>"$dir.lock"
-          if ! flock -n 9; then
-            echo "waiting for the pod that downloads $want"
-            flock 9 || echo "the volume has no locks: going on without"
-          fi
-          {{- else }}
-          dir="/models/$MODEL_ID"
-          want="$MODEL_ID@$MODEL_REVISION"
-          {{- end }}
-          {{- if $approved }}
-          if [ "$(cat "$dir/.downloaded" 2>/dev/null)" != "$want" ]; then
-            rm -f "$dir/.downloaded"
-            {{- if .Values.model.progress }}
-            {{- include "vllm.downloadProgress" . | nindent 10 }}
-            {{- end }}
-            hf download "$MODEL_ID" --revision "$MODEL_REVISION" --local-dir "$dir" "$@"
-            echo "$want" > "$dir/.downloaded"
-          fi
-          # The model's code and settings, anew from its source, beside the weights of the volume.
-          rm -rf "/approved/$MODEL_ID"
-          hf download "$MODEL_ID" --revision "$MODEL_REVISION" --local-dir "/approved/$MODEL_ID" "$@" "--exclude=*.safetensors"
-          cd "$dir"
-          find . -name .cache -prune -o -name '*.safetensors' -print | while read -r file; do
-            mkdir -p "$(dirname "/approved/$MODEL_ID/$file")"
-            ln -sf "$dir/$file" "/approved/$MODEL_ID/$file"
-          done
-          {{- else }}
-          if [ "$(cat "$dir/.downloaded" 2>/dev/null)" = "$want" ]; then
-            echo "$want is on the volume"
-            exit 0
-          fi
-          rm -f "$dir/.downloaded"
-          {{- if .Values.model.progress }}
-          {{- include "vllm.downloadProgress" . | nindent 10 }}
-          {{- end }}
-          hf download "$MODEL_ID" --revision "$MODEL_REVISION" --local-dir "$dir" "$@"
-          echo "$want" > "$dir/.downloaded"
-          {{- end }}
-        - download
-        {{- range .Values.model.exclude }}
-        - {{ printf "--exclude=%s" . | quote }}
-        {{- end }}
-        env:
-        - name: MODEL_ID
-          value: {{ .Values.model.id | quote }}
-        - name: MODEL_REVISION
-          value: {{ .Values.model.revision | default "main" | quote }}
-        - name: HOME
-          value: /home/vllm
-        - name: HF_HUB_DISABLE_TELEMETRY
-          value: "1"
-        {{- with .Values.model.endpoint }}
-        - name: HF_ENDPOINT
-          value: {{ . | quote }}
-        {{- end }}
-        {{- with .Values.model.proxy }}
-        - name: HTTPS_PROXY
-          value: {{ . | quote }}
-        - name: HTTP_PROXY
-          value: {{ . | quote }}
-        - name: NO_PROXY
-          value: localhost,127.0.0.1,.svc,.svc.cluster.local,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
-        {{- end }}
-        {{- with .Values.model.tokenSecret }}
-        {{- if .name }}
-        - name: HF_TOKEN
-          valueFrom:
-            secretKeyRef:
-              name: {{ .name }}
-              key: {{ .key }}
-        {{- end }}
-        {{- end }}
-        resources:
-          {{- toYaml .Values.resources | nindent 10 }}
-        securityContext:
-          {{- include "vllm.containerSecurityContext" . | nindent 10 }}
-        volumeMounts:
-        - name: models
-          mountPath: /models
-        {{- if $approved }}
-        - name: approved
-          mountPath: /approved
-        {{- end }}
-        - name: home
-          mountPath: /home/vllm
+      {{- if $download }}
+      {{- include "vllm.download" (list . $approved) | nindent 6 }}
       {{- end }}
       {{- if .Values.model.check }}
       # A model that this vLLM cannot run stops here, with the reason as the container's termination
@@ -505,7 +364,7 @@ spec:
         - name: home
           mountPath: /home/vllm
       {{- end }}
-      {{- if $adapters.list }}
+      {{- if $lora }}
       # Leaves out the adapters that would keep vLLM from starting. Its termination message says which.
       - name: adapters
         image: {{ .Values.image.registry }}/{{ .Values.image.repository }}:{{ .Values.image.tag }}
@@ -518,8 +377,13 @@ spec:
         - {{ . | quote }}
         {{- end }}
         env:
+        {{- if $live }}
+        - name: ADAPTER_LIST
+          value: /petasus-adapters/adapters.json
+        {{- else }}
         - name: ADAPTERS
           value: {{ toJson $adapters.list | quote }}
+        {{- end }}
         - name: ADAPTER_ROOT
           value: {{ $adapterRoot }}
         - name: ADAPTER_ARGS
@@ -544,14 +408,68 @@ spec:
           mountPath: /adapters
           readOnly: true
         {{- end }}
+        {{- if $live }}
+        - name: adapter-list
+          mountPath: /petasus-adapters
+          readOnly: true
+        {{- end }}
         - name: home
           mountPath: /home/vllm
       {{- end }}
       containers:
+      {{- if $live }}
+      # Has vLLM take the adapters that come into the list, and let go those that leave it (files/petasus_adapters.py).
+      - name: adapters-live
+        image: {{ .Values.image.registry }}/{{ .Values.image.repository }}:{{ .Values.image.tag }}
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        command: [python3, -P, /petasus/petasus_adapters.py]
+        args:
+        - {{ index $serveArgs 0 | quote }}
+        env:
+        - name: VLLM_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: {{ $keySecret }}
+              key: api-key
+        - name: PYTHONPATH
+          value: /petasus
+        - name: ADAPTER_LIST
+          value: /petasus-adapters/adapters.json
+        - name: ADAPTER_ARGS
+          value: /home/vllm/adapters.args
+        - name: ADAPTER_ROOT
+          value: {{ $adapterRoot }}
+        - name: ADAPTER_MAX_RANK
+          value: {{ int $adapters.maxRank | quote }}
+        - name: MODEL_ID
+          value: {{ .Values.model.id | quote }}
+        resources:
+          requests: {cpu: 50m, memory: 128Mi}
+          limits: {memory: 1Gi}
+        securityContext:
+          {{- include "vllm.containerSecurityContext" . | nindent 10 }}
+        volumeMounts:
+        - name: models
+          mountPath: {{ empty .Values.model.image | ternary "/models" "/image" }}
+          readOnly: true
+        {{- if $adapters.claim }}
+        - name: adapters
+          mountPath: /adapters
+          readOnly: true
+        {{- end }}
+        - name: adapter-list
+          mountPath: /petasus-adapters
+          readOnly: true
+        - name: files
+          mountPath: /petasus
+          readOnly: true
+        - name: home
+          mountPath: /home/vllm
+      {{- end }}
       - name: vllm
         image: {{ .Values.image.registry }}/{{ .Values.image.repository }}:{{ .Values.image.tag }}
         imagePullPolicy: {{ .Values.image.pullPolicy }}
-        {{- if $adapters.list }}
+        {{- if $lora }}
         # With the adapters that have passed the check before.
         command: [sh, -euc]
         args:
@@ -576,6 +494,11 @@ spec:
               key: api-key
         - name: PYTHONPATH
           value: /petasus
+        {{- if $live }}
+        # vLLM's addresses to load and unload an adapter. The middleware lets only the pod itself to them.
+        - name: VLLM_ALLOW_RUNTIME_LORA_UPDATING
+          value: "True"
+        {{- end }}
         {{- with include "vllm.storageEnv" . }}
         {{- . | nindent 8 }}
         {{- end }}
@@ -641,7 +564,7 @@ spec:
           mountPath: /approved
           readOnly: true
         {{- end }}
-        {{- if and $adapters.list $adapters.claim }}
+        {{- if and $lora $adapters.claim }}
         - name: adapters
           mountPath: /adapters
           readOnly: true
@@ -663,7 +586,12 @@ spec:
         persistentVolumeClaim:
           claimName: {{ include "vllm.claimName" . }}
         {{- end }}
-      {{- if and $adapters.list $adapters.claim }}
+      {{- if $live }}
+      - name: adapter-list
+        configMap:
+          name: {{ include "vllm.fullname" . }}-adapters
+      {{- end }}
+      {{- if and $lora $adapters.claim }}
       - name: adapters
         persistentVolumeClaim:
           claimName: {{ $adapters.claim }}
@@ -690,6 +618,315 @@ spec:
           sizeLimit: {{ .Values.shmSize }}
           {{- end }}
 {{- end }}
+
+{{- /*
+The container that downloads the model to its volume, if the volume does not have it. Called with a list of the
+context of a version and whether the model's own code goes to /approved too.
+*/ -}}
+{{- define "vllm.download" -}}
+{{- $approved := index . 1 }}
+{{- $ctx := index . 0 }}
+{{- with $ctx }}
+{{- $dir := printf "/models/%s" (include "vllm.modelDir" .) }}
+{{- if .Values.model.s3.uri }}
+# The file .downloaded says which folder and revision the directory holds, whole: with it the pod starts
+# without the storage. A download cut short goes on with the files that are not there yet.
+- name: download
+  image: {{ .Values.image.registry }}/{{ .Values.image.repository }}:{{ .Values.image.tag }}
+  imagePullPolicy: {{ .Values.image.pullPolicy }}
+  # -P: no module comes from the working directory.
+  command: [python3, -P, -c]
+  args:
+  - |
+    {{- .Files.Get "files/download-s3.py" | nindent 4 }}
+  - {{ $dir | quote }}
+  {{- if include "vllm.perRevision" . }}
+  - --lock
+  {{- end }}
+  {{- range .Values.model.exclude }}
+  - {{ printf "--exclude=%s" . | quote }}
+  {{- end }}
+  env:
+  - name: HOME
+    value: /home/vllm
+  {{- with .Values.model.s3 }}
+  - name: MODEL_S3_URI
+    value: {{ .uri | quote }}
+  - name: MODEL_REVISION
+    value: {{ $ctx.Values.model.revision | quote }}
+  {{- with .endpoint }}
+  - name: MODEL_S3_ENDPOINT
+    value: {{ . | quote }}
+  {{- end }}
+  {{- with .region }}
+  - name: MODEL_S3_REGION
+    value: {{ . | quote }}
+  {{- end }}
+  # No key but the one below: none of the node's, and none of a file.
+  - name: AWS_EC2_METADATA_DISABLED
+    value: "true"
+  {{- if .accessKeySecret.name }}
+  - name: AWS_ACCESS_KEY_ID
+    valueFrom:
+      secretKeyRef:
+        name: {{ .accessKeySecret.name }}
+        key: {{ .accessKeySecret.accessKey }}
+  - name: AWS_SECRET_ACCESS_KEY
+    valueFrom:
+      secretKeyRef:
+        name: {{ .accessKeySecret.name }}
+        key: {{ .accessKeySecret.secretKey }}
+  {{- end }}
+  {{- end }}
+  resources:
+    {{- toYaml .Values.resources | nindent 4 }}
+  securityContext:
+    {{- include "vllm.containerSecurityContext" . | nindent 4 }}
+  volumeMounts:
+  - name: models
+    mountPath: /models
+  - name: home
+    mountPath: /home/vllm
+{{- else }}
+# The file .downloaded says which model and revision the directory holds, whole: with it the
+# pod starts without Hugging Face. A download cut short goes on where it stopped.
+- name: download
+  image: {{ .Values.image.registry }}/{{ .Values.image.repository }}:{{ .Values.image.tag }}
+  imagePullPolicy: {{ .Values.image.pullPolicy }}
+  command: [sh, -euc]
+  args:
+  - |
+    {{- if include "vllm.perRevision" . }}
+    dir="/models/$MODEL_ID@$MODEL_REVISION"
+    want="$MODEL_ID@$MODEL_REVISION"
+    # One pod downloads, and the others wait. The lock goes with the pod that has it.
+    mkdir -p "$dir"
+    exec 9>"$dir.lock"
+    if ! flock -n 9; then
+      echo "waiting for the pod that downloads $want"
+      flock 9 || echo "the volume has no locks: going on without"
+    fi
+    {{- else }}
+    dir="/models/$MODEL_ID"
+    want="$MODEL_ID@$MODEL_REVISION"
+    {{- end }}
+    {{- if $approved }}
+    if [ "$(cat "$dir/.downloaded" 2>/dev/null)" != "$want" ]; then
+      rm -f "$dir/.downloaded"
+      {{- if .Values.model.progress }}
+      {{- include "vllm.downloadProgress" . | nindent 4 }}
+      {{- end }}
+      hf download "$MODEL_ID" --revision "$MODEL_REVISION" --local-dir "$dir" "$@"
+      echo "$want" > "$dir/.downloaded"
+    fi
+    # The model's code and settings, anew from its source, beside the weights of the volume.
+    rm -rf "/approved/$MODEL_ID"
+    hf download "$MODEL_ID" --revision "$MODEL_REVISION" --local-dir "/approved/$MODEL_ID" "$@" "--exclude=*.safetensors"
+    cd "$dir"
+    find . -name .cache -prune -o -name '*.safetensors' -print | while read -r file; do
+      mkdir -p "$(dirname "/approved/$MODEL_ID/$file")"
+      ln -sf "$dir/$file" "/approved/$MODEL_ID/$file"
+    done
+    {{- else }}
+    if [ "$(cat "$dir/.downloaded" 2>/dev/null)" = "$want" ]; then
+      echo "$want is on the volume"
+      exit 0
+    fi
+    rm -f "$dir/.downloaded"
+    {{- if .Values.model.progress }}
+    {{- include "vllm.downloadProgress" . | nindent 4 }}
+    {{- end }}
+    hf download "$MODEL_ID" --revision "$MODEL_REVISION" --local-dir "$dir" "$@"
+    echo "$want" > "$dir/.downloaded"
+    {{- end }}
+  - download
+  {{- range .Values.model.exclude }}
+  - {{ printf "--exclude=%s" . | quote }}
+  {{- end }}
+  env:
+  - name: MODEL_ID
+    value: {{ .Values.model.id | quote }}
+  - name: MODEL_REVISION
+    value: {{ .Values.model.revision | default "main" | quote }}
+  - name: HOME
+    value: /home/vllm
+  - name: HF_HUB_DISABLE_TELEMETRY
+    value: "1"
+  {{- with .Values.model.endpoint }}
+  - name: HF_ENDPOINT
+    value: {{ . | quote }}
+  {{- end }}
+  {{- with .Values.model.proxy }}
+  - name: HTTPS_PROXY
+    value: {{ . | quote }}
+  - name: HTTP_PROXY
+    value: {{ . | quote }}
+  - name: NO_PROXY
+    value: localhost,127.0.0.1,.svc,.svc.cluster.local,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
+  {{- end }}
+  {{- with .Values.model.tokenSecret }}
+  {{- if .name }}
+  - name: HF_TOKEN
+    valueFrom:
+      secretKeyRef:
+        name: {{ .name }}
+        key: {{ .key }}
+  {{- end }}
+  {{- end }}
+  resources:
+    {{- toYaml .Values.resources | nindent 4 }}
+  securityContext:
+    {{- include "vllm.containerSecurityContext" . | nindent 4 }}
+  volumeMounts:
+  - name: models
+    mountPath: /models
+  {{- if $approved }}
+  - name: approved
+    mountPath: /approved
+  {{- end }}
+  - name: home
+    mountPath: /home/vllm
+{{- end }}
+{{- end }}
+{{- end }}
+
+{{- /* The name of a version's Job that downloads the model. Another image, model or revision is another Job. */ -}}
+{{- define "vllm.downloadJob" -}}
+{{- printf "%s-download-%s" (include "vllm.fullname" . | trunc 44 | trimSuffix "-") (include "vllm.download" (list . false) | sha256sum | trunc 8) -}}
+{{- end }}
+
+{{- /*
+Downloads the model of a version without a GPU, before the version gets a pod. Only to a volume that several nodes
+mount: a volume for one node would be made where this pod runs, which may be a node without a GPU.
+*/ -}}
+{{- define "vllm.downloadFirst" -}}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "vllm.downloadJob" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "vllm.otherLabels" (list . (printf "%s-download" .Chart.Name)) | nindent 4 }}
+spec:
+  # A download cut short goes on where it stopped.
+  backoffLimit: 6
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: {{ .Chart.Name }}-download
+        app.kubernetes.io/instance: {{ .Release.Name }}
+    spec:
+      restartPolicy: OnFailure
+      {{- include "vllm.sidePod" . | nindent 6 }}
+      containers:
+      {{- include "vllm.download" (list . false) | nindent 6 }}
+      volumes:
+      - name: models
+        persistentVolumeClaim:
+          claimName: {{ include "vllm.claimName" . }}
+      - name: home
+        emptyDir: {}
+{{ end }}
+
+{{- /* What the pods beside the model's own have in common with it. */ -}}
+{{- define "vllm.sidePod" -}}
+shareProcessNamespace: true
+automountServiceAccountToken: false
+enableServiceLinks: false
+securityContext:
+  runAsNonRoot: true
+  runAsUser: 2000
+  runAsGroup: 0
+  fsGroup: 2000
+  fsGroupChangePolicy: OnRootMismatch
+  seccompProfile:
+    type: RuntimeDefault
+{{- with .Values.imagePullSecrets }}
+imagePullSecrets:
+  {{- toYaml . | nindent 2 }}
+{{- end }}
+{{- with .Values.nodeSelector }}
+nodeSelector:
+  {{- toYaml . | nindent 2 }}
+{{- end }}
+{{- with .Values.tolerations }}
+tolerations:
+  {{- toYaml . | nindent 2 }}
+{{- end }}
+{{- end }}
+
+{{- /*
+Keeps the images of the versions on every node with GPUs, so that a new pod does not wait for them: the engine's, and
+the model's where it is one. Its pods do nothing, and a node keeps the images that a pod of it has. Called with a list
+of the app's context and the versions.
+*/ -}}
+{{- define "vllm.prefetch" -}}
+{{- $running := index . 1 }}
+{{- with index . 0 }}
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: {{ .Release.Name }}-prefetch
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "vllm.otherLabels" (list . (printf "%s-prefetch" .Chart.Name)) | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: {{ .Chart.Name }}-prefetch
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  updateStrategy:
+    rollingUpdate:
+      # Large images: as many nodes at once as the registry bears.
+      maxUnavailable: {{ int .Values.prefetch.nodesAtOnce }}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: {{ .Chart.Name }}-prefetch
+        app.kubernetes.io/instance: {{ .Release.Name }}
+    spec:
+      terminationGracePeriodSeconds: 1
+      {{- include "vllm.sidePod" . | nindent 6 }}
+      {{- if not .Values.nodeSelector }}
+      # The label is of NVIDIA's GPU feature discovery, which the platform's GPU Operator brings.
+      nodeSelector:
+        nvidia.com/gpu.present: "true"
+      {{- end }}
+      containers:
+      {{- range $running }}
+      - name: {{ .Slot }}
+        image: {{ .Values.image.registry }}/{{ .Values.image.repository }}:{{ .Values.image.tag }}
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        command: [sleep, infinity]
+        resources:
+          requests:
+            cpu: 1m
+            memory: 8Mi
+          limits:
+            memory: 32Mi
+        securityContext:
+          {{- include "vllm.containerSecurityContext" . | nindent 10 }}
+        {{- if .Values.model.image }}
+        volumeMounts:
+        - name: model-{{ .Slot }}
+          mountPath: /image
+          readOnly: true
+        {{- end }}
+      {{- end }}
+      {{- $volumes := list }}
+      {{- range $running }}
+      {{- if .Values.model.image }}
+      {{- $volumes = append $volumes (dict "name" (printf "model-%s" .Slot) "image" (dict "reference" .Values.model.image "pullPolicy" "IfNotPresent")) }}
+      {{- end }}
+      {{- end }}
+      {{- with $volumes }}
+      volumes:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+{{- end }}
+{{ end }}
 
 {{- /*
 The script beside the download that says how far it is, from the shell's standard input: the arguments are the

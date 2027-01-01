@@ -1,6 +1,27 @@
 chart: 'The OpenTelemetry Collector as a gateway: it takes traces, metrics and logs over OTLP and passes them on to where its values say, such as the app tempo. Until then it only counts them in its own log. It keeps nothing on a volume. The ConfigMap <release>-connection holds its addresses, for the next task of a stack.'
-en: OpenTelemetry Collector receives traces, metrics, and logs over OTLP and forwards them to the destinations that you set, such as the app tempo. It runs as a gateway. Until you set a destination in the app's values, it only writes counts of the received data to its own log. It stores nothing on a volume. The ConfigMap <release>-connection provides its addresses for the next task of a stack.
-ko: '게이트웨이로 작동하는 OpenTelemetry Collector입니다. OTLP로 트레이스, 메트릭 및 로그를 받아 값으로 지정한 곳(예: tempo 앱)으로 전달합니다. 지정하기 전에는 받은 데이터의 개수만 자체 로그에 기록합니다. 볼륨에 아무것도 저장하지 않습니다. 스택의 다음 작업에서 사용할 주소는 <release>-connection 컨피그맵에 있습니다.'
-zh: 以网关方式运行的 OpenTelemetry Collector，通过 OTLP 接收追踪数据、指标和日志，并转发到应用设置中指定的位置，例如应用 tempo。指定之前，只在自身的日志中记录收到的数量。此应用不在卷中保存任何数据。配置字典 <release>-connection 中存放其地址，供堆栈的下一个任务使用。
-tc: 作為閘道運作的 OpenTelemetry Collector：以 OTLP 接收追蹤資料、指標和記錄，並轉送至 values 中指定的目的地，例如應用程式 tempo。在指定目的地之前，它只會在自身的記錄中計數。它不會在磁碟區中保存任何資料。設定字典 <release>-connection 存放其位址，供堆疊的下一個任務使用。
-ja: OpenTelemetry Collectorをゲートウェイとして実行し、OTLPで受信したトレース、メトリクス、ログを、アプリtempoなど、valuesで指定した宛先に転送します。宛先を指定するまでは、受信した件数を自身のログに記録するのみです。ボリュームには何も保存しません。スタックの次のタスクで使用するアドレスは、ConfigMap <release>-connectionにあります。
+summary:
+  en: Takes the traces, metrics and logs that apps send over OTLP and passes them to storage such as Tempo.
+  ko: 앱이 보내는 트레이스, 메트릭, 로그를 OTLP로 받아 Tempo 같은 스토리지로 넘깁니다.
+  zh: 通过 OTLP 接收应用发送的追踪数据、指标和日志，并转发到 Tempo 等存储。
+  tc: 透過 OTLP 接收應用程式傳送的追蹤資料、指標和記錄，並轉送到 Tempo 等儲存系統。
+  ja: アプリが送るトレース、メトリクス、ログをOTLPで受け取り、Tempoなどのストレージに渡します。
+en: |-
+  OpenTelemetry Collector receives traces, metrics, and logs over OTLP and forwards them to the destinations that you set, such as the app tempo. It runs as a gateway. Until you set a destination in the app's values, it only writes counts of the received data to its own log. It stores nothing on a volume.
+
+  The ConfigMap <release>-connection provides its addresses for the next task of a stack.
+ko: |-
+  게이트웨이로 작동하는 OpenTelemetry Collector입니다. OTLP로 트레이스, 메트릭 및 로그를 받아 값으로 지정한 곳(예: tempo 앱)으로 전달합니다. 지정하기 전에는 받은 데이터의 개수만 자체 로그에 기록합니다. 볼륨에 아무것도 저장하지 않습니다.
+
+  스택의 다음 작업에서 사용할 주소는 <release>-connection 컨피그맵에 있습니다.
+zh: |-
+  以网关方式运行的 OpenTelemetry Collector，通过 OTLP 接收追踪数据、指标和日志，并转发到应用设置中指定的位置，例如应用 tempo。指定之前，只在自身的日志中记录收到的数量。此应用不在卷中保存任何数据。
+
+  配置字典 <release>-connection 中存放其地址，供堆栈的下一个任务使用。
+tc: |-
+  作為閘道運作的 OpenTelemetry Collector：以 OTLP 接收追蹤資料、指標和記錄，並轉送至 values 中指定的目的地，例如應用程式 tempo。在指定目的地之前，它只會將收到的資料筆數寫入自身的記錄。它不會在磁碟區中保存任何資料。
+
+  設定字典 <release>-connection 存放其位址，供堆疊的下一個任務使用。
+ja: |-
+  OpenTelemetry Collectorをゲートウェイとして実行し、OTLPで受信したトレース、メトリクス、ログを、アプリtempoなど、valuesで指定した宛先に転送します。宛先を指定するまでは、受信した件数を自身のログに記録するのみです。ボリュームには何も保存しません。
+
+  スタックの次のタスクで使用するアドレスは、ConfigMap <release>-connectionにあります。

@@ -50,13 +50,13 @@ apis:
     path: /v1/rerank
 contextLength: 1048576
 descriptions:
-  ja: ツールを使って複数ステップの業務を進めるエージェントに適したモデル。
-  ko: 도구를 사용해 여러 단계의 업무를 처리하는 에이전트에 적합한 모델.
+  ja: ツールを使って複数ステップの業務を進めるエージェントに適したモデルです。
+  ko: 도구를 사용해 여러 단계의 업무를 처리하는 에이전트에 적합한 모델입니다.
   tc: 適合代理程式的模型，可呼叫工具完成多步驟的工作。
   zh: 适合智能体的模型，可调用工具完成多步骤任务。
 displayName: Qwen4-35B-A3B
 engine:
-  chart: 1.9.1
+  chart: 1.9.2
   name: vllm
   version: 0.36.0
 kind: chat

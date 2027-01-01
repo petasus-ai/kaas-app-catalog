@@ -50,6 +50,7 @@ def same(got, want, what):
 
 R, F = rrn("900101"), rrn("850315", "5")
 RL, CL, PL, ML, SL, AL = (f"[{k}]" for k in ("ResidentNumber", "CardNumber", "PhoneNumber", "Email", "Secret", "AccountNumber"))
+IB, IP = "[IBAN]", "[IPAddress]"
 WRONG = R[:-1] + str((int(R[-1]) + 1) % 10)
 CARD = "4111-1111-1111-1111"
 KEY = "sk-abcdEFGH1234567890abcd"
@@ -70,7 +71,16 @@ CASES = {
     "전화 010-1234-5678.": f"전화 {PL}.",
     "01012345678 +82 10-1234-5678 +82-(0)10-1234-5678": f"{PL} {PL} {PL}",
     "02-123-4567, 031) 123-4567": f"{PL}, {PL}",
-    "대표 1588-1234, 2026-12-31 10:20:30, 192.168.10.120": "대표 1588-1234, 2026-12-31 10:20:30, 192.168.10.120",
+    "대표 1588-1234, 2026-12-31 10:20:30, 버전 1.115.4": "대표 1588-1234, 2026-12-31 10:20:30, 버전 1.115.4",
+    "서버 192.168.10.120:8080, 10.0.0.0/8, 127.0.0.1, 10.0.0.1.": f"서버 {IP}:8080, {IP}/8, 127.0.0.1, {IP}.",
+    "1.2.3.4.5 256.1.1.1 v1.2.3.4": "1.2.3.4.5 256.1.1.1 v1.2.3.4",
+    "주소 2001:db8::8a2e:370:7334, fe80::1, ::1": f"주소 {IP}, {IP}, ::1",
+    "2001:0db8:85a3:0000:0000:8a2e:0370:7334 std::vector a::b 00:1a:2b:3c:4d:5e": f"{IP} std::vector a::b 00:1a:2b:3c:4d:5e",
+    "IBAN DE89 3704 0044 0532 0130 00 로 송금": f"IBAN {IB} 로 송금",
+    "GB82WEST12345698765432, gb82-west-1234-5698-7654-32": f"{IB}, {IB}",
+    "BE71 0961 2345 6769 THIS WEEK": f"{IB} THIS WEEK",
+    "NO12 and FR14 2004 1010 0505 0001 3M02 606": f"NO12 and {IB}",
+    "DE89 3704 0044 0532 0130 01, ZZ89 3704 0044 0532 0130 00": "DE89 3704 0044 0532 0130 01, ZZ89 3704 0044 0532 0130 00",
     "tel +1 (415) 555-0132 now": f"tel {PL} now",
     "a.b+c@mail.example.co.kr, x@y": f"{ML}, x@y",
     "입금 계좌는 110-234-567890 입니다": f"입금 계좌는 {AL} 입니다",
@@ -153,6 +163,20 @@ text = "일련번호 010-2231-8874의 보증 기간, 010-2231-8874로 전화, 01
 same(mask(text, ex), f"일련번호 010-2231-8874의 보증 기간, {PL}로 전화, 010-1111-2222", "exceptions")
 for i in range(len(text)):
     same(pieces(text, [i], ex), mask(text, ex), f"an exception in pieces at {i}")
+ex = rules({"kind": "PhoneNumber"}, EMP, exceptions=[{"text": "010-2231-[0-9]{4}", "pattern": True, "length": 13}, {"text": "EMP-0{6}", "pattern": True, "length": 10, "kind": "Custom", "name": "emp"}])
+text = "010-2231-8874, 010-2232-8874, EMP-000000, EMP-000001"
+same(mask(text, ex), f"010-2231-8874, {PL}, EMP-000000, [사번]", "an exception by a pattern")
+for i in range(len(text)):
+    same(pieces(text, [i], ex), mask(text, ex), f"an exception by a pattern in pieces at {i}")
+ex = rules({"kind": "PhoneNumber"}, EMP, exceptions=[{"text": "010-1111-2222", "kind": "PhoneNumber"}, {"text": "EMP-123456", "kind": "PhoneNumber"}])
+same(mask("010-1111-2222 EMP-123456", ex), "010-1111-2222 [사번]", "an exception of one rule")
+ex = rules({"kind": "PhoneNumber"}, exceptions=[{"text": "x", "pattern": True, "length": 1}])
+same(mask("x" * (g.MOST + 9) + " 010-1111-2222", ex), "x" * (g.MOST + 9) + f" {PL}", "many exceptions leave nothing else out")
+out = g.Exceptions([{"text": "시위 진압"}, {"text": "안전 기준", "exact": True}, {"text": "A-[0-9]{2}", "pattern": True, "length": 4}])
+for text, want in {"시위 진압 장비": "장비", "진압 장비": None, "안전 기준": "", "안전 기준은": None, "규정 A-12, A-34을": "규정 , 을"}.items():
+    got = out.without(text)
+    same(got if got is None else " ".join(got.split()), want, f"the text without what is excepted: {text}")
+same(g.Rule({"name": "p", "exceptions": [{"text": "aa"}, {"text": "bb", "kind": "Violence"}]}, {"kind": "Violence", "stage": "Safety", "action": "Block", "on": ["Question"]}, LABELS).exceptions.phrases, [("bb", False)], "a model's rule has the exceptions that name it")
 both = rules({"kind": "PhoneNumber", "action": "Record"}, {"kind": "PhoneNumber", "action": "Block"}, {"kind": "PhoneNumber"})
 same([f.rule.action for f in both.find(g.Text("010-1234-5678"))], ["Record", "Block", "Mask"], "all rules look")
 same([f.rule.action for f in g.settle(both.find(g.Text("010-1234-5678")))], ["Block"], "the strictest holds")
@@ -198,6 +222,10 @@ slowest("a question", 0.05, hangul * 20)
 slowest("a long question", 0.5, hangul * 4000)
 slowest("digits", 1.5, "1" * 100_000)
 slowest("digits and spaces", 1.5, "1 " * 50_000)
+slowest("groups of an IBAN", 1.5, "DE89 3704 " * 10_000)
+slowest("colons", 1.5, "2001:" * 20_000 + "::")
+slowest("dots", 1.5, "1.2.3." * 16_000)
+slowest("what is excepted", 1.5, "010-2231-8874 " * 7_000, rules({"kind": "PhoneNumber"}, exceptions=[{"text": "010-[0-9]{4}-[0-9]{4}", "pattern": True, "length": 13}]))
 slowest("numbers", 1.5, "4111-1111-1111-1112 " * 5000)
 slowest("mail signs", 1.5, "a@" * 50_000)
 slowest("one word", 1.5, "a" * 100_000)

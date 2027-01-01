@@ -8,7 +8,7 @@ apiVersion: v2
 appVersion: 0.36.0
 dependencies:
 - name: vllm
-  version: 1.9.1
+  version: 1.9.2
 description: 'MiniCPM5-15B-A2.5B, a light language model for chats and tools, in English
   and Chinese. Not tested on a GPU yet: what it needs of one is an estimate. The app
   runs MiniCPM5-15B-A2.5B with vLLM, and offers it to the cluster''s model gateway.
@@ -29,5 +29,5 @@ sources:
 - https://github.com/petasus-ai/kaas-app-catalog
 - https://github.com/vllm-project/vllm
 type: application
-version: 0.1.1
+version: 0.1.2
 icon: data:image/webp;base64,UklGRogFAABXRUJQVlA4IHwFAABQLQCdASrIAMgAPjEYi0MiIaEUT8wIIAMEsbdwuECEC1/u34k+CtXXnH4r/wD9fOoY1u7bft5/fel2Lv00fTvy3/n3vU/ln5Afw////ZDzAPxr/ID+Ady/zAecX/PP8Z/cvcB+on6J/AB+qvWRf0D/d+w7+rX//9Yz/kf0v9//pe/zf+D/yn8v+Hv/df0vr/+mH6AfwD8Ve1B+JNjn/Dfw2/KrntlIuVaIH02/iP2k+4B+AHvR3g0wD+G/7zmE/kfn/jpDGHt0BNMPboCaYe3QE0w9ugJph4kU5z+kZTeDr6xofACXoCZ1m2gBey0z3hvagtRdqUi60xuPOCAnHQDvGsXvrbSOuM8u90Vw+66cr61ryl/lXExBxwfyhRIIdIx8gkmWj5QAtROYw9u59o1eTdkLDD8QzpVpB6YeJFOd8JqpSL4INN8aCCgCnbqXbFarGxAHKnwSIuUY10m2ZTVr+MQeAmmHt0BNMPboCaYe3QEiAAD+/69IAAAiqorRhZLRNPSrBIAUqn4ifs/dUr889/EAnZ7LY6WtHiLscxskUmj7dPpHrI51OXn6btya0xxaZK2ma4N1qPLsNt6ikcuT7CLiIm8qUD5zmEs0LVRkQaypXT52j5YgWYxh12o2qrM5hlcKOUhDF9Rg+8SDKPs8L+nTQhPThhEL3ps7EMlXb+iYGA3ucUWt/1LOke/fGbeq4gJ/d7sTvLNc2qJpBLzF0Wd8LQNk/ghT222P8FuMk7SEAvoqJXw0r65V4RSMnDb9d0VDYUcC8oxfQXrHjvI8oPSPWRzqclptefdsj9i8ttM3cas4XqUZvHvwoOOB8PJyK/wK1nyCfrjfGBqlFFzxCMK4H/EG1UmfArtAMR6aAlAXYFU4cmnD6cWk6s6DWZQv5e4COZkCMfcogloWpe6oc4mWxi3glZ9SOZu6m+lAl5i6LO+FoGyfxhE/Z+6pX558E7+00+ZgQ7K1v+pZ0j3/bGH/twT5vZ/fykKsVVdCKvI0cn27Dof/OwQJRPclVSpzSCiMn9zI/5Q4X2elOrFdHQKklmpyfAeExe/y4Jx8eqCmp/m4QvA19vaJpk5iPC+vXOB6RSb7+LkeHcpKiiJEGwgPiLhxACkwP1dUZhXI7xwpIRQdIcMf1Ayk3I0kaiKlbqDeb6l1vAwwSdrbQx0ZHzzm8djha1x25/q9vsY5CTkI+/mZzcdn95d7xbvB4WRL1uqkU/UY8iTFovqCExH1AUWQpgQtRZUi7x9g1LxTfVxLJd5PdSAu6TsHn7L4MeYcr+4RZvTqF62WAAIGQ4FxLi7Zc95Tey6CZAh9pmIk1fcZoEqEvMXRZ3wtA2T+CFSqsxrGeksQCiJutSv1U0GLVsuiYxVHEpvWIzoRaTU0lFKc1oCgMwC1wreCQAcZ9t7ILbQI5OJea20yKS/++TI3m5cdLEcvvLNoRgvLy2ocsRzBJbU24gJOx4zWfy0LyhG5t2KYyMSiDZXP5qI07ft2SLGsOPQ21MSTKlPTyb3iaKVCVgbSoaCWnnM3dTkn1I59RAhLsZXh4kx8iQ8EWF7iZFZET9n7qlfnnv4gE7PZbHS1o8RdjmNkilC7lTvOGiMpCrFVXQi+n2HrxK9rcYmMubh23tDoKJpBemABcwn9zI/5/xJFftK3W5ZK4XzmYqwhl9IamrMK8uEVpoPekaILSisDd0ibzyGiR1YSQcTl/K5AEs2Rug/D1pQ7VfNei6jdKkVze+KaCcL415lsaxnpLEALSKIH38H6O9G+9Rm2ZXBjZu8t7ILnUqkWOpGfPRmizMAuQsvE7SGdqWlsey53waz04trmjXWw2LbqxLi7ZJauJSOeg2hfHnzNDXRu9UF1eUvYvmAAAAAAAAA=

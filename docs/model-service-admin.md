@@ -262,6 +262,12 @@ Who may change the model's app adds one on the model's page, under **Adapters**:
 3. **Apply** saves what was added and removed together. The model starts again: one pod after the other, or, with one pod, without
    answers until it is ready.
 
+**Without a restart.** **Settings**, beside **Add**, has the switch **Add and Remove Without a Restart**. It is off, and was not tested on a GPU. To turn
+it on or off, the model starts again once. From then on each adapter is added or removed at once, and the running model follows within about two
+minutes. The model still starts again when an adapter has a higher rank than those before, or is on another volume. Other files under the name of
+a directory that the model has already loaded also wait for a start: give new weights a directory of their own. vLLM opens addresses for this that
+load any directory, so each pod takes these calls from itself alone.
+
 What to know:
 
 - Only LoRA in the format safetensors is taken. Other formats can hold program code. Full layers (`modules_to_save`) and DoRA do not run in vLLM.
@@ -424,9 +430,11 @@ they add up to. That is an estimate. **Edit** checks each change before it can b
 - With the same argument, **Time to First Token** compares the answers of the last 7 days whose input came from the cache, for one half at least, with
   the others: the median of each, from 20 streamed answers of each on. The two compare only if their inputs are of like length, which the table shows.
 - A part of the cache in the node's memory, and images as input, cannot be turned on yet: no model has been tested with them on a GPU.
+- **Conversation to the Same Replica** sends the next question of a chat to the replica that has its cache. Without it the requests are spread evenly.
 - **AI Storage Offload** keeps the cache on the [AI storage](#ai-storage-for-the-kv-cache), once an administrator has turned that on and has given the
-  workspace a limit. A model uses either the node's memory or the AI storage. After 24 hours the tab says whether it is worth it: from one tenth of
-  the input on. That threshold is an estimate, not a measurement. It also shows what came from LMCache's memory and what from the volume, and how fast the volume is read.
+  service or its workspace an allocation. A model uses either the node's memory or the AI storage. After 24 hours the tab says whether it is worth it: from one tenth of
+  the input on. That threshold is an estimate, not a measurement. Two settings of the model narrow what it keeps there: for how many days, up to the
+  **Retention Period** of the AI storage, and who shares it: the workspace, the project, or this model service alone. It also shows what came from LMCache's memory and what from the volume, and how fast the volume is read.
 
 ### AI storage for the KV cache
 
@@ -452,7 +460,8 @@ token of a model before and after.
 
 1. Click **Set Up AI Storage**, select the volume, and set the memory per GPU node. A volume that cannot be used says why. The app `lmcache` is installed in the volume's project, with your rights.
 2. All GPU nodes write to the volume and read from it for the speed test. The slowest node counts.
-3. Click **Add Workspace** for each workspace that may use it, and set its limit. A workspace without a limit keeps nothing.
+3. Under **Allocation by Service**, give each service that may use it its space and its retention period. A service without an allocation keeps nothing.
+   With an older LMCache or gateway the page allocates by workspace instead, and says which app to update: see [below](#allocate-by-service-or-by-workspace).
 4. Click **Turn On**. It can be clicked once the volume has passed. LMCache starts again on all GPU nodes, now with its memory.
 5. Whoever may change a model turns it on for that model, on its **KV Cache** tab. The model's pods start again.
 
@@ -466,13 +475,24 @@ starts LMCache again, and what was in its memory is lost.
 
 | When | What goes |
 |---|---|
-| A workspace reaches its limit | Its own entries that were used least recently, never those of others |
-| Nobody has used an entry for the **Retention Period**, 30 days at first | That entry. The period is one for all workspaces |
-| The limit of a workspace is removed, or the workspace is deleted | All of its cache |
+| A service reaches its allocation | Its own entries that were used least recently, never those of others. With **Stop storing**, nothing is deleted, and nothing new is stored until old entries reach their retention period |
+| Nobody has used an entry for the **Retention Period**, 30 days at first | That entry. Each service has a period of its own, from 1 hour to 365 days. A model can set fewer days for its own |
+| The allocation of a service is removed, or the service or its workspace is deleted | All of its cache |
 | You turn the AI storage off, select another volume, change the encryption or the key | All of the cache |
 | You delete the AI storage | All of the cache, and the app. The volume stays, and so do the Secrets `lmcache-keys` and `lmcache-master-key` in its project, for an AI storage that you set up again. Delete them by hand if you will not |
 
 If LMCache does not answer for 10 minutes while a cache is to be deleted, the work goes on without it, and the page names the volume on which files are left. Delete that volume.
+
+**Time of the first token, by where the input was.** **AI Storage** shows how long the first token took when the input was in the GPU's memory, in the memory of
+the node, in the AI storage, or had to be computed again, for the last 24 hours. LMCache counts it, so it is there only for calls of models that use the AI storage.
+
+**How each node is connected** is looked at every minute, without a speed test. Where a volume asks for RDMA and a node is connected over TCP, an alert is sent.
+
+#### Allocate by service or by workspace
+
+The cache of a service with an allocation of its own is kept apart by a tag that the gateway puts on each call and that LMCache reads. Both have to be of a version
+that knows it. Until both are updated, the allocations by workspace stay in force as they are, and the page names the app to update: **LMCache**, then the stack LLM Gateway.
+After the update, a workspace's allocation goes on for its services that have none of their own.
 
 **Who can read what**
 
@@ -482,7 +502,9 @@ If LMCache does not answer for 10 minutes while a cache is to be deleted, the wo
   model's server past the gateway can find out what the workspace has asked. So keep others from listing the files too: export the share to the
   GPU nodes alone, and let nobody browse it on the storage device.
 - Turn the encryption off only if the storage device encrypts the volume itself.
-- A workspace finds only its own cache. It cannot tell from a faster answer what another one has asked. Within a workspace, all keys share it.
+- A workspace finds only its own cache. It cannot tell from a faster answer what another one has asked. Within a workspace, all keys share it,
+  unless a model is set to share it with its project only, or with nobody. That needs the app `lmcache` of this release or later: with an older one
+  the console locks the two settings and says so. A service with an allocation of its own shares its cache with no other service, whatever is set.
 - A workspace sees how much of its limit it uses, on the **KV Cache** tab, and nothing of others. The one exception is the read speed of the
   volume, which is the mean of all reads of the cluster: LMCache does not tell it for each workspace.
 - LMCache's metrics name a workspace by a hash and never by its salt.
@@ -700,7 +722,7 @@ The gateway can look into questions, answers and tool calls for personal informa
 **Model Services** > **Guardrails** of the cluster, by the administrator of the platform. Workspaces do not see it.
 
 **From the start it only records.** The common policy looks for resident registration numbers, card numbers, API keys, phone numbers and email
-addresses in every call, and lets them pass. See for some days what is found under **Detections**, and then mask or block what must not pass.
+addresses in every call, and lets them pass. Account, passport, driver's license and business registration numbers, IBANs and IP addresses can be added. See for some days what is found under **Detections**, and then mask or block what must not pass.
 
 | Action | What happens |
 |---|---|
@@ -712,9 +734,11 @@ Each rule has its action for the question, the answer and the tool call. Besides
 model services and for the models of external APIs. **They can only be stricter:** where several apply, the strictest action counts. If
 [another model answers in place of the one asked for](#model-groups), the policies of both count.
 
-- **An exception is of one policy.** It does not take anything out of another one's rules.
+- **An exception is of one policy.** It does not take anything out of another one's rules. It can be for one rule of it, or for all patterns and word lists. It
+  is a text, or a pattern, such as `10\.0\.[0-9]{1,3}\.[0-9]{1,3}` for the addresses of your own network. Exceptions can be tried under **Test**.
 - **Custom patterns need an end,** such as `{1,20}`, and have 200 characters at most. `*`, `+`, `^`, `$` and `\b` are refused, so that no pattern can
-  keep the gateway busy.
+  keep the gateway busy. The same holds for the patterns of exceptions.
+- **An IBAN counts only with the length of its country and right check digits.** Of IP addresses, those that every machine has for itself (`127.0.0.1`, `::1`) are not found.
 - **A streamed answer is held back piece by piece,** every 200 tokens by default, so a number that is cut in two is found. What has gone out
   cannot be taken back: a stream that is blocked in the middle ends with an error. **Check Whole Answer** sends nothing before all is checked, and the
   first token comes as late as the last.
@@ -724,7 +748,10 @@ model services and for the models of external APIs. **They can only be stricter:
 
 **What was found is stored only masked,** with the time, the rule, the workspace, the key and the model, for 30 days. Change it, up to 1,825 days, in
 **Check Settings**. The words around it are stored only with **Store Surrounding Text**, with all that was found in them masked. What you try
-under **Test** is stored nowhere.
+under **Test** is stored nowhere. The records can be searched by the name of the key and filtered. The page also counts the questions and answers that each stage has looked at, so that
+a share of them can be told.
+
+**An older gateway does not know the newer kinds and the exceptions by pattern.** The page then names the app to upgrade, and the form does not offer them.
 
 ### Safety model and company policy
 
@@ -771,6 +798,8 @@ and 25 to 65 ms over a whole stream of about 90 pieces. A check by a model adds 
 - **The numbers come from Prometheus**, so they need monitoring (`features.lma`) and go back as far as it keeps them: seven days by default. A widget
   without data says so and shows no estimate in its place.
 - **The time to the first token is that of streamed calls**, measured at the gateway. Other calls have none.
+- **The lengths of the inputs are counted at the gateway**, in steps from 512 to 131,072 tokens. With an older LLM Gateway the steps are those of
+  the models' servers, and the share of the tokens is an estimate.
 - **Costs are those of [the prices you set](#what-it-costs)**, and only administrators see them.
 - **A workspace sees only the nodes on which its own models hold GPUs.** What else is on them is shown as other workloads, without a name.
 - **A layout is kept in the browser** of the one who made it.
@@ -785,10 +814,15 @@ Groups**:
 | `ModelNotAnswering` | A model that ran does not answer |
 | `ModelGatewayUnavailable` | The gateway takes no calls |
 | `ModelRequestsFailing` | Many calls to a model fail |
+| `ModelFailureRateAboveAllowed` | Of all calls of the last hour more failed than the [allowed failure rate](#service-levels), and 20 at least |
 | `ModelWaitingForGPU` | A model waits long for a GPU |
 | `ModelKVCacheFull` | The requests of a model have filled 95% of its KV cache for 10 minutes: more of them wait, or are computed again. See [below](#engine-settings-and-the-kv-cache) |
 | `ModelTokenLimitNear` | 80% of a limit for the month is used |
 | `ModelTokenLimitReached` | A limit for the month is used up |
+| `ModelKeyAttempts` | A key has tried to get around the rules of [the guardrails](#guardrails) as often as its policy warns at, within 24 hours |
+| `ModelCacheVolumeFilling` | The volume of the [AI storage](#ai-storage-for-the-kv-cache) is 80% full |
+| `ModelCacheLimitNear`, `ModelCacheServiceNear` | A workspace, or a service, has used 95% of its allocation there for an hour |
+| `ModelCacheTransportDiffers` | A GPU node is connected to the AI storage over TCP, although its volume asks for RDMA |
 | `ModelKeyExpiresSoon` | A key ends in seven days, and again on its last day |
 | `ModelLimitRequested`, `WorkspaceLimitRequested` | Someone asks for a higher limit of a key or a member, or of a workspace |
 | `ModelLimitDecided` | Such a request was approved or rejected |
@@ -803,6 +837,8 @@ Groups**:
 
 The messages go to the channels of the platform. Those for limits, keys, requests, the answers to them and the end of models, and of [the budgets](#a-budget-for-a-workspace), can go to the
 people they concern as well: see below. The rules for availability and for the first token measure against the [service level](#service-levels) of each model.
+
+The rule group `usage-exports` has `UsageExportFailed`, and `UsageDatabaseFailed`: nothing was copied into [the platform's PostgreSQL](#a-database-for-your-own-reports) for an hour.
 
 Too few replicas of a model on one server are told by the platform's own rules, such as `KubeDeploymentReplicasMismatch`.
 
@@ -857,6 +893,10 @@ whether it keeps that, and makes a report of each month.
 **Set them.** For all models: **Model Services** > **Settings** > **Default Service Level**. For one model, who manages the models of its
 workspace does it: **Services** > the model > **Service Level** > **Edit Targets**. A change counts for the whole month that runs, and for no
 month that is closed. The times to choose from are those by which LiteLLM counts the requests.
+
+**How many calls may fail** is one number for all models together, 1% as built in: **Allowed Failure Rate** in **Default Service Level**, from
+0.01% to 20%. Every call that fails counts, those too that a limit refuses. **Failed Requests** on the overview of the cluster compares with it,
+and the alert `ModelFailureRateAboveAllowed` tells when more fail. It is in no report.
 
 **Who sees what.** Who views the whole workspace sees everything of its models, with the reports. Someone who only has a key sees whether the
 models of that key are and were available, and their planned maintenance: no targets, no reports, and not why a model was down.
@@ -1047,6 +1087,34 @@ month at 03:00.
   **Exports** has the reason. While the gateway is away no file is sent, as only the gateway has the names of the keys.
 - The files of days can differ from the file of the month by some millionths, as each is rounded by itself.
 
+### A database for your own reports
+
+The platform can copy what was used, what it cost and the decisions on models into a PostgreSQL in the cluster, so that a reporting tool can ask it in SQL. It is off until
+you turn it on, in **Model Services** > **Settings** > **Replicas and Capacity**, in the row **PostgreSQL platform**. Only an administrator of the platform can.
+
+- **Install a new database** installs the app `postgresql-cluster` in a project of the workspace `platform-services`. It needs `cloudnative-pg`. A database that
+  is there already can be chosen instead, but only one of that workspace, as it gets what every workspace used.
+- **It is copied every hour,** over TLS. If the database does not answer, it is tried again every five minutes, and then everything since the last copy is copied.
+  After an hour the alert `UsageDatabaseFailed` is sent.
+- **It is a copy.** The console reads nothing from it, and you may delete it: a new one is filled again with what the platform still keeps.
+- **Records are deleted** when they are older than the [closing files](#closed-months) are kept.
+- **For a reporting tool,** use the account of the Secret `<database>-reader` in the project. It can only read. The address is
+  `<database>-rw.<project>.svc`, port 5432.
+- The records of decisions have the names of those who asked and who decided. Nothing leaves the cluster.
+
+The tables are in the schema `petasus`:
+
+| Table | What a row is |
+|---|---|
+| `resource_usage` | What a project used of a resource on a day, with its `unit`. Days are Korean days. The project `*` is what nobody had asked for. |
+| `model_usage` | What a model used or answered on a day, by the key that called it |
+| `monthly_cost` | What a project cost in a month, with its share of what is shared. `cost` is empty for what has no price. `closed` tells whether the month can still change. |
+| `model_requests`, `model_decisions` | Who asked for a model, and who approved or rejected it, when and why |
+
+A later version can add tables and columns, and does not change these. The tables whose names begin with `copied` and `last` are the platform's own.
+
+**Stop Copying** leaves the database and its records where they are. To remove them, delete the app.
+
 ### Closed months
 
 After its end, a month is closed: what each project used, the prices and the costs are written to a file, and **Monthly Cost** shows the month from
@@ -1191,13 +1259,15 @@ Set it on the tab **Capacity** of the model's page. It needs the app `vllm` 1.5.
 |---|---|
 | **Manual** | The number that you set |
 | **Automatic** | Between a minimum and a maximum, by the requests that wait. At the times of the **Schedule** the minimum is higher. It is never below 1 |
+| **Rest** | No replica while nobody needs the model. See [Let a model rest](#let-a-model-rest) |
 
 Before a change can be saved, the console checks it for the most replicas it allows: the quotas of the project and the workspace, the GPUs
 of the cluster, and whether several pods can read the model. A model on a volume of one node needs a storage class with ReadWriteMany first.
 
 A replica is added within one to two minutes after more requests wait than the settings allow, and answers after its start. No further one
 is added until then. The tab shows how long the last start took, and on what. Only the first start downloads the model: it stays on its
-volume, a shared volume has it for all replicas, and a model image comes with the pod. So there is no download to do ahead.
+volume, and a shared volume has it for all replicas. An image, of the engine or of the model, is downloaded once by each node: turn on **Download the engine
+image to the nodes ahead** to have them on all GPU nodes before a replica needs them. A second version downloads its model before it takes GPUs.
 
 **What it goes by.** The app makes the metric `hpa_vllm_load` in the platform's Prometheus, and the platform's Prometheus Adapter gives it to the
 autoscaler. Nothing has to be set in either. To see it for a model:
@@ -1213,6 +1283,37 @@ With no value the number of replicas stays as it is: a model that is not measure
 `models.petasus.io/autoscaling`, and a policy of the cluster refuses it any other change. While it does not run, the last minimum stays.
 
 **Parallel Weight Loading** reads the weights with several threads at once. It is off, and was not tested on GPUs.
+
+### Let a model rest
+
+A model that rests has no replica, and its GPUs are free for others. It is off until somebody sets **Idle Time** on the tab **Capacity** of the
+service, or with **Apply** beside the model in what can be saved under **Usage and Costs**. Whoever may stop the model's workload can. It rests
+
+- **after a time without requests,** of 5 minutes at least. This needs the service to be in the gateway, which tells of the requests. Those that
+  go past it, and the tests of the platform, do not count.
+- **at set times,** such as nights and weekends. It is started at their end, or so many minutes before as was set, and sooner where its last start
+  took longer.
+
+Both ways:
+
+- **A request starts it.** That one, and those until the model answers, get the status `503` with the code `service_resting`, and `retry-after` says how
+  long the last start took. No request waits in the gateway for the start. Within a set time the model then stays until no request has come for 30
+  minutes, or for the time without requests where that is shorter. A model that is in use when such a time begins goes on in the same way.
+- **The requests that have begun are answered.** First the gateway refuses new ones, about 30 seconds later the replicas go, and each pod ends what it
+  has begun. Settings and volumes stay.
+- **The GPUs may be taken** by others when it is to start: then it waits for free ones, as a new model does. Do not let a model rest that has to answer
+  at once.
+- **What somebody does by hand comes first.** Whoever starts the model within a set time has it until that ends. A model that somebody stopped stays
+  stopped. An upgrade of the app starts it, unless the app keeps its number of replicas.
+- **These do not rest:** a model that a model group leads to, as a request of the group could not start it, one whose requests are stopped in an
+  emergency, one whose version is being changed, and a new one that waits for its first GPUs.
+- The time does not count as time in which the service was down, and the requests refused in it do not count as failures.
+
+`ks-controller-manager` does it, and `model-registrar` has the gateway refuse the requests. If nothing is heard of the gateway's requests for ten minutes,
+the models that rest for want of requests start, as nobody would learn of the next one. Those at set times go on, and start at the end.
+
+In Kubernetes it is `spec.rest` of the `ModelServiceObjective` of the app's name, which only the console writes, and `status.rest` has what the model does
+now. The `Deployment` has the events `ModelResting` and `ModelWaking`.
 
 ## What a client can call
 
@@ -1380,6 +1481,9 @@ be changed without a change to the program. Who may install apps in the project 
 - A request that is too long for one of the models goes to one that can take it, and one that is too long for all of them gets `400`. By difficulty,
   such an answer has the header `x-petasus-replaced: length`. The gateway estimates the tokens of a long request, so one near the limit may go to the longer model too.
 - A key that may use only selected models needs the group's name in its list. A group never reaches a model of another project.
+- **Report of the month:** the page of a group gives a CSV file with its calls of each day, by the model that answered, in days of UTC. The models are those
+  that the group has now. A group by difficulty has no such report, as its calls are counted under the names of its models.
+- **Retire Service:** a group is retired [as a model is](#retire-a-model), with the same notice. Only the name goes. The models in the group stay as they are.
 
 ### Test the choice by difficulty
 
@@ -1594,7 +1698,8 @@ The page lists the keys that call the model, and how often. Of keys that you may
 
 | When | What happens |
 |---|---|
-| From the announcement | The model answers as before. Each answer has the date in the header `sunset` and the replacement in `x-petasus-successor-model`. The people in charge of the keys, and the administrators of their workspaces, can have [an alert](#alerts-to-the-people-they-concern): at once, 30 and 7 days before, and at the end. New keys cannot have the model, except those of a person whose key has it already. |
+| From the announcement | The model answers as before. Each answer has the date in the header `sunset` and the replacement in `x-petasus-successor-model`. The people in charge of the keys, and the administrators of their workspaces, can have [an alert](#alerts-to-the-people-they-concern): at once, 30 and 7 days before, and at the end. The people in charge of the keys also get a mail each time, where a [mail server](#alerts-to-the-people-they-concern) is set. |
+| In the last 30 days | New keys cannot have the model, except those of a person whose key has it already. |
 | On the date, never before | The gateway sends the model no more calls. The replacement answers, with the headers `x-petasus-model` and `x-petasus-replaced: ended`, but only for keys that may call it. |
 | After the days you chose, or without a replacement | The calls get the status `410` with the type `model_ended` and the name of the replacement |
 
@@ -1608,7 +1713,7 @@ The page lists the keys that call the model, and how often. Of keys that you may
 - **Where every model needs an approval, the replacement needs one too.** If it loses its approval, the calls of the retired model are refused.
 - **A change of the model's version that is still under way on the date goes back by itself.** Neither version gets calls then.
 
-In Kubernetes it is a `ModelRetirement` of the app's name, which only the console writes.
+In Kubernetes it is a `ModelRetirement` of the app's name, which only the console writes. That of a model group has `spec.route: true`.
 
 ## Stop a model for a while
 
@@ -1645,23 +1750,6 @@ If a model answers what it must not, stop its calls at once: open it in **Model 
 - The stop holds when the gateway or the console restarts. It goes when the app is deleted.
 
 In Kubernetes it is `spec.halted` of the `ModelServiceObjective` of the app's name, or of the `ModelRoute`, which only the console writes.
-
-### Have it rest at night
-
-A model that nobody calls at night keeps its GPUs all the same. On the page **Usage and Costs** of the workspace, **Apply** beside the model in
-the list of what can be saved sets the times at which it rests. Whoever may stop the model's workload can set them.
-
-- When a rest begins, `ks-controller-manager` takes the workers away, and other workloads can have the GPUs. Settings and volumes stay. When it
-  ends, or so many minutes before as was set, the workers come back. If other workloads hold the GPUs then, the model waits for them.
-- A call in a rest is refused with `503` and the code `service_resting`, and starts the model, within about three minutes and the time that the
-  model takes to start. It rests again once no call has come for 30 minutes. That needs the monitoring of the cluster, which has the gateway's
-  count of the calls. Without it the model starts by the times alone.
-- A group goes on with its other models.
-- Somebody who starts the model in a rest has it until the rest would have ended. A model that somebody stopped before a rest stays stopped.
-- No rest begins while the version of the model is being changed, or while a new model waits for its first GPUs.
-- The time does not count as time in which the service was down, and the calls refused in it do not count as failures of the model.
-
-In Kubernetes it is `spec.rest` of the `ModelServiceObjective` of the app's name, and `status.rest` has what the model does now.
 
 ## When a GPU breaks
 
@@ -1757,7 +1845,7 @@ The workspace `platform-services` stays: it cannot be deleted.
 | A program gets an error that names the model | The name is not `<project>/<app>`, or the key may not use the model | Ask `/v1/models` with the same key: it lists what the key may use. |
 | A program gets `422` with `budget_exceeded` | The limit of the key, the member or the workspace is used up. `error.limit` says which. | Wait for the 1st, or raise it. See [Limits in tokens](#limits-in-tokens). |
 | A program gets `503` with the code `service_halted` | Somebody stopped the calls of the model or the group | The page of the model says who. See [Stop its calls in an emergency](#stop-its-calls-in-an-emergency). |
-| A program gets `503` with the code `service_resting` | The model rests at this time of the day | It starts by itself. See [Have it rest at night](#have-it-rest-at-night). |
+| A program gets `503` with the code `service_resting` | The model had given its GPUs back, as its workspace lets it | It starts now. Try again after `retry-after`. See [Let a model rest](#let-a-model-rest). |
 | A program gets `410` with `model_ended` | The model was retired | Call the model that the message names. See [Retire a model](#retire-a-model). |
 | A program gets `500` with `The gateway cannot keep the cache of the workspaces apart` | The call has no salt: its path does not take one, or the Secret `litellm` has no `cache-salt-key` | See [What each workspace is kept from](#what-each-workspace-is-kept-from). After an upgrade of the stack the key is there. |
 | Another model answers than the one that was called | The limit of the key is used up, the model was retired, or the request was too long for the model of a group that was to answer by difficulty | The header `x-petasus-replaced` says which: `limit`, `ended` or `length`. |

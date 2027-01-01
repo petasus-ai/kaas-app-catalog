@@ -76,6 +76,8 @@ jobs:
         run: docker run --rm -i --network none -v "$PWD/charts/litellm/files:/plugin:ro" --entrypoint python "$IMAGE" - < images/litellm/media.py
       - name: Test the salt of a workspace, and which model answers
         run: docker run --rm -i --network none -v "$PWD/charts/litellm/files:/plugin:ro" --entrypoint python "$IMAGE" - < images/litellm/hooks.py
+      - name: Test that it counts the lengths of the inputs
+        run: docker run --rm -i --network none -v "$PWD/charts/litellm/files:/plugin:ro" --entrypoint python "$IMAGE" - < images/litellm/counts.py
       - name: Test what the guardrails find, and that nothing goes past them
         run: |
           docker run --rm -i --network none -v "$PWD/charts/litellm/files:/plugin:ro" --entrypoint python "$IMAGE" - < images/litellm/guard_scan.py

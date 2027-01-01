@@ -48,13 +48,13 @@ apis:
     path: /v1/rerank
 contextLength: 32768
 descriptions:
-  ja: 質問と回答から有害な内容と脱獄の試みを検出するガードレールモデル。
-  ko: 질문과 답변에서 유해한 내용과 우회 시도를 찾는 가드레일 모델.
+  ja: 質問と回答から有害な内容と脱獄の試みを検出するガードレールモデルです。
+  ko: 질문과 답변에서 유해한 내용과 탈옥 시도를 찾는 가드레일 모델입니다.
   tc: 用於防護機制的安全模型，可找出提問與回答中的有害內容與越獄嘗試。
   zh: 在提问和回答中查找有害内容和越狱尝试的护栏模型。
 displayName: Qwen3Guard-Gen-4B
 engine:
-  chart: 1.9.1
+  chart: 1.9.2
   name: vllm
   version: 0.36.0
 kind: chat

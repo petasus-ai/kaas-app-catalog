@@ -72,7 +72,7 @@ the place of a list here: petasus_hooks takes the workspace's salt out of what a
 {{- end }}
 {{- end }}
 {{- if .Values.metrics.enabled }}
-{{- $callbacks = append $callbacks "prometheus" }}
+{{- $callbacks = concat $callbacks (list "petasus_counts.handler" "prometheus") }}
 {{- $_ := set $settings "service_callback" (append ($settings.service_callback | default list) "prometheus_system" | uniq) }}
 {{- if not (hasKey $settings "prometheus_initialize_budget_metrics") }}
 {{- $_ := set $settings "prometheus_initialize_budget_metrics" true }}

@@ -1,6 +1,27 @@
 chart: 'Altinity''s operator for ClickHouse clusters with shards and replicas, for the whole cluster: it makes them from ClickHouseInstallation resources. A cluster takes one. Its CRDs, and the ClickHouse clusters, stay when the app is deleted. For a single server without an operator, take the app clickhouse.'
-en: The Altinity operator for ClickHouse creates and manages ClickHouse clusters with shards and replicas from ClickHouseInstallation resources. It serves all projects, so install only one per Kubernetes cluster. Its CRDs and the ClickHouse clusters are kept when the app is deleted. For a single server without an operator, install the app clickhouse instead.
-ko: 샤드와 복제본이 있는 ClickHouse 클러스터를 Kubernetes 클러스터 전체에서 운영하는 Altinity의 오퍼레이터입니다. ClickHouseInstallation 리소스로 ClickHouse 클러스터를 생성합니다. Kubernetes 클러스터에 하나만 설치합니다. 앱을 삭제해도 CRD와 ClickHouse 클러스터는 남습니다. 오퍼레이터 없이 서버 1대만 사용하려면 clickhouse 앱을 설치하세요.
-zh: Altinity 的 ClickHouse Operator，服务于整个 Kubernetes 集群，根据 ClickHouseInstallation 资源创建带有分片和副本的 ClickHouse 集群。每个 Kubernetes 集群只能安装一个。删除应用后，其 CRD 和 ClickHouse 集群会保留。如果只需要单台服务器，不需要 Operator，请使用应用 clickhouse。
-tc: Altinity 的 ClickHouse Operator，適用於整個 Kubernetes 叢集，可依據 ClickHouseInstallation 資源建立具有分片和複本的 ClickHouse 叢集。每個叢集僅限安裝一個。刪除應用程式後，其 CRD 和 ClickHouse 叢集都會保留。如需不使用 Operator 的單一伺服器，請使用應用程式 clickhouse。
-ja: ClickHouseInstallationリソースからシャードとレプリカを持つClickHouseクラスターを作成する、Altinityのオペレーターです。クラスター全体を対象とします。クラスターごとに1つだけインストールします。アプリを削除しても、CRDとClickHouseクラスターは残ります。オペレーターを使用しない単一のサーバーには、アプリclickhouseを使用してください。
+summary:
+  en: An operator that makes and runs ClickHouse clusters with shards and replicas as resources.
+  ko: 샤드와 복제본이 있는 ClickHouse 클러스터를 리소스로 만들고 운영하는 오퍼레이터입니다.
+  zh: 以资源形式创建并运维带有分片和副本的 ClickHouse 集群的 Operator。
+  tc: 以 Kubernetes 資源的形式建立並維運具有分片和複本的 ClickHouse 叢集的 Operator。
+  ja: シャードとレプリカを持つClickHouseクラスターをリソースとして作成、運用するオペレーターです。
+en: |-
+  The Altinity operator for ClickHouse creates and manages ClickHouse clusters with shards and replicas from ClickHouseInstallation resources.
+
+  It serves all projects, so install only one per Kubernetes cluster. Its CRDs and the ClickHouse clusters are kept when the app is deleted. For a single server without an operator, install the app clickhouse instead.
+ko: |-
+  샤드와 복제본이 있는 ClickHouse 클러스터를 Kubernetes 클러스터 전체에서 운영하는 Altinity의 오퍼레이터입니다. ClickHouseInstallation 리소스로 ClickHouse 클러스터를 생성합니다.
+
+  Kubernetes 클러스터에 하나만 설치합니다. 앱을 삭제해도 CRD와 ClickHouse 클러스터는 남습니다. 오퍼레이터 없이 서버 1대만 사용하려면 clickhouse 앱을 설치하세요.
+zh: |-
+  Altinity 的 ClickHouse Operator，服务于整个 Kubernetes 集群，根据 ClickHouseInstallation 资源创建带有分片和副本的 ClickHouse 集群。
+
+  每个 Kubernetes 集群只能安装一个。删除应用后，其 CRD 和 ClickHouse 集群会保留。如果只需要单台服务器，不需要 Operator，请使用应用 clickhouse。
+tc: |-
+  Altinity 的 ClickHouse Operator，適用於整個 Kubernetes 叢集，可依據 ClickHouseInstallation 資源建立具有分片和複本的 ClickHouse 叢集。
+
+  每個叢集僅限安裝一個。刪除應用程式後，其 CRD 和 ClickHouse 叢集都會保留。如需不使用 Operator 的單一伺服器，請使用應用程式 clickhouse。
+ja: |-
+  ClickHouseInstallationリソースからシャードとレプリカを持つClickHouseクラスターを作成する、Altinityのオペレーターです。クラスター全体を対象とします。
+
+  クラスターごとに1つだけインストールします。アプリを削除しても、CRDとClickHouseクラスターは残ります。オペレーターを使用しない単一のサーバーには、アプリclickhouseを使用してください。

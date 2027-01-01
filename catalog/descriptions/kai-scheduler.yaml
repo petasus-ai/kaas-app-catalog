@@ -1,6 +1,27 @@
 chart: 'KAI Scheduler, NVIDIA''s scheduler for AI work: queues that share a cluster''s GPUs, and groups of pods that start together or not at all. A Kubernetes cluster takes one, for all its projects; a cluster whose GPU settings already include KAI Scheduler has it, and does not take this app. A pod uses it with schedulerName kai-scheduler and the label kai.scheduler/queue.'
-en: KAI Scheduler is the NVIDIA scheduler for AI workloads. It provides queues that share the GPUs of a cluster, and it starts the pods of a group either all together or not at all. It serves all projects, so install only one per Kubernetes cluster. If the GPU settings of the cluster already include KAI Scheduler, do not install this app. To use the scheduler for a pod, set schedulerName to kai-scheduler and add the label kai.scheduler/queue.
-ko: KAI Scheduler는 NVIDIA의 AI 작업용 스케줄러로, 클러스터의 GPU를 나누어 사용하는 대기열과, 모두 함께 시작하거나 전혀 시작하지 않는 파드 그룹을 지원합니다. Kubernetes 클러스터에 하나만 설치하며, 모든 프로젝트에서 사용합니다. 클러스터의 GPU 설정에 KAI Scheduler가 이미 포함되어 있으면 이 앱을 설치하지 마세요. 파드에서 사용하려면 schedulerName을 kai-scheduler로 설정하고 kai.scheduler/queue 레이블을 지정하세요.
-zh: KAI Scheduler 是 NVIDIA 面向 AI 工作负载的调度器，提供用于共享集群 GPU 的队列，并可使一组容器组要么全部启动，要么全部不启动。每个 Kubernetes 集群只能安装一个，供所有项目使用；如果集群的 GPU 设置中已包含 KAI Scheduler，则无需且不能安装此应用。容器组通过设置 schedulerName kai-scheduler 和标签 kai.scheduler/queue 来使用此调度器。
-tc: KAI Scheduler 是 NVIDIA 用於 AI 工作的排程器：以佇列共用叢集的 GPU，並讓同一群組的容器組全部一起啟動，否則全部不啟動。每個 Kubernetes 叢集僅限安裝一個，供所有專案使用；若叢集的 GPU 設定已包含 KAI Scheduler，則請勿安裝此應用程式。容器組透過 schedulerName kai-scheduler 和標籤 kai.scheduler/queue 使用它。
-ja: KAI Schedulerは、クラスターのGPUを共有するキューと、全Podが同時に起動するか1個も起動しないPodグループを備えた、NVIDIAのAIワークロード向けスケジューラーです。クラスターごとに1つだけインストールし、すべてのプロジェクトで使用します。GPU設定にKAI Schedulerがすでに含まれているクラスターには、このアプリをインストールしないでください。Podで使用するには、schedulerNameにkai-schedulerを指定し、ラベルkai.scheduler/queueを付けます。
+summary:
+  en: A scheduler of NVIDIA for AI work. It shares the GPUs by team queues and starts grouped pods together.
+  ko: NVIDIA가 만든 AI 작업 스케줄러입니다. 팀별 대기열로 GPU를 나누고, 묶인 파드를 함께 시작합니다.
+  zh: NVIDIA 开发的 AI 作业调度器，按团队队列分配 GPU，并同时启动成组的容器组。
+  tc: NVIDIA 開發的 AI 工作排程器，依團隊佇列分配 GPU，並同時啟動成組的容器組。
+  ja: NVIDIAが作ったAI向けのスケジューラーです。チームごとのキューでGPUを分け、まとめたPodを一緒に起動します。
+en: |-
+  KAI Scheduler is the NVIDIA scheduler for AI workloads. It provides queues that share the GPUs of a cluster, and it starts the pods of a group either all together or not at all.
+
+  It serves all projects, so install only one per Kubernetes cluster. If the GPU settings of the cluster already include KAI Scheduler, do not install this app. To use the scheduler for a pod, set schedulerName to kai-scheduler and add the label kai.scheduler/queue.
+ko: |-
+  KAI Scheduler는 NVIDIA의 AI 작업용 스케줄러로, 클러스터의 GPU를 나누어 사용하는 대기열과, 모두 함께 시작하거나 전혀 시작하지 않는 파드 그룹을 지원합니다.
+
+  Kubernetes 클러스터에 하나만 설치하며, 모든 프로젝트에서 사용합니다. 클러스터의 GPU 설정에 KAI Scheduler가 이미 포함되어 있으면 이 앱을 설치하지 마세요. 파드에서 사용하려면 schedulerName을 kai-scheduler로 설정하고 kai.scheduler/queue 레이블을 지정하세요.
+zh: |-
+  KAI Scheduler 是 NVIDIA 面向 AI 工作负载的调度器，提供用于共享集群 GPU 的队列，并可使一组容器组要么全部启动，要么全部不启动。
+
+  每个 Kubernetes 集群只能安装一个，供所有项目使用；如果集群的 GPU 设置中已包含 KAI Scheduler，则无需也不能安装此应用。容器组通过设置 schedulerName: kai-scheduler 和标签 kai.scheduler/queue 来使用此调度器。
+tc: |-
+  KAI Scheduler 是 NVIDIA 用於 AI 工作的排程器：以佇列共用叢集的 GPU，並讓同一群組的容器組全部一起啟動，否則全部不啟動。
+
+  每個 Kubernetes 叢集僅限安裝一個，供所有專案使用；若叢集的 GPU 設定已包含 KAI Scheduler，則請勿安裝此應用程式。容器組透過 schedulerName kai-scheduler 和標籤 kai.scheduler/queue 使用它。
+ja: |-
+  KAI Schedulerは、クラスターのGPUを共有するキューと、すべてのPodが同時に起動するか、1個も起動しないPodグループを備えた、NVIDIAのAIワークロード向けスケジューラーです。
+
+  クラスターごとに1つだけインストールし、すべてのプロジェクトで使用します。GPU設定にKAI Schedulerがすでに含まれているクラスターには、このアプリをインストールしないでください。Podで使用するには、schedulerNameにkai-schedulerを指定し、ラベルkai.scheduler/queueを付けます。

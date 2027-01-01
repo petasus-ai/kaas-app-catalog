@@ -125,7 +125,7 @@ func TestLiteLLMMetricsCallbacks(t *testing.T) {
 	}
 	got := settings("config: {litellm_settings: {num_retries: 2, callbacks: [langfuse_otel]}}")
 	want := parse(t, `
-callbacks: [petasus_errors.handler, petasus_hooks.handler, petasus_media.handler, petasus_guard.handler, langfuse_otel, prometheus]
+callbacks: [petasus_errors.handler, petasus_hooks.handler, petasus_media.handler, petasus_guard.handler, langfuse_otel, petasus_counts.handler, prometheus]
 service_callback: [prometheus_system]
 prometheus_initialize_budget_metrics: true
 num_retries: 2
@@ -134,7 +134,7 @@ num_retries: 2
 		t.Errorf("the settings are %v, want %v", got, want)
 	}
 	untraced := settings("tracing: {enabled: false}\nconfig: {litellm_settings: {callbacks: [langfuse_otel, langfuse, other]}}")
-	if got := fmt.Sprint(at(t, untraced, "callbacks")); got != "[petasus_errors.handler petasus_hooks.handler petasus_media.handler petasus_guard.handler other prometheus]" {
+	if got := fmt.Sprint(at(t, untraced, "callbacks")); got != "[petasus_errors.handler petasus_hooks.handler petasus_media.handler petasus_guard.handler other petasus_counts.handler prometheus]" {
 		t.Errorf("without tracing, the callbacks are %s", got)
 	}
 	off := "metrics: {enabled: false}"
@@ -260,6 +260,10 @@ func TestLiteLLMRecordsKey(t *testing.T) {
 	if got := at(t, named(objs, "ConfigMap", "gw-connection"), "data", "recordsKeySecret"); got != "gw-records-key" {
 		t.Errorf("the connection names %v", got)
 	}
+	// The platform offers to keep texts as they were only where the gateway says that it can.
+	if got := at(t, named(objs, "ConfigMap", "gw-connection"), "data", "recordsPersonal"); got != "Mask,Skip,Keep" {
+		t.Errorf("what is personal can be %v", got)
+	}
 	all, err := yaml.Marshal([]interface{}{one(t, objs, "Job"), one(t, objs, "CronJob")})
 	if err != nil {
 		t.Fatal(err)
@@ -335,6 +339,10 @@ func TestLiteLLMPlugins(t *testing.T) {
 		t.Fatal(err)
 	}
 	key, _ := at(t, named(objs, "Secret", "gw"), "stringData", "cache-salt-key").(string)
+	// The console reads it, to know that a service can have a part of its own of the AI storage.
+	if by, _ := at(t, named(objs, "Secret", "gw"), "stringData", "cache-salt-by-service").(string); by != "1" {
+		t.Errorf("the gateway does not say that it keeps services apart: %q", by)
+	}
 	if len(key) != 64 || !strings.Contains(string(env), "key: cache-salt-key") {
 		t.Errorf("the key of the salts has %d characters, and the container has %s", len(key), env)
 	}

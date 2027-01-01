@@ -56,6 +56,9 @@ metadata:
   annotations:
     catalog.petasus.io/area: web  # ai, database, data, devops, platform or web: the color of its frame
     catalog.petasus.io/icon: ""   # one line; make icons fills it in
+    # One line in each language, for the card and the head of the page; at most 160 characters.
+    catalog.petasus.io/summaries: |-
+      {"en": "...", "ko": "...", "zh": "...", "tc": "...", "ja": "..."}
     catalog.petasus.io/requires: shared-gateway
 spec:
   name: team-notes                # lower-case letters, digits and hyphens; also the project's name
@@ -75,7 +78,8 @@ spec:
 ```
 
 **The description** says, in this order: what gets installed and what people do with it; what it needs from outside, such as an
-operator, a GPU or a model; "One per cluster, in the project ..."; and what a delete leaves.
+operator, a GPU or a model; "One per cluster, in the project ..."; and what a delete leaves. It has one paragraph or two: what it is and runs, then the
+rest.
 
 **`catalog.petasus.io/requires`** is a list, with commas, of what the cluster must have. The template is not offered until it is there:
 
@@ -152,7 +156,7 @@ A test fails where a language is missing. If you cannot write one of them, say s
 display name is in English alone.
 
 The template's description and those of its `outputs` are in English too, and in the other four languages in `descriptions` beside them. Keep each
-text on one line: YAML makes a space of a line break, which Chinese and Japanese do not have. When you change the English, change all of them.
+paragraph on one line, in a block (`|-`) with an empty line between two: YAML makes a space of a line break, which Chinese and Japanese do not have. When you change the English, change all of them.
 
 ## Tasks
 

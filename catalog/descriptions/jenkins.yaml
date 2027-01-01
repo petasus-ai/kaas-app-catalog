@@ -1,6 +1,27 @@
 chart: 'Jenkins, an automation server that builds, tests and deploys software. It starts without plugins, as they come from the Internet: a list in the values, or an image that has them, adds pipelines and agents that run as pods. Its data and the administrator''s password, in the Secret jenkins-admin, stay when the app is deleted.'
-en: Jenkins is an automation server that builds, tests, and deploys software. It starts without plugins, because plugins are downloaded from the Internet. To add pipelines and agents that run as pods, list the plugins in the app's values or use an image that contains them. The data and the administrator's password, which is in the Secret jenkins-admin, are kept when the app is deleted.
-ko: Jenkins는 소프트웨어를 빌드, 테스트 및 배포하는 자동화 서버입니다. 플러그인은 인터넷에서 가져와야 하므로 처음에는 플러그인 없이 시작합니다. 값에 플러그인 목록을 지정하거나 플러그인이 포함된 이미지를 사용하면, 파이프라인과 파드로 실행되는 에이전트를 추가할 수 있습니다. 앱을 삭제해도 데이터와 jenkins-admin 시크릿에 있는 관리자의 비밀번호는 남습니다.
-zh: Jenkins 是构建、测试和部署软件的自动化服务器。由于插件需从互联网下载，启动时不带任何插件：在应用设置中列出插件，或使用包含插件的镜像，即可添加流水线和以容器组运行的代理。删除应用后，数据和保密字典 jenkins-admin 中的管理员密码会保留。
-tc: Jenkins 是用於建置、測試和部署軟體的自動化伺服器。由於外掛程式來自網際網路，它啟動時不含任何外掛程式：在 values 中列出外掛程式，或使用已包含外掛程式的映像檔，即可使用管線，以及以容器組形式執行的代理程式。刪除應用程式後，其資料以及祕密 jenkins-admin 中的管理員密碼會保留。
-ja: Jenkinsは、ソフトウェアのビルド、テスト、デプロイを行う自動化サーバーです。プラグインはインターネットから取得するため、プラグインなしで起動します。valuesにプラグインのリストを指定するか、プラグインを含むイメージを使用すると、パイプラインと、Podとして動作するエージェントを追加できます。アプリを削除しても、データと、シークレットjenkins-adminにある管理者のパスワードは残ります。
+summary:
+  en: An automation server that builds, tests and deploys software.
+  ko: 소프트웨어를 빌드하고, 테스트하고, 배포하는 자동화 서버입니다.
+  zh: 用于构建、测试和部署软件的自动化服务器。
+  tc: 用於建置、測試和部署軟體的自動化伺服器。
+  ja: ソフトウェアをビルド、テスト、デプロイする自動化サーバーです。
+en: |-
+  Jenkins is an automation server that builds, tests, and deploys software. It starts without plugins, because plugins are downloaded from the Internet.
+
+  To add pipelines and agents that run as pods, list the plugins in the app's values or use an image that contains them. The data and the administrator's password, which is in the Secret jenkins-admin, are kept when the app is deleted.
+ko: |-
+  Jenkins는 소프트웨어를 빌드, 테스트 및 배포하는 자동화 서버입니다. 플러그인은 인터넷에서 가져와야 하므로 처음에는 플러그인 없이 시작합니다.
+
+  값에 플러그인 목록을 지정하거나 플러그인이 포함된 이미지를 사용하면, 파이프라인 기능과, 파드로 실행되는 에이전트를 추가할 수 있습니다. 앱을 삭제해도 데이터와 jenkins-admin 시크릿에 있는 관리자의 비밀번호는 남습니다.
+zh: |-
+  Jenkins 是自动化服务器，可按流水线构建、测试和部署软件。由于插件需从互联网下载，启动时不带任何插件。
+
+  如需添加流水线和以容器组运行的代理，请在应用设置中列出插件，或使用包含插件的镜像。删除应用后，数据和保密字典 jenkins-admin 中的管理员密码会保留。
+tc: |-
+  Jenkins 可透過管線自動建置、測試和部署軟體，並以外掛程式擴充功能。
+
+  由於外掛程式來自網際網路，它啟動時不含任何外掛程式：在 values 中列出外掛程式，或使用已包含外掛程式的映像檔，即可使用管線，以及以容器組形式執行的代理程式。刪除應用程式後，其資料以及祕密 jenkins-admin 中的管理員密碼會保留。
+ja: |-
+  Jenkinsは、ソフトウェアのビルド、テスト、デプロイを行う自動化サーバーです。プラグインはインターネットからの取得が必要なため、最初は含まれていません。
+
+  valuesにプラグインのリストを指定するか、プラグインを含むイメージを使用すると、パイプラインと、Podとして動作するエージェントを追加できます。アプリを削除しても、データと、シークレットjenkins-adminにある管理者のパスワードは残ります。

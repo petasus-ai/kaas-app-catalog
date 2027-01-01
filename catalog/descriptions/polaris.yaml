@@ -1,6 +1,27 @@
 chart: Apache Polaris, a catalog of Apache Iceberg tables with users and roles, which engines such as Trino and Spark share. It keeps its data in the PostgreSQL that comes with it, or in one of yours. The Secret <release>-root has the administrator's credentials. The data and the credentials stay when the app is deleted, so installing it again with the same name in the same project picks them up.
-en: Apache Polaris is a catalog for Apache Iceberg tables, with users and roles, that engines such as Trino and Spark can share. It stores its data in the PostgreSQL database that is included, or in one that you provide. The Secret <release>-root contains the administrator's credentials. The data and the credentials are kept when the app is deleted. To use them again, reinstall the app with the same name in the same project.
-ko: Apache Polaris는 사용자와 역할 기능을 갖춘 Apache Iceberg 테이블 카탈로그로, Trino와 Spark 같은 엔진이 함께 사용합니다. 데이터는 함께 설치되는 PostgreSQL이나 기존 PostgreSQL에 저장합니다. 관리자의 자격 증명은 <release>-root 시크릿에 있습니다. 앱을 삭제해도 데이터와 자격 증명은 남으므로, 같은 프로젝트에 같은 이름으로 다시 설치하면 그대로 이어서 사용할 수 있습니다.
-zh: Apache Polaris 是 Apache Iceberg 表的目录服务，支持用户和角色，可供 Trino 和 Spark 等引擎共享。其数据保存在自带的或已有的 PostgreSQL 中。管理员的凭证存放在保密字典 <release>-root 中。删除应用后，数据和凭证会保留，在同一项目中以相同名称重新安装即可继续使用。
-tc: Apache Polaris 是 Apache Iceberg 資料表的目錄，提供使用者和角色，可由 Trino 和 Spark 等引擎共用。它將資料保存在隨附的 PostgreSQL 或您自有的 PostgreSQL 中。祕密 <release>-root 存放管理員的認證。刪除應用程式後，資料和認證會保留，因此在同一專案中以相同名稱重新安裝時，會沿用這些資料。
-ja: Apache Polarisは、ユーザーとロールを備えたApache Icebergテーブルのカタログで、TrinoやSparkなどのエンジンが共有します。データは、付属のPostgreSQLまたは既存のPostgreSQLに保存します。管理者の認証情報は、シークレット<release>-rootにあります。アプリを削除しても、データと認証情報は残り、同じプロジェクトに同じ名前で再度インストールすると、そのまま引き継がれます。
+summary:
+  en: A catalog of Iceberg tables that engines such as Trino and Spark share, with users and roles.
+  ko: Trino와 Spark 같은 엔진이 함께 쓰는 Iceberg 테이블 카탈로그입니다. 사용자와 역할을 관리합니다.
+  zh: 供 Trino、Spark 等引擎共用的 Iceberg 表目录，可管理用户和角色。
+  tc: 供 Trino、Spark 等引擎共用的 Iceberg 資料表目錄，可管理使用者和角色。
+  ja: TrinoやSparkなどのエンジンが共有するIcebergテーブルのカタログです。ユーザーとロールを管理します。
+en: |-
+  Apache Polaris is a catalog for Apache Iceberg tables, with users and roles, that engines such as Trino and Spark can share. It stores its data in the PostgreSQL database that is included, or in one that you provide.
+
+  The Secret <release>-root contains the administrator's credentials. The data and the credentials are kept when the app is deleted. To use them again, reinstall the app with the same name in the same project.
+ko: |-
+  Apache Polaris는 사용자와 역할 기능을 갖춘 Apache Iceberg 테이블 카탈로그로, Trino와 Spark 같은 엔진이 함께 사용합니다. 데이터는 함께 설치되는 PostgreSQL이나 기존 PostgreSQL에 저장합니다.
+
+  관리자의 자격 증명은 <release>-root 시크릿에 있습니다. 앱을 삭제해도 데이터와 자격 증명은 남으므로, 같은 프로젝트에 같은 이름으로 다시 설치하면 그대로 이어서 사용할 수 있습니다.
+zh: |-
+  Apache Polaris 是 Apache Iceberg 表的目录服务，支持用户和角色，可供 Trino 和 Spark 等引擎共享。其数据保存在自带的或已有的 PostgreSQL 中。
+
+  管理员的凭证存放在保密字典 <release>-root 中。删除应用后，数据和凭证会保留，在同一项目中以相同名称重新安装即可继续使用。
+tc: |-
+  Apache Polaris 是 Apache Iceberg 資料表的目錄，提供使用者和角色，可由 Trino 和 Spark 等引擎共用。它將資料保存在隨附的 PostgreSQL 或您自有的 PostgreSQL 中。
+
+  祕密 <release>-root 存放管理員的認證。刪除應用程式後，資料和認證會保留，因此在同一專案中以相同名稱重新安裝時，會沿用這些資料。
+ja: |-
+  Apache Polarisは、ユーザーとロールを備えたApache Icebergテーブルのカタログで、TrinoやSparkなどのエンジンが共有します。データは、付属のPostgreSQLまたは既存のPostgreSQLに保存します。
+
+  管理者の認証情報は、シークレット<release>-rootにあります。アプリを削除しても、データと認証情報は残り、同じプロジェクトに同じ名前で再度インストールすると、そのまま引き継がれます。

@@ -3,13 +3,13 @@ name: gemma-4-31b-it
 displayName: gemma-4-31B-it
 description: gemma-4-31B-it, a language model for chats, tools and reasoning in many languages.
 descriptions:
-  ko: 여러 언어를 지원하는 범용 대화 모델.
-  zh: 支持多种语言的通用对话模型。
+  ko: 여러 언어를 지원하는 범용 대화 모델입니다.
+  zh: 支持多种语言的通用聊天模型。
   tc: 支援多種語言的通用對話模型。
-  ja: 多くの言語に対応する汎用チャットモデル。
+  ja: 多くの言語に対応する汎用チャットモデルです。
 # Offered before its tests on a GPU, and named so in the App Store. 1.0.0, without offerUntested, comes
 # once every profile here has passed.
-chartVersion: 0.1.1
+chartVersion: 0.1.2
 offerUntested: true
 kind: chat
 use: chat

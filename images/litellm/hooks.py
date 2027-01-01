@@ -15,6 +15,7 @@ import sys
 import threading
 import time
 import types
+from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 os.environ |= {"LITELLM_LOCAL_MODEL_COST_MAP": "True", "LITELLM_OFFLINE_MODE": "true", "LITELLM_TELEMETRY_DISABLED": "true"}
@@ -104,7 +105,9 @@ def gateway(name, plugin, test, key=KEY):
               entry("ended", petasus_end={"at": "2026-03-31T15:00:00Z", "replacement": "small", "answer": False, "ended": True}),
               entry("moved", petasus_end={"at": "2026-03-31T15:00:00Z", "replacement": "small", "answer": True, "ended": True}),
               entry("halted", petasus_end={"halted": True}), entry("moved-to-halted", petasus_end={"at": "2026-03-31T15:00:00Z", "replacement": "halted", "answer": True, "ended": True}),
-              entry("half", petasus_end={}), entry("half", petasus_end={"halted": True}), entry("resting", petasus_end={"rests": "2027-01-06T07:50:00Z"})]
+              entry("half", petasus_end={}), entry("half", petasus_end={"halted": True}),
+              entry("resting", petasus_end={"rests": {"start": 95}}), entry("woken", petasus_end={"rests": {"start": 95, "woken": "2026-01-01T00:00:00Z"}}),
+              entry("night", petasus_end={"rests": {"start": 95, "until": "2099-03-31T15:00:00Z"}})]
     models += [entry("short", max_input_tokens=1000), entry("long", max_input_tokens=10000)]
     for name, small, large in (("auto", "short", "long"), ("auto-long", "long", "short"), ("judge-only", "short", "short")):
         models.append({"model_name": name, "litellm_params": {
@@ -184,8 +187,10 @@ def whole():
             for _ in range(5 if name == "half" else 1):
                 status, _, answer = ask(path, {**APIS[path], "model": name})
                 check(f"{path}: {name}, whose calls were stopped", (status, len(sent), "was stopped by its workspace for now" in json.dumps(answer)), (503, 0, True))
-        status, _, answer = ask(path, {**APIS[path], "model": "resting"})
-        check(f"{path}: a model that rests", (status, len(sent), "rests until 2027-01-06T07:50:00Z" in json.dumps(answer)), (503, 0, True))
+        # No database is here, which the gateways need to have a model started. images/litellm/bodies.py has one.
+        for name, want in (("resting", "rests, and cannot be started for now"), ("woken", "answers in about 10 seconds"), ("night", "rests until 2099-03-31T15:00:00Z. It cannot be started before then")):
+            status, _, answer = ask(path, {**APIS[path], "model": name})
+            check(f"{path}: {name}, which rests", (status, len(sent), want in json.dumps(answer)), (503, 0, True))
     # Two models by how hard the question is. A word here is a token, and about six letters. What is too long for the
     # small model cannot be judged either, and the default answers.
     for path, shape in {"/v1/chat/completions": lambda text: {"messages": [{"role": "user", "content": text}]}, "/v1/responses": lambda text: {"input": text},
@@ -232,17 +237,6 @@ async def limits():
     sys.path.insert(0, "/plugin")
     import petasus_hooks as hooks
 
-    # The console tells by the class of the error in LiteLLM's metrics that the model did not fail.
-    entries, names = hooks.entries, []
-    for mark in ({"halted": True}, {"rests": "2027-01-06T07:50:00Z"}):
-        hooks.entries = lambda model: [{"model_info": {"petasus_end": mark}}]
-        try:
-            hooks.not_halted("m")
-        except ProxyException as error:
-            names.append((PrometheusLogger._get_exception_class_name(error), error.code))
-    hooks.entries = entries
-    check("the names of the errors of a model that answers nobody now", names, [("ServiceHalted", "503"), ("ServiceResting", "503")])
-
     may = {"small"}
 
     async def may_call(name, auth):
@@ -257,24 +251,47 @@ async def limits():
 
     # The console's controller computes this too, by the same words.
     hooks.KEY = "0123456789abcdef0123456789abcdef"
+    tag = "0123456789abcdef"
+    whole = "a" * 64
+    check("the salt of a service with a part of its own", [hooks.tagged(whole, info) for info in (None, {}, {"petasus_cache_tag": tag}, {"petasus_cache_tag": tag + "0"}, {"petasus_cache_tag": 1})],
+          [whole, whole, "a" * 48 + tag, whole, whole])
     check("the salt of a team", hooks.salt_of({"user_api_key_team_id": "petasus-ws-3f0c2a51-8d1e-4b7a-9c60-5a1f2e7d4b93", "user_api_key_hash": "h"}),
           "eabe97755036b2e91a5cb29330cf6a78929a4a9ec9b252f2b67c35600b525b73")
 
     # LiteLLM's numbers of a day, of which the console makes the usage and the reports.
+    from litellm.integrations.prometheus import PrometheusLogger
     from litellm.proxy._types import ProxyException
     from litellm.proxy.db.db_spend_update_writer import DBSpendUpdateWriter
     from litellm.proxy.utils import PrismaClient
 
-    def refusal(mark):
-        entries, hooks.entries = hooks.entries, lambda model: [{"model_info": {"petasus_end": mark}}]
-        try:
-            hooks.not_halted("team/a")
-        except ProxyException as error:
-            return error.message
-        finally:
-            hooks.entries = entries
+    entries, hooks.entries = hooks.entries, lambda model: [{"model_info": {"petasus_end": {"halted": True}}}]
+    try:
+        hooks.not_halted("team/a")
+    except ProxyException as error:
+        stop, error_of_stop = error.message, error
+    # The console tells by this class in LiteLLM's metrics that no model failed.
+    check("the class of a stop in the metrics", PrometheusLogger._get_exception_class_name(error_of_stop), "ServiceHalted")
+    rests = {}
+    wanted = []
 
-    stop, rest = refusal({"halted": True}), refusal({"rests": "2027-01-06T07:50:00Z"})
+    async def want(model):
+        wanted.append(model)
+
+    table = types.SimpleNamespace(store=types.SimpleNamespace(want=want))
+    guard = hooks.guard
+    for name, there, mark in (("is called", table, {"start": 95, "until": "2099-03-31T15:00:00Z"}), ("starts", table, {"woken": "2026-01-01T00:00:00Z"}),
+                              ("cannot be started before the morning", None, {"start": 95, "until": "2099-03-31T15:00:00Z"}), ("cannot be started", None, {"start": 95})):
+        hooks.entries = lambda model, mark=mark: [{"model_info": {}}, {"model_info": {"petasus_end": {"rests": mark}}}]
+        hooks.guard = lambda there=there: there
+        try:
+            await hooks.not_resting("team/a", types.SimpleNamespace(user_id="u"))
+        except ProxyException as error:
+            rests[name] = error
+    check("only a call that finds it at rest starts it", wanted, ["team/a"])
+    check("the class of a model that rests in the metrics", {name: (PrometheusLogger._get_exception_class_name(error), error.type) for name, error in rests.items()},
+          {**dict.fromkeys(("is called", "starts", "cannot be started before the morning"), ("ServiceResting", "service_resting")), "cannot be started": ("ProxyException", "internal_server_error")})
+    check("how long its callers wait", (rests["is called"].petasus_wait, rests["starts"].petasus_wait, rests["cannot be started before the morning"].petasus_wait > 10**9), (95, 10, True))
+    hooks.entries, hooks.guard = entries, guard
     database = types.SimpleNamespace(get_request_status=lambda payload: PrismaClient.get_request_status(None, payload))
 
     async def day(error, as_text=True):
@@ -285,7 +302,7 @@ async def limits():
         return got["api_requests"], got["successful_requests"], got["failed_requests"]
 
     for what, error, want in (("went well", None, (1, 1, 0)), ("was refused for a stop", {"error_class": "ProxyException", "error_code": "503", "error_message": stop}, (1, 0, 0)),
-                              ("was refused for a rest", {"error_class": "ProxyException", "error_code": "503", "error_message": rest}, (1, 0, 0)),
+                              *((f"was refused as the model {name}", {"error_class": "ProxyException", "error_code": "503", "error_message": error.message}, (1, 0, int(name == "cannot be started"))) for name, error in rests.items()),
                               ("found no database", {"error_class": "ProxyException", "error_code": "503", "error_message": "No connected db."}, (1, 0, 1)),
                               ("has the words of a stop from a model", {"error_class": "InternalServerError", "error_code": "500", "error_message": stop}, (1, 0, 1)),
                               ("failed without a word", {"error_class": "Timeout", "error_code": "408"}, (1, 0, 1))):
@@ -316,6 +333,9 @@ async def limits():
         data = {"model": model, "metadata": {}, **data}
         hooks.keep_together(data, types.SimpleNamespace(token=token), call_type)
         return data["metadata"].get("litellm_caller_session_id")
+
+    for end, want in (({}, 300), ({"start": 95.2}, 96), ({"start": 95, "woken": "2027-01-01T00:00:00Z"}, 35), ({"start": 30, "woken": "2027-01-01T00:00:00Z"}, 10), ({"start": True}, 300)):
+        check(f"the seconds that a start takes, {end}", hooks.start_takes(end, datetime(2027, 1, 1, 0, 1, tzinfo=timezone.utc)), want)
 
     system, first = {"role": "system", "content": "Be short."}, {"role": "user", "content": "One city?"}
     more = [{"role": "assistant", "content": "Seoul"}, {"role": "user", "content": "Another?"}]
