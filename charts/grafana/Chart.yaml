@@ -9,7 +9,7 @@ type: application
 # The catalog's own version of the chart; Grafana's is appVersion, and the community chart's the
 # dependency's. A change of either is a new version: a released stack template names this one
 # for good.
-version: 1.0.1
+version: 1.0.2
 appVersion: "13.4.1"
 kubeVersion: ">=1.30.0-0"
 home: https://grafana.com/oss/grafana/
@@ -35,4 +35,4 @@ icon: data:image/webp;base64,UklGRkQUAABXRUJQVlA4WAoAAAAQAAAArwAArwAAQUxQSJ4JAAA
 # charts/.
 dependencies:
 - name: grafana
-  version: 15.7.0
+  version: 15.7.1

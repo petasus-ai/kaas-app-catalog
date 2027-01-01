@@ -14,7 +14,7 @@
 apiVersion: stacks.petasus.io/v1alpha1
 kind: StackTemplate
 metadata:
-  name: iot-monitoring-1.0.1
+  name: iot-monitoring-1.0.2
   annotations:
     # The color of its frame in the App Store, and its drawing, from catalog/icons (make icons).
     catalog.petasus.io/area: data
@@ -23,7 +23,7 @@ metadata:
     catalog.petasus.io/requires: shared-gateway
 spec:
   name: iot-monitoring
-  version: 1.0.1
+  version: 1.0.2
   state: Released
   displayName: IoT Monitoring (NATS, InfluxDB, Grafana)
   description: >-
@@ -168,7 +168,7 @@ spec:
     dependsOn: [db]
     helm:
       app: grafana
-      version: 1.0.1
+      version: 1.0.2
       project: iot-monitoring
       releaseName: grafana
       values: |
