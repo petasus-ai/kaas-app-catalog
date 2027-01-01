@@ -189,23 +189,23 @@ images:
 - digest: sha256:c0585fdfed6a9b8adedc3b0965113d4a84f292d61e58a2c7dcc603394defb7d1
   image: ghcr.io/kafbat/kafka-ui:v1.5.1
   level: standard
-- digest: sha256:1c5a14124f2f0234291ea85a27188159001c1bf1687f4a5a8e1db85c3fae1713
-  image: ghcr.io/kagent-dev/kagent/app:0.10.7
+- digest: sha256:bd01eb36321834ba38db288c431f144095415f3ff0a8acf21c92426e585d7d1f
+  image: ghcr.io/kagent-dev/kagent/app:0.10.8
   level: full
-- digest: sha256:5a96e98c4a86baa34490378b5feee5f22d22ac20ad615678711b2a30eb240860
-  image: ghcr.io/kagent-dev/kagent/controller:0.10.7
+- digest: sha256:ea68427406331465f89fac394994cbe40d2986c00d48cb49fda23928b05e9a35
+  image: ghcr.io/kagent-dev/kagent/controller:0.10.8
   level: full
-- digest: sha256:d33881e750c75026e11b04cf84a4f172a16eacd9304ff871142c9d99fb026965
-  image: ghcr.io/kagent-dev/kagent/golang-adk:0.10.7
+- digest: sha256:f51da48bcd84b3db4c79ebaa315b0c6f23d47b26a9978892178b3529c2d74244
+  image: ghcr.io/kagent-dev/kagent/golang-adk:0.10.8
   level: full
-- digest: sha256:17b226ad13eb9a829d0092483e7f0aae0a7d817bc7ef7a133deea75a70600a24
-  image: ghcr.io/kagent-dev/kagent/skills-init:0.10.7
+- digest: sha256:f731605d1ea9f2616a99d20eb2c05f2edad5e7e803d18debe0e11ee12da94edb
+  image: ghcr.io/kagent-dev/kagent/skills-init:0.10.8
   level: full
-- digest: sha256:93d24e2686abdffb5acf5bf5767e421637bb9b0e81779d1524d473bf89005a91
-  image: ghcr.io/kagent-dev/kagent/tools:0.3.2
+- digest: sha256:8e9649a95d88f61d63436a8471dbbaab22307336c907e24e78d24a89696230ce
+  image: ghcr.io/kagent-dev/kagent/tools:0.3.3
   level: full
-- digest: sha256:34f2119254a25a92b4e9431d6579443155ad595acf678bd1a58955f3084d93a6
-  image: ghcr.io/kagent-dev/kagent/ui:0.10.7
+- digest: sha256:c484a10f5fa31a0d5040f7eee5c4fad47b18078b22ce90a4aaade68931249ed8
+  image: ghcr.io/kagent-dev/kagent/ui:0.10.8
   level: full
 - digest: sha256:86ab878da25a639358aad18933c6b99e06a7ac34a801dc17fd657db0f28cee28
   image: ghcr.io/kagent-dev/kmcp/controller:0.3.0

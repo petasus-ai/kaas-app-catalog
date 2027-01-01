@@ -74,12 +74,12 @@ images:
   ghcr.io/k8ssandra/k8ssandra-client:v0.9.5: sha256:9f0e6e7847213694822ce6e649dc39051e8d4ed2108ecaa385672e9ff516dc60
   ghcr.io/k8ssandra/system-logger:v1.33.2: sha256:517a20985dfba965fa780f7bed89de157d3f47e8577152b8daf7f70a8864b9cf
   ghcr.io/kafbat/kafka-ui:v1.5.1: sha256:c0585fdfed6a9b8adedc3b0965113d4a84f292d61e58a2c7dcc603394defb7d1
-  ghcr.io/kagent-dev/kagent/app:0.10.7: sha256:1c5a14124f2f0234291ea85a27188159001c1bf1687f4a5a8e1db85c3fae1713
-  ghcr.io/kagent-dev/kagent/controller:0.10.7: sha256:5a96e98c4a86baa34490378b5feee5f22d22ac20ad615678711b2a30eb240860
-  ghcr.io/kagent-dev/kagent/golang-adk:0.10.7: sha256:d33881e750c75026e11b04cf84a4f172a16eacd9304ff871142c9d99fb026965
-  ghcr.io/kagent-dev/kagent/skills-init:0.10.7: sha256:17b226ad13eb9a829d0092483e7f0aae0a7d817bc7ef7a133deea75a70600a24
-  ghcr.io/kagent-dev/kagent/tools:0.3.2: sha256:93d24e2686abdffb5acf5bf5767e421637bb9b0e81779d1524d473bf89005a91
-  ghcr.io/kagent-dev/kagent/ui:0.10.7: sha256:34f2119254a25a92b4e9431d6579443155ad595acf678bd1a58955f3084d93a6
+  ghcr.io/kagent-dev/kagent/app:0.10.8: sha256:bd01eb36321834ba38db288c431f144095415f3ff0a8acf21c92426e585d7d1f
+  ghcr.io/kagent-dev/kagent/controller:0.10.8: sha256:ea68427406331465f89fac394994cbe40d2986c00d48cb49fda23928b05e9a35
+  ghcr.io/kagent-dev/kagent/golang-adk:0.10.8: sha256:f51da48bcd84b3db4c79ebaa315b0c6f23d47b26a9978892178b3529c2d74244
+  ghcr.io/kagent-dev/kagent/skills-init:0.10.8: sha256:f731605d1ea9f2616a99d20eb2c05f2edad5e7e803d18debe0e11ee12da94edb
+  ghcr.io/kagent-dev/kagent/tools:0.3.3: sha256:8e9649a95d88f61d63436a8471dbbaab22307336c907e24e78d24a89696230ce
+  ghcr.io/kagent-dev/kagent/ui:0.10.8: sha256:c484a10f5fa31a0d5040f7eee5c4fad47b18078b22ce90a4aaade68931249ed8
   ghcr.io/kagent-dev/kmcp/controller:0.3.0: sha256:86ab878da25a639358aad18933c6b99e06a7ac34a801dc17fd657db0f28cee28
   ghcr.io/kai-scheduler/kai-scheduler/admission:v0.22.0: sha256:347a464129fbec2082d0e9c01d97ea62e3eb4a0a3603164d01d74ca19c241f61
   ghcr.io/kai-scheduler/kai-scheduler/binder:v0.22.0: sha256:476dfaf51075a2867ba06d4dbd578d1108baa2664a248888859d6ef8375415e8
