@@ -1,0 +1,53 @@
+# Qwen3 Embedding 8B, for a search that has to be exact.
+name: qwen3-embedding-8b
+displayName: Qwen3-Embedding-8B
+description: Qwen3-Embedding-8B, a large model that makes vectors of texts, for a search of documents that has to be exact.
+descriptions:
+  ko: 검색 정확도가 중요할 때 쓰는 큰 임베딩 모델.
+  zh: 适合注重检索准确度的大型嵌入模型。
+  tc: 適合注重檢索準確度的大型嵌入模型。
+  ja: 検索の正確さが重要なときに使う大きな埋め込みモデル。
+# Offered before its tests on a GPU, and named so in the App Store. 1.0.0, without offerUntested, comes
+# once every profile here has passed.
+chartVersion: 0.1.0
+offerUntested: true
+kind: embedding
+use: embedding
+order: 260
+icon: qwen
+level: minimal
+contextLength: 32768
+languages: {count: 100, atLeast: true, korean: true}
+source:
+  id: Qwen/Qwen3-Embedding-8B
+  revision: 1d8ad4ca9b3dd8059ad90a75d4983776a23d44af
+  architecture: Qwen3ForCausalLM
+  weightsGB: 15.13
+license:
+  name: Apache-2.0
+  url: https://huggingface.co/Qwen/Qwen3-Embedding-8B/blob/1d8ad4ca9b3dd8059ad90a75d4983776a23d44af/LICENSE
+  commercialUse: true
+requirements: {kubernetes: ">=1.34.0", nvidiaDriver: ">=580"}
+engines:
+  vllm:
+    minVersion: 0.36.0
+    extraArgs:
+    - --runner=pooling
+profiles:
+- intent: standard
+  engine: vllm
+  values: {maxModelLen: 32768}
+  gpu:
+    podGroups: [{pods: 1, gpusPerPod: 1}]
+    # Estimated: 15.1 GB of weights and 4.8 GB for one text of 32,768 tokens.
+    minMemoryGB: 22
+    classes:
+    - name: mig-1g-23gb
+      deviceClass: mig.nvidia.com
+      selectors: ['device.attributes["gpu.nvidia.com"].profile == "1g.23gb"']
+      memoryGB: 23
+      test: {status: pending}
+    - deviceClass: b200-180gb.gpu.nvidia.com
+      test: {status: pending}
+    - deviceClass: h100-80gb.gpu.nvidia.com
+      test: {status: pending}

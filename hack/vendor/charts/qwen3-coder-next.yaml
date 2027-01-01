@@ -1,0 +1,2 @@
+# Made by make models from catalog/models/qwen3-coder-next.yaml; do not edit it.
+- local: vllm

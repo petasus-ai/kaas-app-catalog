@@ -149,9 +149,30 @@ charts:
 
   # The model apps, by make models; do not edit these lines.
   a.x-4.0-light: minimal
+  bge-m3: minimal
+  deepseek-v4-pro: minimal
+  deepseek-v4.1-flash: minimal
+  devstral-small-2-24b: minimal
+  embeddinggemma-2: minimal
+  gemma-4-12b-it: minimal
+  gemma-4-31b-it: minimal
+  glm-5.3-flash: minimal
   gpt-oss-120b: minimal
+  gpt-oss-20b: minimal
   gpt-oss-safeguard-20b: minimal
+  granite-4.2-8b: minimal
+  inkling-2-mini: minimal
+  inkling-2-small: minimal
+  k-exaone-2.0: minimal
+  kanana-1.5-8b: minimal
+  midm-2.0-base: minimal
+  minicpm5-15b-a2.5b: minimal
+  mistral-small-4-119b: minimal
+  muse-glimmer-1.5-30b: minimal
+  phi-4: minimal
+  qwen3-coder-next: minimal
   qwen3-embedding-0.6b: minimal
+  qwen3-embedding-8b: minimal
   qwen3.5-9b: minimal
   qwen3.8-27b: minimal
   qwen3guard-gen-4b: minimal

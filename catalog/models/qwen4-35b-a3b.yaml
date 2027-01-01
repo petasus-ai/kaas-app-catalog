@@ -9,10 +9,11 @@ descriptions:
   ja: ツールを使って複数ステップの業務を進めるエージェントに適したモデル。
 # Offered before its tests on a GPU, and named so in the App Store. 1.0.0, without offerUntested, comes
 # once every profile here has passed.
-chartVersion: 0.1.0
+chartVersion: 0.1.1
 offerUntested: true
 kind: chat
 use: chat
+order: 50
 icon: qwen
 level: minimal
 contextLength: 1048576

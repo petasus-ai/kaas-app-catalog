@@ -61,6 +61,93 @@ spec:
               Once released, only state, displayName, description and descriptions may change: a stack installed from
               a version must keep meaning what it meant.
             properties:
+              backup:
+                description: |-
+                  Backup says what the data of each task is, for the page of the stack's backups. It only
+                  describes: the cluster's backup policies decide what is saved. A released version can have
+                  it added.
+                items:
+                  description: BackupItem says what of a task is in a backup, or why
+                    it is in none.
+                  properties:
+                    contents:
+                      description: Contents are what the data is, such as "Keys and
+                        limits".
+                      items:
+                        description: BackupContent is one kind of data, in the reader's
+                          language.
+                        properties:
+                          description:
+                            additionalProperties:
+                              type: string
+                            description: |-
+                              LocalizedText is a text in the console's languages, keyed by the language: en, ko, zh
+                              (Simplified Chinese, mainland China), tc (Traditional Chinese, Taiwan) and ja. The console
+                              shows the viewer's language; where the text lacks it, en, else the first of ko, zh, tc and ja
+                              it has.
+                            maxProperties: 5
+                            minProperties: 1
+                            type: object
+                            x-kubernetes-validations:
+                            - message: the languages are en, ko, zh, tc and ja
+                              rule: self.all(lang, lang in ['en', 'ko', 'zh', 'tc',
+                                'ja'])
+                            - message: a text is 1 to 1024 characters
+                              rule: self.all(lang, self[lang].size() >= 1 && self[lang].size()
+                                <= 1024)
+                          title:
+                            additionalProperties:
+                              type: string
+                            description: |-
+                              LocalizedText is a text in the console's languages, keyed by the language: en, ko, zh
+                              (Simplified Chinese, mainland China), tc (Traditional Chinese, Taiwan) and ja. The console
+                              shows the viewer's language; where the text lacks it, en, else the first of ko, zh, tc and ja
+                              it has.
+                            maxProperties: 5
+                            minProperties: 1
+                            type: object
+                            x-kubernetes-validations:
+                            - message: the languages are en, ko, zh, tc and ja
+                              rule: self.all(lang, lang in ['en', 'ko', 'zh', 'tc',
+                                'ja'])
+                            - message: a text is 1 to 1024 characters
+                              rule: self.all(lang, self[lang].size() >= 1 && self[lang].size()
+                                <= 1024)
+                        required:
+                        - title
+                        type: object
+                      maxItems: 5
+                      minItems: 1
+                      type: array
+                      x-kubernetes-list-type: atomic
+                    excluded:
+                      description: |-
+                        Excluded says how the data comes back that no backup needs to have: Recomputed from other
+                        data, DownloadedAgain, or Recreated as the apps run.
+                      enum:
+                      - Recomputed
+                      - DownloadedAgain
+                      - Recreated
+                      type: string
+                    name:
+                      description: |-
+                        Name is a task's, or "resources" for the Kubernetes objects of the stack's projects. What is
+                        left out may also be no task's, such as the files of models.
+                      maxLength: 63
+                      pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                      type: string
+                  required:
+                  - contents
+                  - name
+                  type: object
+                  x-kubernetes-validations:
+                  - message: what is left out has one content, which says why
+                    rule: '!has(self.excluded) || self.contents.size() == 1'
+                maxItems: 21
+                type: array
+                x-kubernetes-list-map-keys:
+                - name
+                x-kubernetes-list-type: map
               description:
                 description: Description says what a stack of this template installs.
                 maxLength: 1024

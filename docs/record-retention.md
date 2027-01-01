@@ -18,6 +18,7 @@ exported as signed files, for an audit for instance.
 | The platform's administrator | Adds, changes and removes storages: the platform calls their addresses with their keys |
 | Who manages the cluster's settings | Sets the retention policy and the log receivers |
 | Who has **Record Export** in a cluster role | Exports records and downloads the files. **Managing the settings does not give this right**, as an export shows who signed in from where |
+| Who may read questions and answers | Has them in an export, once they are kept: the platform's administrator alone, until that administrator [chooses others](#questions-and-answers) |
 | Who may view the cluster's settings | Sees the state, the policy, and that of the storages, but never a key |
 
 ## 1. Add a storage
@@ -79,6 +80,7 @@ SeaweedFS that comes with the platform is inside the cluster and is not offered 
 | Events | Kubernetes events, such as restarts | Log store | 1 year |
 | Model Request Records | Time, key ID, user, model, tokens and result of each call | LiteLLM | 1 year |
 | Model Approval Records | Which models may run their own code, their hashes, who approved | Platform | 5 years |
+| Questions and Answers | What people asked the models, and the answers, masked. **Off until you turn it on** | LiteLLM | 30 days |
 
 **The proposed times are not legal advice.** They follow the times that Korean rules name for access and permission records of systems with
 personal data. Which rules apply to you, and to which records, is for your legal department. Have it confirm the times before you lock anything.
@@ -89,10 +91,35 @@ A part that the cluster does not have, such as the model service, is shown as no
 ### What is never kept
 
 Requests to the platform have passwords in them, and those to models have what people wrote. So a record is put together from named fields, and
-**no setting adds more**: no body of a request or answer, no key or password, no question and no answer, also not if LiteLLM or Langfuse stores
+**no setting adds more** to it: no body of a request or answer, no key or password, no question and no answer, also not if LiteLLM or Langfuse stores
 them. The words of an error are left out too, as they may repeat the question. A key is there by its hash.
 
+Questions to models and answers are a kind of their own, which is off.
+
 Changes made with `kubectl` past the platform's API are not in the audit log of the platform, and so not here.
+
+### Questions and answers
+
+They are off in a new cluster and after an upgrade. Turn them on under **Model Services** > **Settings** > **Records**. The app `litellm` has to be 1.4.4 or later, with
+`records.enabled` and `guardrails.enabled`, as the stack LLM Gateway sets them.
+
+| Setting | What it does |
+|---|---|
+| Services | Keeps the calls of the services you choose, or of all, models outside the cluster included |
+| Personal data | **Mask, then store**: what is found is replaced before anything is written. **Do not store when found**: a call in which something is found is not kept at all |
+| Who may read them | The platform's administrator, auditors, or the cluster's administrators. Only the platform's administrator changes this |
+
+- **They are never kept as they were.** The gateway masks resident numbers, cards, secrets, phone numbers and email addresses, and everything that a
+  [guardrail policy](model-service-admin.md#guardrails) looks for, before it writes. Where that fails, the call is not kept, and is counted. Masking finds
+  patterns. **A name or a story that no policy looks for stays in the text**, so treat what is kept as personal data.
+- **What is kept:** the texts of chats, completions, messages and responses that were answered with `200`. Images, files, what a model thinks before it
+  answers, and what is longer than 200,000 characters of a question or an answer are left out.
+- **Where they are:** in the gateway's database until the copy of their hour is in the storage, for 7 days and 1 GB at most, and then in the storage for
+  the days you set. Turned off, those in the database are deleted at once, also if they were not copied yet.
+- **Auditors** are those with a cluster role that names **Record Body Viewing**, and **Record Export**. No role that comes with the platform names the
+  first. Who asks for an export with questions and answers, and each time that somebody takes the files, is in the audit log, without the texts.
+- **What this right does not cover:** whoever has the storage's keys, or may run commands in the gateway's project, reaches the masked texts without the
+  platform. Backups of the gateway's database have those of the last hours. Langfuse has its own settings and rights.
 
 ### How records are copied
 
@@ -138,7 +165,15 @@ The rule group `object-stores` has them, with monitoring on.
 | `RecordsNotKept` | A kind of record is more than 2 hours behind. Act within the days for which the cluster has the records |
 | `RecordFilesWrong` | Files are not as they were written: changed, missing before their time, or not signed |
 
-Calls to models go on while the storage is away. There is no setting that stops them.
+### When the storage is away
+
+Calls to models go on, and their records wait in the gateway's database. Where no call may go without its record, choose **Block model calls** under **Model Services**
+> **Settings** > **Records**. It is never on by itself.
+
+- **The services stop** when the storage takes no records for a minute: each call gets `503` with the code `records_unavailable`. They go on within half a minute
+  after it takes them again.
+- **If the platform itself is down, or does not reach the gateway,** the calls go on after 5 minutes at most, and their records wait. So the storage
+  stops the services, and a failure of the platform does not.
 
 ## 3. Export
 

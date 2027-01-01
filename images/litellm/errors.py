@@ -202,6 +202,10 @@ async def limits():
         status, _, body = await told(long, lambda e: proxy_server.ProxyException(message=e.message, type="invalid_request_error", param=None, code=400), {"petasus_replaced": why})
         check(f"too long for a model that answers for another, {why}", (status, body.get("limit"), body["type"], body["code"], body["message"].partition(" (")[2]),
               (*want, "invalid_request_error", str(want[0]), "the maximum context length, said the server)"))
+    stopped = proxy_server.ProxyException(message="The service team/a was stopped by its workspace for now.", type="service_halted", param="model", code=503)
+    status, headers, body = await told(stopped, lambda e: e)
+    check("a service whose calls were stopped", (status, headers["retry-after"], body["code"], body["type"], body["message"], body["litellm_call_id"]),
+          (503, "60", "service_halted", "service_halted", "The service team/a was stopped by its workspace for now.", "number-1"))
     error = ProxyRateLimitError("Rate limit exceeded for api_key: x", {"retry-after": "42", "rate_limited_by": "api_key"})
     status, headers, body = await told(error, lambda e: proxy_exception_from_http_exception(e, {}))
     check("a limit by the minute", (status, headers["retry-after"], headers["rate_limited_by"], headers.get(NUMBER), body["litellm_call_id"], body["message"]),

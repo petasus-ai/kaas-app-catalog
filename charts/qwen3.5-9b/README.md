@@ -17,11 +17,13 @@ measured. It may not fit, or be slow. From version 1.0.0 on, every profile of th
 
 | Profile | GPU | Tokens | Memory used | First start | Tested |
 |---|---|---|---|---|---|
+| `standard-mig-2g-45gb` | MIG 2g.45gb | 65,536 | about 26 GB | - | not yet |
+| `standard-b200-180gb` | B200 180GB | 65,536 | about 26 GB | - | not yet |
 | `standard-h100-80gb` | H100 80GB | 65,536 | about 26 GB | - | not yet |
-
-Not offered yet:
-
-- Long documents and chats: It keeps more of the KV cache, in the node's memory. That still has to be tested and measured on a GPU.
+| `long-context-b200-180gb` | B200 180GB | 131,072 | about 28 GB | - | not yet |
+| `long-context-h100-80gb` | H100 80GB | 131,072 | about 28 GB | - | not yet |
+| `many-users-b200-180gb` | B200 180GB | 65,536 | about 26 GB | - | not yet |
+| `many-users-h100-80gb` | H100 80GB | 65,536 | about 26 GB | - | not yet |
 
 ## Use it
 

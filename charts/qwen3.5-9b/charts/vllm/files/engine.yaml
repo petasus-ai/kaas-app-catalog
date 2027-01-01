@@ -9,9 +9,93 @@ checks:
   configArchitecture: "Qwen2ForCausalLM"
   architecture: "Qwen2ForCausalLM"
   supported: true
+- id: "BAAI/bge-m3"
+  revision: "5617a9f61b028005a4858fdac845db406aefb181"
+  args: ["--max-model-len=8192", "--runner=pooling"]
+  configArchitecture: "XLMRobertaModel"
+  architecture: "XLMRobertaModel"
+  supported: true
+- id: "deepseek-ai/DeepSeek-V4-Pro"
+  revision: "b5968e9190ef611bbf34a7229255be88a0e937c1"
+  args: ["--max-model-len=65536", "--enable-auto-tool-choice", "--tool-call-parser=deepseek_v4", "--reasoning-parser=deepseek_v4"]
+  configArchitecture: "DeepseekV4ForCausalLM"
+  architecture: "DeepseekV4ForCausalLM"
+  supported: true
+- id: "deepseek-ai/DeepSeek-V4.1-Flash"
+  revision: "314113f8a7dadb388215396ba5fbee2c610a04d6"
+  args: ["--max-model-len=65536", "--enable-auto-tool-choice", "--tool-call-parser=deepseek_v41", "--reasoning-parser=deepseek_v41", "--language-model-only"]
+  configArchitecture: "DeepseekV41ForCausalLM"
+  architecture: "DeepseekV41ForCausalLM"
+  supported: true
+- id: "mistralai/Devstral-Small-2-24B-Instruct-2512"
+  revision: "d9ff3a2e073c5593f4d4fef4513eb067e862839f"
+  args: ["--max-model-len=65536", "--enable-auto-tool-choice", "--tool-call-parser=mistral", "--language-model-only"]
+  configArchitecture: "Mistral3ForConditionalGeneration"
+  architecture: "PixtralForConditionalGeneration"
+  supported: true
+- id: "mistralai/Devstral-Small-2-24B-Instruct-2512"
+  revision: "d9ff3a2e073c5593f4d4fef4513eb067e862839f"
+  args: ["--max-model-len=131072", "--enable-auto-tool-choice", "--tool-call-parser=mistral", "--language-model-only"]
+  configArchitecture: "Mistral3ForConditionalGeneration"
+  architecture: "PixtralForConditionalGeneration"
+  supported: true
+- id: "google/embeddinggemma-2"
+  revision: "f9972ac22e696a105c482202646979e33e4b5a1e"
+  args: ["--max-model-len=8192", "--runner=pooling", "--language-model-only"]
+  configArchitecture: "EmbeddingGemma2Model"
+  architecture: "EmbeddingGemma2Model"
+  supported: true
+- id: "google/gemma-4-12B-it"
+  revision: "43c9d014b231474fa7212dbb48a762566c2b255d"
+  args: ["--max-model-len=65536", "--enable-auto-tool-choice", "--tool-call-parser=gemma4", "--reasoning-parser=gemma4", "--language-model-only"]
+  configArchitecture: "Gemma4UnifiedForConditionalGeneration"
+  architecture: "Gemma4UnifiedForConditionalGeneration"
+  supported: true
+- id: "google/gemma-4-12B-it"
+  revision: "43c9d014b231474fa7212dbb48a762566c2b255d"
+  args: ["--max-model-len=131072", "--enable-auto-tool-choice", "--tool-call-parser=gemma4", "--reasoning-parser=gemma4", "--language-model-only"]
+  configArchitecture: "Gemma4UnifiedForConditionalGeneration"
+  architecture: "Gemma4UnifiedForConditionalGeneration"
+  supported: true
+- id: "google/gemma-4-31B-it"
+  revision: "842da3794eaa0b77d5f08bae87a17459d91ff475"
+  args: ["--max-model-len=65536", "--enable-auto-tool-choice", "--tool-call-parser=gemma4", "--reasoning-parser=gemma4", "--language-model-only"]
+  configArchitecture: "Gemma4ForConditionalGeneration"
+  architecture: "Gemma4ForConditionalGeneration"
+  supported: true
+- id: "google/gemma-4-31B-it"
+  revision: "842da3794eaa0b77d5f08bae87a17459d91ff475"
+  args: ["--max-model-len=131072", "--enable-auto-tool-choice", "--tool-call-parser=gemma4", "--reasoning-parser=gemma4", "--language-model-only"]
+  configArchitecture: "Gemma4ForConditionalGeneration"
+  architecture: "Gemma4ForConditionalGeneration"
+  supported: true
+- id: "zai-org/GLM-5.3-Flash"
+  revision: "46a050bec13002ad29ee795c16e61cf4fa3c4a9c"
+  args: ["--max-model-len=65536", "--enable-auto-tool-choice", "--tool-call-parser=glm47", "--reasoning-parser=glm47", "--language-model-only"]
+  configArchitecture: "Glm5NextForConditionalGeneration"
+  architecture: "Glm5NextForConditionalGeneration"
+  supported: true
 - id: "openai/gpt-oss-120b"
   revision: "b5c939de8f754692c1647ca79fbf85e8c1e70f8a"
   args: ["--max-model-len=65536", "--enable-auto-tool-choice", "--tool-call-parser=openai", "--reasoning-parser=openai_gptoss"]
+  configArchitecture: "GptOssForCausalLM"
+  architecture: "GptOssForCausalLM"
+  supported: true
+- id: "openai/gpt-oss-120b"
+  revision: "b5c939de8f754692c1647ca79fbf85e8c1e70f8a"
+  args: ["--max-model-len=131072", "--enable-auto-tool-choice", "--tool-call-parser=openai", "--reasoning-parser=openai_gptoss"]
+  configArchitecture: "GptOssForCausalLM"
+  architecture: "GptOssForCausalLM"
+  supported: true
+- id: "openai/gpt-oss-20b"
+  revision: "6cee5e81ee83917806bbde320786a8fb61efebee"
+  args: ["--max-model-len=65536", "--enable-auto-tool-choice", "--tool-call-parser=openai", "--reasoning-parser=openai_gptoss"]
+  configArchitecture: "GptOssForCausalLM"
+  architecture: "GptOssForCausalLM"
+  supported: true
+- id: "openai/gpt-oss-20b"
+  revision: "6cee5e81ee83917806bbde320786a8fb61efebee"
+  args: ["--max-model-len=131072", "--enable-auto-tool-choice", "--tool-call-parser=openai", "--reasoning-parser=openai_gptoss"]
   configArchitecture: "GptOssForCausalLM"
   architecture: "GptOssForCausalLM"
   supported: true
@@ -21,8 +105,116 @@ checks:
   configArchitecture: "GptOssForCausalLM"
   architecture: "GptOssForCausalLM"
   supported: true
+- id: "ibm-granite/granite-4.2-8b"
+  revision: "a7042144125ce5ae64f89610e8289647fc000b9a"
+  args: ["--max-model-len=65536", "--enable-auto-tool-choice", "--tool-call-parser=qwen3_coder", "--reasoning-parser=granite_thinking_parser"]
+  configArchitecture: "GraniteForCausalLM"
+  architecture: "GraniteForCausalLM"
+  supported: true
+- id: "ibm-granite/granite-4.2-8b"
+  revision: "a7042144125ce5ae64f89610e8289647fc000b9a"
+  args: ["--max-model-len=131072", "--enable-auto-tool-choice", "--tool-call-parser=qwen3_coder", "--reasoning-parser=granite_thinking_parser"]
+  configArchitecture: "GraniteForCausalLM"
+  architecture: "GraniteForCausalLM"
+  supported: true
+- id: "thinkingmachines/Inkling-2-Mini"
+  revision: "5703cc202c340ac1bfcaa761345d5fd4cfc1d21c"
+  args: ["--max-model-len=65536", "--enable-auto-tool-choice", "--tool-call-parser=inkling", "--reasoning-parser=inkling", "--language-model-only"]
+  configArchitecture: "Inkling2LoopForConditionalGeneration"
+  architecture: "Inkling2LoopForConditionalGeneration"
+  supported: true
+- id: "thinkingmachines/Inkling-2-Mini"
+  revision: "5703cc202c340ac1bfcaa761345d5fd4cfc1d21c"
+  args: ["--max-model-len=262144", "--enable-auto-tool-choice", "--tool-call-parser=inkling", "--reasoning-parser=inkling", "--language-model-only"]
+  configArchitecture: "Inkling2LoopForConditionalGeneration"
+  architecture: "Inkling2LoopForConditionalGeneration"
+  supported: true
+- id: "thinkingmachines/Inkling-2-Small"
+  revision: "885d78bfca61a7e9a498e33cfa7ad35850533b8c"
+  args: ["--max-model-len=65536", "--enable-auto-tool-choice", "--tool-call-parser=inkling", "--reasoning-parser=inkling", "--language-model-only"]
+  configArchitecture: "Inkling2ForConditionalGeneration"
+  architecture: "Inkling2ForConditionalGeneration"
+  supported: true
+- id: "LGAI-EXAONE/K-EXAONE-2.0-750B-A37B-FP8"
+  revision: "b219707595c1330a95964abf9a06e38dae2f062c"
+  args: ["--max-model-len=65536", "--enable-auto-tool-choice", "--tool-call-parser=qwen3_xml", "--reasoning-parser=qwen3"]
+  configArchitecture: "ExaoneMoeForCausalLM"
+  architecture: "ExaoneMoeForCausalLM"
+  supported: true
+- id: "kakaocorp/kanana-1.5-8b-instruct-2505"
+  revision: "c963a5f4f6496c749f94064a20b33028b0db9f19"
+  args: ["--max-model-len=32768"]
+  configArchitecture: "LlamaForCausalLM"
+  architecture: "LlamaForCausalLM"
+  supported: true
+- id: "K-intelligence/Midm-2.0-Base-Instruct"
+  revision: "35479c5fc9a18a5db7cc6dbadcf1db68db7beab0"
+  args: ["--max-model-len=32768"]
+  configArchitecture: "LlamaForCausalLM"
+  architecture: "LlamaForCausalLM"
+  supported: true
+- id: "openbmb/MiniCPM5-15B-A2.5B"
+  revision: "060a32668a2363f99451509bac436c103e7c5268"
+  args: ["--max-model-len=65536", "--enable-auto-tool-choice", "--tool-call-parser=minicpm5", "--reasoning-parser=qwen3"]
+  configArchitecture: "MiniCPM5MoEForCausalLM"
+  architecture: "MiniCPM5MoEForCausalLM"
+  supported: true
+- id: "openbmb/MiniCPM5-15B-A2.5B"
+  revision: "060a32668a2363f99451509bac436c103e7c5268"
+  args: ["--max-model-len=262144", "--enable-auto-tool-choice", "--tool-call-parser=minicpm5", "--reasoning-parser=qwen3"]
+  configArchitecture: "MiniCPM5MoEForCausalLM"
+  architecture: "MiniCPM5MoEForCausalLM"
+  supported: true
+- id: "mistralai/Mistral-Small-4-119B-2603"
+  revision: "7ecb947bde3885a67436a956c76681660eb32456"
+  args: ["--max-model-len=65536", "--enable-auto-tool-choice", "--tool-call-parser=mistral", "--reasoning-parser=mistral", "--language-model-only"]
+  configArchitecture: "Mistral3ForConditionalGeneration"
+  architecture: "PixtralForConditionalGeneration"
+  supported: true
+- id: "mistralai/Mistral-Small-4-119B-2603"
+  revision: "7ecb947bde3885a67436a956c76681660eb32456"
+  args: ["--max-model-len=131072", "--enable-auto-tool-choice", "--tool-call-parser=mistral", "--reasoning-parser=mistral", "--language-model-only"]
+  configArchitecture: "Mistral3ForConditionalGeneration"
+  architecture: "PixtralForConditionalGeneration"
+  supported: true
+- id: "meta-models/Muse-Glimmer-1.5-30B"
+  revision: "4bc2b4050e6e7ea0d989131dbe55d7eb5b1a72aa"
+  args: ["--max-model-len=65536", "--enable-auto-tool-choice", "--tool-call-parser=muse_glimmer", "--reasoning-parser=muse_glimmer", "--language-model-only"]
+  configArchitecture: "MuseGlimmerForConditionalGeneration"
+  architecture: "MuseGlimmerForConditionalGeneration"
+  supported: true
+- id: "meta-models/Muse-Glimmer-1.5-30B"
+  revision: "4bc2b4050e6e7ea0d989131dbe55d7eb5b1a72aa"
+  args: ["--max-model-len=262144", "--enable-auto-tool-choice", "--tool-call-parser=muse_glimmer", "--reasoning-parser=muse_glimmer", "--language-model-only"]
+  configArchitecture: "MuseGlimmerForConditionalGeneration"
+  architecture: "MuseGlimmerForConditionalGeneration"
+  supported: true
+- id: "microsoft/phi-4"
+  revision: "2db69c1c3e91a05d2c64a3185acfbaf36f744e25"
+  args: ["--max-model-len=16384"]
+  configArchitecture: "Phi3ForCausalLM"
+  architecture: "Phi3ForCausalLM"
+  supported: true
+- id: "Qwen/Qwen3-Coder-Next-FP8"
+  revision: "da6e2ed27304dd39abadd9c82ef50e8de67bdd4c"
+  args: ["--max-model-len=65536", "--enable-auto-tool-choice", "--tool-call-parser=qwen3_coder"]
+  configArchitecture: "Qwen3NextForCausalLM"
+  architecture: "Qwen3NextForCausalLM"
+  supported: true
+- id: "Qwen/Qwen3-Coder-Next-FP8"
+  revision: "da6e2ed27304dd39abadd9c82ef50e8de67bdd4c"
+  args: ["--max-model-len=262144", "--enable-auto-tool-choice", "--tool-call-parser=qwen3_coder"]
+  configArchitecture: "Qwen3NextForCausalLM"
+  architecture: "Qwen3NextForCausalLM"
+  supported: true
 - id: "Qwen/Qwen3-Embedding-0.6B"
   revision: "97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3"
+  args: ["--max-model-len=32768", "--runner=pooling"]
+  configArchitecture: "Qwen3ForCausalLM"
+  architecture: "Qwen3ForCausalLM"
+  supported: true
+- id: "Qwen/Qwen3-Embedding-8B"
+  revision: "1d8ad4ca9b3dd8059ad90a75d4983776a23d44af"
   args: ["--max-model-len=32768", "--runner=pooling"]
   configArchitecture: "Qwen3ForCausalLM"
   architecture: "Qwen3ForCausalLM"
@@ -33,9 +225,21 @@ checks:
   configArchitecture: "Qwen3_5ForConditionalGeneration"
   architecture: "Qwen3_5ForConditionalGeneration"
   supported: true
+- id: "Qwen/Qwen3.5-9B"
+  revision: "c202236235762e1c871ad0ccb60c8ee5ba337b9a"
+  args: ["--max-model-len=131072", "--enable-auto-tool-choice", "--tool-call-parser=qwen3_coder", "--reasoning-parser=qwen3", "--language-model-only"]
+  configArchitecture: "Qwen3_5ForConditionalGeneration"
+  architecture: "Qwen3_5ForConditionalGeneration"
+  supported: true
 - id: "Qwen/Qwen3.8-27B-FP8"
   revision: "c3a462cc3d38cf351f3b26cbd763469eeb74ef81"
   args: ["--max-model-len=65536", "--enable-auto-tool-choice", "--tool-call-parser=qwen3_coder", "--reasoning-parser=qwen3", "--language-model-only"]
+  configArchitecture: "Qwen3_5ForConditionalGeneration"
+  architecture: "Qwen3_5ForConditionalGeneration"
+  supported: true
+- id: "Qwen/Qwen3.8-27B-FP8"
+  revision: "c3a462cc3d38cf351f3b26cbd763469eeb74ef81"
+  args: ["--max-model-len=131072", "--enable-auto-tool-choice", "--tool-call-parser=qwen3_coder", "--reasoning-parser=qwen3", "--language-model-only"]
   configArchitecture: "Qwen3_5ForConditionalGeneration"
   architecture: "Qwen3_5ForConditionalGeneration"
   supported: true

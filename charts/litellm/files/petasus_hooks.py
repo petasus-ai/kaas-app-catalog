@@ -10,6 +10,8 @@
 #                   its workspace has chosen that (petasus_overflow in the key's metadata).
 #   the end         A model that has ended is answered by its successor, or refused with the successor's name
 #                   (petasus_end in its model_info).
+#   the stop        A model or a group whose workspace has stopped its calls refuses them, until it is opened again
+#                   (halted in the petasus_end of its model_info).
 #   the length      Of the two models that a name chooses between by how hard the question is, one answers what is
 #                   too long for the other.
 #
@@ -19,6 +21,7 @@
 #   the limit       The model that was asked for answers: LiteLLM's own budget still ends the key's calls. But a
 #                   smaller model that the key may not call, or of which that cannot be found out, never answers.
 #   the end         The call goes to the entry of the model, which leads nowhere once it has ended.
+#   the stop        As at the end: the entry leads nowhere.
 #   the length      The call is refused as too long.
 #
 # It keeps nothing between calls, so any number of gateways may run. No salt and no text goes to a log.
@@ -173,6 +176,15 @@ def end_of(model):
     entries, and they are not written at once: it has ended when one of them says so."""
     ends = [end for e in entries(model) if isinstance(end := (e.get("model_info") or {}).get("petasus_end"), dict) and end.get("at")]
     return next((end for end in ends if end.get("ended") is True), ends[0] if ends else None)
+
+
+def not_halted(model):
+    """Refuses a call of a model whose workspace has stopped its calls (pkg/modelregistrar/halts.go of the console). One
+    entry that says so is enough, while the others go or come back. petasus_errors adds the code service_halted."""
+    from litellm.proxy._types import ProxyException
+
+    if any(((e.get("model_info") or {}).get("petasus_end") or {}).get("halted") is True for e in entries(model)):
+        raise ProxyException(message=f"The service {model} was stopped by its workspace for now.", type="service_halted", param="model", code=503)
 
 
 async def may_call(model, auth):
@@ -340,7 +352,10 @@ class Hooks(CustomLogger):
             part.pop("uuid", None)
         if data.get("model"):
             await ended(data, user_api_key_dict)
+            # Before the limit, so that no smaller model answers in its place, and after, for the smaller model.
+            not_halted(data["model"])
             await over_limit(data, user_api_key_dict, call_type)
+            not_halted(data["model"])
             try:
                 by_length(data)
             except Exception:

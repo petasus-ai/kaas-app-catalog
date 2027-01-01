@@ -10,10 +10,11 @@ descriptions:
   ja: 質問と回答から有害な内容と脱獄の試みを検出するガードレールモデル。
 # Offered before its tests on a GPU, and named so in the App Store. 1.0.0, without offerUntested, comes
 # once every profile here has passed.
-chartVersion: 0.1.5
+chartVersion: 0.1.6
 offerUntested: true
 kind: chat
 use: guardrail
+order: 900
 icon: qwen
 level: minimal
 contextLength: 32768
@@ -43,6 +44,11 @@ profiles:
     # Estimated: 8.8 GB of weights and 4.8 GB for one request of 32,768 tokens.
     minMemoryGB: 16
     classes:
+    - name: mig-1g-23gb
+      deviceClass: mig.nvidia.com
+      selectors: ['device.attributes["gpu.nvidia.com"].profile == "1g.23gb"']
+      memoryGB: 23
+      test: {status: pending}
     - name: mig-2g-20gb
       deviceClass: mig.nvidia.com
       selectors: ['device.attributes["gpu.nvidia.com"].profile == "2g.20gb"']

@@ -17,12 +17,13 @@ measured. It may not fit, or be slow. From version 1.0.0 on, every profile of th
 
 | Profile | GPU | Tokens | Memory used | First start | Tested |
 |---|---|---|---|---|---|
+| `standard-b200-180gb` | B200 180GB | 65,536 | about 40 GB | - | not yet |
 | `standard-h100-80gb` | H100 80GB | 65,536 | about 40 GB | - | not yet |
-
-Not offered yet:
-
-- Long documents and chats: It keeps more of the KV cache, in the node's memory. That still has to be tested and measured on a GPU.
-- Many users at once: It comes with prefill and decode on GPUs of their own, once that is tested over RDMA.
+| `standard-mig-2g-45gb` | MIG 2g.45gb | 65,536 | about 40 GB | - | not yet |
+| `long-context-b200-180gb` | B200 180GB | 131,072 | about 44 GB | - | not yet |
+| `long-context-h100-80gb` | H100 80GB | 131,072 | about 44 GB | - | not yet |
+| `many-users-b200-180gb` | B200 180GB | 65,536 | about 40 GB | - | not yet |
+| `many-users-h100-80gb` | H100 80GB | 65,536 | about 40 GB | - | not yet |
 
 ## Use it
 

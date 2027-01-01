@@ -1,0 +1,32 @@
+# Made by make models from catalog/models/glm-5.3-flash.yaml; do not edit it.
+annotations:
+  catalog.petasus.io/license: model MIT; vLLM Apache-2.0; the image holds NVIDIA's
+    CUDA libraries, under NVIDIA's terms
+  catalog.petasus.io/model: chat
+  catalog.petasus.io/requires: gpu
+apiVersion: v2
+appVersion: 0.36.0
+dependencies:
+- name: vllm
+  version: 1.9.0
+description: 'GLM-5.3-Flash, a large language model for code, tools and agents. Not
+  tested on a GPU yet: what it needs of one is an estimate. The app runs GLM-5.3-Flash
+  with vLLM, and offers it to the cluster''s model gateway. The model comes from Hugging
+  Face, once, to a volume that stays when the app is deleted.'
+home: https://huggingface.co/zai-org/GLM-5.3-Flash
+keywords:
+- model
+- chat
+- vllm
+- gpu
+kubeVersion: '>=1.34.0-0'
+maintainers:
+- name: Petasus
+  url: https://github.com/petasus-ai/kaas-app-catalog
+name: glm-5.3-flash
+sources:
+- https://github.com/petasus-ai/kaas-app-catalog
+- https://github.com/vllm-project/vllm
+type: application
+version: 0.1.0
+icon: data:image/svg+xml;base64,PHN2ZyBmaWxsPSIjMDAwIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGhlaWdodD0iMjQiIHZpZXdCb3g9IjAgMCAyNCAyNCIgd2lkdGg9IjI0IiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciPjxwYXRoIGQ9Ik0xMi4xMDUgMkw5LjkyNyA0Ljk1M0guNjUzTDIuODMgMmg5LjI3NnpNMjMuMjU0IDE5LjA0OEwyMS4wNzggMjJoLTkuMjQybDIuMTc0LTIuOTUyaDkuMjQ0ek0yNCAyTDkuMjY0IDIySDBMMTQuNzM2IDJIMjR6Ij48L3BhdGg+PC9zdmc+

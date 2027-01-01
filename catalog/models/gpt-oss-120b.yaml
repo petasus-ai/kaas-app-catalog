@@ -9,10 +9,11 @@ descriptions:
   ja: 段階的な推論とツール呼び出しに強いモデル。
 # Offered before its tests on a GPU, and named so in the App Store. 1.0.0, without offerUntested, comes
 # once every profile here has passed.
-chartVersion: 0.1.6
+chartVersion: 0.1.7
 offerUntested: true
 kind: chat
 use: reasoning
+order: 20
 icon: openai
 level: minimal
 contextLength: 131072
@@ -50,13 +51,33 @@ profiles:
   values: {maxModelLen: 65536}
   gpu:
     podGroups: [{pods: 1, gpusPerPod: 1}]
-    # Estimated: 65.3 GB of weights and 4.8 GB for one request of 65,536 tokens.
+    # Estimated: 65.2 GB of weights and 4.8 GB for one request of 65,536 tokens.
     minMemoryGB: 78
     classes:
-    - deviceClass: h100-80gb.gpu.nvidia.com
-      test: {status: pending}
     - deviceClass: b200-180gb.gpu.nvidia.com
       test: {status: pending}
+    - deviceClass: h100-80gb.gpu.nvidia.com
+      test: {status: pending}
+- intent: long-context
+  engine: vllm
+  values: {maxModelLen: 131072}
+  gpu:
+    podGroups: [{pods: 1, gpusPerPod: 1}]
+    # Estimated: 65.2 GB of weights and 9.6 GB for one request of 131,072 tokens.
+    minMemoryGB: 83
+    classes:
+    - deviceClass: b200-180gb.gpu.nvidia.com
+      test: {status: pending}
+# Several pods of the same, each on a GPU of its own: the install form starts with four.
 - intent: many-users
-  engine: dynamo
-  unavailable: It comes with prefill and decode on GPUs of their own, once that is tested over RDMA.
+  engine: vllm
+  values: {maxModelLen: 65536}
+  gpu:
+    podGroups: [{pods: 1, gpusPerPod: 1}]
+    # Estimated: 65.2 GB of weights and 4.8 GB for one request of 65,536 tokens.
+    minMemoryGB: 78
+    classes:
+    - deviceClass: b200-180gb.gpu.nvidia.com
+      test: {status: pending}
+    - deviceClass: h100-80gb.gpu.nvidia.com
+      test: {status: pending}

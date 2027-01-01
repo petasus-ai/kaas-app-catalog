@@ -1,0 +1,119 @@
+# Made by make models from catalog/models/qwen3-coder-next.yaml; do not edit it.
+apis:
+  byEngine: true
+  date: "2027-01-01"
+  engineVersion: 0.36.0
+  gateway: v1.115.1-oss.3
+  paths:
+  - answers: true
+    features:
+      json: true
+      stream: true
+      tools: true
+    limits:
+      month: true
+      requests: true
+      tokens: true
+    path: /v1/chat/completions
+  - answers: true
+    features:
+      followUp: false
+      json: true
+      stream: true
+      tools: true
+    limits:
+      month: true
+      requests: true
+      tokens: true
+    path: /v1/responses
+  - answers: true
+    features:
+      json: true
+      stream: true
+      tools: true
+    limits:
+      month: true
+      requests: true
+      tokens: true
+    path: /v1/messages
+  - answers: true
+    features:
+      stream: true
+    limits:
+      month: true
+      requests: true
+      tokens: true
+    path: /v1/completions
+  - answers: false
+    path: /v1/embeddings
+  - answers: false
+    path: /v1/rerank
+contextLength: 262144
+descriptions:
+  ja: コード作成とリポジトリ作業に合わせたコーディングモデル。
+  ko: 코드 작성과 저장소 작업에 맞춘 코딩 모델.
+  tc: 適合撰寫程式碼與處理程式碼存放庫的程式設計模型。
+  zh: 适合编写代码和处理代码仓库的编程模型。
+displayName: Qwen3-Coder-Next
+engine:
+  chart: 1.9.0
+  name: vllm
+  version: 0.36.0
+featured: true
+kind: chat
+license:
+  commercialUse: true
+  name: Apache-2.0
+  url: https://huggingface.co/Qwen/Qwen3-Coder-Next-FP8
+name: qwen3-coder-next
+order: 210
+profiles:
+- engine: vllm
+  gpu:
+    deviceClass: b200-180gb.gpu.nvidia.com
+    minMemoryGB: 91
+    podGroups:
+    - gpusPerPod: 1
+      pods: 1
+  intent: standard
+  maxModelLen: 65536
+  name: standard-b200-180gb
+  test:
+    status: pending
+  title: 'Standard: 1 × B200 180GB, up to 65,536 tokens (not tested yet)'
+- engine: vllm
+  gpu:
+    deviceClass: b200-180gb.gpu.nvidia.com
+    minMemoryGB: 96
+    podGroups:
+    - gpusPerPod: 1
+      pods: 1
+  intent: long-context
+  maxModelLen: 262144
+  name: long-context-b200-180gb
+  test:
+    status: pending
+  title: 'Long documents and chats: 1 × B200 180GB, up to 262,144 tokens (not tested
+    yet)'
+- engine: vllm
+  gpu:
+    deviceClass: b200-180gb.gpu.nvidia.com
+    minMemoryGB: 91
+    podGroups:
+    - gpusPerPod: 1
+      pods: 1
+  intent: many-users
+  maxModelLen: 65536
+  name: many-users-b200-180gb
+  test:
+    status: pending
+  title: 'Many users at once: 1 × B200 180GB, up to 65,536 tokens (not tested yet)'
+requirements:
+  kubernetes: '>=1.34.0'
+  nvidiaDriver: '>=580'
+source:
+  architecture: Qwen3NextForCausalLM
+  id: Qwen/Qwen3-Coder-Next-FP8
+  revision: da6e2ed27304dd39abadd9c82ef50e8de67bdd4c
+  weightsGB: 80.38
+use: coding

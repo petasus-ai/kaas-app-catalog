@@ -1,0 +1,66 @@
+# Phi-4, for mathematics and logic in English. It takes 16,384 tokens at most, so there is no profile for long documents.
+name: phi-4
+displayName: phi-4
+description: phi-4, Microsoft's language model for mathematics and logic, in English.
+descriptions:
+  ko: 수학과 논리 문제에 맞춘 영어 모델.
+  zh: 适合数学和逻辑问题的英语模型。
+  tc: 適合數學與邏輯問題的英文模型。
+  ja: 数学と論理の問題に適した英語モデル。
+# Offered before its tests on a GPU, and named so in the App Store. 1.0.0, without offerUntested, comes
+# once every profile here has passed.
+chartVersion: 0.1.0
+offerUntested: true
+kind: chat
+use: reasoning
+order: 180
+icon: microsoft
+level: minimal
+contextLength: 16384
+# The card: "not intended to support multilingual use".
+languages: {count: 1}
+source:
+  id: microsoft/phi-4
+  revision: 2db69c1c3e91a05d2c64a3185acfbaf36f744e25
+  architecture: Phi3ForCausalLM
+  weightsGB: 29.32
+license:
+  name: MIT
+  url: https://huggingface.co/microsoft/phi-4/blob/2db69c1c3e91a05d2c64a3185acfbaf36f744e25/LICENSE
+  commercialUse: true
+requirements: {kubernetes: ">=1.34.0", nvidiaDriver: ">=580"}
+engines:
+  vllm:
+    # No tool calls and no reasoning apart from the answer: its template has neither.
+    minVersion: 0.36.0
+profiles:
+- intent: standard
+  engine: vllm
+  values: {maxModelLen: 16384}
+  gpu:
+    podGroups: [{pods: 1, gpusPerPod: 1}]
+    # Estimated: 29.3 GB of weights and 3.4 GB for one request of 16,384 tokens.
+    minMemoryGB: 36
+    classes:
+    - name: mig-2g-45gb
+      deviceClass: mig.nvidia.com
+      selectors: ['device.attributes["gpu.nvidia.com"].profile == "2g.45gb"']
+      memoryGB: 45
+      test: {status: pending}
+    - deviceClass: b200-180gb.gpu.nvidia.com
+      test: {status: pending}
+    - deviceClass: h100-80gb.gpu.nvidia.com
+      test: {status: pending}
+# Several pods of the same, each on a GPU of its own: the install form starts with four.
+- intent: many-users
+  engine: vllm
+  values: {maxModelLen: 16384}
+  gpu:
+    podGroups: [{pods: 1, gpusPerPod: 1}]
+    # Estimated: 29.3 GB of weights and 3.4 GB for one request of 16,384 tokens.
+    minMemoryGB: 36
+    classes:
+    - deviceClass: b200-180gb.gpu.nvidia.com
+      test: {status: pending}
+    - deviceClass: h100-80gb.gpu.nvidia.com
+      test: {status: pending}

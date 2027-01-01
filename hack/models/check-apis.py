@@ -32,11 +32,16 @@ def cut(config):
         part.pop("quantization_config", None)
         if "num_hidden_layers" not in part:
             continue
-        kinds = part.get("layer_types") or []
-        layers = max([2] + [kinds.index(kind) + 1 for kind in set(kinds)])
-        part["num_hidden_layers"] = min(layers, part["num_hidden_layers"])
-        if kinds:
-            part["layer_types"] = kinds[: part["num_hidden_layers"]]
+        # Some settings have an entry for each layer: a list as long as the model, or an object by the layer's number.
+        all_layers = part["num_hidden_layers"]
+        by_layer = {key: value for key, value in part.items() if isinstance(value, list) and len(value) == all_layers}
+        kinds = [value for key, value in by_layer.items() if key.endswith("layer_types")]
+        layers = min(max([2] + [of.index(kind) + 1 for of in kinds for kind in set(of)]), all_layers)
+        part["num_hidden_layers"] = layers
+        for key, value in by_layer.items():
+            part[key] = value[:layers]
+        if isinstance(part.get("per_layer_config"), dict):
+            part["per_layer_config"] = {at: value for at, value in part["per_layer_config"].items() if int(at) < layers}
         if part.get("num_local_experts"):
             part["num_local_experts"] = min(8, part["num_local_experts"])
         # The tables of the tokens are as wide as the model, and take 8 GB of some. With fewer heads of the same
@@ -59,7 +64,7 @@ def cut(config):
 
 
 def serve():
-    from huggingface_hub import snapshot_download
+    from huggingface_hub import list_repo_files, snapshot_download
 
     request = json.loads(os.environ["REQUEST"])
     model = "/tmp/model"
@@ -69,6 +74,22 @@ def serve():
         config = cut(json.load(f))
     with open(path, "w", encoding="utf-8") as f:
         json.dump(config, f)
+    # Where the weights have Mistral's names, vLLM reads Mistral's configuration instead. Empty ones do.
+    for name in list_repo_files(request["id"], revision=request["revision"]):
+        if name.startswith("consolidated") and name.endswith(".safetensors"):
+            with open(os.path.join(model, name), "wb") as f:
+                f.write((2).to_bytes(8, "little") + b"{}")
+    path = os.path.join(model, "params.json")
+    if os.path.exists(path):
+        with open(path, encoding="utf-8") as f:
+            params = json.load(f)
+        params.pop("quantization", None)
+        if "n_layers" in params:
+            params["n_layers"] = min(2, params["n_layers"])
+        if params.get("moe"):
+            params["moe"]["num_experts"] = min(8, params["moe"]["num_experts"])
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(params, f)
     args = [a for a in request["args"] if not a.startswith("--max-model-len=")]
     if request.get("tokenizer"):
         args.insert(0, f"--tokenizer={model}/{request['tokenizer']}")

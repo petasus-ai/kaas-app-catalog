@@ -244,6 +244,51 @@ func TestLiteLLMManagementKey(t *testing.T) {
 	}
 }
 
+// The program for the records has a key that LiteLLM does not know: no Job makes it there, and the gateway reads it from a
+// file. Without the option nothing of it is there, and with it nothing is kept yet (images/litellm/bodies.py).
+func TestLiteLLMRecordsKey(t *testing.T) {
+	t.Parallel()
+	const on = "guardrails: {enabled: true}\nregistration: {enabled: true}\nrecords: {enabled: true}\n"
+	objs := renderLiteLLM(t, on)
+	secret := named(objs, "Secret", "gw-records-key")
+	if secret == nil {
+		t.Fatal("no Secret for the records key")
+	}
+	if key, _ := at(t, secret, "stringData", "api-key").(string); len(key) != 48 {
+		t.Errorf("the key has %d characters", len(key))
+	}
+	if got := at(t, named(objs, "ConfigMap", "gw-connection"), "data", "recordsKeySecret"); got != "gw-records-key" {
+		t.Errorf("the connection names %v", got)
+	}
+	all, err := yaml.Marshal([]interface{}{one(t, objs, "Job"), one(t, objs, "CronJob")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(all), "records-key") {
+		t.Error("LiteLLM is given the key, and its administrator could make another")
+	}
+	pod, err := yaml.Marshal(at(t, one(t, objs, "Deployment"), "spec", "template", "spec"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	guard := at(t, named(objs, "ConfigMap", "gw"), "data", "petasus_guard.py").(string)
+	if !strings.Contains(string(pod), "mountPath: /etc/petasus-records") || !strings.Contains(guard, `RECORDS_KEY = "/etc/petasus-records/api-key"`) {
+		t.Error("the gateway does not find the key")
+	}
+	for _, o := range renderLiteLLM(t, "guardrails: {enabled: true}") {
+		y, err := yaml.Marshal(o)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(y), "records-key") || strings.Contains(string(y), "recordsKeySecret") {
+			t.Errorf("%s %s has the key without the option", o.Kind(), o.Name())
+		}
+	}
+	if _, err := charts.Render(load(t).Charts["litellm"], "gw", "p", parse(t, "records: {enabled: true}")); err == nil {
+		t.Error("the records without the database they wait in")
+	}
+}
+
 // Each callback of the chart is where LiteLLM looks for it, beside its configuration, and is in its list, or the gateway
 // would start without one. An error has the number of its call. images/litellm/errors.py and hooks.py test what they do.
 func TestLiteLLMPlugins(t *testing.T) {

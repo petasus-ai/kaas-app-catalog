@@ -40,6 +40,9 @@ func EngineChart(root string) (On, error) {
 	}
 	var v struct {
 		Image Image `json:"image"`
+		Model struct {
+			Exclude []string `json:"exclude"`
+		} `json:"model"`
 	}
 	if err := yaml.Unmarshal(data, &v); err != nil {
 		return On{}, err
@@ -48,7 +51,7 @@ func EngineChart(root string) (On, error) {
 		return On{}, fmt.Errorf("charts/%s has no image with a registry, a repository and a tag", Engine)
 	}
 	apis, err := LoadAPIs(root, Engine, c.AppVersion)
-	return On{Chart: c.Version, EngineVersion: c.AppVersion, Image: v.Image, APIs: apis}, err
+	return On{Chart: c.Version, EngineVersion: c.AppVersion, Image: v.Image, Exclude: v.Model.Exclude, APIs: apis}, err
 }
 
 // Made is what the model files make.

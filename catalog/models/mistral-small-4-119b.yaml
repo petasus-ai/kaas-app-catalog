@@ -1,0 +1,77 @@
+# Mistral Small 4, for chats and reasoning in one model. It takes a GPU of 180 GB.
+name: mistral-small-4-119b
+displayName: Mistral-Small-4-119B
+description: Mistral-Small-4-119B, a language model for chats, tools and reasoning in many languages.
+descriptions:
+  ko: 대화와 추론을 함께 하는 범용 모델.
+  zh: 兼顾对话与推理的通用模型。
+  tc: 兼顧對話與推理的通用模型。
+  ja: 会話と推論を兼ねる汎用モデル。
+# Offered before its tests on a GPU, and named so in the App Store. 1.0.0, without offerUntested, comes
+# once every profile here has passed.
+chartVersion: 0.1.0
+offerUntested: true
+kind: chat
+use: chat
+order: 110
+icon: mistral
+level: minimal
+contextLength: 1048576
+# The card lists 24, in its languages.
+languages: {count: 24, korean: true}
+reasoning: {switch: true}
+source:
+  id: mistralai/Mistral-Small-4-119B-2603
+  revision: 7ecb947bde3885a67436a956c76681660eb32456
+  architecture: Mistral3ForConditionalGeneration
+  weightsGB: 120.93
+  # The repository has the weights twice, and vLLM reads the consolidated ones.
+  exclude: ["model-*.safetensors"]
+license:
+  name: Apache-2.0
+  url: https://huggingface.co/mistralai/Mistral-Small-4-119B-2603
+  commercialUse: true
+requirements: {kubernetes: ">=1.34.0", nvidiaDriver: ">=580"}
+engines:
+  vllm:
+    minVersion: 0.36.0
+    extraArgs:
+    - --enable-auto-tool-choice
+    - --tool-call-parser=mistral
+    - --reasoning-parser=mistral
+    # No pictures unless a user turns them on, and then inside the request alone: vLLM would fetch an address in it,
+    # any inside the cluster too.
+    - --language-model-only
+    imageInput: {offered: true}
+profiles:
+- intent: standard
+  engine: vllm
+  values: {maxModelLen: 65536}
+  gpu:
+    podGroups: [{pods: 1, gpusPerPod: 1}]
+    # Estimated: 120.9 GB of weights and 1.5 GB for one request of 65,536 tokens.
+    minMemoryGB: 135
+    classes:
+    - deviceClass: b200-180gb.gpu.nvidia.com
+      test: {status: pending}
+- intent: long-context
+  engine: vllm
+  values: {maxModelLen: 131072}
+  gpu:
+    podGroups: [{pods: 1, gpusPerPod: 1}]
+    # Estimated: 120.9 GB of weights and 3.0 GB for one request of 131,072 tokens.
+    minMemoryGB: 137
+    classes:
+    - deviceClass: b200-180gb.gpu.nvidia.com
+      test: {status: pending}
+# Several pods of the same, each on a GPU of its own: the install form starts with four.
+- intent: many-users
+  engine: vllm
+  values: {maxModelLen: 65536}
+  gpu:
+    podGroups: [{pods: 1, gpusPerPod: 1}]
+    # Estimated: 120.9 GB of weights and 1.5 GB for one request of 65,536 tokens.
+    minMemoryGB: 135
+    classes:
+    - deviceClass: b200-180gb.gpu.nvidia.com
+      test: {status: pending}

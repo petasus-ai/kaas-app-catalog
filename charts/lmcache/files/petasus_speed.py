@@ -6,6 +6,9 @@ import threading
 import time
 
 BLOCK = 16 * 1024 * 1024
+# The small reads, of which the slowest in a hundred counts: one after the other, as a request waits for its first.
+SMALL = 4096
+SMALL_READS = 500
 
 
 def mount_of(path, table="/proc/self/mounts"):
@@ -99,5 +102,24 @@ def measure(directory, node, step, size, threads):
             finally:
                 os.close(fd)
 
+    def latency():
+        times = []
+        with mmap.mmap(-1, SMALL) as buffer:
+            fd, past = _open(names[0], os.O_RDONLY)
+            if not past:
+                os.close(fd)
+                return {}  # the page cache would answer, and not the volume
+            try:
+                for n in range(SMALL_READS):
+                    at = (n * 7919) % (per_thread * BLOCK // SMALL) * SMALL
+                    started = time.monotonic()
+                    if os.preadv(fd, [buffer], at) != SMALL:
+                        raise OSError(0, "a file of the test is not whole")
+                    times.append(time.monotonic() - started)
+            finally:
+                os.close(fd)
+        return {"p99Seconds": sorted(times)[int(len(times) * 0.99) - 1]}
+
     seconds = _run(threads, write if step == "write" else read)
-    return {"bytesPerSecond": int(per_thread * threads * BLOCK / max(seconds, 1e-6)), "direct": all(direct)}
+    result = {"bytesPerSecond": int(per_thread * threads * BLOCK / max(seconds, 1e-6)), "direct": all(direct)}
+    return {**result, **latency()} if step == "read" else result

@@ -1,0 +1,49 @@
+# K-EXAONE 2.0, for reasoning in Korean. It takes eight GPUs of 180 GB in one server.
+name: k-exaone-2.0
+displayName: K-EXAONE-2.0
+description: K-EXAONE-2.0, LG AI Research's very large language model for reasoning in Korean and nine other languages.
+descriptions:
+  ko: 한국어에 강한 초대형 추론 모델.
+  zh: 擅长韩语的超大型推理模型。
+  tc: 擅長韓語的超大型推理模型。
+  ja: 韓国語に強い超大型推論モデル。
+# Offered before its tests on a GPU, and named so in the App Store. 1.0.0, without offerUntested, comes
+# once every profile here has passed.
+chartVersion: 0.1.0
+offerUntested: true
+kind: chat
+use: korean
+order: 410
+icon: lgai
+level: minimal
+contextLength: 262144
+languages: {count: 10, korean: true}
+reasoning: {switch: true}
+source:
+  id: LGAI-EXAONE/K-EXAONE-2.0-750B-A37B-FP8
+  revision: b219707595c1330a95964abf9a06e38dae2f062c
+  architecture: ExaoneMoeForCausalLM
+  weightsGB: 752.09
+license:
+  name: Apache-2.0
+  url: https://huggingface.co/LGAI-EXAONE/K-EXAONE-2.0-750B-A37B-FP8/blob/b219707595c1330a95964abf9a06e38dae2f062c/LICENSE
+  commercialUse: true
+requirements: {kubernetes: ">=1.34.0", nvidiaDriver: ">=580"}
+engines:
+  vllm:
+    minVersion: 0.36.0
+    extraArgs:
+    - --enable-auto-tool-choice
+    - --tool-call-parser=qwen3_xml
+    - --reasoning-parser=qwen3
+profiles:
+- intent: standard
+  engine: vllm
+  values: {maxModelLen: 65536}
+  gpu:
+    podGroups: [{pods: 1, gpusPerPod: 8}]
+    # Estimated: 752.1 GB of weights and 5.4 GB for one request of 65,536 tokens, on 8 GPUs.
+    minMemoryGB: 105
+    classes:
+    - deviceClass: b200-180gb.gpu.nvidia.com
+      test: {status: pending}

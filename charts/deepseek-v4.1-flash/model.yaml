@@ -1,0 +1,108 @@
+# Made by make models from catalog/models/deepseek-v4.1-flash.yaml; do not edit it.
+apis:
+  byEngine: true
+  date: "2027-01-01"
+  engineVersion: 0.36.0
+  gateway: v1.115.1-oss.3
+  paths:
+  - answers: true
+    features:
+      json: true
+      stream: true
+      tools: true
+    limits:
+      month: true
+      requests: true
+      tokens: true
+    path: /v1/chat/completions
+  - answers: true
+    features:
+      followUp: false
+      json: true
+      stream: true
+      tools: true
+    limits:
+      month: true
+      requests: true
+      tokens: true
+    path: /v1/responses
+  - answers: true
+    features:
+      json: true
+      stream: true
+      tools: true
+    limits:
+      month: true
+      requests: true
+      tokens: true
+    path: /v1/messages
+  - answers: true
+    features:
+      stream: true
+    limits:
+      month: true
+      requests: true
+      tokens: true
+    path: /v1/completions
+  - answers: false
+    path: /v1/embeddings
+  - answers: false
+    path: /v1/rerank
+contextLength: 1048576
+descriptions:
+  ja: 推論とコーディングに幅広く使える超大型モデル。
+  ko: 추론과 코딩에 두루 쓰는 초대형 모델.
+  tc: 適用於推理、程式設計與代理程式的超大型模型。
+  zh: 用于推理、编程和智能体任务的超大型模型。
+displayName: DeepSeek-V4.1-Flash
+engine:
+  chart: 1.9.0
+  name: vllm
+  version: 0.36.0
+imageInput: true
+kind: chat
+license:
+  commercialUse: true
+  name: MIT
+  url: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/314113f8a7dadb388215396ba5fbee2c610a04d6/LICENSE
+name: deepseek-v4.1-flash
+order: 360
+profiles:
+- engine: vllm
+  gpu:
+    deviceClass: b200-180gb.gpu.nvidia.com
+    minMemoryGB: 71
+    podGroups:
+    - gpusPerPod: 8
+      pods: 1
+  intent: standard
+  maxModelLen: 65536
+  name: standard-b200-180gb
+  test:
+    status: pending
+  title: 'Standard: 8 × B200 180GB, up to 65,536 tokens (not tested yet)'
+- engine: vllm
+  gpu:
+    deviceClass: h100-80gb.gpu.nvidia.com
+    minMemoryGB: 71
+    podGroups:
+    - gpusPerPod: 8
+      pods: 1
+  intent: standard
+  maxModelLen: 65536
+  name: standard-h100-80gb
+  test:
+    status: pending
+  title: 'Standard: 8 × H100 80GB, up to 65,536 tokens (not tested yet)'
+reasoning:
+  levels: 4
+  switch: true
+requirements:
+  kubernetes: '>=1.34.0'
+  nvidiaDriver: '>=580'
+source:
+  architecture: DeepseekV41ForCausalLM
+  id: deepseek-ai/DeepSeek-V4.1-Flash
+  revision: 314113f8a7dadb388215396ba5fbee2c610a04d6
+  weightsGB: 510.3
+use: reasoning

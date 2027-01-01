@@ -1,0 +1,40 @@
+# The settings a profile has, with their defaults in values.yaml (a test compares them): a template
+# sees only the values already put together, and with a profile has to tell a changed one.
+gpu:
+  request: dra
+  count: 1
+  deviceClass: gpu.nvidia.com
+  selectors: []
+  resourceName: nvidia.com/gpu
+maxModelLen: auto
+maxNumSeqs: 0
+maxNumBatchedTokens: 0
+gpuMemoryUtilization: 0
+speculativeConfig: {}
+kvOffload:
+  sizeGiB: 0
+  storage:
+    enabled: false
+    address: ""
+    port: 5555
+    keySecret:
+      name: petasus-ai-storage
+      key: engine-key
+    extraArgs: []
+imageInput:
+  offered: false
+  enabled: false
+  maxImages: 4
+weightLoading:
+  streamer: false
+  concurrency: 16
+extraArgs: --enable-auto-tool-choice --tool-call-parser hermes --reasoning-parser qwen3
+extraEnv: []
+startupMinutes: 60
+shmSize: 8Gi
+resources:
+  requests:
+    cpu: '2'
+    memory: 8Gi
+  limits:
+    memory: 32Gi

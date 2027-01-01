@@ -1,0 +1,56 @@
+# DeepSeek-V4.1-Flash, for reasoning and code. It takes eight GPUs in one server.
+name: deepseek-v4.1-flash
+displayName: DeepSeek-V4.1-Flash
+description: DeepSeek-V4.1-Flash, a very large language model for reasoning, code and agents.
+descriptions:
+  ko: 추론과 코딩에 두루 쓰는 초대형 모델.
+  zh: 用于推理、编程和智能体任务的超大型模型。
+  tc: 適用於推理、程式設計與代理程式的超大型模型。
+  ja: 推論とコーディングに幅広く使える超大型モデル。
+# Offered before its tests on a GPU, and named so in the App Store. 1.0.0, without offerUntested, comes
+# once every profile here has passed.
+chartVersion: 0.1.0
+offerUntested: true
+kind: chat
+use: reasoning
+order: 360
+icon: deepseek
+level: minimal
+contextLength: 1048576
+# No languages: its maker does not say how many it knows.
+# vLLM takes low, high, xhigh and max of it, and the numbers from 1 to 100 that the card names.
+reasoning: {levels: 4, switch: true}
+source:
+  id: deepseek-ai/DeepSeek-V4.1-Flash
+  revision: 314113f8a7dadb388215396ba5fbee2c610a04d6
+  architecture: DeepseekV41ForCausalLM
+  weightsGB: 510.3
+license:
+  name: MIT
+  url: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/314113f8a7dadb388215396ba5fbee2c610a04d6/LICENSE
+  commercialUse: true
+requirements: {kubernetes: ">=1.34.0", nvidiaDriver: ">=580"}
+engines:
+  vllm:
+    minVersion: 0.36.0
+    extraArgs:
+    - --enable-auto-tool-choice
+    - --tool-call-parser=deepseek_v41
+    - --reasoning-parser=deepseek_v41
+    # No pictures unless a user turns them on, and then inside the request alone: vLLM would fetch an address in it,
+    # any inside the cluster too.
+    - --language-model-only
+    imageInput: {offered: true}
+profiles:
+- intent: standard
+  engine: vllm
+  values: {maxModelLen: 65536}
+  gpu:
+    podGroups: [{pods: 1, gpusPerPod: 8}]
+    # Estimated: 510.3 GB of weights and 6.0 GB for one request of 65,536 tokens, on 8 GPUs.
+    minMemoryGB: 71
+    classes:
+    - deviceClass: b200-180gb.gpu.nvidia.com
+      test: {status: pending}
+    - deviceClass: h100-80gb.gpu.nvidia.com
+      test: {status: pending}

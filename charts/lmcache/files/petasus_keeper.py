@@ -294,6 +294,8 @@ class KeeperController(FleetEvictionController):
                 return
             if "bytesPerSecond" in answer:
                 result[step + "BytesPerSecond"] = answer["bytesPerSecond"]
+            if "p99Seconds" in answer:
+                result[step + "P99Seconds"] = answer["p99Seconds"]
             result.update({name: answer[name] for name in ("fileSystem", "transport", "direct", "error") if name in answer})
 
         try:

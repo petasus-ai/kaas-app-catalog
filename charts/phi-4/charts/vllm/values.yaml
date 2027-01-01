@@ -1,0 +1,329 @@
+# vLLM of the Petasus KaaS App Catalog.
+
+# The official image, for NVIDIA GPUs. A site that mirrors the catalog's images has its mirror
+# put before the registry when the catalog puts the chart in the App Store. It is built with CUDA
+# 13.2, which needs an NVIDIA driver of 580 or later on the nodes.
+image:
+  registry: quay.io
+  repository: petasus-ai/catalog/vllm/vllm-openai
+  tag: v0.36.0
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+model:
+  # The model, as <owner>/<name> on Hugging Face, and the name the API gives it.
+  id: Qwen/Qwen3-8B
+  # Another name for the API to give it. Empty: the id.
+  servedName: ""
+  # What it is for: chat, or embedding. Whoever connects reads it from the ConfigMap
+  # <release>-connection; vLLM itself goes by the model's files.
+  kind: chat
+
+  # From Hugging Face, unless image is set: an init container downloads the model to the volume,
+  # once, and vLLM itself makes no outside call. Off, the model has to be on the volume already,
+  # at <id>/ (Qwen/Qwen3-8B/config.json), and the pod needs no Internet at all.
+  download: true
+  # A branch, tag or commit. Of a model from S3, the sum (sha256:...) of the folder's list of files, which the console's
+  # import finds: with it a folder that has changed is not downloaded.
+  revision: main
+  # The directory of the model's files that has the tokenizer, such as tokenizer-compat, for a model that keeps one of
+  # its own there. Empty: it is beside the config.json.
+  tokenizer: ""
+  # Files of the repository to leave out: the same weights again in other formats.
+  exclude: ["original/*", "metal/*", "onnx/*", "*.gguf", "*.pth"]
+  # A mirror of Hugging Face, such as https://hf.example.com. Empty: https://huggingface.co.
+  endpoint: ""
+  # The proxy through which the pod downloads the model, such as http://proxy.example.org:3128, for a cluster that does
+  # not reach huggingface.co itself. Addresses in the cluster are called without it. Empty: none.
+  proxy: ""
+  # The Secret with the access token, for a model that asks for one. Empty: no token.
+  tokenSecret:
+    name: ""
+    key: token
+
+  # From a folder of an S3-compatible storage instead of Hugging Face, where uri is given. It is downloaded to the
+  # volume once too. Give the model a name as its id above, such as the folder's: it has a directory of that name on
+  # the volume.
+  s3:
+    # s3://<bucket>/<folder>, the folder with the model's config.json.
+    uri: ""
+    # The storage's address, such as https://s3.example.com. Empty: AWS S3.
+    endpoint: ""
+    # Only for a storage that has one and does not say so itself.
+    region: ""
+    # The Secret with the access key, for a bucket that asks for one. Empty: no key. These are the keys of the
+    # Secret that have the access key's ID and the secret access key.
+    accessKeySecret:
+      name: ""
+      accessKey: accessKey
+      secretKey: secretKey
+
+  # Whether the init container's log says every few seconds how much of the model is there, for the console to
+  # show: downloaded 19327352832 of 33145678901 bytes. Off, as turning it on makes the pods of a model that runs
+  # start again, and load the model again.
+  progress: false
+
+  # From an image instead, for a closed site: an OCI image that holds the model's files, mounted
+  # read-only as an image volume (Kubernetes 1.35 and containerd 2.1 or later on the nodes). It is
+  # the user's own image, given whole, such as harbor.example.com/models/qwen3-8b:1; the
+  # catalog mirrors none. With one, there is no volume and nothing is downloaded.
+  image: ""
+  # The directory in the image with the model's config.json.
+  imagePath: /models
+
+  # Before vLLM starts, an init container asks the vLLM in the image whether it supports the
+  # model's architecture, loads its tokenizer and can make a prompt of a chat, with the arguments
+  # below. If not, the pod stops there, and the container's termination message says why. What it
+  # cannot tell, it leaves to vLLM. It adds some seconds to a start.
+  check: true
+
+  # Whether vLLM runs the code that the model brings (--trust-remote-code). Some models have Python
+  # files of their own, and do not run without them. That code can do in the pod what vLLM can: read
+  # each request, and call any address the pod reaches. On a Petasus cluster the platform's
+  # administrator has to approve it first, for this model, this revision and this source, and the
+  # platform refuses the app without it: ask under Import Model of the App Store. With it
+  #   - revision is a whole commit of 40 digits, or image has a digest (@sha256:...),
+  #   - every start reads the model's code and settings anew from Hugging Face, and only the weights
+  #     from the volume, so a start needs the way there,
+  #   - extraArgs and extraEnv take the settings of speed and size only, none that names a file or a
+  #     second model, and networkPolicy.enabled stays on.
+  trustRemoteCode: false
+
+# The model's volume. An upgrade makes it larger where its storage class allows that, and never
+# smaller. A model used before stays on it, so size it for each one you keep.
+persistence:
+  size: 40Gi
+  # Empty: the cluster's default storage class. One node mounts the volume.
+  storageClass: ""
+  # For more than one pod: a storage class whose volumes many nodes mount at once (ReadWriteMany). It
+  # has a volume of its own, <release>-models-<class>, as a claim cannot change its class: the model is
+  # downloaded to it once more, for all pods. Each revision has a directory of its own there. An image
+  # of the model (model.image) needs none.
+  sharedStorageClass: ""
+  # A claim of your own to use instead, such as one that holds the models already.
+  existingClaim: ""
+  # Each revision of the model in a directory of its own, <id>@<revision>, as sharedStorageClass does by
+  # itself. An existingClaim needs it for more than one pod, so that one with the old values still starts
+  # while others change. The model is downloaded once more when it is turned on.
+  perRevision: false
+  # The chart writes on its claim which models it holds. An install that finds the volume of an earlier
+  # app of the same name, with another model on it, stops. true: put this model beside that one.
+  allowOtherModel: false
+
+gpu:
+  # How the pod asks for its GPUs:
+  #   dra       a ResourceClaimTemplate for deviceClass (Dynamic Resource Allocation), the way of
+  #             a Petasus Kubernetes cluster, where the NVIDIA DRA driver gives out the GPUs.
+  #   extended  resourceName, for a cluster with NVIDIA's device plugin. The DRA driver takes
+  #             nvidia.com/gpu too, as gpu.nvidia.com.
+  #   none      no GPU: for the CPU image, to try the chart.
+  request: dra
+  # GPUs of the pod, all on one node. vLLM splits the model over them (--tensor-parallel-size),
+  # so the number has to divide the model's attention heads: 1, 2, 4 or 8 for most.
+  count: 1
+  # gpu.nvidia.com is a whole GPU of any model. Name the model's own class, such as
+  # b200-180gb.gpu.nvidia.com, to choose it, and where a quota limits GPUs by model: such a quota
+  # refuses gpu.nvidia.com. mig.nvidia.com is a MIG device; choose its profile in selectors, and
+  # keep the count at 1, as vLLM cannot split a model over MIG devices.
+  deviceClass: gpu.nvidia.com
+  # CEL expressions the devices have to match, such as
+  # device.attributes["gpu.nvidia.com"].profile == "3g.90gb".
+  selectors: []
+  resourceName: nvidia.com/gpu
+
+# Tokens of a request and its answer together. auto: the model's own length, or as much of it as
+# the GPU's memory holds.
+maxModelLen: auto
+# How many requests vLLM works on at once (--max-num-seqs). 0: vLLM's own choice, here and below.
+maxNumSeqs: 0
+# Tokens of one step of the engine (--max-num-batched-tokens). More: the first token of a long prompt
+# comes sooner, and the answers that are being written wait longer.
+maxNumBatchedTokens: 0
+# The part of the GPU's memory that vLLM takes, such as 0.9 (--gpu-memory-utilization).
+gpuMemoryUtilization: 0
+# Speculative decoding (--speculative-config). Only ngram, which guesses the next tokens from the
+# prompt, such as {method: ngram, num_speculative_tokens: 4, prompt_lookup_max: 4}. The methods that
+# need a second model are not tested. Empty: off.
+speculativeConfig: {}
+# The KV cache beyond the GPU's memory. NOT TESTED on a GPU yet.
+kvOffload:
+  # GiB of the node's memory for each pod, whatever its number of GPUs; 0 is off. The chart adds it to
+  # shmSize and to the container's memory. Less than twice the GPU's KV cache brings little.
+  sizeGiB: 0
+  # The cluster's AI storage, by an LMCache server on each node. With it, sizeGiB does not count.
+  storage:
+    enabled: false
+    # The LMCache server of the pod's own node, such as tcp://lmcache.ai-storage.svc.
+    address: ""
+    port: 5555
+    # The Secret of this project, and the key in it, that the LMCache server takes this model by. The model service
+    # makes it.
+    keySecret:
+      name: petasus-ai-storage
+      key: engine-key
+    # What this model needs with it, such as [--mamba-cache-mode=align].
+    extraArgs: []
+# Pictures in a chat, sent inside the request. vLLM never fetches one from an address. NOT TESTED yet.
+imageInput:
+  # Whether the model has passed its test with pictures. Its model file says so; without it a profile
+  # refuses enabled.
+  offered: false
+  enabled: false
+  # Of one request.
+  maxImages: 4
+# How vLLM reads the weights at its start.
+weightLoading:
+  # Run:ai Model Streamer reads with several threads at once. NOT TESTED on a GPU yet.
+  streamer: false
+  concurrency: 16
+# More arguments of vllm serve: a list, or one string split at its spaces. What this chart sets itself
+# is refused here, with the value to use instead (files/refused-args.yaml). These are for Qwen3:
+# they tell vLLM how the model writes a tool call and its reasoning. Open WebUI sends tools with
+# its chats, and vLLM refuses them without a parser. Another family of models has its own
+# (https://docs.vllm.ai/en/v0.36.0/features/tool_calling/).
+extraArgs: --enable-auto-tool-choice --tool-call-parser hermes --reasoning-parser qwen3
+extraEnv: []
+
+# How long vLLM may take to load the model, after the download, before it is restarted.
+startupMinutes: 60
+# How long a pod that has to go, for an upgrade or a node's maintenance, may still write the answers
+# it has begun. It takes no new request meanwhile, and goes as soon as the last answer is out. A longer
+# one is cut off. The model is away until the new pod has loaded it.
+drainSeconds: 600
+# What Kubernetes asks vLLM to learn whether it works. /health_generate has the engine run the model
+# once, when it has no request to work on: an engine that hangs is found, and started again after
+# about three minutes. /health asks only whether the engine's process is there: take it for a model
+# that /health_generate finds ill though it answers, or that is put to sleep.
+healthPath: /health_generate
+# /dev/shm, in memory, which vLLM's processes talk through. It counts as the container's memory.
+shmSize: 8Gi
+
+resources:
+  requests:
+    cpu: "2"
+    memory: 8Gi
+  limits:
+    memory: 32Gi
+
+# The profile in use, a tested way to run the model. The app of one model brings profiles; this
+# chart by itself has none, and then profile, modelDefaults and overrides stay empty.
+#
+# A profile sets gpu, resources, shmSize, startupMinutes, extraEnv and what is from maxModelLen to
+# extraArgs above. Do not change those above then: the install would stop and say so. Each is what overrides says, else
+# the profile, else modelDefaults, else the value above. Only extraArgs and extraEnv add up: the
+# arguments one after the other, of which vLLM takes the last where one comes twice, without those
+# above, which are Qwen3's; the variables by their names.
+profile: ""
+profiles: {}
+#  standard:
+#    maxModelLen: 65536
+#    gpu: {deviceClass: h100-80gb.gpu.nvidia.com}
+# What all the profiles of a model have in common.
+modelDefaults: {}
+# Your own changes to the profile, such as maxModelLen: 32768.
+overrides: {}
+
+# LoRA adapters: small weights beside the model's, each a model of its own name in the API. They load
+# when vLLM starts, so a change starts the pods anew. Before that each is checked, and one that is not
+# for this model is left out, so that the others go on: the container adapters says why.
+adapters:
+  # The directory of each, with adapter_config.json and adapter_model.safetensors, on the volume:
+  #   - name: docs-qa-legal
+  #     path: adapters/docs-qa-legal
+  #     # What adapter_config.json says as its base model, where that is not model.id.
+  #     baseModel: ""
+  list: []
+  # The claim they are on. Empty: the model's volume. A model from an image needs one.
+  claim: ""
+  # The highest rank: 1, 8, 16, 32, 64, 128, 256, 320 or 512, and how many work in one step of the
+  # engine. More of either leaves less memory for the KV cache.
+  maxRank: 16
+  maxLoras: 1
+
+# How many pods serve the model, each with GPUs of its own. More than one need a volume that they
+# share (persistence.sharedStorageClass, or an existingClaim of that kind) or model.image. An upgrade
+# then changes one pod at a time, and stops at one that does not start; a single pod goes before the
+# new one comes, as that one needs its GPUs.
+replicas: 1
+# An upgrade leaves the number of pods as it finds it, for a controller that sets it. It does that with
+# autoscaling.enabled too.
+keepReplicas: false
+# More pods while requests wait, and fewer again when one less would do. It needs metrics.enabled, and
+# the platform's monitoring, which offers metrics to autoscalers: without it the number stays as it is. It
+# rests while versions.other is enabled.
+autoscaling:
+  enabled: false
+  minReplicas: 1
+  maxReplicas: 4
+  # How many requests may wait, on average, for each pod.
+  waitingPerReplica: 5
+  # One more pod when more have waited for afterSeconds, and one less after a quiet afterSeconds.
+  scaleUp: {afterSeconds: 60, pods: 1}
+  scaleDown: {afterSeconds: 600, pods: 1}
+  # Times with a higher minimum. The chart only writes them on the HorizontalPodAutoscaler; the
+  # platform's controller goes by them. Of two at one time the higher one counts.
+  timeZone: Asia/Seoul
+  schedules: []
+  #  - {days: Mon-Fri, from: "08:00", to: "20:00", minReplicas: 2}
+
+# Two versions side by side, to move requests from one to the other step by step. Each has a
+# Deployment and a Service of its own.
+versions:
+  # The Deployment that the values above are for: a is <release>, b is <release>-b. To make the other
+  # version the one above, swap the values and the slot: no pod restarts by that.
+  slot: a
+  # The second version, in the other slot.
+  other:
+    enabled: false
+    replicas: 1
+    # What differs from the values above, such as {image: {tag: v0.37.0}}. Maps are put together field by
+    # field, but overrides, modelDefaults, profiles, speculativeConfig, resources and nodeSelector replace
+    # the one above whole.
+    values: {}
+
+# A second Service, <release>-pods, whose name gives the address of each pod, for a gateway that sends
+# a conversation to the same pod. With several pods, or autoscaling, it is there by itself. true: with one too.
+headlessService:
+  enabled: false
+
+# The PriorityClass of the pods. It has to exist. A model that starts again is then placed before apps
+# that wait. A change starts the pods anew. Empty: petasus-model-server, which the platform brings, for new
+# pods of a cluster that has it.
+priorityClassName: ""
+
+# The Secret with the key that the API asks for, under api-key. Empty: one of the app's own, named
+# as the release. Apps that name the same one share its key: the first makes the Secret, and it
+# stays when they are deleted.
+apiKeySecret:
+  name: ""
+
+# The cluster's model gateway, LiteLLM of the stack LLM Gateway.
+gateway:
+  # Offer the model to it: the network policy lets the gateway in, and the platform, and the
+  # ConfigMap <release>-connection gets the label models.petasus.io/register. A platform that
+  # registers models finds it by that, and adds the model once it answers; on another, add the
+  # model in LiteLLM yourself.
+  register: false
+  # The gateway's project.
+  project: llm-gateway
+
+# vLLM's metrics, such as the requests that wait, for the cluster's monitoring and for scaling by
+# them. The chart makes a ServiceMonitor where the cluster knows that kind; where monitoring comes
+# later, the next upgrade does. Turn it off if you have made a monitor of your own for the Service,
+# or each metric counts twice.
+metrics:
+  enabled: true
+  # The project of the cluster's Prometheus, which the network policy lets in.
+  prometheusProject: monitoring-system
+
+# Who reaches vLLM: the pods of the app's own project, Prometheus with metrics.enabled, and the
+# gateway with gateway.register. The API key guards /v1, but vLLM serves other paths without one,
+# /invocations among them, which runs the model too.
+networkPolicy:
+  enabled: true
+  # Off, the app's own project is kept out too, so that the gateway is the only way to the model,
+  # with its keys and limits.
+  sameProject: true
+
+nodeSelector: {}
+tolerations: []

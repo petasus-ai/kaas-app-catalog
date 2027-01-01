@@ -1,0 +1,56 @@
+# EmbeddingGemma 2, for the search of documents with a small model.
+name: embeddinggemma-2
+displayName: embeddinggemma-2
+description: embeddinggemma-2, a small model that makes vectors of texts, for the search of long documents.
+descriptions:
+  ko: 긴 문서 검색에 쓰는 작은 임베딩 모델.
+  zh: 可一次读取长文档的小型嵌入模型。
+  tc: 可一次讀取長文件的小型嵌入模型。
+  ja: 長い文書を一度に読む小さな埋め込みモデル。
+# Offered before its tests on a GPU, and named so in the App Store. 1.0.0, without offerUntested, comes
+# once every profile here has passed.
+chartVersion: 0.1.0
+offerUntested: true
+kind: embedding
+use: embedding
+order: 270
+icon: google
+level: minimal
+contextLength: 8192
+# The card: "100+ languages".
+languages: {count: 100, atLeast: true}
+source:
+  id: google/embeddinggemma-2
+  revision: f9972ac22e696a105c482202646979e33e4b5a1e
+  architecture: EmbeddingGemma2Model
+  weightsGB: 1.49
+license:
+  name: Apache-2.0
+  url: https://huggingface.co/google/embeddinggemma-2
+  commercialUse: true
+requirements: {kubernetes: ">=1.34.0", nvidiaDriver: ">=580"}
+engines:
+  vllm:
+    minVersion: 0.36.0
+    extraArgs:
+    - --runner=pooling
+    # It takes no pictures: vLLM would fetch the address in a request, any inside the cluster too.
+    - --language-model-only
+profiles:
+- intent: standard
+  engine: vllm
+  values: {maxModelLen: 8192}
+  gpu:
+    podGroups: [{pods: 1, gpusPerPod: 1}]
+    # Estimated: 1.5 GB of weights and 0.1 GB for one text of 8,192 tokens.
+    minMemoryGB: 8
+    classes:
+    - name: mig-1g-23gb
+      deviceClass: mig.nvidia.com
+      selectors: ['device.attributes["gpu.nvidia.com"].profile == "1g.23gb"']
+      memoryGB: 23
+      test: {status: pending}
+    - deviceClass: b200-180gb.gpu.nvidia.com
+      test: {status: pending}
+    - deviceClass: h100-80gb.gpu.nvidia.com
+      test: {status: pending}

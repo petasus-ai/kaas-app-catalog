@@ -199,8 +199,8 @@ func (im *Importer) ImportFile(ctx context.Context, file string) error {
 // ensureApp returns the catalog's app of the chart, made when there is none. It is known by the
 // label catalog.petasus.io/chart, so an app of the same name that the catalog did not make, a
 // user's or one openpitrix-jobs imported, is left alone. An app with another name than
-// import-config.yaml gives it is renamed, and so is its store copy; both get the chart's icon, badge
-// and description too.
+// import-config.yaml gives it is renamed, and so is its store copy; both get the chart's icon, badge,
+// requirement and description too.
 func (im *Importer) ensureApp(ctx context.Context, chrt *chart.Chart) (*v1alpha1.HelmApplication, error) {
 	name := im.Config.AppName(chrt)
 	translated, err := im.Descriptions.Annotation(chrt)
@@ -208,6 +208,7 @@ func (im *Importer) ensureApp(ctx context.Context, chrt *chart.Chart) (*v1alpha1
 		return nil, err
 	}
 	look := look{name: name, icon: chrt.Metadata.Icon, badge: chrt.Metadata.Annotations[constants.BadgeAnnotationKey],
+		requires:    chrt.Metadata.Annotations[requires.Annotation],
 		description: im.Descriptions.English(chrt), descriptions: translated, ofChart: chrt.Metadata.Description}
 	apps := &v1alpha1.HelmApplicationList{}
 	if err := im.Client.List(ctx, apps, client.MatchingLabels{BuiltinKey: "true", constants.CatalogChartLabelKey: chrt.Name()}); err != nil {
@@ -257,6 +258,9 @@ func (im *Importer) ensureApp(ctx context.Context, chrt *chart.Chart) (*v1alpha1
 	annotations := map[string]string{constants.CreatorAnnotationKey: creator}
 	if look.badge != "" {
 		annotations[constants.BadgeAnnotationKey] = look.badge
+	}
+	if look.requires != "" {
+		annotations[requires.Annotation] = look.requires
 	}
 	if look.descriptions != "" {
 		annotations[constants.DescriptionsAnnotationKey] = look.descriptions
@@ -415,6 +419,8 @@ func (im *Importer) activate(ctx context.Context, ver *v1alpha1.HelmApplicationV
 // look is how the App Store shows an app, not what a version of it installs.
 type look struct {
 	name, icon, badge string
+	// requires is of the app's newest chart: the App Store says it on the app's card.
+	requires string
 	// description is in English, and descriptions the same in the console's other languages, as the
 	// annotation holds them.
 	description, descriptions string
@@ -426,6 +432,7 @@ type look struct {
 // Store stays, without the translations, which are of the chart's.
 func (im *Importer) restyle(ctx context.Context, app *v1alpha1.HelmApplication, l look, versions []v1alpha1.HelmApplicationVersion) error {
 	was := look{name: app.Spec.Name, icon: app.Spec.Icon, badge: app.Annotations[constants.BadgeAnnotationKey],
+		requires:    app.Annotations[requires.Annotation],
 		description: app.Spec.Description, descriptions: app.Annotations[constants.DescriptionsAnnotationKey], ofChart: l.ofChart}
 	if !fromTheCatalog(was, l, versions) {
 		l.description, l.descriptions = was.description, ""
@@ -433,10 +440,11 @@ func (im *Importer) restyle(ctx context.Context, app *v1alpha1.HelmApplication, 
 	if was == l {
 		return nil
 	}
-	klog.Infof("giving the app %s (%s) its name, icon, badge and description", l.name, app.Name)
+	klog.Infof("giving the app %s (%s) its name, icon, badge, requirement and description", l.name, app.Name)
 	patch := client.MergeFrom(app.DeepCopy())
 	app.Spec.Name, app.Spec.Icon, app.Spec.Description = l.name, l.icon, l.description
-	for key, value := range map[string]string{constants.BadgeAnnotationKey: l.badge, constants.DescriptionsAnnotationKey: l.descriptions} {
+	for key, value := range map[string]string{constants.BadgeAnnotationKey: l.badge, requires.Annotation: l.requires,
+		constants.DescriptionsAnnotationKey: l.descriptions} {
 		if value == "" {
 			delete(app.Annotations, key)
 		} else {
@@ -444,7 +452,7 @@ func (im *Importer) restyle(ctx context.Context, app *v1alpha1.HelmApplication, 
 		}
 	}
 	if err := im.Client.Patch(ctx, app, patch); err != nil {
-		return fmt.Errorf("give the app %s its name %s, icon, badge and description: %w", app.Name, l.name, err)
+		return fmt.Errorf("give the app %s its name %s, icon, badge, requirement and description: %w", app.Name, l.name, err)
 	}
 	return nil
 }

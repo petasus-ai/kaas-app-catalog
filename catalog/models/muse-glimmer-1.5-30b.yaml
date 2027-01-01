@@ -1,0 +1,80 @@
+# Muse Glimmer 1.5 30B, for long documents and agents.
+name: muse-glimmer-1.5-30b
+displayName: Muse-Glimmer-1.5-30B
+description: Muse-Glimmer-1.5-30B, a language model for long documents, tools and agents.
+descriptions:
+  ko: 긴 문서와 에이전트 작업에 맞춘 범용 모델.
+  zh: 适合长文档和智能体任务的通用模型。
+  tc: 適合長文件與代理程式工作的通用模型。
+  ja: 長い文書とエージェント作業に合わせた汎用モデル。
+# Offered before its tests on a GPU, and named so in the App Store. 1.0.0, without offerUntested, comes
+# once every profile here has passed.
+chartVersion: 0.1.0
+offerUntested: true
+kind: chat
+use: chat
+order: 40
+icon: muse
+level: minimal
+contextLength: 1048576
+# No languages: its maker does not say how many it knows.
+reasoning: {levels: 4}
+source:
+  id: meta-models/Muse-Glimmer-1.5-30B
+  revision: 4bc2b4050e6e7ea0d989131dbe55d7eb5b1a72aa
+  architecture: MuseGlimmerForConditionalGeneration
+  weightsGB: 59.55
+license:
+  name: Apache-2.0
+  url: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B/blob/4bc2b4050e6e7ea0d989131dbe55d7eb5b1a72aa/LICENSE
+  commercialUse: true
+requirements: {kubernetes: ">=1.34.0", nvidiaDriver: ">=580"}
+engines:
+  vllm:
+    minVersion: 0.36.0
+    extraArgs:
+    - --enable-auto-tool-choice
+    - --tool-call-parser=muse_glimmer
+    - --reasoning-parser=muse_glimmer
+    # No pictures unless a user turns them on, and then inside the request alone: vLLM would fetch an address in it,
+    # any inside the cluster too.
+    - --language-model-only
+    imageInput: {offered: true}
+profiles:
+- intent: standard
+  engine: vllm
+  values: {maxModelLen: 65536}
+  gpu:
+    podGroups: [{pods: 1, gpusPerPod: 1}]
+    # Estimated: 59.6 GB of weights and 1.0 GB for one request of 65,536 tokens.
+    minMemoryGB: 67
+    classes:
+    - deviceClass: b200-180gb.gpu.nvidia.com
+      test: {status: pending}
+    - deviceClass: h100-80gb.gpu.nvidia.com
+      test: {status: pending}
+- intent: long-context
+  engine: vllm
+  values: {maxModelLen: 262144}
+  gpu:
+    podGroups: [{pods: 1, gpusPerPod: 1}]
+    # Estimated: 59.6 GB of weights and 3.6 GB for one request of 262,144 tokens.
+    minMemoryGB: 70
+    classes:
+    - deviceClass: b200-180gb.gpu.nvidia.com
+      test: {status: pending}
+    - deviceClass: h100-80gb.gpu.nvidia.com
+      test: {status: pending}
+# Several pods of the same, each on a GPU of its own: the install form starts with four.
+- intent: many-users
+  engine: vllm
+  values: {maxModelLen: 65536}
+  gpu:
+    podGroups: [{pods: 1, gpusPerPod: 1}]
+    # Estimated: 59.6 GB of weights and 1.0 GB for one request of 65,536 tokens.
+    minMemoryGB: 67
+    classes:
+    - deviceClass: b200-180gb.gpu.nvidia.com
+      test: {status: pending}
+    - deviceClass: h100-80gb.gpu.nvidia.com
+      test: {status: pending}

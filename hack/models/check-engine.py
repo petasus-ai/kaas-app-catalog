@@ -17,12 +17,14 @@ import sys
 import tempfile
 from importlib.metadata import version
 
-from huggingface_hub import snapshot_download
+from huggingface_hub import list_repo_files, snapshot_download
 
 CHECK = "/check-model.py"
 # The files of a repository but its weights, and pictures and other formats of them.
 LEAVE_OUT = ["*.safetensors", "*.bin", "*.pth", "*.pt", "*.gguf", "*.h5", "*.msgpack", "*.onnx*", "original/*", "metal/*", "onnx/*",
              "*.png", "*.jpg", "*.mp4"]
+# A file of weights with none in it.
+EMPTY = (2).to_bytes(8, "little") + b"{}"
 
 
 def parsers(args):
@@ -30,6 +32,7 @@ def parsers(args):
     # As in the chart's check: there is no GPU here, and vLLM reads no arguments without a device it knows.
     os.environ["VLLM_TARGET_DEVICE"] = "cpu"
     from vllm.entrypoints.common.cli_args import make_arg_parser, validate_api_server_args, validate_parsed_serve_args
+    from vllm.parser import ParserManager
     from vllm.reasoning import ReasoningParserManager
     from vllm.utils.argparse_utils import FlexibleArgumentParser
 
@@ -40,6 +43,8 @@ def parsers(args):
         validate_api_server_args(parsed)
         if parsed.reasoning_parser and parsed.reasoning_parser not in ReasoningParserManager.list_registered():
             raise KeyError(f"invalid reasoning parser: {parsed.reasoning_parser}")
+        # Some need a package that the image has not (cohere_command4): vLLM stops for it, once it has loaded the weights.
+        ParserManager.get_parser(parsed.tool_call_parser, parsed.reasoning_parser, parsed.enable_auto_tool_choice)
     except SystemExit:
         return "vllm serve does not take these arguments"
     except Exception as e:
@@ -51,6 +56,11 @@ def check(request):
     out = dict(request)
     with tempfile.TemporaryDirectory() as home:
         model = snapshot_download(request["id"], revision=request["revision"], ignore_patterns=LEAVE_OUT, local_dir=home + "/model")
+        # Where the weights have Mistral's names, vLLM reads Mistral's configuration instead of config.json. Empty ones do.
+        for name in list_repo_files(request["id"], revision=request["revision"]):
+            if re.fullmatch(r"consolidated.*\.safetensors", name):
+                with open(os.path.join(model, name), "wb") as f:
+                    f.write(EMPTY)
         with open(os.path.join(model, "config.json"), encoding="utf-8") as f:
             out["configArchitecture"] = (json.load(f).get("architectures") or [""])[0]
         args = request["args"]
@@ -60,8 +70,9 @@ def check(request):
         run = subprocess.run(
             [sys.executable, "-P", CHECK, model, "--served-model-name=m", "--host=0.0.0.0", "--port=8000", *args],
             capture_output=True, text=True, timeout=600,
-            # As the chart has it: what the model needs from elsewhere shows here.
-            env={**os.environ, "HOME": home, "HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1", "VLLM_NO_USAGE_STATS": "1"},
+            # As the chart has it: what the model needs from elsewhere shows here. And with an empty list of GPUs vLLM
+            # loads Triton without one, which the code of some models (Inkling 2) has to have to be looked at.
+            env={**os.environ, "CUDA_VISIBLE_DEVICES": "", "HOME": home, "HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1", "VLLM_NO_USAGE_STATS": "1"},
         )
         said = [line for line in run.stdout.splitlines() if re.match(r"vLLM \S+ supports this model|Could not", line)]
         print(request["id"], run.returncode, *said, run.stderr[-3000:], sep="\n", file=sys.stderr)

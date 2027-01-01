@@ -1,0 +1,65 @@
+# Mi:dm 2.0 Base, for Korean. It takes 32,768 tokens at most, so there is no profile for long documents.
+name: midm-2.0-base
+displayName: Midm-2.0-Base
+description: Midm-2.0-Base, KT's language model for chats and documents in Korean.
+descriptions:
+  ko: 한국어 대화와 문서 업무에 맞춘 모델.
+  zh: 适合韩语对话和文档工作的模型。
+  tc: 適合韓語對話與文件工作的模型。
+  ja: 韓国語の会話と文書業務に合わせたモデル。
+# Offered before its tests on a GPU, and named so in the App Store. 1.0.0, without offerUntested, comes
+# once every profile here has passed.
+chartVersion: 0.1.0
+offerUntested: true
+kind: chat
+use: korean
+order: 80
+icon: kt
+level: minimal
+contextLength: 32768
+languages: {count: 2, korean: true}
+source:
+  id: K-intelligence/Midm-2.0-Base-Instruct
+  revision: 35479c5fc9a18a5db7cc6dbadcf1db68db7beab0
+  architecture: LlamaForCausalLM
+  weightsGB: 23.09
+license:
+  name: MIT
+  url: https://huggingface.co/K-intelligence/Midm-2.0-Base-Instruct/blob/35479c5fc9a18a5db7cc6dbadcf1db68db7beab0/LICENSE.txt
+  commercialUse: true
+requirements: {kubernetes: ">=1.34.0", nvidiaDriver: ">=580"}
+engines:
+  vllm:
+    # No tool calls: its maker has a parser of its own for them, which is code that vLLM does not have.
+    minVersion: 0.36.0
+profiles:
+- intent: standard
+  engine: vllm
+  values: {maxModelLen: 32768}
+  gpu:
+    podGroups: [{pods: 1, gpusPerPod: 1}]
+    # Estimated: 23.1 GB of weights and 6.4 GB for one request of 32,768 tokens.
+    minMemoryGB: 33
+    classes:
+    - name: mig-2g-45gb
+      deviceClass: mig.nvidia.com
+      selectors: ['device.attributes["gpu.nvidia.com"].profile == "2g.45gb"']
+      memoryGB: 45
+      test: {status: pending}
+    - deviceClass: b200-180gb.gpu.nvidia.com
+      test: {status: pending}
+    - deviceClass: h100-80gb.gpu.nvidia.com
+      test: {status: pending}
+# Several pods of the same, each on a GPU of its own: the install form starts with four.
+- intent: many-users
+  engine: vllm
+  values: {maxModelLen: 32768}
+  gpu:
+    podGroups: [{pods: 1, gpusPerPod: 1}]
+    # Estimated: 23.1 GB of weights and 6.4 GB for one request of 32,768 tokens.
+    minMemoryGB: 33
+    classes:
+    - deviceClass: b200-180gb.gpu.nvidia.com
+      test: {status: pending}
+    - deviceClass: h100-80gb.gpu.nvidia.com
+      test: {status: pending}

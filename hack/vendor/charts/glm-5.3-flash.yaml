@@ -1,0 +1,2 @@
+# Made by make models from catalog/models/glm-5.3-flash.yaml; do not edit it.
+- local: vllm
