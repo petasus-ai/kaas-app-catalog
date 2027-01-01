@@ -1,0 +1,61 @@
+name: Try
+
+# Tries the new versions of apps on a cluster of their own, catalog-ci: each is installed as main has it, gets something
+# into it, is upgraded, and must work and still have it (hack/try-upgrade, test/upgrade). CI sees only what the charts
+# render. The runner is a pod of that cluster (deploy/try-runner) with all rights there, so this runs only for the branches
+# of Renovate and by hand. There is one runner: the tries of several pull requests wait for each other.
+on:
+  push:
+    branches: ["renovate/app-**"]
+  workflow_dispatch:
+    inputs:
+      apps:
+        description: Apps, with spaces between them. Without one, those of another version than in base
+        default: ""
+      base:
+        description: The commit whose versions are installed first
+        default: origin/main
+
+concurrency:
+  group: try-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  upgrade:
+    name: Upgrade on a cluster
+    runs-on: [self-hosted, catalog-ci]
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: false # the runner keeps its own
+      - name: Helm and kubectl
+        env:
+          HELM: 3.22.2
+          HELM_SHA256: ceb5ab7ba9f8e973a79c23fe68b5932dbf4f943cb2de0679aaf54e68794a9ffd
+          KUBECTL: 1.37.4
+          KUBECTL_SHA256: dbb78632a3ce9f64c5dbe98bf4200d3063ef67f806745cdf95caf0e1497f4ca8
+        run: |
+          set -euo pipefail
+          bin="$RUNNER_TEMP/bin"
+          mkdir -p "$bin"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/helm.tgz" "https://get.helm.sh/helm-v$HELM-linux-amd64.tar.gz"
+          curl -fsSL --retry 3 -o "$bin/kubectl" "https://dl.k8s.io/release/v$KUBECTL/bin/linux/amd64/kubectl"
+          printf '%s  %s\n' "$HELM_SHA256" "$RUNNER_TEMP/helm.tgz" "$KUBECTL_SHA256" "$bin/kubectl" | sha256sum -c
+          tar -xzf "$RUNNER_TEMP/helm.tgz" -C "$bin" --strip-components 1 linux-amd64/helm
+          chmod +x "$bin/kubectl"
+          echo "$bin" >> "$GITHUB_PATH"
+      - name: Upgrade
+        env:
+          APPS: ${{ inputs.apps }}
+          BASE: ${{ inputs.base || 'origin/main' }}
+        run: |
+          read -ra apps <<< "$APPS"
+          go run ./hack/try-upgrade -base "$BASE" "${apps[@]}"

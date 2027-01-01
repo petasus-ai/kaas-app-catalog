@@ -292,6 +292,7 @@ How to make an app or a stack template, step by step and with an example to copy
 
 To try a template on a test cluster:
 `KUBECONFIG=<file> go run ./hack/try-template catalog/templates/<file>` installs its tasks in order.
+`KUBECONFIG=<file> go run ./hack/try-upgrade <app>` tries the upgrade of an app from `main`'s version ([how](test/upgrade/README.md)).
 
 ## New versions of others
 
@@ -325,6 +326,11 @@ whose setting of a version, such as `rayVersion`, is not that of its images.
 
 An image of `quay.io/petasus-ai/catalog` is a copy, so Renovate looks at Docker Hub for its new versions. Renovate finds an
 image by the way it is written, and `test/catalog` fails for one that it would not find.
+
+**What is tried on a cluster.** `try.yml` takes each pull request of an app to a KaaS cluster of its own: it installs the app as `main` has
+it, puts something in, upgrades it, and looks whether the app works and still has it. [test/upgrade](test/upgrade/README.md) says how,
+and has the apps that can be tried so far; of another, the run says that it was not. The result stands in the pull request
+beside the other checks. A person still merges it.
 
 By hand: change the version in `hack/vendor/charts/<chart>.yaml`, in `charts/<chart>/values.yaml` or in a template, then
 `make bump`. It compares the files with the last commit.

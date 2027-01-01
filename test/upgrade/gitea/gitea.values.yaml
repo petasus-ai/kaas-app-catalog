@@ -1,0 +1,10 @@
+# As the stack template git-server sets it.
+gitea:
+  persistence: {size: 1Gi}
+  gitea:
+    config:
+      server: {DOMAIN: gitea-http, ROOT_URL: "http://gitea-http:3000/"}
+      database: {DB_TYPE: postgres, HOST: "postgresql:5432", NAME: app, USER: app}
+    additionalConfigFromEnvs:
+    - name: GITEA__DATABASE__PASSWD
+      valueFrom: {secretKeyRef: {name: postgresql, key: password}}

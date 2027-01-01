@@ -1,0 +1,2 @@
+# A repository with a file, an issue and a token, in Gitea's volume and its PostgreSQL.
+first: [postgresql]
