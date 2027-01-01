@@ -31,6 +31,10 @@ a dict of Values (with the profile's in it), Release, Chart, Files, Capabilities
 {{- $dir = printf "/image/%s" (trimPrefix "/" .Values.model.imagePath) }}
 {{- end }}
 {{- $download := and .Values.model.download (not .Values.model.image) }}
+{{- $s3 := and $download .Values.model.s3.uri }}
+{{- if and $s3 (not (regexMatch "^s3://[a-z0-9][a-z0-9.-]{1,61}[a-z0-9](/[^/$]+)*/?$" $s3)) }}
+{{- fail (printf "model.s3.uri is s3://<bucket>/<folder>, not %s" $s3) }}
+{{- end }}
 {{- /*
 With the model's own code, vLLM gets the directory /approved. The volume may hold files of another source
 under the same name, and any app of the project may write there: only the weights come from it.
@@ -43,6 +47,8 @@ under the same name, and any app of the project may write there: only the weight
 {{- end }}
 {{- else if not $download }}
 {{- fail "model.trustRemoteCode is for a model of Hugging Face or of an image: the files of a volume can change" }}
+{{- else if $s3 }}
+{{- fail "model.trustRemoteCode is for a model of Hugging Face or of an image, not for one of S3" }}
 {{- else if not (regexMatch "^[0-9a-f]{40}$" (toString .Values.model.revision)) }}
 {{- fail "with model.trustRemoteCode, model.revision is a whole commit of 40 digits: a branch may be other code tomorrow" }}
 {{- else }}
@@ -302,7 +308,66 @@ spec:
       {{- if or $download .Values.model.check $adapters.list }}
       initContainers:
       {{- end }}
-      {{- if $download }}
+      {{- if $s3 }}
+      # The file .downloaded says which folder and revision the directory holds, whole: with it the pod starts
+      # without the storage. A download cut short goes on with the files that are not there yet.
+      - name: download
+        image: {{ .Values.image.registry }}/{{ .Values.image.repository }}:{{ .Values.image.tag }}
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        # -P: no module comes from the working directory.
+        command: [python3, -P, -c]
+        args:
+        - |
+          {{- .Files.Get "files/download-s3.py" | nindent 10 }}
+        - {{ $dir | quote }}
+        {{- if include "vllm.perRevision" . }}
+        - --lock
+        {{- end }}
+        {{- range .Values.model.exclude }}
+        - {{ printf "--exclude=%s" . | quote }}
+        {{- end }}
+        env:
+        - name: HOME
+          value: /home/vllm
+        {{- with .Values.model.s3 }}
+        - name: MODEL_S3_URI
+          value: {{ .uri | quote }}
+        - name: MODEL_REVISION
+          value: {{ $.Values.model.revision | quote }}
+        {{- with .endpoint }}
+        - name: MODEL_S3_ENDPOINT
+          value: {{ . | quote }}
+        {{- end }}
+        {{- with .region }}
+        - name: MODEL_S3_REGION
+          value: {{ . | quote }}
+        {{- end }}
+        # No key but the one below: none of the node's, and none of a file.
+        - name: AWS_EC2_METADATA_DISABLED
+          value: "true"
+        {{- if .accessKeySecret.name }}
+        - name: AWS_ACCESS_KEY_ID
+          valueFrom:
+            secretKeyRef:
+              name: {{ .accessKeySecret.name }}
+              key: {{ .accessKeySecret.accessKey }}
+        - name: AWS_SECRET_ACCESS_KEY
+          valueFrom:
+            secretKeyRef:
+              name: {{ .accessKeySecret.name }}
+              key: {{ .accessKeySecret.secretKey }}
+        {{- end }}
+        {{- end }}
+        resources:
+          {{- toYaml .Values.resources | nindent 10 }}
+        securityContext:
+          {{- include "vllm.containerSecurityContext" . | nindent 10 }}
+        volumeMounts:
+        - name: models
+          mountPath: /models
+        - name: home
+          mountPath: /home/vllm
+      {{- else if $download }}
       # The file .downloaded says which model and revision the directory holds, whole: with it the
       # pod starts without Hugging Face. A download cut short goes on where it stopped.
       - name: download

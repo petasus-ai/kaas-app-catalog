@@ -21,7 +21,8 @@ model:
   # the volume already (persistence.existingClaim), at <id>/, as in Qwen/Qwen3-8B/config.json, and nothing
   # is downloaded.
   download: true
-  # A branch, tag or commit.
+  # A branch, tag or commit. Of a model from S3, the sum (sha256:...) of the folder's list of files, which the console's
+  # import finds: with it a folder that has changed is not downloaded.
   revision: main
   # Files of the repository to leave out: the same weights again in other formats.
   exclude: ["original/*", "metal/*", "onnx/*", "*.gguf", "*.pth"]
@@ -31,6 +32,23 @@ model:
   tokenSecret:
     name: ""
     key: token
+
+  # From a folder of an S3-compatible storage instead of Hugging Face, where uri is given. It is downloaded to the
+  # volume once too. Give the model a name as its id above, such as the folder's: it has a directory of that name on
+  # the volume.
+  s3:
+    # s3://<bucket>/<folder>, the folder with the model's config.json.
+    uri: ""
+    # The storage's address, such as https://s3.example.com. Empty: AWS S3.
+    endpoint: ""
+    # Only for a storage that has one and does not say so itself.
+    region: ""
+    # The Secret with the access key, for a bucket that asks for one. Empty: no key. These are the keys of the
+    # Secret that have the access key's ID and the secret access key.
+    accessKeySecret:
+      name: ""
+      accessKey: accessKey
+      secretKey: secretKey
 
   # Whether the init container's log says every few seconds how much of the model is there, for the console to
   # show. Off, as turning it on makes the workers of a model that runs start again, and load the model again.

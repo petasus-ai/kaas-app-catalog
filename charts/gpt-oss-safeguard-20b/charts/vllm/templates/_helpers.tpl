@@ -262,7 +262,7 @@ an app may read the project's Secrets.
 {{- define "vllm.modelDir" -}}
 {{- .Values.model.id -}}
 {{- if include "vllm.perRevision" . -}}
-@{{- .Values.model.revision | default "main" -}}
+@{{- .Values.model.revision | default "main" | replace ":" "-" -}}
 {{- end -}}
 {{- end }}
 

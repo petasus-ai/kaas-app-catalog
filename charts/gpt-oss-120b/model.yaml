@@ -46,7 +46,7 @@ apis:
 contextLength: 131072
 displayName: gpt-oss-120b
 engine:
-  chart: 1.6.0
+  chart: 1.7.0
   name: vllm
   version: 0.36.0
 kind: chat

@@ -55,7 +55,7 @@ stays when there is one again: the gateway takes a moment to go back to the othe
 {{- if not .Values.model.image }}
 {{- $claim := include "vllm.claimName" . }}
 {{- $dir := printf "%s/%s" $claim (include "vllm.modelDir" .) }}
-{{- $revision := .Values.model.revision | default "main" }}
+{{- $revision := printf "%s@%s" .Values.model.s3.uri (.Values.model.revision | default "main") }}
 {{- if and .Values.model.download (ne (get $revisions $dir | default $revision) $revision) }}
 {{- fail (printf "the two versions have other revisions of %s in one directory of a volume: set persistence.perRevision, or give the other version a volume of its own (versions.other.values.persistence)" .Values.model.id) }}
 {{- end }}

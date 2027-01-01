@@ -4,7 +4,7 @@ displayName: gpt-oss-120b
 description: gpt-oss-120b, OpenAI's open language model for work that needs reasoning and tools.
 # Offered before its tests on a GPU, and named so in the App Store. 1.0.0, without offerUntested, comes
 # once every profile here has passed.
-chartVersion: 0.1.2
+chartVersion: 0.1.3
 offerUntested: true
 kind: chat
 icon: openai

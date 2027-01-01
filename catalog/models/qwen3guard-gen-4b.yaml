@@ -5,7 +5,7 @@ displayName: Qwen3Guard-Gen 4B
 description: Qwen3Guard-Gen 4B, the safety model of the guardrails. It tells harmful content and jailbreak attempts in questions and answers.
 # Offered before its tests on a GPU, and named so in the App Store. 1.0.0, without offerUntested, comes
 # once every profile here has passed.
-chartVersion: 0.1.1
+chartVersion: 0.1.2
 offerUntested: true
 kind: chat
 icon: qwen

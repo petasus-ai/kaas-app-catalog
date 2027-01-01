@@ -2,7 +2,7 @@
 contextLength: 32768
 displayName: Qwen3Guard-Gen 4B
 engine:
-  chart: 1.6.0
+  chart: 1.7.0
   name: vllm
   version: 0.36.0
 kind: chat
