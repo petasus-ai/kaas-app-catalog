@@ -1,7 +1,7 @@
 {{- /*
 A model on NVIDIA Dynamo: the DynamoGraphDeployment <release>, from which Dynamo's operator makes the
-frontend and the workers, and what they need. The model's files are on the claim <release>-models, or in
-an image volume. The claim stays when the release goes (keep): installed again under the same name in
+frontend and the workers, and what they need. The model's files are on the claim <release>-models, on one of
+the user's own, or in an image volume. The claim stays when the release goes (keep): installed again under the same name in
 the same project, the workers start from the model it has, without a download.
 */ -}}
 {{- $name := .Release.Name }}
@@ -38,7 +38,7 @@ metadata:
     {{- end }}
 data:
   baseURL: {{ printf "http://%s.%s.svc:8000/v1" $name .Release.Namespace | quote }}
-  model: {{ .Values.model.id | quote }}
+  model: {{ include "dynamo-model.servedName" . | quote }}
   apiKeySecret: {{ $keySecret | quote }}
   kind: chat
 ---
@@ -71,7 +71,7 @@ spec:
   - name: http
     port: 8000
     targetPort: http
-{{- if not .Values.model.image }}
+{{- if not (or .Values.model.image .Values.persistence.existingClaim) }}
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim

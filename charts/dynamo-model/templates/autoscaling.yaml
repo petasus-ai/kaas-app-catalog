@@ -1,0 +1,72 @@
+{{- /*
+An autoscaler for each kind of worker. Dynamo makes a DynamoGraphDeploymentScalingAdapter of a component with
+scalingAdapter, by the name <release>-<component>, and gives the deployment the number that the adapter is told.
+*/ -}}
+{{- if .Values.autoscaling.enabled }}
+{{- $scaling := .Values.autoscaling }}
+{{- $kinds := include "dynamo-model.kinds" . | fromJsonArray }}
+{{- if .Capabilities.APIVersions.Has "monitoring.coreos.com/v1/PrometheusRule" }}
+# The platform's Prometheus Adapter offers each metric named hpa_ to autoscalers.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: {{ .Release.Name }}-load
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "dynamo-model.labels" . | nindent 4 }}
+spec:
+  groups:
+  - name: {{ .Release.Namespace }}-{{ .Release.Name }}-load
+    interval: 30s
+    rules:
+    {{- range $kinds }}
+    - record: hpa_dynamo_load
+      labels:
+        namespace: {{ $.Release.Namespace }}
+        dynamo_graph: {{ $.Release.Name }}
+        dynamo_component_type: {{ . }}
+      expr: |
+        {{- include "dynamo-model.load" (dict "ns" $.Release.Namespace "release" $.Release.Name "kind" . "waiting" (int $scaling.waitingPerReplica)) | nindent 8 }}
+    {{- end }}
+{{- end }}
+{{- range $kinds }}
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ $.Release.Name }}-{{ . }}
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    {{- include "dynamo-model.labels" $ | nindent 4 }}
+spec:
+  scaleTargetRef:
+    apiVersion: nvidia.com/v1beta1
+    kind: DynamoGraphDeploymentScalingAdapter
+    name: {{ $.Release.Name }}-{{ . }}
+  minReplicas: {{ int (index $.Values .).replicas }}
+  maxReplicas: {{ int (index $scaling .).maxReplicas }}
+  metrics:
+  - type: External
+    external:
+      metric:
+        name: hpa_dynamo_load
+        selector:
+          # Without it every model of the project would count, and the other kind of worker.
+          matchLabels:
+            dynamo_graph: {{ $.Release.Name }}
+            dynamo_component_type: {{ . }}
+      target:
+        type: Value
+        value: "1"
+  behavior:
+    {{- range $way := list "scaleUp" "scaleDown" }}
+    {{- $by := index $scaling $way }}
+    {{ $way }}:
+      stabilizationWindowSeconds: {{ int $by.afterSeconds }}
+      policies:
+      - type: Pods
+        value: {{ int $by.pods }}
+        periodSeconds: {{ int $by.afterSeconds }}
+    {{- end }}
+{{- end }}
+{{- end }}

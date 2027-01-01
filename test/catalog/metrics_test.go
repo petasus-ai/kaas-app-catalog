@@ -24,7 +24,7 @@ func renderKnowing(t *testing.T, ch *chart.Chart, monitors bool, set values) []c
 	caps.APIVersions = append(chartutil.VersionSet{}, caps.APIVersions...)
 	if monitors {
 		caps.APIVersions = append(caps.APIVersions, "monitoring.coreos.com/v1")
-		for _, kind := range monitorKinds {
+		for _, kind := range append([]string{"PrometheusRule"}, monitorKinds...) {
 			caps.APIVersions = append(caps.APIVersions, "monitoring.coreos.com/v1/"+kind)
 		}
 	}

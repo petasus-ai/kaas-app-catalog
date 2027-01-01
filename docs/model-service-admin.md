@@ -1638,8 +1638,8 @@ The workspace `platform-services` stays: it cannot be deleted.
 ## What is not possible yet
 
 - **No model without a pod while nobody calls it.** The least is one replica. To give the GPUs back, [stop the model](#stop-a-model-for-a-while).
-- **No stop and start of a model of the app `dynamo-model`** in the console, and nothing changes the number of its workers by itself.
-  Whoever may change the app changes it with **Edit Workers** on the model's page. The page shows the requests that wait at each role, and not how loaded a role
+- **No stop and start of a model of the app `dynamo-model`** in the console, and the number of its workers changes by itself only with
+  [`autoscaling.enabled`](distributed-inference-base.md#more-workers-while-requests-wait). Without it, whoever may change the app changes it with **Edit Workers** on the model's page. The page shows the requests that wait at each role, and not how loaded a role
   is or which one is the bottleneck: that needs a benchmark, and such a model has none.
 - **No import of models on a volume that run only with code of their own**, and no adapters for a model that runs such code.
 - **Adapters cannot be added while a model runs.** Each change starts it again.
