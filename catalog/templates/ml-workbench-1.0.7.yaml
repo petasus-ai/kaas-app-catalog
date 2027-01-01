@@ -88,6 +88,12 @@ spec:
     default: ${ROUTE_SCHEME}
     enum: [http, https]
     label: {en: Protocol, ko: 프로토콜, zh: 协议, tc: 通訊協定, ja: プロトコル}
+    effect:
+      en: Restarts the app. It cannot be used until it is ready again.
+      ko: 앱 재시작, 준비될 때까지 사용 불가.
+      zh: 重启应用，就绪前无法使用。
+      tc: 重新啟動應用程式，就緒前無法使用。
+      ja: アプリを再起動します。準備が完了するまで使用できません。
     description:
       en: Protocol of the URLs of JupyterHub and MLflow. The default is https when the shared gateway serves HTTPS.
       ko: JupyterHub와 MLflow URL의 프로토콜입니다. 공유 게이트웨이가 HTTPS를 제공하면 기본값은 https입니다.
@@ -137,6 +143,12 @@ spec:
     default: 3
     enum: [1, 3]
     label: {en: Database replicas, ko: 데이터베이스 복제본 수, zh: 数据库副本数, tc: 資料庫複本數, ja: データベースのレプリカ数}
+    effect:
+      en: Adds or removes replicas. The primary server keeps running.
+      ko: 복제본 추가 또는 제거, 주 서버 유지.
+      zh: 增加或减少副本，主服务器继续运行。
+      tc: 新增或移除複本，主要伺服器會繼續執行。
+      ja: レプリカを追加または削除します。プライマリサーバーは動作し続けます。
     description:
       en: >-
         Number of PostgreSQL servers: 1 or 3. With 3 servers, each one holds all the data, and

@@ -90,6 +90,12 @@ spec:
     default: ${ROUTE_SCHEME}
     enum: [http, https]
     label: {en: Protocol, ko: 프로토콜, zh: 协议, tc: 通訊協定, ja: プロトコル}
+    effect:
+      en: Restarts the app. It cannot be used until it is ready again.
+      ko: 앱 재시작, 준비될 때까지 사용 불가.
+      zh: 重启应用，就绪前无法使用。
+      tc: 重新啟動應用程式，就緒前無法使用。
+      ja: アプリを再起動します。準備が完了するまで使用できません。
     description:
       en: Protocol of the URLs of Gitea and SonarQube. The default is https when the shared gateway serves HTTPS.
       ko: Gitea와 SonarQube URL의 프로토콜입니다. 공유 게이트웨이가 HTTPS를 제공하면 기본값은 https입니다.
@@ -101,6 +107,12 @@ spec:
     default: 10Gi
     pattern: '^[1-9][0-9]*Gi$'
     label: {en: Database volume capacity, ko: 데이터베이스 볼륨 용량, zh: 数据库卷容量, tc: 資料庫磁碟區容量, ja: データベースのボリューム容量}
+    effect:
+      en: Expands the volumes, without a restart.
+      ko: 볼륨 확장, 재시작 없음.
+      zh: 扩展卷，不会重启。
+      tc: 擴充磁碟區，不會重新啟動。
+      ja: ボリュームを拡張します。再起動はしません。
     description:
       en: Capacity of the volume of each PostgreSQL server for Gitea and SonarQube, such as 10Gi.
       ko: 'Gitea와 SonarQube가 사용하는 각 PostgreSQL 서버 볼륨의 용량입니다(예: 10Gi).'
@@ -123,6 +135,12 @@ spec:
     default: github
     enum: [github, self]
     label: {en: Actions source, ko: 액션 출처, zh: Action 来源, tc: 動作來源, ja: アクションの取得元}
+    effect:
+      en: Restarts the app. It cannot be used until it is ready again.
+      ko: 앱 재시작, 준비될 때까지 사용 불가.
+      zh: 重启应用，就绪前无法使用。
+      tc: 重新啟動應用程式，就緒前無法使用。
+      ja: アプリを再起動します。準備が完了するまで使用できません。
     description:
       en: >-
         Where workflows get their actions from, such as actions/checkout. Choose github for
@@ -141,6 +159,12 @@ spec:
     minimum: 1
     maximum: 20
     label: {en: Concurrent jobs, ko: 동시 작업 수, zh: 并发作业数, tc: 並行工作數, ja: 同時実行ジョブ数}
+    effect:
+      en: Restarts the app. It cannot be used until it is ready again.
+      ko: 앱 재시작, 준비될 때까지 사용 불가.
+      zh: 重启应用，就绪前无法使用。
+      tc: 重新啟動應用程式，就緒前無法使用。
+      ja: アプリを再起動します。準備が完了するまで使用できません。
     description:
       en: Number of workflow jobs that can run at the same time, from 1 to 20. Each job runs in a pod that can use up to 4 GiB of memory. Other jobs wait.
       ko: 동시에 실행되는 워크플로 작업의 수입니다(1~20). 작업마다 메모리를 최대 4GiB까지 사용하는 파드가 하나씩 실행되며, 나머지 작업은 대기합니다.
@@ -152,6 +176,12 @@ spec:
     default: 3
     enum: [1, 3]
     label: {en: Database replicas, ko: 데이터베이스 복제본 수, zh: 数据库副本数, tc: 資料庫複本數, ja: データベースのレプリカ数}
+    effect:
+      en: Adds or removes replicas. The primary server keeps running.
+      ko: 복제본 추가 또는 제거, 주 서버 유지.
+      zh: 增加或减少副本，主服务器继续运行。
+      tc: 新增或移除複本，主要伺服器會繼續執行。
+      ja: レプリカを追加または削除します。プライマリサーバーは動作し続けます。
     description:
       en: >-
         Number of PostgreSQL servers for each of the two databases: 1 or 3. With 3 servers, each one

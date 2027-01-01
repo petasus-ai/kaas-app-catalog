@@ -28,7 +28,7 @@ of them, so a missing language, an English text in another one and a wrong term 
 |---|---|
 | The description of an app | `catalog/descriptions/<chart>.yaml` |
 | The description of a stack template, and of each of its `outputs` | `description` and `descriptions` in `catalog/templates` |
-| The `label` and `description` of each parameter | the same file |
+| The `label` and `description` of each parameter, and its `effect` where it has one | the same file |
 | The description of a model | `description` and `descriptions` in `catalog/models` |
 
 When you add or reword one, however small the change, settle the terms first and translate second:

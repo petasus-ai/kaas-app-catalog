@@ -85,6 +85,12 @@ spec:
     default: ${ROUTE_SCHEME}
     enum: [http, https]
     label: {en: Protocol, ko: 프로토콜, zh: 协议, tc: 通訊協定, ja: プロトコル}
+    effect:
+      en: Restarts the app. It cannot be used until it is ready again.
+      ko: 앱 재시작, 준비될 때까지 사용 불가.
+      zh: 重启应用，就绪前无法使用。
+      tc: 重新啟動應用程式，就緒前無法使用。
+      ja: アプリを再起動します。準備が完了するまで使用できません。
     description:
       en: Protocol of Grafana's URL. The default is https when the shared gateway serves HTTPS.
       ko: Grafana URL의 프로토콜입니다. 공유 게이트웨이가 HTTPS를 제공하면 기본값은 https입니다.
@@ -96,6 +102,12 @@ spec:
     default: 168h
     pattern: '^[1-9][0-9]*h$'
     label: {en: Trace retention period, ko: 트레이스 보존 기간, zh: 追踪数据保留期限, tc: 追蹤資料保留期, ja: トレースの保持期間}
+    effect:
+      en: Restarts the app. It cannot be used until it is ready again.
+      ko: 앱 재시작, 준비될 때까지 사용 불가.
+      zh: 重启应用，就绪前无法使用。
+      tc: 重新啟動應用程式，就緒前無法使用。
+      ja: アプリを再起動します。準備が完了するまで使用できません。
     description:
       en: How long traces are kept, in hours, such as 168h for 7 days. Older traces are deleted.
       ko: '트레이스를 보존하는 기간입니다. 시간 단위로 입력하세요(예: 7일은 168h). 기간이 지난 트레이스는 삭제됩니다.'
@@ -107,6 +119,12 @@ spec:
     default: 20Gi
     pattern: '^[1-9][0-9]*Gi$'
     label: {en: Trace volume capacity, ko: 트레이스 볼륨 용량, zh: 追踪数据卷容量, tc: 追蹤資料磁碟區容量, ja: トレースのボリューム容量}
+    effect:
+      en: Applies only to the first installation. Existing volumes do not change.
+      ko: 처음 설치할 때만 적용, 기존 볼륨 유지.
+      zh: 仅在首次安装时生效，现有的卷保持不变。
+      tc: 僅在首次安裝時套用，現有的磁碟區不會變更。
+      ja: 初回インストール時にのみ適用されます。既存のボリュームは変わりません。
     description:
       en: Capacity of the volume of the S3 storage, such as 20Gi. The volume stores the traces.
       ko: '트레이스를 저장하는 S3 스토리지 볼륨의 용량입니다(예: 20Gi).'

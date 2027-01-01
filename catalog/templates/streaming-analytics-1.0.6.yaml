@@ -131,6 +131,12 @@ spec:
     default: 20Gi
     pattern: '^[1-9][0-9]*Gi$'
     label: {en: ClickHouse volume capacity, ko: ClickHouse 볼륨 용량, zh: ClickHouse 卷容量, tc: ClickHouse 磁碟區容量, ja: ClickHouseのボリューム容量}
+    effect:
+      en: Applies only to the first installation. Existing volumes do not change.
+      ko: 처음 설치할 때만 적용, 기존 볼륨 유지.
+      zh: 仅在首次安装时生效，现有的卷保持不变。
+      tc: 僅在首次安裝時套用，現有的磁碟區不會變更。
+      ja: 初回インストール時にのみ適用されます。既存のボリュームは変わりません。
     description:
       en: Capacity of ClickHouse's volume, such as 20Gi.
       ko: 'ClickHouse 볼륨의 용량입니다(예: 20Gi).'

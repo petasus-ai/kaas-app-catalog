@@ -270,6 +270,22 @@ spec:
                       - message: a text is 1 to 1024 characters
                         rule: self.all(lang, self[lang].size() >= 1 && self[lang].size()
                           <= 1024)
+                    effect:
+                      additionalProperties:
+                        type: string
+                      description: |-
+                        Effect is what a change of the parameter does to a stack that runs, in one line, such as that
+                        its pods restart or a volume grows. The form that edits a stack shows it beside the tasks that
+                        change. A parameter without one has an effect that nobody has written down.
+                      maxProperties: 5
+                      minProperties: 1
+                      type: object
+                      x-kubernetes-validations:
+                      - message: the languages are en, ko, zh, tc and ja
+                        rule: self.all(lang, lang in ['en', 'ko', 'zh', 'tc', 'ja'])
+                      - message: a text is 1 to 1024 characters
+                        rule: self.all(lang, self[lang].size() >= 1 && self[lang].size()
+                          <= 1024)
                     enum:
                       description: Enum, when set, lists the only values allowed.
                       items:

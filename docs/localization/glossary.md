@@ -22,6 +22,7 @@ settled without naming a page: when you find one that says otherwise, change the
 | feature store | 피처 스토어 | 特征存储 | 特徵存放區 | 特徴量ストア | Review |
 | guardrail model | 가드레일 모델 | 护栏模型 | 用於防護機制的模型 | ガードレールモデル | Review. The rule itself is the console's term |
 | mirror (of a package index) | 미러 | 镜像站 | 鏡像站 | ミラー | Review. Not 镜像 alone, which is an image |
+| model provider (a company whose models are called) | 모델 제공자 | 模型提供商 | 模型提供者 | モデルプロバイダー | The console's "provider" with "model". In ko, 공급자 is only in ID 공급자, an identity provider |
 | online values (of a feature store) | 온라인 값 | 在线特征值 | 線上特徵值 | オンラインの値 | Review |
 | operator (a program that runs an application) | 오퍼레이터 | Operator | Operator | オペレーター | The console's |
 | primary server (of a database) | 주 서버 | 主服务器 | 主要伺服器 | プライマリサーバー | The console's "primary" with "server" |
@@ -124,6 +125,22 @@ The first sentence goes once the model has passed its test on a GPU. `internal/d
 | zh | 尚未在 GPU 上测试，因此所需的 GPU 规格为估算值。应用使用 vLLM 运行 X，并通过集群的模型网关提供该模型。模型只需从 Hugging Face 下载到卷中一次，删除应用后，该卷会保留。 |
 | tc | 尚未在 GPU 上測試，因此所需的 GPU 規格為預估值。應用程式使用 vLLM 執行 X，並透過叢集的模型閘道提供該模型。模型只需從 Hugging Face 下載到磁碟區一次，刪除應用程式後，該磁碟區會保留。 |
 | ja | GPUではまだテストしていないため、必要なGPUの仕様は推定値です。アプリはXをvLLMで実行し、クラスターのモデルゲートウェイで使用できるようにします。モデルはHugging Faceからボリュームに1回だけダウンロードされ、アプリを削除してもこのボリュームは残ります。 |
+
+### What a change of a parameter does
+
+The `effect` of a parameter says in one line what its change does to a stack that runs. Give one only after the chart was rendered with both values and compared,
+and never guess: a parameter without one is shown with its old and its new value alone. Each ends with its period, as the console puts one after the other.
+
+| The chart | en | ko | zh | tc | ja |
+|---|---|---|---|---|---|
+| A Deployment that never has fewer pods | Replaces the replicas one at a time, without interruption. | 복제본을 하나씩 교체, 중단 없음. | 逐个更换副本，服务不中断。 | 逐一更換複本，服務不中斷。 | レプリカを1つずつ入れ替えます。サービスは中断しません。 |
+| A single pod, stopped before the next one starts | Restarts the app. It cannot be used until it is ready again. | 앱 재시작, 준비될 때까지 사용 불가. | 重启应用，就绪前无法使用。 | 重新啟動應用程式，就緒前無法使用。 | アプリを再起動します。準備が完了するまで使用できません。 |
+| Only the HTTPRoute | Changes only the public route, without a restart. | 공개 라우트 변경, 재시작 없음. | 仅更改公开路由，不会重启。 | 僅變更公開路由，不會重新啟動。 | 公開ルートのみを変更します。再起動はしません。 |
+| Only the NetworkPolicy | Changes only the network policy, without a restart. | 네트워크 정책 변경, 재시작 없음. | 仅更改网络策略，不会重启。 | 僅變更網路原則，不會重新啟動。 | ネットワークポリシーのみを変更します。再起動はしません。 |
+| Only the HorizontalPodAutoscaler | Changes the autoscaling range, without interruption. | 오토스케일링 범위 변경, 중단 없음. | 更改自动扩缩的范围，服务不中断。 | 變更自動調整的範圍，服務不中斷。 | オートスケーリングの範囲を変更します。サービスは中断しません。 |
+| A volume whose size the chart keeps | Applies only to the first installation. Existing volumes do not change. | 처음 설치할 때만 적용, 기존 볼륨 유지. | 仅在首次安装时生效，现有的卷保持不变。 | 僅在首次安裝時套用，現有的磁碟區不會變更。 | 初回インストール時にのみ適用されます。既存のボリュームは変わりません。 |
+| `instances` of CloudNativePG | Adds or removes replicas. The primary server keeps running. | 복제본 추가 또는 제거, 주 서버 유지. | 增加或减少副本，主服务器继续运行。 | 新增或移除複本，主要伺服器會繼續執行。 | レプリカを追加または削除します。プライマリサーバーは動作し続けます。 |
+| `storage.size` of CloudNativePG | Expands the volumes, without a restart. | 볼륨 확장, 재시작 없음. | 扩展卷，不会重启。 | 擴充磁碟區，不會重新啟動。 | ボリュームを拡張します。再起動はしません。 |
 
 ### Hostname field
 

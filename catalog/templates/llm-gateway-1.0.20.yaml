@@ -52,7 +52,7 @@ spec:
     it uses them again. The databases keep running until you delete them.
   descriptions:
     ko: |-
-      여러 공급자의 언어 모델과 클러스터 자체 모델 서버의 언어 모델을 하나의 OpenAI 호환 API(LiteLLM)로 프로그램에 제공합니다. 키, 예산 및 한도를 관리하고, 모든 요청과 그 토큰 및 비용을 Langfuse에 기록합니다. 질문과 답변은 기록하도록 설정한 경우에만 기록합니다. 공유 게이트웨이가 있는 클러스터에서는 모델 API와 Langfuse에 공개 주소를 지정할 수 있으며, LiteLLM 관리 페이지에는 공개 주소가 없습니다. GPU는 필요하지 않으며, 설치한 후 관리 페이지에서 모델을 추가합니다.
+      여러 제공자의 언어 모델과 클러스터 자체 모델 서버의 언어 모델을 하나의 OpenAI 호환 API(LiteLLM)로 프로그램에 제공합니다. 키, 예산 및 한도를 관리하고, 모든 요청과 그 토큰 및 비용을 Langfuse에 기록합니다. 질문과 답변은 기록하도록 설정한 경우에만 기록합니다. 공유 게이트웨이가 있는 클러스터에서는 모델 API와 Langfuse에 공개 주소를 지정할 수 있으며, LiteLLM 관리 페이지에는 공개 주소가 없습니다. GPU는 필요하지 않으며, 설치한 후 관리 페이지에서 모델을 추가합니다.
 
       클러스터에 하나만, llm-gateway 프로젝트에 설치합니다. 스택을 삭제해도 트레이스, 설정, 키 및 비밀번호는 프로젝트에 남으며, 스택을 다시 설치하면 그대로 이어서 사용할 수 있습니다. 데이터베이스는 스택을 삭제한 후에도 사용자가 직접 삭제할 때까지 계속 실행됩니다.
     zh: |-
@@ -93,6 +93,12 @@ spec:
     default: ${ROUTE_SCHEME}
     enum: [http, https]
     label: {en: Protocol, ko: 프로토콜, zh: 协议, tc: 通訊協定, ja: プロトコル}
+    effect:
+      en: Restarts the app. It cannot be used until it is ready again.
+      ko: 앱 재시작, 준비될 때까지 사용 불가.
+      zh: 重启应用，就绪前无法使用。
+      tc: 重新啟動應用程式，就緒前無法使用。
+      ja: アプリを再起動します。準備が完了するまで使用できません。
     description:
       en: >-
         Protocol of the public address. The default is https when the shared gateway serves HTTPS.
@@ -107,6 +113,12 @@ spec:
     type: boolean
     default: true
     label: {en: Public model API, ko: 모델 API 공개, zh: 公开模型 API, tc: 公開模型 API, ja: モデルAPIの公開}
+    effect:
+      en: Changes only the public route, without a restart.
+      ko: 공개 라우트 변경, 재시작 없음.
+      zh: 仅更改公开路由，不会重启。
+      tc: 僅變更公開路由，不會重新啟動。
+      ja: 公開ルートのみを変更します。再起動はしません。
     description:
       en: >-
         When this is on, programs outside the cluster can call the models with a key, under the path
@@ -120,6 +132,12 @@ spec:
     type: boolean
     default: true
     label: {en: Public Langfuse, ko: Langfuse 공개, zh: 公开 Langfuse, tc: 公開 Langfuse, ja: Langfuseの公開}
+    effect:
+      en: Restarts the app. It cannot be used until it is ready again.
+      ko: 앱 재시작, 준비될 때까지 사용 불가.
+      zh: 重启应用，就绪前无法使用。
+      tc: 重新啟動應用程式，就緒前無法使用。
+      ja: アプリを再起動します。準備が完了するまで使用できません。
     description:
       en: >-
         When this is on, Langfuse's web page is available at the hostname and requires an account.
@@ -133,6 +151,12 @@ spec:
     type: boolean
     default: true
     label: {en: Request tracing, ko: 요청 트레이스, zh: 请求追踪数据, tc: 請求的追蹤資料, ja: リクエストのトレース}
+    effect:
+      en: Replaces the replicas one at a time, without interruption.
+      ko: 복제본을 하나씩 교체, 중단 없음.
+      zh: 逐个更换副本，服务不中断。
+      tc: 逐一更換複本，服務不中斷。
+      ja: レプリカを1つずつ入れ替えます。サービスは中断しません。
     description:
       en: >-
         When this is on, each request to LiteLLM is recorded in Langfuse. When you turn this off,
@@ -149,6 +173,12 @@ spec:
     minimum: 0
     maximum: 3650
     label: {en: Trace retention (days), ko: 트레이스 보존 기간(일), zh: 追踪数据保留期限（天）, tc: 追蹤資料保留期（天）, ja: トレースの保持期間(日)}
+    effect:
+      en: Changes only the daily deletion of old traces, without a restart.
+      ko: 오래된 트레이스를 매일 삭제하는 설정만 변경, 재시작 없음.
+      zh: 仅更改每天删除旧追踪数据的设置，不会重启。
+      tc: 僅變更每天刪除舊追蹤資料的設定，不會重新啟動。
+      ja: 古いトレースを毎日削除する設定のみを変更します。再起動はしません。
     description:
       en: >-
         Number of days that Langfuse keeps traces, including their questions and answers if those
@@ -164,6 +194,12 @@ spec:
     type: boolean
     default: true
     label: {en: Exclude questions and answers, ko: 질문과 답변 제외, zh: 不记录提问和回答, tc: 不記錄提問和回答, ja: 質問と回答を除外}
+    effect:
+      en: Replaces the replicas one at a time, without interruption.
+      ko: 복제본을 하나씩 교체, 중단 없음.
+      zh: 逐个更换副本，服务不中断。
+      tc: 逐一更換複本，服務不中斷。
+      ja: レプリカを1つずつ入れ替えます。サービスは中断しません。
     description:
       en: >-
         When this is on, requests are recorded in Langfuse without their questions and answers. The
@@ -177,6 +213,12 @@ spec:
     type: boolean
     default: false
     label: {en: Cluster models only, ko: 클러스터 안의 모델만 사용, zh: 仅限集群内的模型, tc: 僅使用叢集內的模型, ja: クラスター内のモデルのみ使用}
+    effect:
+      en: Changes only the network policy, without a restart.
+      ko: 네트워크 정책 변경, 재시작 없음.
+      zh: 仅更改网络策略，不会重启。
+      tc: 僅變更網路原則，不會重新啟動。
+      ja: ネットワークポリシーのみを変更します。再起動はしません。
     description:
       en: >-
         When this is on, LiteLLM can connect only to the project llm-gateway and to the model
@@ -184,7 +226,7 @@ spec:
         other model servers that were added in LiteLLM, then stop working. External API connections
         that are set up in the console keep working. This restriction works only if the cluster
         network enforces NetworkPolicies.
-      ko: 켜면 LiteLLM이 llm-gateway 프로젝트와, vllm 및 dynamo-model 앱의 모델 서버에만 연결할 수 있습니다. 클러스터의 네트워크가 네트워크 정책을 지원해야 효과가 있습니다. 이 설정이 적용되면 LiteLLM에 직접 추가한 외부 공급자의 모델과 다른 모델 서버는 더 이상 작동하지 않습니다. 콘솔의 외부 API 연결은 계속 작동합니다.
+      ko: 켜면 LiteLLM이 llm-gateway 프로젝트와, vllm 및 dynamo-model 앱의 모델 서버에만 연결할 수 있습니다. 클러스터의 네트워크가 네트워크 정책을 지원해야 효과가 있습니다. 이 설정이 적용되면 LiteLLM에 직접 추가한 외부 제공자의 모델과 다른 모델 서버는 더 이상 작동하지 않습니다. 콘솔의 외부 API 연결은 계속 작동합니다.
       zh: 仅允许 LiteLLM 连接到项目 llm-gateway 以及应用 vllm 和 dynamo-model 的模型服务器，不能连接其他位置。仅当集群的网络插件支持网络策略时有效。启用后，在 LiteLLM 中添加的外部提供商的模型和其他模型服务器将无法使用。在控制台中设置的外部 API 连接不受影响。
       tc: 開啟後，LiteLLM 只能連線到專案 llm-gateway，以及應用程式 vllm 和 dynamo-model 的模型伺服器。在 LiteLLM 中新增的外部提供者和其他模型伺服器的模型將無法使用。在主控台中設定的外部 API 連線不受影響。此限制僅在叢集的網路強制執行網路原則時有效。
       ja: 有効にすると、LiteLLMの接続先を、プロジェクトllm-gatewayと、アプリvllmおよびdynamo-modelのモデルサーバーに限定します。LiteLLMに直接追加した外部プロバイダーのモデルとその他のモデルサーバーは動作しなくなります。コンソールの外部API接続は引き続き使用できます。この制限は、クラスターのネットワークがネットワークポリシーを適用する場合にのみ機能します。
@@ -207,6 +249,12 @@ spec:
     - America/Chicago
     - America/Los_Angeles
     label: {en: Budget time zone, ko: 예산 기준 표준 시간대, zh: 预算时区, tc: 預算時區, ja: 予算のタイムゾーン}
+    effect:
+      en: Replaces the replicas one at a time, without interruption.
+      ko: 복제본을 하나씩 교체, 중단 없음.
+      zh: 逐个更换副本，服务不中断。
+      tc: 逐一更換複本，服務不中斷。
+      ja: レプリカを1つずつ入れ替えます。サービスは中断しません。
     description:
       en: >-
         Time zone in which LiteLLM's daily, weekly, and monthly budgets reset at midnight. For
@@ -223,6 +271,12 @@ spec:
     minimum: 1
     maximum: 9
     label: {en: Minimum gateway replicas, ko: 게이트웨이 최소 복제본 수, zh: 网关最小副本数, tc: 閘道最小複本數, ja: ゲートウェイの最小レプリカ数}
+    effect:
+      en: Changes the autoscaling range, without interruption.
+      ko: 오토스케일링 범위 변경, 중단 없음.
+      zh: 更改自动扩缩的范围，服务不中断。
+      tc: 變更自動調整的範圍，服務不中斷。
+      ja: オートスケーリングの範囲を変更します。サービスは中断しません。
     description:
       en: >-
         Number of LiteLLM pods that always run. With 2 or more pods, requests are still served when
@@ -238,6 +292,12 @@ spec:
     # What the 220 connections of gatewaydb are enough for, by the rule of the chart litellm.
     maximum: 9
     label: {en: Maximum gateway replicas, ko: 게이트웨이 최대 복제본 수, zh: 网关最大副本数, tc: 閘道最大複本數, ja: ゲートウェイの最大レプリカ数}
+    effect:
+      en: Changes the autoscaling range, without interruption.
+      ko: 오토스케일링 범위 변경, 중단 없음.
+      zh: 更改自动扩缩的范围，服务不中断。
+      tc: 變更自動調整的範圍，服務不中斷。
+      ja: オートスケーリングの範囲を変更します。サービスは中断しません。
     description:
       en: >-
         Largest number of LiteLLM pods to which the gateway scales automatically when there are many
@@ -251,6 +311,12 @@ spec:
     type: boolean
     default: false
     label: {en: Langfuse sign-up, ko: Langfuse 가입 허용, zh: 允许注册 Langfuse 账户, tc: 允許註冊 Langfuse, ja: Langfuseのアカウント登録}
+    effect:
+      en: Restarts the app. It cannot be used until it is ready again.
+      ko: 앱 재시작, 준비될 때까지 사용 불가.
+      zh: 重启应用，就绪前无法使用。
+      tc: 重新啟動應用程式，就緒前無法使用。
+      ja: アプリを再起動します。準備が完了するまで使用できません。
     description:
       en: >-
         When this is on, anyone who can open Langfuse can create an account. New accounts see the
@@ -265,6 +331,12 @@ spec:
     default: 20Gi
     pattern: '^[1-9][0-9]*Gi$'
     label: {en: Trace volume capacity, ko: 트레이스 볼륨 용량, zh: 追踪数据卷容量, tc: 追蹤資料磁碟區容量, ja: トレースのボリューム容量}
+    effect:
+      en: Applies only to the first installation. Existing volumes do not change.
+      ko: 처음 설치할 때만 적용, 기존 볼륨 유지.
+      zh: 仅在首次安装时生效，现有的卷保持不变。
+      tc: 僅在首次安裝時套用，現有的磁碟區不會變更。
+      ja: 初回インストール時にのみ適用されます。既存のボリュームは変わりません。
     description:
       en: >-
         Capacity of ClickHouse's volume, such as 20Gi. The volume stores the traces. This value is
@@ -278,6 +350,12 @@ spec:
     default: 3
     enum: [1, 3]
     label: {en: Database replicas, ko: 데이터베이스 복제본 수, zh: 数据库副本数, tc: 資料庫複本數, ja: データベースのレプリカ数}
+    effect:
+      en: Adds or removes replicas. The primary server keeps running.
+      ko: 복제본 추가 또는 제거, 주 서버 유지.
+      zh: 增加或减少副本，主服务器继续运行。
+      tc: 新增或移除複本，主要伺服器會繼續執行。
+      ja: レプリカを追加または削除します。プライマリサーバーは動作し続けます。
     description:
       en: >-
         Number of PostgreSQL servers for each of the two databases: 1 or 3. With 3 servers, each one
@@ -294,6 +372,12 @@ spec:
     default: 8Gi
     pattern: '^[1-9][0-9]*Gi$'
     label: {en: Gateway database volume capacity, ko: 게이트웨이 데이터베이스 볼륨 용량, zh: 网关数据库卷容量, tc: 閘道資料庫磁碟區容量, ja: ゲートウェイのデータベースのボリューム容量}
+    effect:
+      en: Expands the volumes, without a restart.
+      ko: 볼륨 확장, 재시작 없음.
+      zh: 扩展卷，不会重启。
+      tc: 擴充磁碟區，不會重新啟動。
+      ja: ボリュームを拡張します。再起動はしません。
     description:
       en: >-
         Capacity of the volume of each PostgreSQL server for LiteLLM, such as 8Gi. The volume stores
@@ -308,6 +392,12 @@ spec:
     default: 8Gi
     pattern: '^[1-9][0-9]*Gi$'
     label: {en: Langfuse database volume capacity, ko: Langfuse 데이터베이스 볼륨 용량, zh: Langfuse 数据库卷容量, tc: Langfuse 資料庫磁碟區容量, ja: Langfuseのデータベースのボリューム容量}
+    effect:
+      en: Expands the volumes, without a restart.
+      ko: 볼륨 확장, 재시작 없음.
+      zh: 扩展卷，不会重启。
+      tc: 擴充磁碟區，不會重新啟動。
+      ja: ボリュームを拡張します。再起動はしません。
     description:
       en: >-
         Capacity of the volume of each PostgreSQL server for Langfuse, such as 8Gi. The volume
@@ -323,6 +413,12 @@ spec:
     default: 3
     enum: [1, 3]
     label: {en: Valkey replicas, ko: Valkey 복제본 수, zh: Valkey 副本数, tc: Valkey 複本數, ja: Valkeyのレプリカ数}
+    effect:
+      en: Writes to Valkey fail for a few seconds during the change.
+      ko: 변경할 때 몇 초 동안 Valkey 쓰기 불가.
+      zh: 更改时有数秒无法写入 Valkey。
+      tc: 變更時有數秒無法寫入 Valkey。
+      ja: 変更時に数秒間、Valkeyに書き込めません。
     description:
       en: >-
         Number of Valkey servers: 1 or 3. Valkey counts the usage for limits and budgets, and holds
@@ -339,6 +435,12 @@ spec:
     type: boolean
     default: true
     label: {en: Built-in S3 storage, ko: 내장 S3 스토리지, zh: 内置 S3 存储, tc: 內建 S3 儲存, ja: 組み込みのS3ストレージ}
+    effect:
+      en: Restarts Langfuse. It cannot be used until it is ready again. Existing files are not moved.
+      ko: Langfuse 재시작, 준비될 때까지 사용 불가. 기존 파일은 옮겨지지 않음.
+      zh: 重启 Langfuse，就绪前无法使用。现有文件不会迁移。
+      tc: 重新啟動 Langfuse，就緒前無法使用。不會移轉現有的檔案。
+      ja: Langfuseを再起動します。準備が完了するまで使用できません。既存のファイルは移動されません。
     description:
       en: >-
         When this is on, SeaweedFS runs in the project with a 10 GiB volume and stores Langfuse's
@@ -354,6 +456,12 @@ spec:
     default: ""
     pattern: '^(https?://[A-Za-z0-9]([-A-Za-z0-9.]*[A-Za-z0-9])?(:[0-9]{1,5})?/?)?$'
     label: {en: External S3 endpoint, ko: 외부 S3 엔드포인트, zh: 外部 S3 端点, tc: 外部 S3 端點, ja: 外部S3のエンドポイント}
+    effect:
+      en: If the built-in storage is off, restarts Langfuse. It cannot be used until it is ready again.
+      ko: 내장 스토리지를 끈 경우 Langfuse 재시작, 준비될 때까지 사용 불가.
+      zh: 如果已关闭内置存储，则重启 Langfuse，就绪前无法使用。
+      tc: 若已關閉內建儲存，會重新啟動 Langfuse，就緒前無法使用。
+      ja: 組み込みのストレージが無効の場合、Langfuseを再起動します。準備が完了するまで使用できません。
     description:
       en: >-
         Address of the external S3 storage without the bucket name, such as
@@ -368,6 +476,12 @@ spec:
     default: us-east-1
     pattern: '^[A-Za-z0-9-]*$'
     label: {en: External S3 region, ko: 외부 S3 리전, zh: 外部 S3 区域, tc: 外部 S3 區域, ja: 外部S3のリージョン}
+    effect:
+      en: If the built-in storage is off, restarts Langfuse. It cannot be used until it is ready again.
+      ko: 내장 스토리지를 끈 경우 Langfuse 재시작, 준비될 때까지 사용 불가.
+      zh: 如果已关闭内置存储，则重启 Langfuse，就绪前无法使用。
+      tc: 若已關閉內建儲存，會重新啟動 Langfuse，就緒前無法使用。
+      ja: 組み込みのストレージが無効の場合、Langfuseを再起動します。準備が完了するまで使用できません。
     description:
       en: Region of the bucket. Keep us-east-1 if the storage has no regions.
       ko: 버킷의 리전입니다. 리전이 없는 스토리지를 사용하면 us-east-1을 그대로 두세요.
@@ -379,6 +493,12 @@ spec:
     default: ""
     pattern: '^([a-z0-9][a-z0-9.-]{1,61}[a-z0-9])?$'
     label: {en: External S3 bucket, ko: 외부 S3 버킷, zh: 外部 S3 存储桶, tc: 外部 S3 儲存貯體, ja: 外部S3のバケット}
+    effect:
+      en: If the built-in storage is off, restarts Langfuse. It cannot be used until it is ready again.
+      ko: 내장 스토리지를 끈 경우 Langfuse 재시작, 준비될 때까지 사용 불가.
+      zh: 如果已关闭内置存储，则重启 Langfuse，就绪前无法使用。
+      tc: 若已關閉內建儲存，會重新啟動 Langfuse，就緒前無法使用。
+      ja: 組み込みのストレージが無効の場合、Langfuseを再起動します。準備が完了するまで使用できません。
     description:
       en: >-
         Name of an existing bucket that only this cluster uses. Before the stack changes anything,
@@ -393,6 +513,12 @@ spec:
     pattern: '^([a-z0-9]([-a-z0-9.]*[a-z0-9])?)?$'
     picker: {kind: Secret, project: llm-gateway}
     label: {en: External S3 key Secret, ko: 외부 S3 키 시크릿, zh: 外部 S3 密钥保密字典, tc: 外部 S3 金鑰祕密, ja: 外部S3のキー用シークレット}
+    effect:
+      en: If the built-in storage is off, restarts Langfuse. It cannot be used until it is ready again.
+      ko: 내장 스토리지를 끈 경우 Langfuse 재시작, 준비될 때까지 사용 불가.
+      zh: 如果已关闭内置存储，则重启 Langfuse，就绪前无法使用。
+      tc: 若已關閉內建儲存，會重新啟動 Langfuse，就緒前無法使用。
+      ja: 組み込みのストレージが無効の場合、Langfuseを再起動します。準備が完了するまで使用できません。
     description:
       en: >-
         Secret in the project llm-gateway that contains the keys of the external S3 storage, under
@@ -407,6 +533,12 @@ spec:
     pattern: '^([a-z0-9]([-a-z0-9.]*[a-z0-9])?)?$'
     picker: {kind: ConfigMap, project: llm-gateway}
     label: {en: External S3 CA certificate, ko: 외부 S3 CA 인증서, zh: 外部 S3 CA 证书, tc: 外部 S3 CA 憑證, ja: 外部S3のCA証明書}
+    effect:
+      en: If the built-in storage is off, restarts Langfuse. It cannot be used until it is ready again.
+      ko: 내장 스토리지를 끈 경우 Langfuse 재시작, 준비될 때까지 사용 불가.
+      zh: 如果已关闭内置存储，则重启 Langfuse，就绪前无法使用。
+      tc: 若已關閉內建儲存，會重新啟動 Langfuse，就緒前無法使用。
+      ja: 組み込みのストレージが無効の場合、Langfuseを再起動します。準備が完了するまで使用できません。
     description:
       en: >-
         ConfigMap in the project llm-gateway that contains the CA certificate for verifying the

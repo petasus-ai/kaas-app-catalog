@@ -177,6 +177,12 @@ spec:
     type: string
     default: --enable-auto-tool-choice --tool-call-parser hermes --reasoning-parser qwen3 --default-chat-template-kwargs.enable_thinking=false
     label: {en: vLLM arguments, ko: vLLM 인수, zh: vLLM 参数, tc: vLLM 引數, ja: vLLMの引数}
+    effect:
+      en: Restarts the app. It cannot be used until it is ready again.
+      ko: 앱 재시작, 준비될 때까지 사용 불가.
+      zh: 重启应用，就绪前无法使用。
+      tc: 重新啟動應用程式，就緒前無法使用。
+      ja: アプリを再起動します。準備が完了するまで使用できません。
     description:
       en: >-
         Additional arguments for vllm serve, separated by spaces. The default is for Qwen3: it sets
@@ -191,6 +197,12 @@ spec:
     default: 20Gi
     pattern: '^[1-9][0-9]*Gi$'
     label: {en: Document volume capacity, ko: 문서 볼륨 용량, zh: 文档卷容量, tc: 文件磁碟區容量, ja: ドキュメントのボリューム容量}
+    effect:
+      en: Applies only to the first installation. Existing volumes do not change.
+      ko: 처음 설치할 때만 적용, 기존 볼륨 유지.
+      zh: 仅在首次安装时生效，现有的卷保持不变。
+      tc: 僅在首次安裝時套用，現有的磁碟區不會變更。
+      ja: 初回インストール時にのみ適用されます。既存のボリュームは変わりません。
     description:
       en: Capacity of each of two volumes, such as 20Gi. One volume stores the documents, and the other stores their text and vectors for searches.
       ko: '두 볼륨 각각의 용량입니다(예: 20Gi). 하나에는 문서를, 다른 하나에는 검색에 사용하는 문서의 텍스트와 벡터를 저장합니다.'

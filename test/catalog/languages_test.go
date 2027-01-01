@@ -66,6 +66,7 @@ func eachText(t *testing.T, check func(what string, texts map[string]string)) {
 				Name        string            `json:"name"`
 				Label       map[string]string `json:"label"`
 				Description map[string]string `json:"description"`
+				Effect      map[string]string `json:"effect"`
 			} `json:"parameters"`
 			Outputs []struct {
 				Name         string            `json:"name"`
@@ -92,6 +93,10 @@ func eachText(t *testing.T, check func(what string, texts map[string]string)) {
 		for _, p := range spec.Parameters {
 			check(tpl.Name()+", the label of "+p.Name, p.Label)
 			check(tpl.Name()+", the description of "+p.Name, p.Description)
+			// Only a parameter whose effect was seen in the chart says one.
+			if p.Effect != nil {
+				check(tpl.Name()+", the effect of "+p.Name, p.Effect)
+			}
 		}
 		for _, o := range spec.Outputs {
 			check(tpl.Name()+", the output "+o.Name, with(o.Description, o.Descriptions))

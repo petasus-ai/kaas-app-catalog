@@ -100,6 +100,12 @@ spec:
     default: ""
     pattern: '^(https?://[A-Za-z0-9.:-]+)?$'
     label: {en: Site URL, ko: 사이트 URL, zh: 站点 URL, tc: 網站 URL, ja: サイトのURL}
+    effect:
+      en: Restarts the app. It cannot be used until it is ready again.
+      ko: 앱 재시작, 준비될 때까지 사용 불가.
+      zh: 重启应用，就绪前无法使用。
+      tc: 重新啟動應用程式，就緒前無法使用。
+      ja: アプリを再起動します。準備が完了するまで使用できません。
     description:
       en: >-
         URL that people open, if the site has its own domain name, such as https://blog.example.com.
@@ -112,6 +118,12 @@ spec:
     type: boolean
     default: false
     label: {en: Offline mode, ko: 오프라인 모드, zh: 离线模式, tc: 離線模式, ja: オフラインモード}
+    effect:
+      en: Restarts the app. It cannot be used until it is ready again.
+      ko: 앱 재시작, 준비될 때까지 사용 불가.
+      zh: 重启应用，就绪前无法使用。
+      tc: 重新啟動應用程式，就緒前無法使用。
+      ja: アプリを再起動します。準備が完了するまで使用できません。
     description:
       en: >-
         Turn this on for a cluster without Internet access. WordPress then does not look for
@@ -136,6 +148,12 @@ spec:
     default: 8Gi
     pattern: '^[1-9][0-9]*Gi$'
     label: {en: Database volume capacity, ko: 데이터베이스 볼륨 용량, zh: 数据库卷容量, tc: 資料庫磁碟區容量, ja: データベースのボリューム容量}
+    effect:
+      en: Applies only to the first installation. Existing volumes do not change.
+      ko: 처음 설치할 때만 적용, 기존 볼륨 유지.
+      zh: 仅在首次安装时生效，现有的卷保持不变。
+      tc: 僅在首次安裝時套用，現有的磁碟區不會變更。
+      ja: 初回インストール時にのみ適用されます。既存のボリュームは変わりません。
     description:
       en: Capacity of MariaDB's volume, such as 8Gi.
       ko: 'MariaDB 볼륨의 용량입니다(예: 8Gi).'

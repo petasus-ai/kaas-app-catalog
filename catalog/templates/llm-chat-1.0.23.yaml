@@ -86,6 +86,12 @@ spec:
     default: ${ROUTE_SCHEME}
     enum: [http, https]
     label: {en: Protocol, ko: 프로토콜, zh: 协议, tc: 通訊協定, ja: プロトコル}
+    effect:
+      en: Restarts the app. It cannot be used until it is ready again.
+      ko: 앱 재시작, 준비될 때까지 사용 불가.
+      zh: 重启应用，就绪前无法使用。
+      tc: 重新啟動應用程式，就緒前無法使用。
+      ja: アプリを再起動します。準備が完了するまで使用できません。
     description:
       en: Protocol of the chat page's URL. The default is https when the shared gateway serves HTTPS.
       ko: 채팅 화면 URL의 프로토콜입니다. 공유 게이트웨이가 HTTPS를 제공하면 기본값은 https입니다.
@@ -156,6 +162,12 @@ spec:
     default: ""
     picker: {kind: Secret, project: llm-chat}
     label: {en: Hugging Face token Secret, ko: Hugging Face 토큰 시크릿, zh: Hugging Face 令牌保密字典, tc: Hugging Face 權杖祕密, ja: Hugging Faceトークン用シークレット}
+    effect:
+      en: Restarts the app. It cannot be used until it is ready again.
+      ko: 앱 재시작, 준비될 때까지 사용 불가.
+      zh: 重启应用，就绪前无法使用。
+      tc: 重新啟動應用程式，就緒前無法使用。
+      ja: アプリを再起動します。準備が完了するまで使用できません。
     description:
       en: >-
         For a model that requires an access token, select a Secret in the project llm-chat that
@@ -187,6 +199,12 @@ spec:
     type: string
     default: --enable-auto-tool-choice --tool-call-parser hermes --reasoning-parser qwen3
     label: {en: vLLM arguments, ko: vLLM 인수, zh: vLLM 参数, tc: vLLM 引數, ja: vLLMの引数}
+    effect:
+      en: Restarts the app. It cannot be used until it is ready again.
+      ko: 앱 재시작, 준비될 때까지 사용 불가.
+      zh: 重启应用，就绪前无法使用。
+      tc: 重新啟動應用程式，就緒前無法使用。
+      ja: アプリを再起動します。準備が完了するまで使用できません。
     description:
       en: >-
         Additional arguments for vllm serve, separated by spaces. The default is for Qwen3 and sets
