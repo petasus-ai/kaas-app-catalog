@@ -2,14 +2,23 @@
 name: gpt-oss-120b
 displayName: gpt-oss-120b
 description: gpt-oss-120b, OpenAI's open language model for work that needs reasoning and tools.
+descriptions:
+  ko: 단계별 추론과 도구 호출이 강한 모델.
+  zh: 擅长分步推理和工具调用的模型。
+  tc: 擅長逐步推理與工具呼叫的模型。
+  ja: 段階的な推論とツール呼び出しに強いモデル。
 # Offered before its tests on a GPU, and named so in the App Store. 1.0.0, without offerUntested, comes
 # once every profile here has passed.
-chartVersion: 0.1.3
+chartVersion: 0.1.4
 offerUntested: true
 kind: chat
+use: reasoning
 icon: openai
 level: minimal
 contextLength: 131072
+# The languages that OpenAI measured it in (arXiv 2508.10925, table 2).
+languages: {count: 14, korean: true}
+reasoning: {levels: 3}
 source:
   id: openai/gpt-oss-120b
   revision: b5c939de8f754692c1647ca79fbf85e8c1e70f8a

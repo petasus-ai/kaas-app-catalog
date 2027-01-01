@@ -1,6 +1,6 @@
-# A.X 4.0 Light
+# A.X-4.0-Light
 
-A.X 4.0 Light, SK Telecom's small language model for Korean.
+A.X-4.0-Light, SK Telecom's small language model for Korean.
 
 | | |
 |---|---|

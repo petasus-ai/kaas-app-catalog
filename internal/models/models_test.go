@@ -19,8 +19,10 @@ const file = `
 name: m-1b
 displayName: M 1B
 description: M 1B, a model.
+descriptions: {ko: 모델., zh: 模型。, tc: 模型。, ja: モデル。}
 chartVersion: 1.0.0
 kind: chat
+use: chat
 icon: qwen
 level: minimal
 contextLength: 65536
@@ -84,6 +86,11 @@ func TestTheFilesOfTheCatalog(t *testing.T) {
 func TestWhatAFileMayNotSay(t *testing.T) {
 	for name, c := range map[string]struct{ old, new, message string }{
 		"another key":                {"kind: chat", "kind: chat\ncolour: red", "colour"},
+		"a use of another kind":      {"use: chat", "use: embedding", "use of a model of the kind chat is one of"},
+		"no Korean description":      {"ko: 모델., ", "", "descriptions.ko is empty"},
+		"a language of no console":   {"{ko:", "{fr: modèle, ko:", "descriptions are in ko"},
+		"languages without a number": {"use: chat", "use: chat\nlanguages: {korean: true}", "languages.count is"},
+		"one depth of reasoning":     {"use: chat", "use: chat\nreasoning: {levels: 1}", "reasoning has levels"},
 		"a branch":                   {"0123456789abcdef0123456789abcdef01234567", "main", "is not a commit"},
 		"no commercial use":          {"commercialUse: true", "commercialUse: false", "commercialUse is false"},
 		"a tested app below 1.0.0":   {"chartVersion: 1.0.0", "chartVersion: 0.1.0", "below 1.0.0 with offerUntested"},
@@ -150,7 +157,8 @@ func measure(m *Model, p, c int, with, without float64) {
 	class := &m.Profiles[p].GPU.Classes[c]
 	class.Performance = []Performance{{Of: class.Test.Of, Date: "2026-12-31", EngineVersion: on.EngineVersion, Replicas: 1,
 		Workload: Workload{InputTokens: 16000, OutputTokens: 500}, Goal: Goal{TTFTMs: 2000, ITLMs: 40, Attainment: 0.95},
-		MaxRequestsPerSecond: with, WithoutRequestsPerSecond: without}}
+		MaxRequestsPerSecond: with, WithoutRequestsPerSecond: without,
+		MaxParallel: 60, Steps: []LoadLevel{{Parallel: 1, TTFTMs: 350}, {Parallel: 60, TTFTMs: 1200}}}}
 }
 
 func TestPerformanceHasItsConditions(t *testing.T) {
@@ -168,6 +176,9 @@ func TestPerformanceHasItsConditions(t *testing.T) {
 		"no goal":                  {func(_ *Model, r *Performance) { r.Goal = Goal{} }, "goal needs"},
 		"percent":                  {func(_ *Model, r *Performance) { r.Goal.Attainment = 95 }, "a part of 1"},
 		"no number":                {func(_ *Model, r *Performance) { r.MaxRequestsPerSecond = 0 }, "is what was measured"},
+		"no requests at once":      {func(_ *Model, r *Performance) { r.MaxParallel = 0 }, "maxParallel is the most"},
+		"steps without the most":   {func(_ *Model, r *Performance) { r.Steps = r.Steps[:1] }, "maxParallel is the most"},
+		"steps that go down":       {func(_ *Model, r *Performance) { r.Steps[1].Parallel = 1 }, "maxParallel is the most"},
 		"nothing to leave out":     {func(_ *Model, r *Performance) { r.WithoutRequestsPerSecond = 1 }, "nothing to leave out"},
 		"no gain to compare":       {func(m *Model, _ *Performance) { m.Profiles[0].Values.KVOffload = &KVOffload{SizeGiB: 64} }, "withoutRequestsPerSecond is missing"},
 		"no test":                  {func(m *Model, _ *Performance) { m.Profiles[0].GPU.Classes[0].Test = Test{Status: Pending} }, "whose test on this GPU has passed"},
@@ -194,7 +205,8 @@ func TestTheCardHasThePerformance(t *testing.T) {
 		t.Fatalf("nothing was measured, and the card is\n%s", card)
 	}
 	measure(m, 0, 0, 4.6, 0)
-	if card := m.card(on, m.Options(on)); !strings.Contains(card, "maxRequestsPerSecond: 4.6") || !strings.Contains(card, "inputTokens: 16000") {
+	if card := m.card(on, m.Options(on)); !strings.Contains(card, "maxRequestsPerSecond: 4.6") || !strings.Contains(card, "inputTokens: 16000") ||
+		!strings.Contains(card, "maxParallel: 60") || !strings.Contains(card, "ttftMs: 1200") {
 		t.Fatalf("the card is\n%s", card)
 	}
 	m.Profiles[0].GPU.Classes[0].Performance[0].Of = "another"

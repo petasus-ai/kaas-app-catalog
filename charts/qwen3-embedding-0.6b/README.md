@@ -1,6 +1,6 @@
-# Qwen3 Embedding 0.6B
+# Qwen3-Embedding-0.6B
 
-Qwen3 Embedding 0.6B, a model that makes vectors of texts, for the search of documents.
+Qwen3-Embedding-0.6B, a model that makes vectors of texts, for the search of documents.
 
 | | |
 |---|---|

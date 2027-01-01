@@ -319,6 +319,12 @@ Secret of the project.
 - **Who sees it:** everyone, for a model that is approved for all projects, or that you registered for all workspaces. A model that is approved for some projects
   is shown to those who can see one of them. A model on a volume is shown only to those who can see the volume's project.
 - **The name** is the one you registered. If nobody registered the model, it is the name from the request, or else the name of its files.
+- **The description** is the **Purpose** that you wrote when you registered the model. If nobody registered it, those who can see the project that asked
+  for it read the first line of that request. Without either, the card says what kind of model it is, and what it was made from.
+- **How many people it serves at once** comes from the [benchmarks](#benchmarks) of this cluster with the requests **Short conversation** and **Long
+  document**, and nobody estimates it: before a benchmark the page says **No data**. Every user sees these numbers, but not which project or app was
+  measured, or who did it. Only the app as it was installed counts, with more replicas or not, and no benchmark of changed settings.
+- **The supported APIs** are those of the version of vLLM, and were not tried with this model. The page says so.
 - **Administrator approval required** is on the card when the policy asks for approvals and the model is not approved for the selected project. The model can be
   installed all the same, but is not offered before the approval.
 - After **Withdraw Approval**, the card is gone within a few seconds. Apps that run the model stay.

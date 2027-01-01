@@ -10,8 +10,10 @@ func TestRecord(t *testing.T) {
 name: m-1b
 displayName: M 1B
 description: M 1B, a model.
+descriptions: {ko: 모델., zh: 模型。, tc: 模型。, ja: モデル。}
 chartVersion: 1.0.0
 kind: chat
+use: chat
 icon: qwen
 level: minimal
 contextLength: 65536
