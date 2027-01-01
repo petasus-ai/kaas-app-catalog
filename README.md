@@ -183,7 +183,8 @@ and `images.yaml` gives it to the sites (`digest`). `make images` looks up the d
 never changes one it has; CI fails for an image without one. The workflow `digests.yml` asks the registries
 each day, and `image.yml` before a release, whether each tag still has its digest (`make verify-digests`). When one was
 moved, find out why, test the new image, delete its line and run `make images`. An image that a push of
-this repository publishes, at `quay.io/petasus-ai`, gets its digest from a second `make images` after that push.
+this repository publishes, `quay.io/petasus-ai/litellm`, gets its digest from a second `make images` after that push. A copy
+of an image of Docker Hub gets the digest it will have at once.
 Some makers build a released tag again every night and remove the image it had, as Debezium does. `release/rebuilt-images.yaml`
 lists those: they have no digest, the check only asks whether the tag is there, and a site copies them by their tag.
 
@@ -292,6 +293,42 @@ How to make an app or a stack template, step by step and with an example to copy
 To try a template on a test cluster:
 `KUBECONFIG=<file> go run ./hack/try-template catalog/templates/<file>` installs its tasks in order.
 
+## New versions of others
+
+Two workflows look each day for what is new, and tell it on GitHub. They change nothing in the catalog by themselves.
+
+| Workflow | Looks for | Tells it as |
+|---|---|---|
+| `renovate.yml`, 05:23 in Korea | New versions of the charts of others, of the apps' images, of the Actions, the base images and the Go modules | A pull request for each app, five at a time, and the issue **Dependency Dashboard** with all of them |
+| `model-news.yml`, 08:41 in Korea | New models of the makers whose models the catalog has, and changed files of those models | An issue with the label `model-news`, only when there is something new |
+
+**What a pull request has.** Renovate moves the version, and runs `hack/bump` before it commits. That sets the digest
+of a chart and vendors it, gives the catalog's chart and those with a copy of it their next versions, does the same for each
+stack template that installs them, with the README, the guides and the tests that name it, and makes the lists of apps and
+images again. What it cannot do, such as a patch that no longer fits, stands in a comment of the pull request, and the
+checks fail until somebody does it on that branch. Renovate leaves a branch alone once somebody else has pushed to it.
+
+**What a person decides.** No chart and no image merges itself, as the checks see no database that migrates and no GPU. A
+new major version is only a line in the Dependency Dashboard: tick it there, and the next run opens the pull request. Read the
+license again with it. The small programs beside an app, such as `registry.k8s.io`'s, wait there too, as they come with the next version of
+the app's own chart. The Actions, the base images and the Go modules merge by themselves after the checks, as in the other
+repositories.
+
+**What is held back**, in `.github/renovate.json`, each with its reason: LiteLLM stays at 1.115 until 1.120. A new vLLM needs
+`make check-engine`, `make check-apis` and `make check-lmcache` where Docker is, which its pull request says.
+
+An image of `quay.io/petasus-ai/catalog` is a copy, so Renovate looks at Docker Hub for its new versions. Renovate finds an
+image by the way it is written, and `test/catalog` fails for one that it would not find.
+
+By hand: change the version in `hack/vendor/charts/<chart>.yaml`, in `charts/<chart>/values.yaml` or in a template, then
+`make bump`. It compares the files with the last commit.
+
+**To set it up**, once: the secret `RENOVATE_TOKEN`, a fine-grained token for this repository alone, with read and write access to
+Commit statuses, Contents, Issues, Pull requests and Workflows, and read access to Dependabot alerts. Renew it before it ends, or `renovate.yml` fails. Issues have to be on in the
+repository's settings. Do not give this repository to the Renovate app of Mend that runs for the others: it may not
+run `hack/bump`, and the two would work on the same branches. To hear of it all, watch the repository on GitHub, or
+subscribe a Slack channel to it with GitHub's app for Slack.
+
 ## Development
 
 ```sh
@@ -304,6 +341,8 @@ make mirror            # the copies of Docker Hub's images that are missing at q
 make apps              # docs/apps.md
 make icons             # catalog/icons, into the charts and templates
 make vendor            # the charts of others, into charts/
+make bump              # what a new version of another's chart or image brings with it
+make model-news        # what is new on Hugging Face for the catalog's models
 make build             # bin/kaas-catalog
 ```
 

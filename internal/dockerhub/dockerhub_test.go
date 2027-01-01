@@ -79,6 +79,10 @@ func TestRunCopiesTheLinuxImagesAsTheyAre(t *testing.T) {
 	if there, err := Exists(ctx, c.To, anyone); there || err != nil {
 		t.Fatalf("before: there %v, %v", there, err)
 	}
+	foretold, err := c.Digest(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if err := c.Run(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -89,6 +93,9 @@ func TestRunCopiesTheLinuxImagesAsTheyAre(t *testing.T) {
 	got, err := remote.Index(to)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if d, err := got.Digest(); err != nil || d.String() != foretold {
+		t.Errorf("the copy is %s, %v, and was to be %s", d, err, foretold)
 	}
 	m, err := got.IndexManifest()
 	if err != nil {

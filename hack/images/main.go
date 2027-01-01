@@ -5,9 +5,9 @@
 //	images [<root>]
 //	images -verify [<root>]
 //
-// It asks a registry only for the digest of an image that is new here. An image that this repository
-// publishes itself once a branch is pushed may not be there yet: images then says so, and has to run again
-// after that. -verify writes nothing, and asks the registries whether each tag still has its digest
+// It asks a registry only for the digest of an image that is new here. A copy of one of Docker Hub's that is not
+// made yet gets the digest it will have (mirror.yml makes it once the branch is pushed). The image that
+// images/litellm makes may not be there yet: images then says so, and has to run again after that. -verify writes nothing, and asks the registries whether each tag still has its digest
 // (make verify-digests).
 package main
 
@@ -19,10 +19,12 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strings"
 
 	"github.com/petasus-ai/kaas-app-catalog/internal/catalog"
 	"github.com/petasus-ai/kaas-app-catalog/internal/charts"
 	"github.com/petasus-ai/kaas-app-catalog/internal/digests"
+	"github.com/petasus-ai/kaas-app-catalog/internal/dockerhub"
 )
 
 func main() {
@@ -38,6 +40,15 @@ func main() {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
+}
+
+// lookup is digests.Remote, and for a copy that is not there yet the digest it will have.
+func lookup(ctx context.Context, image string) (string, error) {
+	digest, err := digests.Remote(ctx, image)
+	if name, ok := strings.CutPrefix(image, dockerhub.Home); ok && errors.Is(err, digests.ErrNotThere) {
+		return dockerhub.Copy{From: dockerhub.Host + name, To: image}.Digest(ctx)
+	}
+	return digest, err
 }
 
 func run(ctx context.Context, root string, verify bool) error {
@@ -59,7 +70,7 @@ func run(ctx context.Context, root string, verify bool) error {
 	}
 
 	// What was found is written even if another image failed: the next run then asks for that one alone.
-	found, later, failed := c.Digests.Fill(ctx, pinned, digests.Remote)
+	found, later, failed := c.Digests.Fill(ctx, pinned, lookup)
 	c.Digests = found
 	for _, image := range later {
 		fmt.Fprintf(os.Stderr, "%s is not published yet: push the branch, and run make images again once it is\n", image)

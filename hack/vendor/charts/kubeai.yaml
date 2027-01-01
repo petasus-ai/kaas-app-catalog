@@ -1,5 +1,6 @@
 # KubeAI's official chart (Apache-2.0), without what it brings along: Open WebUI, which is an app of its own
 # in the catalog, and Google's inventory of models. And without the settings for other clouds.
+# renovate: registryUrl=https://www.kubeai.org
 - name: kubeai
   version: 0.25.1
   url: https://github.com/kubeai-project/kubeai/releases/download/helm-chart-kubeai-0.25.1/kubeai-0.25.1.tgz
