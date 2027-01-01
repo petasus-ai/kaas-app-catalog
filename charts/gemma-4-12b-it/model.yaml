@@ -47,8 +47,8 @@ apis:
 contextLength: 262144
 descriptions:
   ja: GPUの使用量が少ない汎用チャットモデルです。
-  ko: GPU를 적게 쓰는 범용 대화 모델입니다.
-  tc: GPU 用量較少的通用對話模型。
+  ko: GPU를 적게 쓰는 범용 채팅 모델입니다.
+  tc: GPU 用量較少的通用聊天模型。
   zh: GPU 占用较少的通用聊天模型。
 displayName: gemma-4-12B-it
 engine:

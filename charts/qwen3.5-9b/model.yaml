@@ -51,8 +51,8 @@ apis:
 contextLength: 262144
 descriptions:
   ja: 高速で軽量な汎用チャットモデルです。
-  ko: 빠르고 가벼운 범용 대화 모델입니다.
-  tc: 快速、輕量的通用對話模型。
+  ko: 빠르고 가벼운 범용 채팅 모델입니다.
+  tc: 快速、輕量的通用聊天模型。
   zh: 快速轻量的通用聊天模型。
 displayName: Qwen3.5-9B
 engine:

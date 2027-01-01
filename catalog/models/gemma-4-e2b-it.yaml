@@ -3,9 +3,9 @@ name: gemma-4-e2b-it
 displayName: gemma-4-E2B-it
 description: gemma-4-E2B-it, a small language model for short chats, summaries and rewriting, which runs on CPUs without a GPU.
 descriptions:
-  ko: GPU 없이 CPU에서 실행하는 작은 대화 모델입니다. 짧은 대화, 요약, 문장 다듬기에 알맞습니다.
+  ko: GPU 없이 CPU에서 실행하는 작은 채팅 모델입니다. 짧은 대화, 요약, 문장 다듬기에 알맞습니다.
   zh: 无需 GPU、在 CPU 上运行的小型聊天模型，适合简短对话、摘要和文字润色。
-  tc: 無需 GPU、在 CPU 上執行的小型對話模型，適合簡短對話、摘要和文字潤飾。
+  tc: 無需 GPU、在 CPU 上執行的小型聊天模型，適合簡短對話、摘要和文字潤飾。
   ja: GPUなしでCPUで動く小さなチャットモデルです。短い会話、要約、文章の手直しに向いています。
 chartVersion: 1.0.1
 kind: chat

@@ -50,8 +50,8 @@ apis:
 contextLength: 524288
 descriptions:
   ja: 計算量を抑えた軽量チャットモデルです。
-  ko: 계산량을 줄인 가벼운 대화 모델입니다.
-  tc: 支援英文與中文、運算量較小的輕量對話模型。
+  ko: 계산량을 줄인 가벼운 채팅 모델입니다.
+  tc: 支援英文與中文、運算量較小的輕量聊天模型。
   zh: 计算量较小的轻量聊天模型。
 displayName: MiniCPM5-15B-A2.5B
 engine:

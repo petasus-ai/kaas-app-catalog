@@ -3,13 +3,13 @@ name: kanana-1.5-8b
 displayName: kanana-1.5-8b
 description: kanana-1.5-8b, Kakao's small language model for Korean and English.
 descriptions:
-  ko: 한국어와 영어를 함께 쓰는 경량 대화 모델입니다.
+  ko: 한국어와 영어를 함께 쓰는 경량 채팅 모델입니다.
   zh: 同时支持韩语和英语的轻量聊天模型。
-  tc: 同時支援韓語與英語的輕量對話模型。
+  tc: 同時支援韓語與英語的輕量聊天模型。
   ja: 韓国語と英語に対応する軽量チャットモデルです。
 # Offered before its tests on a GPU, and named so in the App Store. 1.0.0, without offerUntested, comes
 # once every profile here has passed.
-chartVersion: 0.1.2
+chartVersion: 0.1.3
 offerUntested: true
 kind: chat
 use: korean

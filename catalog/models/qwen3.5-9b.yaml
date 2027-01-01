@@ -3,13 +3,13 @@ name: qwen3.5-9b
 displayName: Qwen3.5-9B
 description: Qwen3.5-9B is a small language model for everyday chats, tool use, and reasoning.
 descriptions:
-  ko: 빠르고 가벼운 범용 대화 모델입니다.
+  ko: 빠르고 가벼운 범용 채팅 모델입니다.
   zh: 快速轻量的通用聊天模型。
-  tc: 快速、輕量的通用對話模型。
+  tc: 快速、輕量的通用聊天模型。
   ja: 高速で軽量な汎用チャットモデルです。
 # Offered before its tests on a GPU, and named so in the App Store. 1.0.0, without offerUntested, comes
 # once every profile here has passed.
-chartVersion: 0.1.9
+chartVersion: 0.1.10
 offerUntested: true
 kind: chat
 use: chat
