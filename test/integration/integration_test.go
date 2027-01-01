@@ -14,6 +14,7 @@ package integration
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"io"
 	"net/http/httptest"
 	"os"
@@ -48,6 +49,7 @@ import (
 	"github.com/petasus-ai/kaas-app-catalog/internal/charts"
 	"github.com/petasus-ai/kaas-app-catalog/internal/constants"
 	"github.com/petasus-ai/kaas-app-catalog/internal/contract"
+	"github.com/petasus-ai/kaas-app-catalog/internal/descriptions"
 	"github.com/petasus-ai/kaas-app-catalog/internal/importer"
 	"github.com/petasus-ai/kaas-app-catalog/internal/level"
 	"github.com/petasus-ai/kaas-app-catalog/internal/registry"
@@ -58,7 +60,7 @@ import (
 const (
 	root      = "../.."
 	namespace = "petasus-system"
-	template  = "git-server-1.0.2"
+	template  = "git-server-1.0.3"
 	// mirror is the site's prefix of the catalog's images, the chart value imageRegistry.
 	mirror = "harbor.example:32443/kaas-catalog/"
 )
@@ -292,6 +294,10 @@ func TestTheJobAndTheCronJobOnAKaaSCluster(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	texts, err := descriptions.Load(filepath.Join(root, "catalog", "descriptions"))
+	if err != nil {
+		t.Fatal(err)
+	}
 	// The level with everything, with the GPU switch on: the API server checks every template.
 	gpu := requires.Set{requires.GPU: true}
 	levels, err := level.Load(filepath.Join(root, "catalog", "levels.yaml"))
@@ -299,7 +305,7 @@ func TestTheJobAndTheCronJobOnAKaaSCluster(t *testing.T) {
 		t.Fatal(err)
 	}
 	filter := &level.Filter{Level: level.Full, Levels: levels}
-	im := &importer.Importer{Client: importC, Store: uploader, Config: cfg, Filter: filter, Switches: gpu, ImageRegistry: mirror}
+	im := &importer.Importer{Client: importC, Store: uploader, Config: cfg, Descriptions: texts, Filter: filter, Switches: gpu, ImageRegistry: mirror}
 	chartDir := packages(t)
 	if err := im.ImportDir(ctx, chartDir); err != nil {
 		t.Fatal(err)
@@ -318,6 +324,18 @@ func TestTheJobAndTheCronJobOnAKaaSCluster(t *testing.T) {
 			t.Errorf("%s %s is %s", v.Spec.Name, v.Spec.Version, v.State())
 		}
 		checkPackage(t, backend, source, &v)
+	}
+
+	// Each app has its description in the console's other languages, a model its record's.
+	imported := &v1alpha1.HelmApplicationList{}
+	if err := c.admin.List(ctx, imported); err != nil {
+		t.Fatal(err)
+	}
+	for _, app := range imported.Items {
+		others := map[string]string{}
+		if err := json.Unmarshal([]byte(app.Annotations[constants.DescriptionsAnnotationKey]), &others); err != nil || len(others) != len(descriptions.Languages) {
+			t.Errorf("the app %s has descriptions in %d other languages: %v", app.Spec.Name, len(others), err)
+		}
 	}
 
 	tpls, err := templates.Load(filepath.Join(root, "catalog", "templates"))
@@ -585,6 +603,7 @@ func TestTheCommandsAsTheChartRunsThem(t *testing.T) {
 	// every chart.
 	args := chartArgs(t, map[string]interface{}{"level": "full", "importTimeout": "30s", "waitTimeout": "30s", "imageRegistry": mirror})
 	local := []string{"--chart-dir", packages(t), "--import-config", filepath.Join(catalogDir, "import-config.yaml"),
+		"--descriptions", filepath.Join(catalogDir, "descriptions"),
 		"--config", configPath, "--secret-config", secretPath, "--poll=200ms", "--levels", levelsFile}
 	syncLocal := []string{"--template-dir", filepath.Join(catalogDir, "templates"), "--levels", levelsFile}
 

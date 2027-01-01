@@ -1,0 +1,5 @@
+en: ClickHouse, a column database for fast queries over many rows, with one replica, from the official image. Its data and password stay when the app is deleted, so installing it again with the same name in the same project picks them up. The ConfigMap <release>-connection holds how to connect, for the next task of a stack.
+ko: ClickHouse는 많은 행을 빠르게 쿼리하는 컬럼 기반 데이터베이스입니다. 공식 이미지를 사용하며 복제본 1개로 실행됩니다. 앱을 삭제해도 데이터와 비밀번호는 남으므로, 같은 프로젝트에 같은 이름으로 다시 설치하면 그대로 이어서 사용합니다. 스택의 다음 작업에서 사용할 연결 정보는 <release>-connection 컨피그맵에 있습니다.
+zh: ClickHouse 是可快速查询大量数据行的列式数据库，单副本运行，使用官方镜像。删除应用后，数据和密码会保留，在同一项目中以相同名称重新安装即可继续使用。配置字典 <release>-connection 中存放连接信息，供堆栈的下一个任务使用。
+tc: ClickHouse 是可快速查詢大量資料列的欄式資料庫，有一個複本，使用官方映像檔。刪除應用程式後，其資料和密碼會保留，因此在同一專案中以相同名稱重新安裝時會沿用。設定字典 <release>-connection 存放連線資訊，供堆疊的下一個任務使用。
+ja: ClickHouseは、大量の行に対するクエリを高速に処理する列指向データベースです。レプリカは1つで、公式イメージを使用します。アプリを削除してもデータとパスワードは残るため、同じプロジェクトに同じ名前で再度インストールすると引き継がれます。スタックの次のタスクで使用する接続情報は、ConfigMap <release>-connectionにあります。

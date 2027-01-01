@@ -1,0 +1,5 @@
+en: Gitea, a Git server with a web UI, with one replica and an external PostgreSQL. Its repositories and its administrator's password stay when the app is deleted. Set the database under gitea.gitea.config.database, and its password with gitea.gitea.additionalConfigFromEnvs (GITEA__DATABASE__PASSWD).
+ko: Gitea는 웹 UI가 있는 Git 서버로, 복제본 1개로 실행되며 외부 PostgreSQL을 사용합니다. 앱을 삭제해도 저장소와 관리자의 비밀번호는 남습니다. 데이터베이스는 gitea.gitea.config.database에서, 비밀번호는 gitea.gitea.additionalConfigFromEnvs(GITEA__DATABASE__PASSWD)로 설정하세요.
+zh: Gitea 是带有 Web 界面的 Git 服务器，单副本运行，使用外部 PostgreSQL。删除应用后，仓库和管理员的密码会保留。请在 gitea.gitea.config.database 下设置数据库，并通过 gitea.gitea.additionalConfigFromEnvs（GITEA__DATABASE__PASSWD）设置其密码。
+tc: Gitea 是附有網頁介面的 Git 伺服器，有一個複本，並使用外部 PostgreSQL。刪除應用程式後，其存放庫和管理員的密碼會保留。請在 gitea.gitea.config.database 下設定資料庫，並以 gitea.gitea.additionalConfigFromEnvs (GITEA__DATABASE__PASSWD) 設定其密碼。
+ja: Giteaは、ウェブUIを備えたGitサーバーです。レプリカは1つで、外部のPostgreSQLを使用します。アプリを削除してもリポジトリと管理者のパスワードは残ります。データベースはgitea.gitea.config.databaseで、そのパスワードはgitea.gitea.additionalConfigFromEnvs（GITEA__DATABASE__PASSWD）で設定してください。

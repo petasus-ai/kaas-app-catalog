@@ -114,7 +114,7 @@ To take the new values:
 
    ```sh
    kubectl get stacks.stacks.petasus.io     # none may be of git-server
-   kubectl delete stacktemplates.stacks.petasus.io git-server-1.0.2
+   kubectl delete stacktemplates.stacks.petasus.io git-server-1.0.3
    ```
 
    The console does not do this: it refuses to delete a released version. Never delete a version

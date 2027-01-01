@@ -1,0 +1,5 @@
+en: The k6 operator, which runs load tests written for Grafana k6 inside the cluster, from as many pods at once as a test asks for. A test is a TestRun, in any project. A cluster takes one operator, best in a project of its own. Its resource types stay when the app is deleted, and so do the tests; to have them run again, install it with the same name in the same project.
+ko: k6 오퍼레이터는 Grafana k6용으로 작성한 부하 테스트를 클러스터 안에서 실행하며, 테스트가 요청하는 수만큼 파드를 동시에 사용합니다. 테스트는 TestRun 리소스이며, 어느 프로젝트에나 생성할 수 있습니다. 오퍼레이터는 클러스터에 하나만 설치하며, 전용 프로젝트에 설치하는 것이 좋습니다. 앱을 삭제해도 리소스 유형과 테스트는 남습니다. 테스트를 다시 실행하려면 같은 프로젝트에 같은 이름으로 설치하세요.
+zh: k6 Operator 在集群内运行为 Grafana k6 编写的负载测试，并按测试的要求同时使用多个容器组。每个测试是一个 TestRun，可以位于任何项目中。每个集群只能安装一个，最好安装在专用的项目中。删除应用后，其资源类型和测试都会保留；如需再次运行测试，请在同一项目中以相同名称重新安装。
+tc: k6 Operator 可在叢集內執行為 Grafana k6 撰寫的負載測試，並依測試的要求同時使用多個容器組。測試是 TestRun，可位於任何專案。每個叢集僅限安裝一個 Operator，最好安裝在獨立的專案中。刪除應用程式後，其資源類型和測試都會保留；若要再次執行測試，請在同一專案中以相同名稱重新安裝。
+ja: k6オペレーターは、Grafana k6用に作成した負荷テストを、テストで指定した数のPodからクラスター内で同時に実行します。テストはTestRunで、どのプロジェクトにも作成できます。クラスターごとに1つだけインストールします。専用のプロジェクトへのインストールを推奨します。アプリを削除してもリソース種別とテストは残ります。テストを再び実行するには、同じプロジェクトに同じ名前で再度インストールしてください。

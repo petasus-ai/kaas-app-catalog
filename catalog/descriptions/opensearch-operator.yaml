@@ -1,0 +1,5 @@
+en: The OpenSearch project's operator, which runs OpenSearch clusters, the app opensearch-cluster, in every project. One for each cluster. Delete the OpenSearch clusters before it; its custom resource definitions stay, and so do the clusters.
+ko: OpenSearch 프로젝트의 오퍼레이터로, 모든 프로젝트에서 OpenSearch 클러스터(opensearch-cluster 앱)를 운영합니다. Kubernetes 클러스터에 하나만 설치합니다. 이 앱보다 OpenSearch 클러스터를 먼저 삭제하세요. 앱을 삭제해도 커스텀 리소스 정의와 클러스터는 남습니다.
+zh: OpenSearch 项目的 Operator，在所有项目中运行 OpenSearch 集群（应用 opensearch-cluster）。每个 Kubernetes 集群只能安装一个。请先删除 OpenSearch 集群，再删除此应用；其定制资源定义和 OpenSearch 集群会保留。
+tc: OpenSearch 專案的 Operator，在所有專案中執行 OpenSearch 叢集，也就是應用程式 opensearch-cluster。每個叢集僅限安裝一個。請先刪除 OpenSearch 叢集，再刪除此應用程式；其自訂資源定義會保留，叢集也會保留。
+ja: OpenSearchプロジェクトのオペレーターで、すべてのプロジェクトでOpenSearchクラスター（アプリopensearch-cluster）を実行します。クラスターごとに1つだけインストールします。OpenSearchクラスターは、このアプリより先に削除してください。アプリを削除してもカスタムリソース定義とクラスターは残ります。

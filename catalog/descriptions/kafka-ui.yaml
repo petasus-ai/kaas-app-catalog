@@ -1,0 +1,5 @@
+en: 'Kafbat UI, a web page to look into Apache Kafka clusters: their topics, messages, consumer groups and settings. Users sign in with a password, which stays when the app is deleted. Set the clusters under kafka-ui.yamlApplicationConfig.kafka.clusters.'
+ko: Kafbat UI는 Apache Kafka 클러스터의 토픽, 메시지, 컨슈머 그룹 및 설정을 살펴보는 웹 페이지입니다. 사용자는 비밀번호로 로그인하며, 비밀번호는 앱을 삭제해도 남습니다. 클러스터는 kafka-ui.yamlApplicationConfig.kafka.clusters에서 설정하세요.
+zh: Kafbat UI 是用于查看 Apache Kafka 集群的 Web 页面，可查看主题、消息、消费组和设置。用户使用密码登录，删除应用后该密码会保留。请在 kafka-ui.yamlApplicationConfig.kafka.clusters 下设置集群。
+tc: Kafbat UI 是用來檢視 Apache Kafka 叢集的網頁，可檢視其主題、訊息、取用者群組和設定。使用者以密碼登入，刪除應用程式後該密碼會保留。請在 kafka-ui.yamlApplicationConfig.kafka.clusters 下設定叢集。
+ja: Kafbat UIは、Apache Kafkaクラスターのトピック、メッセージ、コンシューマーグループ、設定を確認するウェブページです。ユーザーはパスワードでログインし、パスワードはアプリを削除しても残ります。クラスターはkafka-ui.yamlApplicationConfig.kafka.clustersで設定してください。

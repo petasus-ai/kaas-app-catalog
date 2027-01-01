@@ -1,0 +1,5 @@
+en: 'pgAdmin, a web page to work with PostgreSQL databases: look at tables, run queries, make backups. The servers it shows from the start, such as the app postgresql, are given at the install. Its settings and the first user''s password stay when the app is deleted, so installing it again with the same name in the same project picks them up.'
+ko: pgAdmin은 PostgreSQL 데이터베이스의 테이블을 보고, 쿼리를 실행하고, 백업을 만드는 웹 페이지입니다. postgresql 앱과 같이 처음부터 표시할 서버는 설치할 때 지정합니다. 앱을 삭제해도 설정과 첫 사용자의 비밀번호는 남으므로, 같은 프로젝트에 같은 이름으로 다시 설치하면 그대로 이어서 사용합니다.
+zh: pgAdmin 是用于操作 PostgreSQL 数据库的 Web 页面，可查看表、运行查询和创建备份。初始显示的服务器（例如应用 postgresql）在安装时指定。删除应用后，设置和首个用户的密码会保留，在同一项目中以相同名称重新安装即可继续使用。
+tc: pgAdmin 是管理 PostgreSQL 資料庫的網頁，可檢視資料表、執行查詢和建立備份。一開始顯示的伺服器（例如應用程式 postgresql）在安裝時指定。刪除應用程式後，其設定和第一位使用者的密碼會保留，因此在同一專案中以相同名稱重新安裝時會沿用。
+ja: pgAdminは、PostgreSQLデータベースのテーブルの表示、クエリの実行、バックアップの作成を行うウェブページです。アプリpostgresqlなど、最初から表示するサーバーは、インストール時に指定します。アプリを削除しても設定と最初のユーザーのパスワードは残るため、同じプロジェクトに同じ名前で再度インストールすると引き継がれます。

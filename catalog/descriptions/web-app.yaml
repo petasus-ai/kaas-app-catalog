@@ -1,0 +1,5 @@
+en: 'A web application with a database and a cache: a Deployment and a Service that give the application''s container how to reach PostgreSQL and Valkey as environment variables. It runs a small sample, a guest book, until you set your own image.'
+ko: 데이터베이스와 캐시를 사용하는 웹 애플리케이션입니다. 디플로이먼트와 서비스로 구성되며, PostgreSQL과 Valkey의 연결 정보를 애플리케이션 컨테이너에 환경 변수로 전달합니다. 자체 이미지를 설정할 때까지 작은 샘플인 방명록이 실행됩니다.
+zh: 带有数据库和缓存的 Web 应用：由一个部署和一个服务组成，并以环境变量的形式向应用容器提供 PostgreSQL 和 Valkey 的连接信息。在您设置自己的镜像之前，它运行一个小型示例（留言簿）。
+tc: 使用資料庫和快取的網頁應用程式：由部署和服務組成，並以環境變數將 PostgreSQL 和 Valkey 的連線資訊提供給應用程式的容器。在您設定自己的映像檔之前，它會執行一個小型範例留言板。
+ja: データベースとキャッシュを使用するウェブアプリケーションです。Deploymentとサービスで構成され、PostgreSQLとValkeyへの接続情報を、環境変数としてアプリケーションのコンテナに渡します。独自のイメージを設定するまでは、小さなサンプルのゲストブックが動作します。

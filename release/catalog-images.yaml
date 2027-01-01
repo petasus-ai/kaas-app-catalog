@@ -25,7 +25,7 @@ images:
   - quay.io/edgestack/postgres:18-alpine
   - quay.io/petasus-ai/catalog/envoyproxy/envoy:distroless-v1.40.2
   - quay.io/prometheuscommunity/postgres-exporter:v0.21.1
-  change-data-capture-1.0.3:
+  change-data-capture-1.0.4:
   - ghcr.io/cloudnative-pg/postgresql:18.7-202612280809-standard-trixie
   - quay.io/petasus-ai/catalog/clickhouse/clickhouse-server:26.8.79.8-alpine
   - quay.io/strimzi/kafka:1.4.0-kafka-4.4.0
@@ -68,14 +68,14 @@ images:
   - quay.io/petasus-ai/catalog/collabora/code:26.04.7.1.1
   comfyui-1.0.0:
   - quay.io/petasus-ai/catalog/pytorch/pytorch:2.15.0-cuda13.4-cudnn9-runtime
-  customer-support-1.0.3:
+  customer-support-1.0.4:
   - ghcr.io/cloudnative-pg/postgresql:18.7-202612280809-standard-trixie
   dagster-1.1.0:
   - quay.io/edgestack/postgres:18-alpine
   - quay.io/petasus-ai/catalog/dagster/dagster-k8s:1.13.35
   - quay.io/petasus-ai/catalog/library/busybox:1.38.0
   - quay.io/prometheuscommunity/postgres-exporter:v0.21.1
-  data-pipelines-1.0.4:
+  data-pipelines-1.0.5:
   - quay.io/petasus-ai/catalog/apache/spark:4.1.3-python3
   datahub-1.1.0:
   - quay.io/edgestack/postgres:18-alpine
@@ -116,7 +116,7 @@ images:
   - nvcr.io/nvidia/ai-dynamo/vllm-runtime:1.8.0
   - quay.io/petasus-ai/catalog/library/haproxy:3.4.11-alpine
   - registry.k8s.io/kubectl:v1.37.4
-  erp-analytics-1.0.3:
+  erp-analytics-1.0.4:
   - quay.io/petasus-ai/catalog/library/mariadb:11.8.10
   erpnext-1.1.0:
   - quay.io/oliver006/redis_exporter:v1.100.0
@@ -124,7 +124,7 @@ images:
   - quay.io/petasus-ai/catalog/library/mariadb:11.8.10
   - quay.io/petasus-ai/catalog/valkey/valkey:9.2.2-alpine
   - quay.io/prometheus/mysqld-exporter:v0.21.0
-  event-driven-app-1.0.4:
+  event-driven-app-1.0.5:
   - quay.io/petasus-ai/catalog/library/python:3.12.16-slim
   - quay.io/strimzi/kafka:1.4.0-kafka-4.4.0
   external-secrets-1.0.0:
@@ -360,7 +360,7 @@ images:
   - quay.io/petasus-ai/catalog/milvusdb/milvus:v2.6.27
   mlflow-1.0.0:
   - ghcr.io/mlflow/mlflow:v3.19.0-full
-  model-serving-1.0.3:
+  model-serving-1.0.4:
   - ghcr.io/mlflow/mlflow:v3.19.0-full
   - quay.io/petasus-ai/catalog/oven/bun:1.5.0-alpine
   mongodb-cluster-1.1.0:
@@ -518,7 +518,7 @@ images:
   spark-operator-1.0.0:
   - ghcr.io/kubeflow/spark-operator/controller:2.6.1
   - ghcr.io/kubeflow/spark-operator/kubectl:2.6.1
-  streaming-analytics-1.0.4:
+  streaming-analytics-1.0.5:
   - quay.io/petasus-ai/catalog/clickhouse/clickhouse-server:26.8.79.8-alpine
   - quay.io/petasus-ai/catalog/library/flink:2.1.3-java17
   - quay.io/streamshub/flink-sql-runner:0.4.0
@@ -538,9 +538,9 @@ images:
   - quay.io/petasus-ai/catalog/apache/superset:6.1.0-dev
   - quay.io/petasus-ai/catalog/valkey/valkey:9.2.2-alpine
   - quay.io/prometheuscommunity/postgres-exporter:v0.21.1
-  supply-chain-security-1.0.4:
+  supply-chain-security-1.0.5:
   - quay.io/petasus-ai/catalog/library/python:3.12.16-slim
-  team-collaboration-1.0.3:
+  team-collaboration-1.0.4:
   - quay.io/petasus-ai/catalog/library/python:3.12.16-slim
   tei-1.0.0:
   - ghcr.io/huggingface/text-embeddings-inference:cpu-1.10.1
@@ -553,7 +553,7 @@ images:
   - quay.io/petasus-ai/catalog/temporalio/server:1.33.0
   - quay.io/petasus-ai/catalog/temporalio/ui:2.61.0
   - quay.io/prometheuscommunity/postgres-exporter:v0.21.1
-  training-platform-1.0.5:
+  training-platform-1.0.6:
   - quay.io/petasus-ai/catalog/pytorch/pytorch:2.15.0-cuda13.4-cudnn9-runtime
   trino-1.0.1:
   - quay.io/petasus-ai/catalog/trinodb/trino:484
@@ -616,7 +616,7 @@ levels:
   argo-rollouts-1.0.0: full
   argo-workflows-1.0.0: standard
   backstage-1.1.0: standard
-  change-data-capture-1.0.3: full
+  change-data-capture-1.0.4: full
   chaos-mesh-1.0.0: full
   chromadb-1.0.0: full
   clearml-1.1.0: standard
@@ -627,18 +627,18 @@ levels:
   coder-1.1.0: standard
   collabora-online-1.0.1: standard
   comfyui-1.0.0: full
-  customer-support-1.0.3: standard
+  customer-support-1.0.4: standard
   dagster-1.1.0: standard
-  data-pipelines-1.0.4: full
+  data-pipelines-1.0.5: full
   datahub-1.1.0: full
   debezium-operator-1.0.0: full
   dependency-track-1.1.0: full
   dify-1.1.0: standard
   dynamo-1.0.1: standard
   dynamo-model-1.5.0: standard
-  erp-analytics-1.0.3: standard
+  erp-analytics-1.0.4: standard
   erpnext-1.1.0: standard
-  event-driven-app-1.0.4: standard
+  event-driven-app-1.0.5: standard
   external-secrets-1.0.0: standard
   falco-1.0.0: full
   feast-feature-server-1.1.0: full
@@ -691,7 +691,7 @@ levels:
   metabase-1.1.0: standard
   milvus-operator-1.0.1: standard
   mlflow-1.0.0: standard
-  model-serving-1.0.3: standard
+  model-serving-1.0.4: standard
   mongodb-cluster-1.1.0: standard
   mongodb-operator-1.0.1: standard
   mysql-cluster-1.1.0: standard
@@ -736,15 +736,15 @@ levels:
   slurm-operator-1.0.0: standard
   sonarqube-1.1.0: standard
   spark-operator-1.0.0: standard
-  streaming-analytics-1.0.4: standard
+  streaming-analytics-1.0.5: standard
   strimzi-kafka-operator-1.0.0: standard
   superset-1.1.0: standard
-  supply-chain-security-1.0.4: full
-  team-collaboration-1.0.3: standard
+  supply-chain-security-1.0.5: full
+  team-collaboration-1.0.4: standard
   tei-1.0.0: standard
   tempo-1.0.1: standard
   temporal-1.1.0: standard
-  training-platform-1.0.5: standard
+  training-platform-1.0.6: standard
   trino-1.0.1: standard
   trivy-operator-1.0.0: standard
   uptime-kuma-1.0.1: standard

@@ -1,0 +1,5 @@
+en: The resource types of KServe, which serves machine learning models that you write as resources of the cluster (InferenceService). A cluster takes one, installed before the app kserve-resources, which is the controller. They stay when the app is deleted, and with them every model that KServe serves; to install it again, take the same name and project.
+ko: 클러스터의 리소스(InferenceService)로 작성한 머신러닝 모델을 서빙하는 KServe의 리소스 유형입니다. 클러스터에 하나만 설치합니다. 컨트롤러인 kserve-resources 앱보다 먼저 설치하세요. 앱을 삭제해도 리소스 유형과 KServe가 서빙하는 모든 모델은 남습니다. 다시 설치할 때는 같은 이름과 프로젝트를 사용하세요.
+zh: KServe 的资源类型。KServe 为您以集群资源（InferenceService）形式编写的机器学习模型提供服务。每个集群只能安装一个，请在安装控制器应用 kserve-resources 之前安装。删除应用后，资源类型以及 KServe 提供的所有模型都会保留；如需重新安装，请使用相同的名称和项目。
+tc: KServe 的資源類型，KServe 用於提供您以叢集資源形式撰寫的機器學習模型 (InferenceService)。每個叢集僅限安裝一個，請先安裝它，再安裝作為控制器的應用程式 kserve-resources。刪除應用程式後，這些資源類型會保留，KServe 提供的所有模型也會一併保留；若要重新安裝，請使用相同的名稱和專案。
+ja: クラスターのリソース（InferenceService）として記述した機械学習モデルを提供する、KServeのリソース種別です。クラスターごとに1つだけ、コントローラーであるアプリkserve-resourcesより先にインストールします。アプリを削除してもリソース種別と、KServeが提供するすべてのモデルは残ります。再度インストールする場合は、同じプロジェクトに同じ名前でインストールしてください。

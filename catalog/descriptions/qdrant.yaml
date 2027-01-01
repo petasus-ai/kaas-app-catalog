@@ -1,0 +1,5 @@
+en: Qdrant, a vector database for semantic search and RAG, with one replica and an API key. Its data and key stay when the app is deleted, so installing it again with the same name in the same project picks them up. The ConfigMap <release>-connection holds how to connect, for the next task of a stack.
+ko: Qdrant는 시맨틱 검색 및 RAG용 벡터 데이터베이스로, 복제본 1개로 실행되며 API 키가 필요합니다. 앱을 삭제해도 데이터와 키는 남으므로, 같은 프로젝트에 같은 이름으로 다시 설치하면 그대로 이어서 사용합니다. 스택의 다음 작업에서 사용할 연결 정보는 <release>-connection 컨피그맵에 있습니다.
+zh: Qdrant 是用于语义搜索和 RAG 的向量数据库，单副本运行，通过 API 密钥访问。删除应用后，数据和密钥会保留，在同一项目中以相同名称重新安装即可继续使用。配置字典 <release>-connection 中存放连接信息，供堆栈的下一个任务使用。
+tc: Qdrant 是用於語意搜尋和 RAG 的向量資料庫，有一個複本和 API 金鑰。刪除應用程式後，其資料和金鑰會保留，因此在同一專案中以相同名稱重新安裝時會沿用。設定字典 <release>-connection 存放連線資訊，供堆疊的下一個任務使用。
+ja: Qdrantは、セマンティック検索とRAG向けのベクトルデータベースです。レプリカは1つで、APIキーで保護されます。アプリを削除してもデータとキーは残るため、同じプロジェクトに同じ名前で再度インストールすると引き継がれます。スタックの次のタスクで使用する接続情報は、ConfigMap <release>-connectionにあります。

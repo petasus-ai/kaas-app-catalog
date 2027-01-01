@@ -16,6 +16,7 @@ import (
 	"sort"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"helm.sh/helm/v3/pkg/chart"
 	"helm.sh/helm/v3/pkg/chart/loader"
@@ -26,6 +27,7 @@ import (
 	"github.com/petasus-ai/kaas-app-catalog/internal/catalog"
 	"github.com/petasus-ai/kaas-app-catalog/internal/charts"
 	"github.com/petasus-ai/kaas-app-catalog/internal/constants"
+	"github.com/petasus-ai/kaas-app-catalog/internal/descriptions"
 	"github.com/petasus-ai/kaas-app-catalog/internal/digests"
 	"github.com/petasus-ai/kaas-app-catalog/internal/dockerhub"
 	"github.com/petasus-ai/kaas-app-catalog/internal/icons"
@@ -811,6 +813,68 @@ func TestTheAppListIsUpToDate(t *testing.T) {
 	}
 	if string(got) != want {
 		t.Fatal("docs/apps.md is not the charts': run make apps")
+	}
+}
+
+// Every app, and every stack template with its outputs, has its description in each of the
+// console's languages, translated from the English it has now.
+func TestDescriptionsAreInTheConsolesLanguages(t *testing.T) {
+	t.Parallel()
+	c := load(t)
+	texts, err := descriptions.Load(filepath.Join(root, "catalog", "descriptions"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	check := func(what string, others map[string]string) {
+		for _, language := range descriptions.Languages {
+			if text := others[language]; strings.TrimSpace(text) == "" || strings.Contains(text, "\n") {
+				t.Errorf("%s has no description of one line in %s", what, language)
+			} else if n := utf8.RuneCountInString(text); n > 1024 {
+				t.Errorf("%s: the description in %s has %d characters, over 1024", what, language, n)
+			}
+		}
+		if len(others) > len(descriptions.Languages) {
+			t.Errorf("%s has descriptions beside %v", what, descriptions.Languages)
+		}
+	}
+	for name, ch := range c.Charts {
+		if ch.Metadata.Annotations[constants.ModelAnnotationKey] != "" {
+			if texts[name] != nil {
+				t.Errorf("catalog/descriptions/%s.yaml: a model's descriptions are in its model file", name)
+			}
+		} else if en := texts[name][descriptions.English]; en != ch.Metadata.Description {
+			t.Errorf("catalog/descriptions/%s.yaml: the English of its description is not the chart's: %q", name, en)
+		}
+		check("the app "+name, texts.Of(ch))
+	}
+	for name := range texts {
+		if c.Charts[name] == nil {
+			t.Errorf("catalog/descriptions/%s.yaml: there is no such chart", name)
+		}
+	}
+	type described struct {
+		Name         string            `json:"name"`
+		Description  string            `json:"description"`
+		Descriptions map[string]string `json:"descriptions"`
+	}
+	for _, tpl := range c.Templates {
+		data, err := json.Marshal(tpl.Object.Object["spec"])
+		if err != nil {
+			t.Fatal(err)
+		}
+		spec := struct {
+			described
+			Outputs []described `json:"outputs"`
+		}{}
+		if err := json.Unmarshal(data, &spec); err != nil {
+			t.Fatal(err)
+		}
+		check("the template "+tpl.Name(), spec.Descriptions)
+		for _, output := range spec.Outputs {
+			if output.Description != "" {
+				check("the output "+output.Name+" of "+tpl.Name(), output.Descriptions)
+			}
+		}
 	}
 }
 
