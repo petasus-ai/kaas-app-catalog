@@ -40,41 +40,41 @@ images:
   activator:
     registry: gcr.io
     repository: knative-releases/knative.dev/serving/cmd/activator
-    tag: v1.24.0
+    tag: v1.24.2
   autoscaler:
     registry: gcr.io
     repository: knative-releases/knative.dev/serving/cmd/autoscaler
-    tag: v1.24.0
+    tag: v1.24.2
   autoscalerHpa:
     registry: gcr.io
     repository: knative-releases/knative.dev/serving/cmd/autoscaler-hpa
-    tag: v1.24.0
+    tag: v1.24.2
   controller:
     registry: gcr.io
     repository: knative-releases/knative.dev/serving/cmd/controller
-    tag: v1.24.0
+    tag: v1.24.2
   webhook:
     registry: gcr.io
     repository: knative-releases/knative.dev/serving/cmd/webhook
-    tag: v1.24.0
+    tag: v1.24.2
   # Beside each container of a service: it counts the requests.
   queue:
     registry: gcr.io
     repository: knative-releases/knative.dev/serving/cmd/queue
-    tag: v1.24.0
+    tag: v1.24.2
   # Two jobs of an install and an upgrade.
   migrate:
     registry: gcr.io
     repository: knative-releases/knative.dev/pkg/apiextensions/storageversion/cmd/migrate
-    tag: v1.24.0
+    tag: v1.24.2
   cleanup:
     registry: gcr.io
     repository: knative-releases/knative.dev/serving/pkg/cleanup/cmd/cleanup
-    tag: v1.24.0
+    tag: v1.24.2
   kourier:
     registry: gcr.io
     repository: knative-releases/knative.dev/net-kourier/cmd/kourier
-    tag: v1.24.1
+    tag: v1.24.2
   envoy:
     registry: quay.io
     repository: petasus-ai/catalog/envoyproxy/envoy

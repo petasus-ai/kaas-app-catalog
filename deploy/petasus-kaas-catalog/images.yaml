@@ -34,8 +34,8 @@ images:
 - digest: sha256:cb9bf40fc1909f1443920a6970ebfa084a1285f2df0cbef884018a373ef0bbf0
   image: docker.gitea.com/runner:6.2.1
   level: standard
-- digest: sha256:d1d80326bb9d51b6036c00193dcc3b6465e259eb570adb76fbad24e2f9a07df5
-  image: gcr.io/knative-releases/knative.dev/net-kourier/cmd/kourier:v1.24.1
+- digest: sha256:e5515379fa35ebf9243a82b61e7dd5661e6233a8018425491bb2a9bf1a0edc25
+  image: gcr.io/knative-releases/knative.dev/net-kourier/cmd/kourier:v1.24.2
   level: full
 - digest: sha256:1469ba5027d5a070ce1f346dd733728fd9e889186d5e8a1f1bc1ad8b46c8d83b
   image: gcr.io/knative-releases/knative.dev/operator/cmd/operator:v1.24.2
@@ -43,29 +43,29 @@ images:
 - digest: sha256:75aca957def3d58dcebb7b903a4b7f306022be2fac2adc5a560a77c40fa07ecd
   image: gcr.io/knative-releases/knative.dev/operator/cmd/webhook:v1.24.2
   level: full
-- digest: sha256:39be37caf129735b77e54125d921ed137057e2c3a076f1df81311ad7281881a3
-  image: gcr.io/knative-releases/knative.dev/pkg/apiextensions/storageversion/cmd/migrate:v1.24.0
+- digest: sha256:21ddb63494c913197da85077e7e8bcc348e571e971d53824fc043321f5d41655
+  image: gcr.io/knative-releases/knative.dev/pkg/apiextensions/storageversion/cmd/migrate:v1.24.2
   level: full
-- digest: sha256:986b7623548a759d9736e59512f1fceee7beb3cd5c39093b95d17d77f818308a
-  image: gcr.io/knative-releases/knative.dev/serving/cmd/activator:v1.24.0
+- digest: sha256:61a41dc3d580efc83a73a0381e031f6916fba814e1951fed1a893d6cf476ea53
+  image: gcr.io/knative-releases/knative.dev/serving/cmd/activator:v1.24.2
   level: full
-- digest: sha256:4489bb8ce48435ceb98ec7a495afaebbc493bb9760d35c508eeac2d1514dfda2
-  image: gcr.io/knative-releases/knative.dev/serving/cmd/autoscaler-hpa:v1.24.0
+- digest: sha256:b5720d7ee381e01db6273d07a0960d7d33889efe0731e5d2ac55661fdc421ffb
+  image: gcr.io/knative-releases/knative.dev/serving/cmd/autoscaler-hpa:v1.24.2
   level: full
-- digest: sha256:0fcd0d222ea7a8c6628136cd516e7ff1f4cab5a736445abdfd6a9ebc004b8dff
-  image: gcr.io/knative-releases/knative.dev/serving/cmd/autoscaler:v1.24.0
+- digest: sha256:10f75d7bf09a65ec91a6be245f29c88820575b7f5bea80b1fa57f0f1c7e1a204
+  image: gcr.io/knative-releases/knative.dev/serving/cmd/autoscaler:v1.24.2
   level: full
-- digest: sha256:9bf7db638f617e2d8086919cece028bb6b7598449039bc8eb4018cc599c324c4
-  image: gcr.io/knative-releases/knative.dev/serving/cmd/controller:v1.24.0
+- digest: sha256:3754d18fc6b70edd5c365f293ce43c2b12fecbe4c804aeae2bcfc2fecd3e8a27
+  image: gcr.io/knative-releases/knative.dev/serving/cmd/controller:v1.24.2
   level: full
-- digest: sha256:acbd28666cc7eef7f9a3ed2495fb6d9e8fac1180b35a9f22246e3bb69c87a891
-  image: gcr.io/knative-releases/knative.dev/serving/cmd/queue:v1.24.0
+- digest: sha256:1d87a7cb2d4dc2b67b2190a11fb9f262957974a66f9bb535890652e5b9b70038
+  image: gcr.io/knative-releases/knative.dev/serving/cmd/queue:v1.24.2
   level: full
-- digest: sha256:7cc4b7bc704086497cf2b5733e20856f6e2d8c95822212d1e06f1fb8697c9a08
-  image: gcr.io/knative-releases/knative.dev/serving/cmd/webhook:v1.24.0
+- digest: sha256:44b877297216c9bf9b036fcf4aa17b24dedca2befc1e68e2cc96175a28409594
+  image: gcr.io/knative-releases/knative.dev/serving/cmd/webhook:v1.24.2
   level: full
-- digest: sha256:12a1fa0ec6548fb4e9bd2087c765bf371d68be00133238417f6811f9ae892f70
-  image: gcr.io/knative-releases/knative.dev/serving/pkg/cleanup/cmd/cleanup:v1.24.0
+- digest: sha256:f1de326896f79ced6a58e1a388cc53d655332733176a4018e2d9ca8ad5c2f3a8
+  image: gcr.io/knative-releases/knative.dev/serving/pkg/cleanup/cmd/cleanup:v1.24.2
   level: full
 - digest: sha256:c42d2486c3e48af611257202bf1616cceaa916d5b56d5a1c84a5a138d206e84f
   image: ghcr.io/actions/actions-runner:2.339.1

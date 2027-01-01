@@ -204,7 +204,7 @@ uses an operator needs the operator there first, and the `admin` role in its pro
 |---|---|---|---|---|---|
 | `keda` | KEDA scales Kubernetes workloads based on events, such as the length of a queue, the result of a query, or the time of day, and can scale them to zero. | `standard` | 1.0.0 | 2.21.2 | Apache-2.0 |
 | `knative-operator` | Knative Operator installs and upgrades Knative Serving, which runs services that scale with the number of requests and can scale to zero, and Knative Eventing, which passes events between services. | `full` | 1.1.0 | 1.24.2 | Apache-2.0 |
-| `knative-serving` | Knative Serving runs containers as services that scale with the number of requests, and scales them to zero when there are none. | `full` | 1.1.0 | 1.24.0 | Apache-2.0 |
+| `knative-serving` | Knative Serving runs containers as services that scale with the number of requests, and scales them to zero when there are none. | `full` | 1.1.1 | 1.24.2 | Apache-2.0 |
 | `kong` | Kong Gateway is an API gateway, here installed as the open source edition with Kong Ingress Controller. | `full` | 1.0.0 | 3.9.5 | Apache-2.0 |
 | `netbox` | NetBox is a source of record for networks and data centers that documents IP addresses, racks, devices, cables, circuits, and virtual machines. | `standard` | 1.1.0 | 4.7.8 | NetBox Apache-2.0; PostgreSQL PostgreSQL License; Valkey BSD-3-Clause; postgres_exporter Apache-2.0; redis_exporter MIT |
 | `temporal` | Temporal is a server for workflows that are written as code and that continue from where they stopped after a failure. | `standard` | 1.1.0 | 1.33.0 | Temporal MIT; PostgreSQL PostgreSQL License; postgres_exporter Apache-2.0 |

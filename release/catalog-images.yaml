@@ -281,16 +281,16 @@ images:
   knative-operator-1.1.0:
   - gcr.io/knative-releases/knative.dev/operator/cmd/operator:v1.24.2
   - gcr.io/knative-releases/knative.dev/operator/cmd/webhook:v1.24.2
-  knative-serving-1.1.0:
-  - gcr.io/knative-releases/knative.dev/net-kourier/cmd/kourier:v1.24.1
-  - gcr.io/knative-releases/knative.dev/pkg/apiextensions/storageversion/cmd/migrate:v1.24.0
-  - gcr.io/knative-releases/knative.dev/serving/cmd/activator:v1.24.0
-  - gcr.io/knative-releases/knative.dev/serving/cmd/autoscaler-hpa:v1.24.0
-  - gcr.io/knative-releases/knative.dev/serving/cmd/autoscaler:v1.24.0
-  - gcr.io/knative-releases/knative.dev/serving/cmd/controller:v1.24.0
-  - gcr.io/knative-releases/knative.dev/serving/cmd/queue:v1.24.0
-  - gcr.io/knative-releases/knative.dev/serving/cmd/webhook:v1.24.0
-  - gcr.io/knative-releases/knative.dev/serving/pkg/cleanup/cmd/cleanup:v1.24.0
+  knative-serving-1.1.1:
+  - gcr.io/knative-releases/knative.dev/net-kourier/cmd/kourier:v1.24.2
+  - gcr.io/knative-releases/knative.dev/pkg/apiextensions/storageversion/cmd/migrate:v1.24.2
+  - gcr.io/knative-releases/knative.dev/serving/cmd/activator:v1.24.2
+  - gcr.io/knative-releases/knative.dev/serving/cmd/autoscaler-hpa:v1.24.2
+  - gcr.io/knative-releases/knative.dev/serving/cmd/autoscaler:v1.24.2
+  - gcr.io/knative-releases/knative.dev/serving/cmd/controller:v1.24.2
+  - gcr.io/knative-releases/knative.dev/serving/cmd/queue:v1.24.2
+  - gcr.io/knative-releases/knative.dev/serving/cmd/webhook:v1.24.2
+  - gcr.io/knative-releases/knative.dev/serving/pkg/cleanup/cmd/cleanup:v1.24.2
   - quay.io/petasus-ai/catalog/envoyproxy/envoy:v1.37.11
   kong-1.0.0:
   - quay.io/petasus-ai/catalog/kong/kubernetes-ingress-controller:3.5.16
@@ -725,7 +725,7 @@ levels:
   keda-1.0.0: standard
   kestra-1.1.0: full
   knative-operator-1.1.0: full
-  knative-serving-1.1.0: full
+  knative-serving-1.1.1: full
   kong-1.0.0: full
   kserve-resources-1.0.0: standard
   kube-starrocks-1.0.0: full
