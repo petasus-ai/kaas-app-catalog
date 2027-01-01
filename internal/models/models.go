@@ -23,6 +23,8 @@ import (
 
 	"github.com/Masterminds/semver/v3"
 	"sigs.k8s.io/yaml"
+
+	"github.com/petasus-ai/kaas-app-catalog/internal/descriptions"
 )
 
 const (
@@ -92,9 +94,6 @@ var uses = map[string][]string{
 	"chat":      {"chat", "reasoning", "coding", "korean", "guardrail"},
 	"embedding": {"embedding"},
 }
-
-// languages are the console's, by its names of them, without English.
-var languages = []string{"ko", "zh", "tc", "ja"}
 
 // Source is where the model comes from.
 type Source struct {
@@ -386,13 +385,13 @@ func (m *Model) check() error {
 	if !slices.Contains(uses[m.Kind], m.Use) {
 		no("use of a model of the kind %s is one of %s, not %q", m.Kind, strings.Join(uses[m.Kind], ", "), m.Use)
 	}
-	for _, language := range languages {
+	for _, language := range descriptions.Languages {
 		if strings.TrimSpace(m.Descriptions[language]) == "" {
 			no("descriptions.%s is empty", language)
 		}
 	}
-	if len(m.Descriptions) > len(languages) {
-		no("descriptions are in %s", strings.Join(languages, ", "))
+	if len(m.Descriptions) > len(descriptions.Languages) {
+		no("descriptions are in %s", strings.Join(descriptions.Languages, ", "))
 	}
 	if l := m.Languages; l != nil && l.Count < 1 {
 		no("languages.count is how many the maker names; without that there are no languages")

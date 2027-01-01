@@ -89,6 +89,7 @@ means that a person looks for it, and for your own App Store that person is you.
 | A10 | An operator has `catalog.petasus.io/single-instance: "true"`, and its CustomResourceDefinitions stay when it is deleted | Test for the first, review for the second |
 | A11 | It works with its default values: a user can click **Install** and get something that runs. What has no sensible default fails with a message that says what to set | Test that it renders, review |
 | A12 | A released version never changes. Any change is a new version | Review |
+| A13 | Its description is in the console's five languages, in `catalog/descriptions/<chart>.yaml` | Test that it is there, review |
 
 ### Every stack template
 
@@ -100,7 +101,7 @@ means that a person looks for it, and for your own App Store that person is you.
 | S4 | No password in a parameter or an output. A Secret goes by its name | Platform for outputs, review |
 | S5 | It installs no operator that other templates could want too. It requires it (`crd:<name>`) | Review |
 | S6 | On a cluster with a domain and HTTPS, the default of every parameter is enough | Test |
-| S7 | Labels and descriptions of parameters are in the console's five languages | Review |
+| S7 | Its description, and those of its outputs and parameters, are in the console's five languages, as are the parameters' labels | Test for the first two, review for the rest |
 | S8 | It has a guide in `docs/`, for the user who installs it | Review |
 | S9 | It was installed, used, deleted and installed again on a real cluster | You, in the pull request |
 
@@ -177,6 +178,7 @@ For each **app** `<chart>`:
 | `hack/vendor/charts/<chart>.yaml` | For a chart of others in it: version, address, digest, what to take out, patches |
 | `catalog/levels.yaml` | One line: the least level that gets it |
 | `catalog/import-config.yaml` | One line: its category in the App Store |
+| `catalog/descriptions/<chart>.yaml` | Its description in the console's five languages |
 | `catalog/icons/apps/<chart>.webp` | Its logo |
 | `release/docker-hub-images.yaml` | One entry for each image of Docker Hub, with its license |
 | `NOTICE` | One entry for a chart of others: name, version, address, copyright, license, what was changed |
@@ -232,6 +234,7 @@ compares the image list. The messages you are most likely to see:
 | `the package holds Bitnami's` | Take the subchart out with `drop` in the vendor list. |
 | `has N custom resource definitions, and no annotation` | Add `catalog.petasus.io/single-instance: "true"`. |
 | `over a Secret's 1024` | Helm keeps a release in one Secret of 1 MiB. Take files out with `remove`, or descriptions with `trim`. |
+| `the English of its description is not the chart's` | `catalog/descriptions/<chart>.yaml` still has the description before. Copy the one of `Chart.yaml` to `en`, and translate what changed. |
 | `has no level`, `has no category` | Add the line to `catalog/levels.yaml` or `catalog/import-config.yaml`. |
 | `does not have its icon`, `docs/apps.md is not the charts'`, `is not the charts' images`, `has no digest` | Run `make icons`, `make apps` or `make images`. |
 | `the task makes no ConfigMap ...` | An output names an object the task's chart does not make under that release name. |

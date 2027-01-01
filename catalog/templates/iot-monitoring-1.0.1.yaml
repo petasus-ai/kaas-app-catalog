@@ -1,0 +1,332 @@
+# The monitoring of sensors: NATS, which takes their messages over MQTT and keeps them in a stream, then InfluxDB 3
+# Core with the pod that writes the stream into a table, then Grafana with that database and a first dashboard.
+# Then a route on the cluster's shared Gateway for Grafana and, on the same hostname, for MQTT over WebSocket.
+# sync-templates (internal/templates) makes it once the cluster has the Gateway, the placeholders filled from it
+# (${ROUTE_DOMAIN}, ${ROUTE_SCHEME}), released and labelled built-in. A released version never changes: a fix is a
+# new file, the next version.
+#
+# Sensors sign in with a user of their own, which may only send. NATS's user app, which may do everything, is
+# for the pod that writes and for programs in the cluster.
+#
+# The display name is in English. The description, the outputs' descriptions and the parameters'
+# labels and descriptions are in the console's five languages, in the terms of ks-console's
+# glossaries (docs/localization/glossary-*.md).
+apiVersion: stacks.petasus.io/v1alpha1
+kind: StackTemplate
+metadata:
+  name: iot-monitoring-1.0.1
+  annotations:
+    # The color of its frame in the App Store, and its drawing, from catalog/icons (make icons).
+    catalog.petasus.io/area: data
+    catalog.petasus.io/icon: data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMDAwIiBzdHJva2Utd2lkdGg9IjEuOSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJNNy44IDguMmE2IDYgMCAwIDEgOC40IDBNNSA1LjRhMTAgMTAgMCAwIDEgMTQgME0zIDE5aDRsMi4yLTQuNSAzLjMgNi41IDIuNy03IDEuNiA1SDIxIi8+PGNpcmNsZSBjeD0iMTIiIGN5PSIxMS4yIiByPSIuNiIvPjwvc3ZnPgo=
+    # A route anywhere but on the shared Gateway is refused.
+    catalog.petasus.io/requires: shared-gateway
+spec:
+  name: iot-monitoring
+  version: 1.0.1
+  state: Released
+  displayName: IoT Monitoring (NATS, InfluxDB, Grafana)
+  description: >-
+    Collects what sensors and devices measure, and shows it. They send over MQTT to NATS, which keeps the
+    messages until InfluxDB 3 Core has stored them, and Grafana has a first dashboard for all devices. Grafana is on
+    the cluster's shared gateway, and so is MQTT over WebSocket, for devices outside the cluster; plain MQTT can
+    get an address of a load balancer. One per cluster, in the project iot-monitoring. Deleting the stack leaves
+    the measurements, the dashboards and the passwords in the project, and installing it again picks them up.
+  descriptions:
+    ko: 센서와 장치의 측정값을 수집하여 보여 줍니다. 장치는 MQTT로 NATS에 측정값을 보내고, NATS는 InfluxDB 3 Core가 저장할 때까지 메시지를 보관합니다. Grafana에는 모든 장치를 보여 주는 첫 대시보드가 있습니다. Grafana와 클러스터 외부 장치용 MQTT over WebSocket은 클러스터의 공유 게이트웨이를 통해 접속하며, 일반 MQTT에는 로드 밸런서의 주소를 할당할 수 있습니다. 클러스터에 하나만, iot-monitoring 프로젝트에 설치합니다. 스택을 삭제해도 측정값, 대시보드 및 비밀번호는 프로젝트에 남으며, 다시 설치하면 그대로 이어서 사용합니다.
+    zh: 收集并显示传感器和设备的测量数据。设备通过 MQTT 将数据发送到 NATS，NATS 会保留消息，直到 InfluxDB 3 Core 将其存储；Grafana 中已有一个显示所有设备的初始仪表板。Grafana 通过集群的共享网关访问，供集群外设备使用的 MQTT over WebSocket 也是如此；普通 MQTT 可以使用负载均衡器的地址。每个集群只能安装一个，安装在项目 iot-monitoring 中。删除堆栈后，测量数据、仪表板和密码会保留在项目中，重新安装即可继续使用。
+    tc: 收集感測器和裝置測量的資料並加以顯示。它們以 MQTT 將資料傳送至 NATS，NATS 會保存訊息，直到 InfluxDB 3 Core 將其儲存為止，Grafana 則提供涵蓋所有裝置的初始儀表板。Grafana 透過叢集的共用閘道提供，供叢集外部裝置使用的 MQTT over WebSocket 也是如此；一般的 MQTT 則可以取得負載平衡器的位址。每個叢集僅限安裝一個，位於專案 iot-monitoring 中。刪除堆疊後，測量資料、儀表板和密碼會保留在專案中，重新安裝時會沿用。
+    ja: センサーやデバイスの測定値を収集して表示します。デバイスがMQTTでNATSに送信すると、NATSはInfluxDB 3 Coreに保存されるまでメッセージを保持します。Grafanaには、すべてのデバイスを表示する最初のダッシュボードが用意されています。Grafanaと、クラスター外のデバイス用のMQTT over WebSocketは、クラスターの共有ゲートウェイで公開されます。通常のMQTTには、ロードバランサーのアドレスを割り当てることができます。クラスターごとに1つだけ、プロジェクトiot-monitoringにインストールします。スタックを削除しても測定値、ダッシュボード、パスワードはプロジェクトに残り、再度インストールすると引き継がれます。
+  parameters:
+  - name: host
+    type: string
+    required: true
+    # On a cluster with a domain, the one name the project may use that HTTPS serves too: the
+    # enum locks it. Without a domain, the default and the enum go, and the user gives a name.
+    default: iot-monitoring.${ROUTE_DOMAIN}
+    enum: ["iot-monitoring.${ROUTE_DOMAIN}"]
+    pattern: '^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$'
+    label: {en: Hostname, ko: 호스트 이름, zh: 主机名, tc: 主機名稱, ja: ホスト名}
+    description:
+      en: >-
+        Hostname of Grafana, and of MQTT over WebSocket at /mqtt. On a cluster with a domain it is set to
+        iot-monitoring.<domain> and cannot be changed. If it is empty, the cluster has no domain:
+        enter the hostname the cluster administrator assigned to the project iot-monitoring.
+      ko: >-
+        Grafana와 /mqtt 경로의 MQTT over WebSocket의 호스트 이름입니다. 클러스터에 도메인이 있으면 iot-monitoring.<도메인>으로
+        자동 설정되며 변경할 수 없습니다. 비어 있으면 클러스터에 도메인이 없으므로, 클러스터 관리자가
+        iot-monitoring 프로젝트에 지정한 호스트 이름을 입력하세요.
+      zh: >-
+        Grafana 以及 /mqtt 路径下的 MQTT over WebSocket的主机名。集群有域名时，自动设置为 iot-monitoring.<域名>，且不可更改。
+        如果为空，则集群没有域名，请输入集群管理员分配给项目 iot-monitoring 的主机名。
+      tc: >-
+        Grafana 以及 /mqtt 路徑下的 MQTT over WebSocket的主機名稱。叢集有網域時，會自動設定為 iot-monitoring.<網域>，且無法變更。
+        如果為空，表示叢集沒有網域，請輸入叢集管理員指派給專案 iot-monitoring 的主機名稱。
+      ja: >-
+        Grafanaと、/mqttパスのMQTT over WebSocketのホスト名です。クラスターにドメインがある場合は、iot-monitoring.<ドメイン>に
+        自動設定され、変更できません。空の場合はクラスターにドメインがないため、クラスター管理者が
+        プロジェクトiot-monitoringに割り当てたホスト名を入力してください。
+  - name: scheme
+    type: string
+    required: true
+    default: ${ROUTE_SCHEME}
+    enum: [http, https]
+    label: {en: Protocol, ko: 프로토콜, zh: 协议, tc: 通訊協定, ja: プロトコル}
+    description:
+      en: Protocol of Grafana's URL. The default is https when the shared gateway serves HTTPS.
+      ko: Grafana URL의 프로토콜입니다. 공유 게이트웨이가 HTTPS를 제공하면 기본값은 https입니다.
+      zh: Grafana 的 URL的协议。共享网关提供 HTTPS 时，默认值为 https。
+      tc: Grafana 的 URL的通訊協定。共用閘道提供 HTTPS 時，預設值為 https。
+      ja: GrafanaのURLのプロトコルです。共有ゲートウェイがHTTPSを提供する場合、デフォルト値はhttpsです。
+  - name: mqttService
+    type: string
+    default: ClusterIP
+    enum: [ClusterIP, LoadBalancer]
+    label: {en: MQTT service type, ko: MQTT 서비스 유형, zh: MQTT 服务类型, tc: MQTT 服務類型, ja: MQTTのサービスタイプ}
+    description:
+      en: >-
+        Who reaches MQTT at port 1883. ClusterIP is the cluster alone. LoadBalancer gives it an address outside the
+        cluster, if the cluster has load balancers: passwords and data then travel unencrypted. MQTT over WebSocket
+        through the hostname works with both.
+      ko: >-
+        포트 1883의 MQTT에 접근할 수 있는 범위입니다. ClusterIP는 클러스터 내부에서만 접근할 수 있습니다. LoadBalancer는 클러스터가
+        로드 밸런서를 지원하는 경우 외부 주소를 할당하며, 이때 비밀번호와 데이터는 암호화되지 않고 전송됩니다. 호스트 이름을 통한 MQTT over
+        WebSocket은 두 경우 모두 사용할 수 있습니다.
+      zh: >-
+        谁可以访问端口 1883 上的 MQTT。ClusterIP 仅限集群内部。LoadBalancer 在集群支持负载均衡器时分配集群外部的地址，
+        此时密码和数据以未加密的方式传输。两种类型都可以通过主机名使用 MQTT over WebSocket。
+      tc: >-
+        誰可以存取連接埠 1883 上的 MQTT。ClusterIP 僅限叢集內部。LoadBalancer 在叢集支援負載平衡器時指派叢集外部的位址，
+        此時密碼和資料以未加密的方式傳輸。兩種類型都可以透過主機名稱使用 MQTT over WebSocket。
+      ja: >-
+        ポート1883のMQTTにアクセスできる範囲です。ClusterIPはクラスター内のみです。LoadBalancerは、クラスターがロードバランサーに
+        対応している場合に外部アドレスを割り当てます。その場合、パスワードとデータは暗号化されずに送信されます。ホスト名を使うMQTT over
+        WebSocketは、どちらの場合も利用できます。
+  - name: retention
+    type: string
+    default: 90d
+    pattern: '^[1-9][0-9]*d$'
+    label: {en: Data retention period, ko: 데이터 보존 기간, zh: 数据保留期限, tc: 資料保留期, ja: データの保持期間}
+    description:
+      en: How long the measurements are kept, in days, such as 90d. Older ones are deleted.
+      ko: '측정값을 보존하는 기간입니다. 일 단위로 입력하세요(예: 90d). 기간이 지난 측정값은 삭제됩니다.'
+      zh: 测量数据的保留时长，以天为单位，例如 90d。超过期限的数据会被删除。
+      tc: 測量資料的保留時間，以天為單位，例如 90d。超過期限的資料會被刪除。
+      ja: '測定値を保持する期間です。日単位で入力してください（例: 90d）。期間を過ぎた測定値は削除されます。'
+  - name: dataStorage
+    type: string
+    default: 20Gi
+    pattern: '^[1-9][0-9]*Gi$'
+    label: {en: Data volume capacity, ko: 데이터 볼륨 용량, zh: 数据卷容量, tc: 資料磁碟區容量, ja: データのボリューム容量}
+    description:
+      en: Capacity of InfluxDB's volume, which holds the measurements, such as 20Gi.
+      ko: '측정값을 저장하는 InfluxDB의 볼륨 용량입니다(예: 20Gi).'
+      zh: 存放测量数据的 InfluxDB 的卷容量，例如 20Gi。
+      tc: 存放測量資料的 InfluxDB 的磁碟區容量，例如 20Gi。
+      ja: '測定値を保存するInfluxDBのボリュームの容量です（例: 20Gi）。'
+  tasks:
+  - name: broker
+    helm:
+      app: nats
+      version: 1.0.1
+      project: iot-monitoring
+      releaseName: nats
+      values: |
+        nats:
+          # What sensors sign in with, over MQTT alone. They may send, and read nothing.
+          extraUsers:
+          - name: sensor
+            publish: ["sensors.>"]
+            connections: [MQTT, MQTT_WS]
+          config:
+            mqtt: {enabled: true}
+            websocket: {enabled: true}
+            jetstream: {fileStore: {pvc: {size: 10Gi}}}
+    outputs:
+    - {name: host, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: iot-monitoring, name: nats-connection, jsonPath: .data.host}}
+    - {name: port, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: iot-monitoring, name: nats-connection, jsonPath: .data.port}}
+    - {name: url, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: iot-monitoring, name: nats-connection, jsonPath: .data.url}}
+    - {name: username, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: iot-monitoring, name: nats-connection, jsonPath: .data.username}}
+    - {name: passwordSecret, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: iot-monitoring, name: nats-connection, jsonPath: .data.passwordSecret}}
+  - name: db
+    dependsOn: [broker]
+    helm:
+      app: influxdb3-core
+      version: 1.0.1
+      project: iot-monitoring
+      releaseName: influxdb3-core
+      values: |
+        influxdb3-core:
+          objectStorage: {file: {persistence: {size: "{{ .Values.dataStorage }}"}}}
+          extraEnv:
+          - {name: INFLUXDB3_DISABLE_TELEMETRY_UPLOAD, value: "true"}
+          # InfluxDB 3 Core has a file for every ten minutes, and by itself refuses to read more than 432 for one query,
+          # three days. This is a hundred days.
+          - {name: INFLUXDB3_QUERY_FILE_LIMIT, value: "15000"}
+        # Messages of the MQTT topics sensors/<site>/<device> go into the table readings of the database sensors.
+        natsImport:
+          enabled: true
+          nats:
+            host: "{{ .Outputs.broker.host }}"
+            port: "{{ .Outputs.broker.port }}"
+            username: "{{ .Outputs.broker.username }}"
+            passwordSecret: {name: "{{ .Outputs.broker.passwordSecret }}"}
+          subject: sensors.{site}.{device}
+          database: sensors
+          table: readings
+          retention: "{{ .Values.retention }}"
+    outputs:
+    - {name: host, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: iot-monitoring, name: influxdb3-core-connection, jsonPath: .data.host}}
+    - {name: url, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: iot-monitoring, name: influxdb3-core-connection, jsonPath: .data.url}}
+    - {name: tokenSecret, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: iot-monitoring, name: influxdb3-core-connection, jsonPath: .data.tokenSecret}}
+  - name: grafana
+    dependsOn: [db]
+    helm:
+      app: grafana
+      version: 1.0.1
+      project: iot-monitoring
+      releaseName: grafana
+      values: |
+        grafana:
+          grafana.ini:
+            server: {root_url: "{{ .Values.scheme }}://{{ .Values.host }}/"}
+            # Grafana passes requests of whoever is signed in on to a data source, with the token: to InfluxDB
+            # that would be the right to delete everything. This is the list of addresses it may do that for,
+            # and there is none. Queries do not go that way.
+            security: {data_source_proxy_whitelist: "none:1"}
+          envValueFrom:
+            INFLUXDB_TOKEN: {secretKeyRef: {name: "{{ .Outputs.db.tokenSecret }}", key: token}}
+          datasources:
+            datasources.yaml:
+              apiVersion: 1
+              datasources:
+              - name: Sensors
+                type: influxdb
+                uid: sensors
+                url: "{{ .Outputs.db.url }}"
+                isDefault: true
+                jsonData: {version: SQL, dbName: sensors, insecureGrpc: true}
+                secureJsonData: {token: "$__env{INFLUXDB_TOKEN}"}
+          dashboardProviders:
+            dashboardproviders.yaml:
+              apiVersion: 1
+              providers:
+              - {name: default, type: file, options: {path: /var/lib/grafana/dashboards/default}}
+          dashboards:
+            default:
+              sensors:
+                json: |
+                  {
+                   "uid": "sensors", "title": "Sensors", "tags": ["iot"], "schemaVersion": 41, "editable": true, "refresh": "10s", "time": {"from": "now-1h", "to": "now"},
+                   "templating": {"list": [
+                    {"name": "site", "label": "Site", "type": "query", "datasource": {"type": "influxdb", "uid": "sensors"}, "query": {"refId": "site", "query": "SELECT DISTINCT site FROM readings WHERE $__timeFilter(time)"}, "refresh": 2, "sort": 1, "multi": true, "includeAll": true, "current": {"text": ["All"], "value": ["$__all"]}},
+                    {"name": "device", "label": "Device", "type": "query", "datasource": {"type": "influxdb", "uid": "sensors"}, "query": {"refId": "device", "query": "SELECT DISTINCT device FROM readings WHERE $__timeFilter(time) AND site IN (${site:singlequote})"}, "refresh": 2, "sort": 1, "multi": true, "includeAll": true, "current": {"text": ["All"], "value": ["$__all"]}},
+                    {"name": "measurement", "label": "Measurement", "type": "query", "datasource": {"type": "influxdb", "uid": "sensors"}, "query": {"refId": "measurement", "query": "SELECT column_name FROM information_schema.columns WHERE table_schema = 'iox' AND table_name = 'readings' AND data_type = 'Float64'"}, "refresh": 2, "sort": 1, "multi": true, "includeAll": true, "current": {"text": ["All"], "value": ["$__all"]}}
+                   ]},
+                   "panels": [
+                    {"type": "stat", "title": "Devices", "description": "Devices that sent something in the time shown", "datasource": {"type": "influxdb", "uid": "sensors"}, "gridPos": {"x": 0, "y": 0, "w": 8, "h": 4}, "targets": [{"refId": "A", "datasource": {"type": "influxdb", "uid": "sensors"}, "format": "table", "rawSql": "SELECT count(DISTINCT device) AS devices FROM readings WHERE $__timeFilter(time) AND site IN (${site:singlequote}) AND device IN (${device:singlequote})", "rawQuery": true, "resultFormat": "table", "editorMode": "code"}], "options": {"colorMode": "none", "graphMode": "none", "reduceOptions": {"calcs": ["lastNotNull"], "values": false}}, "fieldConfig": {"defaults": {"noValue": "0"}, "overrides": []}},
+                    {"type": "stat", "title": "Messages", "description": "Messages in the time shown", "datasource": {"type": "influxdb", "uid": "sensors"}, "gridPos": {"x": 8, "y": 0, "w": 8, "h": 4}, "targets": [{"refId": "A", "datasource": {"type": "influxdb", "uid": "sensors"}, "format": "table", "rawSql": "SELECT count(*) AS messages FROM readings WHERE $__timeFilter(time) AND site IN (${site:singlequote}) AND device IN (${device:singlequote})", "rawQuery": true, "resultFormat": "table", "editorMode": "code"}], "options": {"colorMode": "none", "graphMode": "none", "reduceOptions": {"calcs": ["lastNotNull"], "values": false}}, "fieldConfig": {"defaults": {"noValue": "0"}, "overrides": []}},
+                    {"type": "stat", "title": "Last message", "description": "When the newest message came", "datasource": {"type": "influxdb", "uid": "sensors"}, "gridPos": {"x": 16, "y": 0, "w": 8, "h": 4}, "targets": [{"refId": "A", "datasource": {"type": "influxdb", "uid": "sensors"}, "format": "table", "rawSql": "SELECT max(time) AS last FROM readings WHERE $__timeFilter(time) AND site IN (${site:singlequote}) AND device IN (${device:singlequote})", "rawQuery": true, "resultFormat": "table", "editorMode": "code"}], "options": {"colorMode": "none", "graphMode": "none", "reduceOptions": {"calcs": ["lastNotNull"], "values": false, "fields": "/.*/"}}, "fieldConfig": {"defaults": {"unit": "dateTimeFromNow", "noValue": "none"}, "overrides": []}},
+                    {"type": "timeseries", "title": "$measurement", "datasource": {"type": "influxdb", "uid": "sensors"}, "repeat": "measurement", "repeatDirection": "h", "maxPerRow": 2, "gridPos": {"x": 0, "y": 4, "w": 12, "h": 9}, "targets": [{"refId": "A", "datasource": {"type": "influxdb", "uid": "sensors"}, "format": "time_series", "rawSql": "SELECT $__dateBin(time) AS time, concat(site, '/', device) AS device, avg(\"${measurement:raw}\") AS value FROM readings WHERE $__timeFilter(time) AND site IN (${site:singlequote}) AND device IN (${device:singlequote}) AND \"${measurement:raw}\" IS NOT NULL GROUP BY 1, 2 ORDER BY 1", "rawQuery": true, "resultFormat": "time_series", "editorMode": "code"}], "fieldConfig": {"defaults": {"displayName": "${__field.labels.device}", "custom": {"showPoints": "auto", "spanNulls": true, "fillOpacity": 8}}, "overrides": []}, "options": {"legend": {"showLegend": true, "displayMode": "list", "placement": "bottom"}, "tooltip": {"mode": "multi", "sort": "desc"}}},
+                    {"type": "table", "title": "Newest messages", "datasource": {"type": "influxdb", "uid": "sensors"}, "gridPos": {"x": 0, "y": 40, "w": 24, "h": 9}, "targets": [{"refId": "A", "datasource": {"type": "influxdb", "uid": "sensors"}, "format": "table", "rawSql": "SELECT * FROM readings WHERE $__timeFilter(time) AND site IN (${site:singlequote}) AND device IN (${device:singlequote}) ORDER BY time DESC LIMIT 100", "rawQuery": true, "resultFormat": "table", "editorMode": "code"}], "fieldConfig": {"defaults": {}, "overrides": []}}
+                   ]
+                  }
+    outputs:
+    - {name: adminSecret, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: iot-monitoring, name: grafana-connection, jsonPath: .data.adminSecret}}
+  # Plain MQTT, with a name of its own, and alone at the load balancer's address, if it gets one.
+  - name: mqtt
+    dependsOn: [broker]
+    manifest:
+      project: iot-monitoring
+      manifest: |
+        apiVersion: v1
+        kind: Service
+        metadata: {name: mqtt}
+        spec:
+          type: "{{ .Values.mqttService }}"
+          selector: {app.kubernetes.io/name: nats, app.kubernetes.io/instance: nats, app.kubernetes.io/component: nats}
+          ports: [{name: mqtt, port: 1883, targetPort: mqtt, appProtocol: tcp}]
+  - name: route
+    dependsOn: [grafana]
+    manifest:
+      project: iot-monitoring
+      # At /mqtt NATS speaks MQTT over WebSocket, with the same usernames and passwords. A device stays
+      # connected for as long as it likes, so there is no time limit.
+      manifest: |
+        apiVersion: gateway.networking.k8s.io/v1
+        kind: HTTPRoute
+        metadata: {name: iot-monitoring}
+        spec:
+          parentRefs: [{name: kubelb, namespace: kubelb}]
+          hostnames: ["{{ .Values.host }}"]
+          rules:
+          - matches: [{path: {type: Exact, value: /mqtt}}]
+            backendRefs: [{name: nats, port: 8080}]
+            timeouts: {request: 0s}
+          - backendRefs: [{name: grafana, port: 80}]
+            timeouts: {request: 0s}
+  outputs:
+  - name: url
+    description: Grafana's address.
+    descriptions:
+      ko: Grafana의 주소입니다.
+      zh: Grafana 的地址。
+      tc: Grafana 的位址。
+      ja: Grafanaのアドレスです。
+    value: "{{ .Values.scheme }}://{{ .Values.host }}/"
+  - name: adminSecret
+    description: The Secret that holds the username and password of Grafana's administrator.
+    descriptions:
+      ko: Grafana 관리자의 사용자 이름과 비밀번호가 들어 있는 시크릿입니다.
+      zh: 存放 Grafana 管理员用户名和密码的保密字典。
+      tc: 存放 Grafana 管理員使用者名稱和密碼的祕密。
+      ja: Grafanaの管理者のユーザー名とパスワードを保存したシークレットです。
+    value: "iot-monitoring/{{ .Outputs.grafana.adminSecret }}"
+  - name: mqttWebSocketURL
+    description: Where devices everywhere send, over WebSocket, to topics sensors/<site>/<device>, as the user sensor.
+    descriptions:
+      ko: 어디에 있는 장치든 WebSocket으로 측정값을 보내는 주소입니다. sensor 사용자로 sensors/<site>/<device> 토픽에 보냅니다.
+      zh: 任何位置的设备通过 WebSocket 发送数据的地址，以用户 sensor 发送到主题 sensors/<site>/<device>。
+      tc: 任何位置的裝置透過 WebSocket 傳送資料的位址，以使用者 sensor 傳送至主題 sensors/<site>/<device>。
+      ja: 任意の場所にあるデバイスがWebSocketで送信するアドレスです。トピックsensors/<site>/<device>に、ユーザーsensorとして送信します。
+    value: '{{ if eq .Values.scheme "https" }}wss{{ else }}ws{{ end }}://{{ .Values.host }}/mqtt'
+  - name: mqttClusterURL
+    description: Where programs in the cluster send over MQTT, to the same topics and as the same user.
+    descriptions:
+      ko: 클러스터의 프로그램이 MQTT로 측정값을 보내는 주소입니다. 토픽과 사용자는 같습니다.
+      zh: 集群内的程序通过 MQTT 发送数据的地址，主题和用户与设备所用的相同。
+      tc: 叢集中的程式透過 MQTT 傳送資料的位址，使用相同的主題和相同的使用者。
+      ja: クラスター内のプログラムがMQTTで送信するアドレスです。同じトピックに、同じユーザーとして送信します。
+    value: mqtt://mqtt.iot-monitoring.svc:1883
+  - name: mqttSecret
+    description: The Secret with the password of the MQTT user sensor, in the key sensor-password.
+    descriptions:
+      ko: MQTT 사용자 sensor의 비밀번호가 sensor-password 키에 들어 있는 시크릿입니다.
+      zh: 存放 MQTT 用户 sensor 密码的保密字典，键为 sensor-password。
+      tc: 存放 MQTT 使用者 sensor 密碼的祕密，鍵為 sensor-password。
+      ja: MQTTユーザーsensorのパスワードをキーsensor-passwordに保存したシークレットです。
+    value: "iot-monitoring/{{ .Outputs.broker.passwordSecret }}"
+  - name: influxdbURL
+    description: InfluxDB's address inside the cluster, with the measurements in the table readings of the database sensors.
+    descriptions:
+      ko: InfluxDB의 클러스터 내부 주소입니다. 측정값은 sensors 데이터베이스의 readings 테이블에 있습니다.
+      zh: InfluxDB 的集群内地址，测量数据位于数据库 sensors 的表 readings 中。
+      tc: InfluxDB 在叢集內的位址，測量資料存放在資料庫 sensors 的資料表 readings 中。
+      ja: InfluxDBのクラスター内アドレスです。測定値は、データベースsensorsのテーブルreadingsにあります。
+    value: "{{ .Outputs.db.url }}"
+  - name: influxdbSecret
+    description: The Secret with InfluxDB's token, in the key token. It may do everything.
+    descriptions:
+      ko: InfluxDB의 토큰이 token 키에 들어 있는 시크릿입니다. 이 토큰에는 모든 권한이 있습니다.
+      zh: 存放 InfluxDB 令牌的保密字典，键为 token。该令牌拥有全部权限。
+      tc: 存放 InfluxDB 權杖的祕密，鍵為 token。該權杖擁有所有權限。
+      ja: InfluxDBのトークンをキーtokenに保存したシークレットです。このトークンはすべての操作を実行できます。
+    value: "iot-monitoring/{{ .Outputs.db.tokenSecret }}"
+  - name: natsURL
+    description: NATS's address inside the cluster, for programs that read the messages as they come, as the user app.
+    descriptions:
+      ko: 들어오는 메시지를 app 사용자로 바로 읽는 프로그램에서 사용하는 NATS의 클러스터 내부 주소입니다.
+      zh: NATS 的集群内地址，供以用户 app 实时读取消息的程序使用。
+      tc: NATS 在叢集內的位址，供以使用者 app 即時讀取訊息的程式使用。
+      ja: NATSのクラスター内アドレスです。届いたメッセージをユーザーappとして順次読み取るプログラムで使用します。
+    value: "{{ .Outputs.broker.url }}"

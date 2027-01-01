@@ -44,6 +44,9 @@ The chart passes `helm lint` without a warning.
 | `icon` | One line, `icon: ""`. `make icons` fills it in. |
 | `dependencies` | The subcharts, by name and version. No `repository`: they come from `charts/`. |
 
+**The description in the other languages** is not in the chart: see
+[the description in five languages](#the-description-in-five-languages).
+
 The annotations:
 
 | Annotation | For |
@@ -447,6 +450,26 @@ make icons
 
 The category is a line of `catalog/import-config.yaml`: `AI/ML`, `Big Data`, `CI/CD`, `CMS`, `Collaboration`,
 `Database & Cache`, `Message Queueing`, `Monitoring & Logging`, `Platform`, `Security`, `Storage` or `Web Server`.
+
+## The description in five languages
+
+`catalog/descriptions/<chart>.yaml` has the description of `Chart.yaml` in the languages of the console, each on one line:
+
+```yaml
+en: Memos, a web app for short notes in Markdown, for one person or a team. ...
+ko: ...
+zh: ...
+tc: ...
+ja: ...
+```
+
+- `en` is the chart's own, word for word, and not used: it shows that the others are of the description the chart has. A test
+  fails when they differ. So when you change `description`, change all of them.
+- Each says what the English says, all of it, in the terms of the console's glossaries: see
+  [Parameters](authoring-stacks.md#parameters) for the languages and some of the terms. Names of products, Secrets and values stay.
+- It is no part of the chart, so a better translation needs no new version. The apps that a cluster has get it with the next
+  import, but for an app whose description someone changed in the App Store.
+- A model has no such file: its descriptions are in its [model file](authoring-models.md).
 
 ## An example to copy
 

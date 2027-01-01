@@ -25,8 +25,8 @@ limitations under the License.
 // Package importer puts the catalog's charts in the App Store as built-in apps of the
 // system-workspace, each with an active version, as openpitrix-jobs' import-app did on the
 // hub. The App Store then copies each app into the store (<app ID>-store), where stacks find
-// it. An app or a version that is there already is left as it is, so the import may run
-// again.
+// it. A version that is there already is left as it is, and an app but for how the App Store shows
+// it (look), so the import may run again.
 package importer
 
 import (
@@ -49,6 +49,7 @@ import (
 
 	"github.com/petasus-ai/kaas-app-catalog/internal/apis/application/v1alpha1"
 	"github.com/petasus-ai/kaas-app-catalog/internal/constants"
+	"github.com/petasus-ai/kaas-app-catalog/internal/descriptions"
 	"github.com/petasus-ai/kaas-app-catalog/internal/idutils"
 	"github.com/petasus-ai/kaas-app-catalog/internal/level"
 	"github.com/petasus-ai/kaas-app-catalog/internal/registry"
@@ -121,6 +122,8 @@ type Importer struct {
 	Client client.Client
 	Store  s3.Uploader
 	Config *Config
+	// Descriptions are the apps' in the console's languages; nil leaves the apps in English.
+	Descriptions descriptions.Texts
 	// Filter chooses the charts of the cluster's level; nil imports every level's.
 	Filter *level.Filter
 	// Switches are the switches that are on (requires.GPU, ...): a chart that requires
@@ -196,10 +199,16 @@ func (im *Importer) ImportFile(ctx context.Context, file string) error {
 // ensureApp returns the catalog's app of the chart, made when there is none. It is known by the
 // label catalog.petasus.io/chart, so an app of the same name that the catalog did not make, a
 // user's or one openpitrix-jobs imported, is left alone. An app with another name than
-// import-config.yaml gives it is renamed, and so is its store copy; both get the chart's icon and badge too.
+// import-config.yaml gives it is renamed, and so is its store copy; both get the chart's icon, badge
+// and description too.
 func (im *Importer) ensureApp(ctx context.Context, chrt *chart.Chart) (*v1alpha1.HelmApplication, error) {
 	name := im.Config.AppName(chrt)
-	look := look{name: name, icon: chrt.Metadata.Icon, badge: chrt.Metadata.Annotations[constants.BadgeAnnotationKey]}
+	translated, err := im.Descriptions.Annotation(chrt)
+	if err != nil {
+		return nil, err
+	}
+	look := look{name: name, icon: chrt.Metadata.Icon, badge: chrt.Metadata.Annotations[constants.BadgeAnnotationKey],
+		description: chrt.Metadata.Description, descriptions: translated}
 	apps := &v1alpha1.HelmApplicationList{}
 	if err := im.Client.List(ctx, apps, client.MatchingLabels{BuiltinKey: "true", constants.CatalogChartLabelKey: chrt.Name()}); err != nil {
 		return nil, fmt.Errorf("list the catalog's apps: %w", err)
@@ -212,10 +221,14 @@ func (im *Importer) ensureApp(ctx context.Context, chrt *chart.Chart) (*v1alpha1
 			continue
 		}
 		klog.Infof("the app %s is there (%s)", name, app.Name)
-		if err := im.restyle(ctx, app, look); err != nil {
+		versions, err := im.versions(ctx, app)
+		if err != nil {
 			return nil, err
 		}
-		if err := im.restyleStoreCopy(ctx, app, look); err != nil {
+		if err := im.restyle(ctx, app, look, versions); err != nil {
+			return nil, err
+		}
+		if err := im.restyleStoreCopy(ctx, app, look, versions); err != nil {
 			return nil, err
 		}
 		return app, nil
@@ -244,6 +257,9 @@ func (im *Importer) ensureApp(ctx context.Context, chrt *chart.Chart) (*v1alpha1
 	annotations := map[string]string{constants.CreatorAnnotationKey: creator}
 	if look.badge != "" {
 		annotations[constants.BadgeAnnotationKey] = look.badge
+	}
+	if look.descriptions != "" {
+		annotations[constants.DescriptionsAnnotationKey] = look.descriptions
 	}
 	app := &v1alpha1.HelmApplication{
 		ObjectMeta: metav1.ObjectMeta{
@@ -290,16 +306,25 @@ func (im *Importer) ensureCategory(ctx context.Context, name string) (*v1alpha1.
 	return ctg, nil
 }
 
+// versions are the app's.
+func (im *Importer) versions(ctx context.Context, app *v1alpha1.HelmApplication) ([]v1alpha1.HelmApplicationVersion, error) {
+	list := &v1alpha1.HelmApplicationVersionList{}
+	if err := im.Client.List(ctx, list, client.MatchingLabels{constants.ChartApplicationIdLabelKey: app.GetHelmApplicationId()}); err != nil {
+		return nil, fmt.Errorf("list the versions of %s: %w", app.Name, err)
+	}
+	return list.Items, nil
+}
+
 // ensureVersion returns the app's active version of the chart: the package uploaded, the
 // version made and made active, whichever of these is not done yet.
 func (im *Importer) ensureVersion(ctx context.Context, app *v1alpha1.HelmApplication, chrt *chart.Chart, data []byte) (*v1alpha1.HelmApplicationVersion, error) {
-	versions := &v1alpha1.HelmApplicationVersionList{}
-	if err := im.Client.List(ctx, versions, client.MatchingLabels{constants.ChartApplicationIdLabelKey: app.GetHelmApplicationId()}); err != nil {
-		return nil, fmt.Errorf("list the versions of %s: %w", app.Name, err)
+	versions, err := im.versions(ctx, app)
+	if err != nil {
+		return nil, err
 	}
 	var ver *v1alpha1.HelmApplicationVersion
-	for i := range versions.Items {
-		if v := &versions.Items[i]; v.GetChartVersion() == chrt.Metadata.Version {
+	for i := range versions {
+		if v := &versions[i]; v.GetChartVersion() == chrt.Metadata.Version {
 			ver = v
 			break
 		}
@@ -388,30 +413,56 @@ func (im *Importer) activate(ctx context.Context, ver *v1alpha1.HelmApplicationV
 }
 
 // look is how the App Store shows an app, not what a version of it installs.
-type look struct{ name, icon, badge string }
+type look struct {
+	name, icon, badge string
+	// description is the chart's, and descriptions the same in the console's other languages, as
+	// the annotation holds them.
+	description, descriptions string
+}
 
-// restyle gives the app the look, when it has another.
-func (im *Importer) restyle(ctx context.Context, app *v1alpha1.HelmApplication, l look) error {
-	was := look{name: app.Spec.Name, icon: app.Spec.Icon, badge: app.Annotations[constants.BadgeAnnotationKey]}
+// restyle gives the app the look, when it has another. A description that someone wrote in the App
+// Store stays, without the translations, which are of the chart's.
+func (im *Importer) restyle(ctx context.Context, app *v1alpha1.HelmApplication, l look, versions []v1alpha1.HelmApplicationVersion) error {
+	was := look{name: app.Spec.Name, icon: app.Spec.Icon, badge: app.Annotations[constants.BadgeAnnotationKey],
+		description: app.Spec.Description, descriptions: app.Annotations[constants.DescriptionsAnnotationKey]}
+	if !fromTheCatalog(was, l, versions) {
+		l.description, l.descriptions = was.description, ""
+	}
 	if was == l {
 		return nil
 	}
-	klog.Infof("giving the app %s (%s) its name, icon and badge", l.name, app.Name)
+	klog.Infof("giving the app %s (%s) its name, icon, badge and description", l.name, app.Name)
 	patch := client.MergeFrom(app.DeepCopy())
-	app.Spec.Name, app.Spec.Icon = l.name, l.icon
-	if l.badge == "" {
-		delete(app.Annotations, constants.BadgeAnnotationKey)
-	} else {
-		metav1.SetMetaDataAnnotation(&app.ObjectMeta, constants.BadgeAnnotationKey, l.badge)
+	app.Spec.Name, app.Spec.Icon, app.Spec.Description = l.name, l.icon, l.description
+	for key, value := range map[string]string{constants.BadgeAnnotationKey: l.badge, constants.DescriptionsAnnotationKey: l.descriptions} {
+		if value == "" {
+			delete(app.Annotations, key)
+		} else {
+			metav1.SetMetaDataAnnotation(&app.ObjectMeta, key, value)
+		}
 	}
 	if err := im.Client.Patch(ctx, app, patch); err != nil {
-		return fmt.Errorf("give the app %s its name %s, icon and badge: %w", app.Name, l.name, err)
+		return fmt.Errorf("give the app %s its name %s, icon, badge and description: %w", app.Name, l.name, err)
 	}
 	return nil
 }
 
+// fromTheCatalog says whether the description an app has came from the catalog: it has translations,
+// which go with an edit, or it is the one of the chart, or of a version imported before.
+func fromTheCatalog(was, l look, versions []v1alpha1.HelmApplicationVersion) bool {
+	if was.descriptions != "" || was.description == "" || was.description == l.description {
+		return true
+	}
+	for i := range versions {
+		if md := versions[i].Spec.Metadata; md != nil && md.Description == was.description {
+			return true
+		}
+	}
+	return false
+}
+
 // restyleStoreCopy does the same to the app's store copy, when there is one.
-func (im *Importer) restyleStoreCopy(ctx context.Context, app *v1alpha1.HelmApplication, l look) error {
+func (im *Importer) restyleStoreCopy(ctx context.Context, app *v1alpha1.HelmApplication, l look, versions []v1alpha1.HelmApplicationVersion) error {
 	copied := &v1alpha1.HelmApplication{}
 	err := im.Client.Get(ctx, client.ObjectKey{Name: app.Name + v1alpha1.HelmApplicationAppStoreSuffix}, copied)
 	if apierrors.IsNotFound(err) {
@@ -420,7 +471,7 @@ func (im *Importer) restyleStoreCopy(ctx context.Context, app *v1alpha1.HelmAppl
 	if err != nil {
 		return err
 	}
-	return im.restyle(ctx, copied, l)
+	return im.restyle(ctx, copied, l, versions)
 }
 
 func maintainers(in []*chart.Maintainer) []*v1alpha1.Maintainer {

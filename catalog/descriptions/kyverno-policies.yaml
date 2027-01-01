@@ -1,0 +1,5 @@
+en: 'The Pod Security Standards as Kyverno policies, which report the pods that break the baseline level and refuse none. Install the app kyverno first: without its CRDs this one does not install. Each project''s results are in its PolicyReports. The platform''s and the system''s namespaces are left out.'
+ko: 파드 시큐리티 스탠다드를 Kyverno 정책으로 만든 것으로, baseline 수준을 위반하는 파드를 보고하되 거부하지는 않습니다. 먼저 kyverno 앱을 설치하세요. Kyverno의 CRD가 없으면 이 앱은 설치되지 않습니다. 프로젝트별 결과는 PolicyReport에 있습니다. 플랫폼과 시스템의 네임스페이스는 제외됩니다.
+zh: 以 Kyverno 策略形式提供的 Pod 安全性标准，报告不符合 baseline 级别的容器组，但不会拒绝任何容器组。请先安装应用 kyverno：没有其 CRD，此应用无法安装。各项目的结果存放在其 PolicyReport 中。平台和系统的项目不在检查范围内。
+tc: 以 Kyverno 原則形式提供的 Pod 安全性標準，會回報違反 baseline 層級的容器組，但不會拒絕任何容器組。請先安裝應用程式 kyverno：沒有其 CRD，就無法安裝此應用程式。各專案的結果記錄在其 PolicyReport 中。平台和系統的命名空間不在檢查範圍內。
+ja: Podセキュリティの標準をKyvernoのポリシーとして提供し、baselineレベルに違反するPodを報告します。Podの拒否は行いません。CRDがないとインストールできないため、アプリkyvernoを先にインストールする必要があります。各プロジェクトの結果は、そのプロジェクトのPolicyReportにあります。プラットフォームとシステムの名前空間は対象外です。

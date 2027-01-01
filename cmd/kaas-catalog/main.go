@@ -25,6 +25,7 @@ import (
 	"github.com/petasus-ai/kaas-app-catalog/internal/apis/application/v1alpha1"
 	"github.com/petasus-ai/kaas-app-catalog/internal/config"
 	"github.com/petasus-ai/kaas-app-catalog/internal/contract"
+	"github.com/petasus-ai/kaas-app-catalog/internal/descriptions"
 	"github.com/petasus-ai/kaas-app-catalog/internal/importer"
 	"github.com/petasus-ai/kaas-app-catalog/internal/level"
 	"github.com/petasus-ai/kaas-app-catalog/internal/registry"
@@ -156,6 +157,7 @@ func (g *globalFlags) clients() (client.Client, dynamic.Interface, error) {
 func newImportCmd(g *globalFlags) *cobra.Command {
 	var (
 		chartDir, importConfig string
+		descriptionDir         string
 		configPath, secretPath string
 		timeout, poll          time.Duration
 	)
@@ -166,6 +168,10 @@ func newImportCmd(g *globalFlags) *cobra.Command {
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			ctx := cmd.Context()
 			ic, err := importer.LoadConfig(importConfig)
+			if err != nil {
+				return err
+			}
+			texts, err := descriptions.Load(descriptionDir)
 			if err != nil {
 				return err
 			}
@@ -182,13 +188,14 @@ func newImportCmd(g *globalFlags) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			im := &importer.Importer{Client: c, Store: store, Config: ic, Filter: filter, Switches: g.switches(), ImageRegistry: g.imageRegistry}
+			im := &importer.Importer{Client: c, Store: store, Config: ic, Descriptions: texts, Filter: filter, Switches: g.switches(), ImageRegistry: g.imageRegistry}
 			return im.ImportDir(ctx, chartDir)
 		},
 	}
 	f := cmd.Flags()
 	f.StringVar(&chartDir, "chart-dir", "/catalog/charts", "the chart packages (*.tgz) to import")
 	f.StringVar(&importConfig, "import-config", "/catalog/import-config.yaml", "the apps' categories and names")
+	f.StringVar(&descriptionDir, "descriptions", "/catalog/descriptions", "the apps' descriptions in the console's languages")
 	f.StringVar(&configPath, "config", config.DefaultConfigPath, "the App Store's S3 address and bucket (the item kubesphere.yaml of the ConfigMap kubesphere-config)")
 	f.StringVar(&secretPath, "secret-config", config.DefaultSecretPath, "the App Store's S3 keys (the item openpitrix.yaml of the Secret kubesphere-secret-config)")
 	f.DurationVar(&timeout, "timeout", 15*time.Minute, "how long to wait for the App Store before failing")

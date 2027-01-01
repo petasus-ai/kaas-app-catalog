@@ -64,6 +64,11 @@ spec:
   displayName: Team Notes (Memos) # at most 128 characters, in English
   description: >-                 # at most 1,024, in English
     ...
+  descriptions:                   # the same in the console's other languages
+    ko: ...
+    zh: ...
+    tc: ...
+    ja: ...
   parameters: []
   tasks: []
   outputs: []
@@ -145,7 +150,11 @@ words you need. For example:
 | Replicas | 복제본 | 副本 | 複本 | レプリカ |
 
 If you cannot write one of them, leave that language out and say so in the pull request: the console then shows English. The display
-name, the template's description and the outputs' descriptions are in English alone.
+name is in English alone.
+
+The template's description and those of its `outputs` are in English too, and in the other four languages in `descriptions`
+beside them. Keep each on one line: YAML makes a space of a line break, which Chinese and Japanese do not have. A test fails
+where one is missing. When you change the English, change all of them.
 
 ## Tasks
 
@@ -217,6 +226,11 @@ keys in the description; then the addresses inside the cluster that programs use
 outputs:
 - name: url
   description: Memos's address. The first visitor makes the administrator's account there.
+  descriptions:
+    ko: Memos의 주소입니다. 처음 방문한 사람이 관리자 계정을 만듭니다.
+    zh: Memos 的地址。首位访问者在此创建管理员帐户。
+    tc: Memos 的位址。第一位造訪者會在此建立管理員帳戶。
+    ja: Memosのアドレスです。最初にアクセスした人が管理者アカウントを作成します。
   value: "{{ .Values.scheme }}://{{ .Values.host }}/"
 ```
 
@@ -432,6 +446,7 @@ spec:
     Installs PostgreSQL, then Memos, where a team writes short notes in Markdown, then a route on the
     cluster's shared gateway. One per cluster, in the project team-notes. Deleting the stack leaves the
     notes, the files and the database's password in the project, and installing it again picks them up.
+  # descriptions: the same in ko, zh, tc and ja, and so for each output below.
   parameters:
   - name: host
     type: string

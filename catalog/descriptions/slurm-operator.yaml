@@ -1,0 +1,5 @@
+en: Slinky's operator, which runs Slurm clusters on Kubernetes. One per cluster, for every project. The app slurm makes a Slurm cluster with it. Its CustomResourceDefinitions, and so the Slurm clusters, stay when the app is deleted.
+ko: Kubernetes에서 Slurm 클러스터를 운영하는 Slinky의 오퍼레이터입니다. Kubernetes 클러스터에 하나만 설치하며, 모든 프로젝트에서 사용합니다. Slurm 클러스터는 slurm 앱으로 생성합니다. 앱을 삭제해도 커스텀 리소스 정의와 Slurm 클러스터는 남습니다.
+zh: Slinky 的 Operator，在 Kubernetes 上运行 Slurm 集群。每个集群只能安装一个，供所有项目使用。应用 slurm 使用它创建 Slurm 集群。删除应用后，其定制资源定义会保留，Slurm 集群也因此保留。
+tc: Slinky 的 Operator，在 Kubernetes 上執行 Slurm 叢集。每個叢集僅限安裝一個，供所有專案使用。應用程式 slurm 會使用它建立 Slurm 叢集。刪除應用程式後，其自訂資源定義 (CRD) 會保留，因此 Slurm 叢集也會保留。
+ja: Slinkyのオペレーターは、KubernetesでSlurmクラスターを実行します。クラスターごとに1つだけインストールし、すべてのプロジェクトで使用します。アプリslurmが、このオペレーターを使用してSlurmクラスターを作成します。アプリを削除してもカスタムリソース定義は残るため、Slurmクラスターも残ります。

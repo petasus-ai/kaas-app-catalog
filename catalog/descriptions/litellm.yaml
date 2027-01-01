@@ -1,0 +1,5 @@
+en: LiteLLM, a gateway that puts language models behind one OpenAI-compatible API with keys, limits and usage records. It needs a PostgreSQL database of its own, and takes a Valkey for its counters. Its keys stay when the app is deleted. The ConfigMap <release>-connection holds how to connect, for the next task of a stack.
+ko: LiteLLM은 키, 한도 및 사용 기록 기능을 갖춘 하나의 OpenAI 호환 API로 여러 언어 모델을 제공하는 게이트웨이입니다. 전용 PostgreSQL 데이터베이스가 필요하며, 카운터에는 Valkey를 사용할 수 있습니다. 앱을 삭제해도 키는 남습니다. 스택의 다음 작업에서 사용할 연결 정보는 <release>-connection 컨피그맵에 있습니다.
+zh: LiteLLM 是将多个语言模型统一到一个兼容 OpenAI 的 API 之后的网关，具有密钥、限额和用量记录。它需要专用的 PostgreSQL 数据库，并可使用 Valkey 保存计数器。删除应用后，密钥会保留。配置字典 <release>-connection 中存放连接信息，供堆栈的下一个任务使用。
+tc: LiteLLM 是以一個與 OpenAI 相容的 API 提供多個語言模型的閘道，並具備金鑰、限制和使用量記錄。它需要專用的 PostgreSQL 資料庫，並可使用 Valkey 存放計數器。刪除應用程式後，其金鑰會保留。設定字典 <release>-connection 存放連線資訊，供堆疊的下一個任務使用。
+ja: LiteLLMは、キー、制限、使用量の記録を備えた1つのOpenAI互換APIで、複数の言語モデルを提供するゲートウェイです。専用のPostgreSQLデータベースが必要で、カウンターにはValkeyを使用できます。アプリを削除してもキーは残ります。スタックの次のタスクで使用する接続情報は、ConfigMap <release>-connectionにあります。

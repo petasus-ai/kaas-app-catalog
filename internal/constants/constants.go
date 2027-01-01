@@ -48,6 +48,10 @@ const (
 	// BadgeAnnotationKey, on a chart and on its app, is the word the console writes on the app's
 	// icon, where apps share a logo: up to four letters and digits, such as HA or GUI.
 	BadgeAnnotationKey = "catalog.petasus.io/badge"
+	// DescriptionsAnnotationKey, on an app, is its description in the console's other languages, a
+	// JSON object by language (catalog/descriptions). The console's API server takes it off when
+	// someone writes another description for the app.
+	DescriptionsAnnotationKey = "catalog.petasus.io/descriptions"
 	// SingleInstanceAnnotationKey, "true" on a chart, says a cluster takes one release of it: it has
 	// custom resource definitions, or other objects of the cluster under names of their own.
 	SingleInstanceAnnotationKey = "catalog.petasus.io/single-instance"

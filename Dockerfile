@@ -1,6 +1,7 @@
 # The catalog's image, quay.io/edgestack/kaas-app-catalog: the tool (kaas-catalog), the
 # catalog's charts packaged (/catalog/charts), its stack templates (/catalog/templates) and the
-# import's settings (/catalog/import-config.yaml) and the level of each chart and template
+# import's settings (/catalog/import-config.yaml), the apps' descriptions in the console's
+# languages (/catalog/descriptions) and the level of each chart and template
 # (/catalog/levels.yaml). It downloads nothing: every chart is in the
 # repository, those of others vendored by hack/vendor, so a build of a commit is that commit.
 #
@@ -23,7 +24,7 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
 # Refuses a chart that holds Bitnami's (README, "Licenses").
 RUN go run ./hack/package-charts charts /out/catalog/charts \
  && cp catalog/import-config.yaml catalog/levels.yaml /out/catalog/ \
- && cp -r catalog/templates /out/catalog/templates
+ && cp -r catalog/templates catalog/descriptions /out/catalog/
 
 # The user nonroot (65532), which the chart's pods run as, with a read-only root.
 FROM gcr.io/distroless/static-debian12:nonroot

@@ -1,0 +1,5 @@
+en: Open WebUI, a chat page for language models behind an OpenAI-compatible API, with users, history and documents. Its files, its first administrator's password and its keys stay when the app is deleted. It keeps its data in SQLite on its volume, or in a PostgreSQL database.
+ko: Open WebUI는 OpenAI 호환 API로 제공되는 언어 모델과 대화하는 채팅 페이지로, 사용자, 대화 기록 및 문서 기능을 갖추고 있습니다. 앱을 삭제해도 파일, 첫 관리자의 비밀번호 및 키는 남습니다. 데이터는 볼륨의 SQLite 또는 PostgreSQL 데이터베이스에 저장합니다.
+zh: Open WebUI 是语言模型的聊天页面，通过兼容 OpenAI 的 API 使用模型，具有用户、历史记录和文档功能。删除应用后，文件、首位管理员的密码和密钥会保留。数据保存在其卷中的 SQLite 或 PostgreSQL 数据库中。
+tc: Open WebUI 是語言模型的聊天頁面，透過與 OpenAI 相容的 API 使用模型，並提供使用者、歷程記錄和文件功能。刪除應用程式後，其檔案、第一位管理員的密碼和金鑰會保留。它將資料保存在磁碟區的 SQLite 中，或保存在 PostgreSQL 資料庫中。
+ja: Open WebUIは、OpenAI互換APIで提供される言語モデルのチャットページです。ユーザー管理、履歴、ドキュメントを備えています。アプリを削除してもファイル、最初の管理者のパスワード、キーは残ります。データは、ボリューム上のSQLite、またはPostgreSQLデータベースに保存します。

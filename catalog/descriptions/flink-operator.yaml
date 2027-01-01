@@ -1,0 +1,5 @@
+en: 'The Apache Flink Kubernetes Operator, which runs Flink stream processing jobs and clusters as Kubernetes resources. One per cluster, for every project. It installs no Flink job: make a FlinkDeployment resource in a project, or install a stack that does. The jobs and their CRDs stay when the app is deleted, but nothing manages them then.'
+ko: Apache Flink Kubernetes Operator는 Flink 스트림 처리 작업과 클러스터를 Kubernetes 리소스로 실행합니다. Kubernetes 클러스터에 하나만 설치하며, 모든 프로젝트에서 사용합니다. Flink 작업은 설치하지 않으므로, 프로젝트에 FlinkDeployment 리소스를 생성하거나 이를 생성하는 스택을 설치하세요. 앱을 삭제해도 작업과 CRD는 남지만, 더 이상 관리되지 않습니다.
+zh: Apache Flink Kubernetes Operator 以 Kubernetes 资源的形式运行 Flink 流处理作业和集群。每个集群只能安装一个，供所有项目使用。它不安装任何 Flink 作业：请在项目中创建 FlinkDeployment 资源，或安装包含它的堆栈。删除应用后，作业及其 CRD 会保留，但不再有组件管理它们。
+tc: Apache Flink Kubernetes Operator 會以 Kubernetes 資源的形式執行 Flink 串流處理作業和叢集。每個叢集僅限安裝一個，供所有專案使用。它不會安裝任何 Flink 作業：請在專案中建立 FlinkDeployment 資源，或安裝會建立該資源的堆疊。刪除應用程式後，作業及其 CRD 會保留，但不再有元件管理它們。
+ja: Apache Flink Kubernetes Operatorは、Flinkのストリーム処理ジョブとクラスターをKubernetesリソースとして実行します。クラスターごとに1つだけインストールし、すべてのプロジェクトで使用します。Flinkジョブはインストールしないため、プロジェクトにFlinkDeploymentリソースを作成するか、ジョブを含むスタックをインストールしてください。アプリを削除してもジョブとCRDは残りますが、管理されなくなります。

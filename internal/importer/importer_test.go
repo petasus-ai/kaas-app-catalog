@@ -19,6 +19,7 @@ import (
 
 	"github.com/petasus-ai/kaas-app-catalog/internal/apis/application/v1alpha1"
 	"github.com/petasus-ai/kaas-app-catalog/internal/constants"
+	"github.com/petasus-ai/kaas-app-catalog/internal/descriptions"
 	"github.com/petasus-ai/kaas-app-catalog/internal/level"
 	"github.com/petasus-ai/kaas-app-catalog/internal/requires"
 )
@@ -470,6 +471,72 @@ func TestImportGivesAnAppItsIconAndBadge(t *testing.T) {
 	apps := &v1alpha1.HelmApplicationList{}
 	_ = c.List(ctx, apps)
 	if len(apps.Items) != 1 || apps.Items[0].Annotations[constants.BadgeAnnotationKey] != "OP" {
+		t.Fatalf("apps %+v", apps.Items)
+	}
+}
+
+// An app that is there gets its chart's description and the translations of it, and so does its
+// store copy, whatever version's description it had. One that someone wrote in the App Store
+// stays, without translations.
+func TestImportGivesAnAppItsDescriptions(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	dir := t.TempDir()
+	writeChart(t, dir, "gitea", "1.1.0", nil)
+	const english, korean = "gitea for tests", `{"ko":"테스트용 Gitea입니다."}`
+	texts := descriptions.Texts{"gitea": {"en": english, "ko": "테스트용 Gitea입니다."}}
+	labels := map[string]string{BuiltinKey: "true", constants.CatalogChartLabelKey: "gitea"}
+	before := &v1alpha1.HelmApplicationVersion{
+		ObjectMeta: metav1.ObjectMeta{Name: "appv-1", Labels: map[string]string{constants.ChartApplicationIdLabelKey: "app-1"}},
+		Spec:       v1alpha1.HelmApplicationVersionSpec{Metadata: &v1alpha1.Metadata{Name: "gitea", Version: "1.0.0", Description: "gitea as it was"}},
+	}
+	for name, tc := range map[string]struct {
+		has, translated      string
+		wantText, wantOthers string
+	}{
+		"the chart's":                     {english, "", english, korean},
+		"a version's before":              {"gitea as it was", "", english, korean},
+		"none":                            {"", "", english, korean},
+		"a deleted version's, translated": {"gitea long ago", `{"ko":"옛 설명"}`, english, korean},
+		"someone's":                       {"Ours, for the team.", "", "Ours, for the team.", ""},
+	} {
+		app := &v1alpha1.HelmApplication{
+			ObjectMeta: metav1.ObjectMeta{Name: "app-1", Labels: labels, Annotations: map[string]string{constants.CreatorAnnotationKey: "admin"}},
+			Spec:       v1alpha1.HelmApplicationSpec{Name: "gitea", Description: tc.has},
+		}
+		if tc.translated != "" {
+			app.Annotations[constants.DescriptionsAnnotationKey] = tc.translated
+		}
+		copied := app.DeepCopy()
+		copied.Name = "app-1-store"
+		c := newClient(t, app, copied, before.DeepCopy())
+		im := &Importer{Client: c, Store: &memStore{}, Config: testConfig, Descriptions: texts}
+		// The second import finds the first one's work, and keeps it.
+		for range 2 {
+			if err := im.ImportDir(ctx, dir); err != nil {
+				t.Fatal(err)
+			}
+			for _, id := range []string{"app-1", "app-1-store"} {
+				got := &v1alpha1.HelmApplication{}
+				if err := c.Get(ctx, client.ObjectKey{Name: id}, got); err != nil {
+					t.Fatal(err)
+				}
+				if others := got.Annotations[constants.DescriptionsAnnotationKey]; got.Spec.Description != tc.wantText || others != tc.wantOthers {
+					t.Errorf("%s, %s: %q and %q, want %q and %q", name, id, got.Spec.Description, others, tc.wantText, tc.wantOthers)
+				}
+			}
+		}
+	}
+
+	// An app the import makes has them from the start.
+	c := newClient(t)
+	im := &Importer{Client: c, Store: &memStore{}, Config: testConfig, Descriptions: texts}
+	if err := im.ImportDir(ctx, dir); err != nil {
+		t.Fatal(err)
+	}
+	apps := &v1alpha1.HelmApplicationList{}
+	_ = c.List(ctx, apps)
+	if len(apps.Items) != 1 || apps.Items[0].Annotations[constants.DescriptionsAnnotationKey] != korean {
 		t.Fatalf("apps %+v", apps.Items)
 	}
 }

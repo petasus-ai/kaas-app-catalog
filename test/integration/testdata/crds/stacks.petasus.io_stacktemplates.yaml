@@ -3,7 +3,7 @@ apiVersion: apiextensions.k8s.io/v1
 kind: CustomResourceDefinition
 metadata:
   annotations:
-    controller-gen.kubebuilder.io/version: v0.21.0
+    controller-gen.kubebuilder.io/version: v0.23.0
   name: stacktemplates.stacks.petasus.io
 spec:
   group: stacks.petasus.io
@@ -58,13 +58,28 @@ spec:
             description: |-
               StackTemplateSpec is a template version's content.
 
-              Once released, only state, displayName and description may change: a stack installed from
+              Once released, only state, displayName, description and descriptions may change: a stack installed from
               a version must keep meaning what it meant.
             properties:
               description:
                 description: Description says what a stack of this template installs.
                 maxLength: 1024
                 type: string
+              descriptions:
+                additionalProperties:
+                  type: string
+                description: |-
+                  Descriptions are the description in the console's other languages. A viewer whose language
+                  it lacks reads description.
+                maxProperties: 5
+                minProperties: 1
+                type: object
+                x-kubernetes-validations:
+                - message: the languages are en, ko, zh, tc and ja
+                  rule: self.all(lang, lang in ['en', 'ko', 'zh', 'tc', 'ja'])
+                - message: a text is 1 to 1024 characters
+                  rule: self.all(lang, self[lang].size() >= 1 && self[lang].size()
+                    <= 1024)
               displayName:
                 description: DisplayName is the name the catalog shows.
                 maxLength: 128
@@ -85,6 +100,20 @@ spec:
                     description:
                       maxLength: 1024
                       type: string
+                    descriptions:
+                      additionalProperties:
+                        type: string
+                      description: Descriptions are the description in the console's
+                        other languages, as the template's are.
+                      maxProperties: 5
+                      minProperties: 1
+                      type: object
+                      x-kubernetes-validations:
+                      - message: the languages are en, ko, zh, tc and ja
+                        rule: self.all(lang, lang in ['en', 'ko', 'zh', 'tc', 'ja'])
+                      - message: a text is 1 to 1024 characters
+                        rule: self.all(lang, self[lang].size() >= 1 && self[lang].size()
+                          <= 1024)
                     name:
                       maxLength: 63
                       pattern: ^[A-Za-z][A-Za-z0-9]*$
