@@ -244,6 +244,33 @@ async def limits():
     check("the salt of a team", hooks.salt_of({"user_api_key_team_id": "petasus-ws-3f0c2a51-8d1e-4b7a-9c60-5a1f2e7d4b93", "user_api_key_hash": "h"}),
           "eabe97755036b2e91a5cb29330cf6a78929a4a9ec9b252f2b67c35600b525b73")
 
+    # LiteLLM's numbers of a day, of which the console makes the usage and the reports.
+    from litellm.proxy._types import ProxyException
+    from litellm.proxy.db.db_spend_update_writer import DBSpendUpdateWriter
+    from litellm.proxy.utils import PrismaClient
+
+    entries, hooks.entries = hooks.entries, lambda model: [{"model_info": {"petasus_end": {"halted": True}}}]
+    try:
+        hooks.not_halted("team/a")
+    except ProxyException as error:
+        stop = error.message
+    hooks.entries = entries
+    database = types.SimpleNamespace(get_request_status=lambda payload: PrismaClient.get_request_status(None, payload))
+
+    async def day(error, as_text=True):
+        meta = {"status": "failure", "error_information": error} if error else {"status": "success"}
+        row = {"startTime": "2027-01-01T00:00:00+00:00", "api_key": "k", "user": "u", "team_id": "t", "model": "m", "model_group": "team/a", "custom_llm_provider": "hosted_vllm", "call_type": "acompletion",
+               "prompt_tokens": 1, "completion_tokens": 1, "spend": 0.0, "endTime": "2027-01-01T00:00:01+00:00", "metadata": json.dumps(meta) if as_text else meta}
+        got = await DBSpendUpdateWriter()._common_add_spend_log_transaction_to_daily_transaction(row, database, "team")
+        return got["api_requests"], got["successful_requests"], got["failed_requests"]
+
+    for what, error, want in (("went well", None, (1, 1, 0)), ("was refused for a stop", {"error_class": "ProxyException", "error_code": "503", "error_message": stop}, (1, 0, 0)),
+                              ("found no database", {"error_class": "ProxyException", "error_code": "503", "error_message": "No connected db."}, (1, 0, 1)),
+                              ("has the words of a stop from a model", {"error_class": "InternalServerError", "error_code": "500", "error_message": stop}, (1, 0, 1)),
+                              ("failed without a word", {"error_class": "Timeout", "error_code": "408"}, (1, 0, 1))):
+        check(f"the numbers of the day of a call that {what}", await day(error), want)
+    check("the same of a log that is no text yet", await day({"error_class": "ProxyException", "error_message": stop}, as_text=False), (1, 0, 0))
+
     # The entries of a model whose version changes, in the moment in which not all of them are written yet.
     entries, end = hooks.entries, {"at": "2027-01-01T00:00:00Z"}
     for what, said, want in (("none", [{}, {}], None), ("one", [{}, end], end), ("one that has ended", [end, {}, {**end, "ended": True}], {**end, "ended": True})):

@@ -15,7 +15,7 @@
 apiVersion: stacks.petasus.io/v1alpha1
 kind: StackTemplate
 metadata:
-  name: distributed-inference-1.0.19
+  name: distributed-inference-1.0.20
   annotations:
     # The color of its frame in the App Store, and its drawing, from catalog/icons (make icons).
     catalog.petasus.io/area: ai
@@ -24,7 +24,7 @@ metadata:
     catalog.petasus.io/requires: gpu,shared-gateway,crd:clusters.postgresql.cnpg.io
 spec:
   name: distributed-inference
-  version: 1.0.19
+  version: 1.0.20
   state: Released
   displayName: Distributed Inference
   description: >-
@@ -322,7 +322,7 @@ spec:
     dependsOn: [gatewaydb, model]
     helm:
       app: litellm
-      version: 1.4.5
+      version: 1.4.6
       project: distributed-inference
       releaseName: litellm
       values: |

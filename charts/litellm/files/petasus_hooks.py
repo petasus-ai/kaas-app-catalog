@@ -11,7 +11,8 @@
 #   the end         A model that has ended is answered by its successor, or refused with the successor's name
 #                   (petasus_end in its model_info).
 #   the stop        A model or a group whose workspace has stopped its calls refuses them, until it is opened again
-#                   (halted in the petasus_end of its model_info).
+#                   (halted in the petasus_end of its model_info). Such a call is a request of the day in LiteLLM's
+#                   numbers, and not one that failed.
 #   the length      Of the two models that a name chooses between by how hard the question is, one answers what is
 #                   too long for the other.
 #
@@ -21,7 +22,7 @@
 #   the limit       The model that was asked for answers: LiteLLM's own budget still ends the key's calls. But a
 #                   smaller model that the key may not call, or of which that cannot be found out, never answers.
 #   the end         The call goes to the entry of the model, which leads nowhere once it has ended.
-#   the stop        As at the end: the entry leads nowhere.
+#   the stop        As at the end: the entry leads nowhere. In the numbers of the day the calls have failed then.
 #   the length      The call is refused as too long.
 #
 # It keeps nothing between calls, so any number of gateways may run. No salt and no text goes to a log.
@@ -339,6 +340,46 @@ def keep_together(data, auth, call_type):
             secret = (KEY or secrets.token_hex(16)).encode()
             name = hmac.new(secret, f"{auth.token}\0{start}".encode("utf-8", "surrogatepass"), hashlib.sha256)
             metadata(data)[CALLER_SESSION_ID_METADATA_KEY] = "conversation-" + name.hexdigest()[:16]
+
+
+# What LiteLLM counts
+
+
+# What a call was told that was refused on purpose: no model failed.
+ON_PURPOSE = ("was stopped by its workspace for now",)
+
+
+def refused_on_purpose(payload):
+    """Whether a call of LiteLLM's log is one that not_halted refused."""
+    meta = payload.get("metadata")
+    error = (json.loads(meta) if isinstance(meta, str) else meta or {}).get("error_information") or {}
+    return error.get("error_class") == "ProxyException" and any(text in str(error.get("error_message")) for text in ON_PURPOSE)
+
+
+def count_no_failures_of_a_stop():
+    """LiteLLM adds up for each day, key and model what was asked and what failed, and not why. The console has its
+    usage and its reports from there. LiteLLM has no hook for it, so this goes around the one function that counts."""
+    from litellm.proxy.db.db_spend_update_writer import DBSpendUpdateWriter as Writer
+
+    name = "_common_add_spend_log_transaction_to_daily_transaction"
+    counted = getattr(Writer, name)
+
+    async def count(self, payload, *args, **kwargs):
+        day = await counted(self, payload, *args, **kwargs)
+        try:
+            if day and day["failed_requests"] and refused_on_purpose(payload):
+                day["failed_requests"] = 0
+        except Exception:
+            warn("a call that was refused on purpose counts as failed")
+        return day
+
+    setattr(Writer, name, count)
+
+
+try:
+    count_no_failures_of_a_stop()
+except Exception:
+    warn("calls that are refused on purpose count as failed")
 
 
 class Hooks(CustomLogger):
