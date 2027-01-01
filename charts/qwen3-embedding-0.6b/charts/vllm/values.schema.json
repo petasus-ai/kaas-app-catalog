@@ -10,6 +10,9 @@
     "maxNumBatchedTokens": {
       "$ref": "#/definitions/engine/properties/maxNumBatchedTokens"
     },
+    "priorityScheduling": {
+      "$ref": "#/definitions/engine/properties/priorityScheduling"
+    },
     "gpuMemoryUtilization": {
       "$ref": "#/definitions/engine/properties/gpuMemoryUtilization"
     },
@@ -260,6 +263,10 @@
           "minimum": 0,
           "description": "--max-num-batched-tokens. 0: vLLM's own choice."
         },
+        "priorityScheduling": {
+          "type": "boolean",
+          "description": "--scheduling-policy=priority. false: vLLM answers in the order in which the requests came."
+        },
         "gpuMemoryUtilization": {
           "type": "number",
           "minimum": 0,
@@ -410,6 +417,9 @@
         },
         "maxNumBatchedTokens": {
           "$ref": "#/properties/maxNumBatchedTokens"
+        },
+        "priorityScheduling": {
+          "$ref": "#/properties/priorityScheduling"
         },
         "gpuMemoryUtilization": {
           "$ref": "#/properties/gpuMemoryUtilization"

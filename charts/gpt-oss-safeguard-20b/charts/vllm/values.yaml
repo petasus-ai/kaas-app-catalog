@@ -139,6 +139,10 @@ maxNumSeqs: 0
 # Tokens of one step of the engine (--max-num-batched-tokens). More: the first token of a long prompt
 # comes sooner, and the answers that are being written wait longer.
 maxNumBatchedTokens: 0
+# Requests with a smaller priority number first, where several wait (--scheduling-policy=priority). Without it vLLM
+# refuses a request that has one. The platform's gateway sends the class of an API key as it, to models with this
+# alone. NOT TESTED on a GPU yet.
+priorityScheduling: false
 # The part of the GPU's memory that vLLM takes, such as 0.9 (--gpu-memory-utilization).
 gpuMemoryUtilization: 0
 # Speculative decoding (--speculative-config). Only ngram, which guesses the next tokens from the

@@ -320,6 +320,9 @@ for one. Called with (list <context> <ids>).
 {{- with int64 .Values.maxNumBatchedTokens -}}
 {{- $args = append $args (printf "--max-num-batched-tokens=%d" .) -}}
 {{- end -}}
+{{- if .Values.priorityScheduling -}}
+{{- $args = append $args "--scheduling-policy=priority" -}}
+{{- end -}}
 {{- with .Values.gpuMemoryUtilization -}}
 {{- $args = append $args (printf "--gpu-memory-utilization=%s" (include "vllm.arg" .)) -}}
 {{- end -}}

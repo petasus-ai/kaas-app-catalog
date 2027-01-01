@@ -37,6 +37,7 @@ and the others go on with the old values.
 | `maxModelLen` | `--max-model-len` | `auto` |
 | `maxNumSeqs` | `--max-num-seqs` | `0` |
 | `maxNumBatchedTokens` | `--max-num-batched-tokens` | `0` |
+| `priorityScheduling` | `--scheduling-policy=priority`, see [below](#the-class-of-an-api-key) | `false` |
 | `gpuMemoryUtilization` | `--gpu-memory-utilization` | `0` |
 | `speculativeConfig` | `--speculative-config` | `{}` |
 | `weightLoading.streamer`, `.concurrency` | `--load-format=runai_streamer`, `--model-loader-extra-config` | `false` |
@@ -50,6 +51,21 @@ the profile, `overrides`. Maps such as `kvOffload` are put together key by key, 
 
 `speculativeConfig` takes `ngram` alone, with `num_speculative_tokens`, `prompt_lookup_max` and `prompt_lookup_min`. `draft_model`,
 `eagle3` and `mtp` wait for a test with each model. `suffix` is not offered, as it uses the texts of other requests.
+
+### The class of an API key
+
+With `priorityScheduling` vLLM takes waiting requests by their priority, the smallest number first, and may stop an answer that it
+writes to make room for an earlier one: that answer goes on later. The LLM Gateway sends the class of an API key as the priority:
+
+| Class | Priority |
+|---|---|
+| Realtime | `-10` |
+| Normal, and a key without a class | `0`, which is not sent |
+| Batch | `10` |
+
+The gateway takes away a priority that the caller sends. It sends its own only when every pod of the model runs with
+`--scheduling-policy=priority`, as vLLM refuses one otherwise. So turn it on for the models first, and then
+`spec.keyClasses` of the ModelGateway, which shows the classes in the console.
 
 ### Pictures
 
@@ -282,5 +298,5 @@ they say something:
 
 ## Not tested
 
-No GPU has run these yet, and all are off: `kvOffload`, `imageInput`, `weightLoading.streamer`, and what the engine settings and
+No GPU has run these yet, and all are off: `kvOffload`, `imageInput`, `weightLoading.streamer`, `priorityScheduling`, and what the engine settings and
 adapters do to the GPU's memory and to the speed.

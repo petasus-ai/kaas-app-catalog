@@ -4,6 +4,9 @@
 #   the salt        vLLM lets calls with the same cache_salt share its KV cache, and a part of a prompt that is in
 #                   the cache is answered sooner. So each workspace has a salt of its own, and learns nothing of
 #                   what others have asked. What the caller sends of the kind is taken away.
+#   the class       Where several calls wait, a model answers those of a realtime key first and those of a batch key
+#                   last (petasus_class in the key's metadata). vLLM has it as the priority of a call, and refuses one
+#                   unless it was started for that (petasus_priority in the model_info). A caller's own is taken away.
 #   the replica     Calls of one conversation go to the same pod of a model with several, whose cache has the
 #                   beginning. Where the caller names no conversation, it is known by how it begins.
 #   the limit       A key whose tokens of the month are used up may go on with a smaller model for some more, where
@@ -18,6 +21,7 @@
 #
 # Where a part fails:
 #   the salt        The call is refused. It never goes to a vLLM server without one.
+#   the class       The call waits as any other.
 #   the replica     Any pod answers, only slower.
 #   the limit       The model that was asked for answers: LiteLLM's own budget still ends the key's calls. But a
 #                   smaller model that the key may not call, or of which that cannot be found out, never answers.
@@ -44,6 +48,9 @@ TRANSFER = "kv_transfer_params"
 # The APIs that carry a salt to vLLM, by LiteLLM's names. A vLLM server gets no call of another one, but for a
 # model whose administrator says that it may share its cache (petasus_shared_cache in its model_info).
 SALTED = {"acompletion", "atext_completion", "aresponses", "anthropic_messages", "aembedding", "aimage_generation"}
+# The priority of a call by the class of its key: vLLM begins with the smallest, and a call without one has 0.
+PRIORITY = "priority"
+CLASSES = {"realtime": -10, "batch": 10}
 # Those that a smaller model can answer.
 TEXT = {"acompletion", "atext_completion", "aresponses", "anthropic_messages"}
 # Where the notes for the headers of the answer are, in the metadata of the call.
@@ -81,6 +88,7 @@ def cleaned(data):
             continue
         body.pop(SALT, None)
         body.pop(TRANSFER, None)
+        body.pop(PRIORITY, None)
         extra = body.get("vllm_xargs")
         if isinstance(extra, dict) and TRANSFER in extra:
             # vLLM keeps both in one place.
@@ -129,8 +137,17 @@ def salt_of(meta):
     return hmac.new(KEY.encode(), who.encode(), hashlib.sha256).hexdigest()
 
 
+def priority_of(kwargs, kind):
+    """The priority of a sending, or None: that of its key's class, for a model that goes by it."""
+    info = kwargs.get("model_info")
+    if kind not in TEXT or not isinstance(info, dict) or info.get("petasus_priority") is not True:
+        return None
+    key = metadata(kwargs).get("user_api_key_metadata")
+    return CLASSES.get(str(key.get("petasus_class"))) if isinstance(key, dict) else None
+
+
 def salted(kwargs, call_type):
-    """Gives a sending to a vLLM server its salt. It returns what LiteLLM is to send."""
+    """Gives a sending to a vLLM server its salt, and the priority of its key. It returns what LiteLLM is to send."""
     cleaned(kwargs)
     if kwargs.get("custom_llm_provider") != VLLM and not str(kwargs.get("model") or "").startswith(VLLM + "/"):
         return kwargs
@@ -141,7 +158,11 @@ def salted(kwargs, call_type):
             return kwargs
         raise RuntimeError(f"a call of {kind} carries no salt")
     body = kwargs.get("extra_body")
-    return {**kwargs, "extra_body": {**(body if isinstance(body, dict) else {}), SALT: salt_of(metadata(kwargs))}}
+    own = {SALT: salt_of(metadata(kwargs))}
+    priority = priority_of(kwargs, kind)
+    if priority is not None:
+        own[PRIORITY] = priority
+    return {**kwargs, "extra_body": {**(body if isinstance(body, dict) else {}), **own}}
 
 
 def forget(kwargs):

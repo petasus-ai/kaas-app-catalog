@@ -9,6 +9,7 @@ gpu:
 maxModelLen: auto
 maxNumSeqs: 0
 maxNumBatchedTokens: 0
+priorityScheduling: false
 gpuMemoryUtilization: 0
 speculativeConfig: {}
 kvOffload:
