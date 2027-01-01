@@ -59,6 +59,7 @@ images:
   ghcr.io/dependencytrack/frontend:5.2.3: sha256:14520c3742eecb1cb20d76824468264db56c40ead217445ac57a558c68b2d2a3
   ghcr.io/external-secrets/external-secrets:v3.0.0: sha256:2400b8eb28f4e58ddfba772facbe46bb8cffd0dae3c8d66a75bfe8744d1c2069
   ghcr.io/ggml-org/llama.cpp:server-b10680: sha256:db057ec90de0a423255a218b9612420993237ff33db68b3155dc3bba9b994a20
+  ghcr.io/ggml-org/llama.cpp:server-b13880: sha256:32ba20005892c83df1b9f609a27b5ccf58aa45e2f7539694a95c7dc971548461
   ghcr.io/ggml-org/llama.cpp:server-cuda-b10680: sha256:952424b09abc18668a9891041b275bf8c96afb6107d65d33ba104da9b18490c7
   ghcr.io/grafana/k6-operator:controller-v1.8.0: sha256:30b9b710b48c60d5e89a8da6168eb66c79f4f32604c81e1b0b2e6352c5c28be6
   ghcr.io/grafana/k6-operator:runner-v1.8.0: sha256:e72986c647b92ffa2ce0015f9bb29e90130f567f0c691b5305d88a844b97dbdb

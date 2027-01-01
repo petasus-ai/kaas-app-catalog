@@ -1,0 +1,129 @@
+# Made by make models from catalog/models/gemma-4-e2b-it.yaml; do not edit it.
+contextLength: 131072
+cpu:
+  engine:
+    chart: 1.0.0
+    name: llama-cpp
+    version: b13880
+  featured: true
+  sizes:
+  - cpu: 4
+    intent: standard
+    measured:
+      architecture: amd64
+      date: "2027-01-02"
+      engineVersion: b13880
+      instructions: AVX2
+      memoryGiB: 1.47
+      of: 6bac1b2555b7e6d8
+      processor: AMD EPYC 7763
+      speeds:
+      - inputTokens: 132
+        outputTokens: 128
+        parallel: 1
+        tokensPerSecond: 26.4
+        totalTokensPerSecond: 23.6
+        ttftMs: 610
+      - inputTokens: 132
+        outputTokens: 128
+        parallel: 4
+        tokensPerSecond: 10
+        totalTokensPerSecond: 34
+        ttftMs: 2322
+      - inputTokens: 825
+        outputTokens: 128
+        parallel: 1
+        tokensPerSecond: 24.6
+        totalTokensPerSecond: 14.4
+        ttftMs: 3742
+      - inputTokens: 825
+        outputTokens: 128
+        parallel: 4
+        tokensPerSecond: 9.2
+        totalTokensPerSecond: 17.9
+        ttftMs: 14793
+      startSeconds: 2.6
+    memory: 6Gi
+    name: cpu-4
+  - cpu: 8
+    intent: fast
+    measured:
+      architecture: amd64
+      date: "2027-01-02"
+      engineVersion: b13880
+      instructions: AVX2
+      memoryGiB: 1.48
+      of: fad5ef7d9af65715
+      processor: AMD EPYC 7763
+      speeds:
+      - inputTokens: 132
+        outputTokens: 128
+        parallel: 1
+        tokensPerSecond: 40.6
+        totalTokensPerSecond: 36.9
+        ttftMs: 343
+      - inputTokens: 132
+        outputTokens: 128
+        parallel: 4
+        tokensPerSecond: 17.4
+        totalTokensPerSecond: 59.7
+        ttftMs: 1235
+      - inputTokens: 825
+        outputTokens: 128
+        parallel: 1
+        tokensPerSecond: 39
+        totalTokensPerSecond: 24.6
+        ttftMs: 1943
+      - inputTokens: 825
+        outputTokens: 128
+        parallel: 4
+        tokensPerSecond: 16
+        totalTokensPerSecond: 32.8
+        ttftMs: 7674
+      startSeconds: 2.5
+    memory: 8Gi
+    name: cpu-8
+  source:
+    file: gemma-4-E2B_q4_0-it.gguf
+    id: google/gemma-4-E2B-it-qat-q4_0-gguf
+    quantization: Q4_0
+    revision: 675cff42a74c774d6cb76f76d8eacb49b48c9b93
+    sha256: fa401b55b07ee70a54c6dae3903c783a6e65064312529ea57175cb5f8dec6634
+    sizeGB: 3.35
+  values:
+    batchSize: 2048
+    contextLength: 16384
+    parallel: 4
+  volumeSize: 10Gi
+descriptions:
+  ja: GPUなしでCPUで動く小さなチャットモデルです。短い会話、要約、文章の手直しに向いています。
+  ko: GPU 없이 CPU에서 실행하는 작은 대화 모델입니다. 짧은 대화, 요약, 문장 다듬기에 알맞습니다.
+  tc: 無需 GPU、在 CPU 上執行的小型對話模型，適合簡短對話、摘要和文字潤飾。
+  zh: 无需 GPU、在 CPU 上运行的小型聊天模型，适合简短对话、摘要和文字润色。
+displayName: gemma-4-E2B-it
+engine:
+  chart: 1.0.0
+  name: llama-cpp
+  version: b13880
+kind: chat
+languages:
+  atLeast: true
+  count: 35
+license:
+  commercialUse: true
+  name: Apache-2.0
+  url: https://huggingface.co/google/gemma-4-E2B-it-qat-q4_0-gguf
+name: gemma-4-e2b-it
+order: 270
+parameters: 5100000000
+profiles: []
+reasoning:
+  switch: true
+requirements:
+  kubernetes: '>=1.30.0'
+source:
+  architecture: ""
+  id: google/gemma-4-E2B-it-qat-q4_0-gguf
+  revision: 675cff42a74c774d6cb76f76d8eacb49b48c9b93
+  weightsGB: 3.35
+use: chat

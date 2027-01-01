@@ -35,6 +35,8 @@ type APIRequest struct {
 	Name          string `json:"name"`
 	Kind          string `json:"kind"`
 	EngineRequest `json:",inline"`
+	// File is the one that CPUEngine reads, "" for the other.
+	File string `json:"file,omitempty"`
 }
 
 // APICheck is what a model showed. It had random weights, so that is no test of what it answers.
@@ -118,11 +120,19 @@ func LoadAPIs(root, engine, version string) (*APIChecks, error) {
 // of is what was found of the model as its file is now, nil when that was not asked.
 func (c *APIChecks) of(m *Model) *APICheck {
 	want := m.apiRequest()
-	if c == nil || want == nil {
+	if want == nil {
+		return nil
+	}
+	return c.find(want.EngineRequest)
+}
+
+// find is what was found of the request, nil when that was not asked.
+func (c *APIChecks) find(want EngineRequest) *APICheck {
+	if c == nil {
 		return nil
 	}
 	for i := range c.Checks {
-		if reflect.DeepEqual(c.Checks[i].EngineRequest, want.EngineRequest) {
+		if reflect.DeepEqual(c.Checks[i].EngineRequest, want) {
 			return &c.Checks[i]
 		}
 	}

@@ -220,6 +220,8 @@ func TestASimulationDoesNotReplaceATest(t *testing.T) {
 	}
 	put("charts/vllm/Chart.yaml", "version: 1.0.0\nappVersion: 0.36.0\n")
 	put("charts/vllm/values.yaml", "image: {registry: r, repository: v, tag: t}\n")
+	put("charts/llama-cpp/Chart.yaml", "version: 1.0.0\nappVersion: b1\n")
+	put("charts/llama-cpp/values.yaml", "image: {registry: r, repository: l, tag: server-b1}\n")
 	text, err := os.ReadFile("../../catalog/models/a.x-4.0-light.yaml")
 	if err != nil {
 		t.Fatal(err)

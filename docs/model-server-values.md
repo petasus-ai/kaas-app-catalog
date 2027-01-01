@@ -6,6 +6,10 @@ may set, what the chart does with it, and what they can read back. The comments 
 
 An app of one model wraps this chart. There all values are under `vllm`.
 
+`charts/llama-cpp` runs a model on processors alone. Its values have the names of this page where it has the same thing, and its
+own [values.yaml](../charts/llama-cpp/values.yaml) says the rest. A model app that runs on both has both charts, `vllm` and
+`llama-cpp`, each with `enabled`: exactly one of them is on.
+
 `files/engine.yaml` in the package says what the chart's vLLM has: architectures, arguments and parsers. The console reads it before a model gets another
 engine. It is a copy that [`make check-engine`](authoring-models.md#the-engines-check) writes, and no value of the chart.
 

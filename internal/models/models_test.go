@@ -551,6 +551,9 @@ func site(t *testing.T, change func(*Model)) string {
 	put("charts/vllm/Chart.yaml", "name: vllm\nversion: 1.2.0\nappVersion: \"0.36.0\"\n")
 	put("charts/vllm/values.yaml", "image: {registry: quay.io, repository: a/vllm, tag: v0.36.0}\n")
 	put("charts/vllm/templates/a.yaml", "a: b\n")
+	put("charts/llama-cpp/Chart.yaml", "name: llama-cpp\nversion: 1.0.0\nappVersion: b13880\n")
+	put("charts/llama-cpp/values.yaml", "image: {registry: ghcr.io, repository: a/llama.cpp, tag: server-b13880}\n")
+	put("charts/llama-cpp/templates/b.yaml", "b: c\n")
 	return dir
 }
 

@@ -25,6 +25,130 @@ apis:
       tokens: false
     path: /v1/rerank
 contextLength: 32768
+cpu:
+  engine:
+    chart: 1.0.0
+    name: llama-cpp
+    version: b13880
+  sizes:
+  - cpu: 2
+    intent: small
+    measured:
+      architecture: amd64
+      date: "2027-01-02"
+      engineVersion: b13880
+      instructions: AVX2
+      memoryGiB: 1.03
+      of: c3705fb18b121f5c
+      processor: AMD EPYC 7763
+      speeds:
+      - inputTokens: 20
+        parallel: 1
+        requestMs: 156
+        textsPerSecond: 6.36
+      - inputTokens: 20
+        parallel: 4
+        requestMs: 581
+        textsPerSecond: 6.88
+      - inputTokens: 275
+        parallel: 1
+        requestMs: 2077
+        textsPerSecond: 0.48
+      - inputTokens: 275
+        parallel: 4
+        requestMs: 8418
+        textsPerSecond: 0.47
+      - inputTokens: 274
+        parallel: 1
+        requestMs: 65858
+        texts: 32
+        textsPerSecond: 0.49
+      startSeconds: 1.6
+    memory: 2Gi
+    name: cpu-2
+  - cpu: 4
+    intent: standard
+    measured:
+      architecture: amd64
+      date: "2027-01-02"
+      engineVersion: b13880
+      instructions: AVX2
+      memoryGiB: 1.04
+      of: 47012e5016debacf
+      processor: AMD EPYC 7763
+      speeds:
+      - inputTokens: 20
+        parallel: 1
+        requestMs: 86
+        textsPerSecond: 11.45
+      - inputTokens: 20
+        parallel: 4
+        requestMs: 313
+        textsPerSecond: 12.82
+      - inputTokens: 275
+        parallel: 1
+        requestMs: 1120
+        textsPerSecond: 0.89
+      - inputTokens: 275
+        parallel: 4
+        requestMs: 4298
+        textsPerSecond: 0.92
+      - inputTokens: 274
+        parallel: 1
+        requestMs: 35059
+        texts: 32
+        textsPerSecond: 0.91
+      startSeconds: 1.3
+    memory: 4Gi
+    name: cpu-4
+  - cpu: 8
+    intent: fast
+    measured:
+      architecture: amd64
+      date: "2027-01-02"
+      engineVersion: b13880
+      instructions: AVX2
+      memoryGiB: 1.04
+      of: ed6322516046cada
+      processor: AMD EPYC 7763
+      speeds:
+      - inputTokens: 21
+        parallel: 1
+        requestMs: 50
+        textsPerSecond: 19.8
+      - inputTokens: 20
+        parallel: 4
+        requestMs: 175
+        textsPerSecond: 22.72
+      - inputTokens: 276
+        parallel: 1
+        requestMs: 602
+        textsPerSecond: 1.66
+      - inputTokens: 275
+        parallel: 4
+        requestMs: 2360
+        textsPerSecond: 1.69
+      - inputTokens: 274
+        parallel: 1
+        requestMs: 18448
+        texts: 32
+        textsPerSecond: 1.73
+      startSeconds: 1.4
+    memory: 4Gi
+    name: cpu-8
+  source:
+    file: Qwen3-Embedding-0.6B-Q8_0.gguf
+    id: Qwen/Qwen3-Embedding-0.6B-GGUF
+    quantization: Q8_0
+    revision: 370f27d7550e0def9b39c1f16d3fbaa13aa67728
+    sha256: 06507c7b42688469c4e7298b0a1e16deff06caf291cf0a5b278c308249c3e439
+    sizeGB: 0.64
+  values:
+    batchSize: 8192
+    contextLength: 8192
+    parallel: 4
+    pooling: last
+  volumeSize: 5Gi
 descriptions:
   ja: 文書検索とRAGに使う埋め込みモデルです。
   ko: 문서 검색과 RAG에 쓰는 임베딩 모델입니다.

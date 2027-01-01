@@ -772,6 +772,7 @@ Other charts to look at, by what they show:
 | What an operator runs | `charts/postgresql-cluster` |
 | Several servers with failover, without an operator | `charts/valkey-cluster` |
 | A server with a GPU | `charts/vllm` |
+| A model server on processors alone | `charts/llama-cpp` |
 
 ## Try it
 

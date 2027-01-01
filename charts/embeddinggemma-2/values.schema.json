@@ -1,6 +1,51 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "properties": {
+    "llama-cpp": {
+      "properties": {
+        "persistence": {
+          "properties": {
+            "size": {
+              "description": "The model's file takes 0.3 GB. The volume stays when the app is deleted.",
+              "title": "Volume Size",
+              "type": "string"
+            },
+            "storageClass": {
+              "description": "Leave it empty for the cluster's default.",
+              "title": "Storage Class",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "profile": {
+          "defaultValue": "cpu-4",
+          "description": "The processor cores and the memory of each pod.",
+          "enum": [
+            "cpu-2",
+            "cpu-4",
+            "cpu-8"
+          ],
+          "options": [
+            {
+              "label": "Small: 2 CPU cores, 2Gi",
+              "value": "cpu-2"
+            },
+            {
+              "label": "Standard: 4 CPU cores, 4Gi",
+              "value": "cpu-4"
+            },
+            {
+              "label": "Fast: 8 CPU cores, 4Gi",
+              "value": "cpu-8"
+            }
+          ],
+          "title": "Size",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
     "vllm": {
       "properties": {
         "persistence": {

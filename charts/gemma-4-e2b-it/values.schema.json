@@ -1,0 +1,51 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "properties": {
+    "llama-cpp": {
+      "properties": {
+        "persistence": {
+          "properties": {
+            "size": {
+              "description": "The model's file takes 3.4 GB. The volume stays when the app is deleted.",
+              "form": true,
+              "title": "Volume Size",
+              "type": "string"
+            },
+            "storageClass": {
+              "description": "Leave it empty for the cluster's default.",
+              "form": true,
+              "title": "Storage Class",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "profile": {
+          "defaultValue": "cpu-4",
+          "description": "The processor cores and the memory of each pod.",
+          "enum": [
+            "cpu-4",
+            "cpu-8"
+          ],
+          "form": true,
+          "options": [
+            {
+              "label": "Standard: 4 CPU cores, 6Gi",
+              "value": "cpu-4"
+            },
+            {
+              "label": "Fast answers: 8 CPU cores, 8Gi",
+              "value": "cpu-8"
+            }
+          ],
+          "render": "select",
+          "title": "Size",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    }
+  },
+  "title": "gemma-4-E2B-it",
+  "type": "object"
+}

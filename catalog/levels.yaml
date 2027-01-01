@@ -14,6 +14,7 @@ charts:
   # The console's page Backup, which every cluster has, installs it.
   velero: minimal
   vllm: minimal
+  llama-cpp: minimal
   web-app: minimal
   wordpress: minimal
 
@@ -156,6 +157,7 @@ charts:
   embeddinggemma-2: minimal
   gemma-4-12b-it: minimal
   gemma-4-31b-it: minimal
+  gemma-4-e2b-it: minimal
   glm-5.3-flash: minimal
   gpt-oss-120b: minimal
   gpt-oss-20b: minimal

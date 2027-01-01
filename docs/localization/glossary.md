@@ -126,6 +126,25 @@ The first sentence goes once the model has passed its test on a GPU. `internal/d
 | tc | 尚未在 GPU 上測試，因此所需的 GPU 規格為預估值。應用程式使用 vLLM 執行 X，並透過叢集的模型閘道提供該模型。模型只需從 Hugging Face 下載到磁碟區一次，刪除應用程式後，該磁碟區會保留。 |
 | ja | GPUではまだテストしていないため、必要なGPUの仕様は推定値です。アプリはXをvLLMで実行し、クラスターのモデルゲートウェイで使用できるようにします。モデルはHugging Faceからボリュームに1回だけダウンロードされ、アプリを削除してもこのボリュームは残ります。 |
 
+A model that runs without a GPU has one of these in place of "The app runs X with vLLM": the first a model for CPUs only, the second one that runs
+on both.
+
+| | |
+|---|---|
+| en | The app runs X with llama.cpp on CPUs only, and offers it to the cluster's model gateway. |
+| ko | 앱은 GPU 없이 CPU에서 X 모델을 llama.cpp로 실행하고, 클러스터의 모델 게이트웨이에서 사용할 수 있게 합니다. |
+| zh | 应用仅使用 CPU，通过 llama.cpp 运行 X，并通过集群的模型网关提供该模型。 |
+| tc | 應用程式僅使用 CPU，透過 llama.cpp 執行 X，並透過叢集的模型閘道提供該模型。 |
+| ja | アプリは、GPUを使わずCPUだけでXをllama.cppで実行し、クラスターのモデルゲートウェイで使用できるようにします。 |
+
+| | |
+|---|---|
+| en | The app runs X with vLLM on a GPU, or with llama.cpp on CPUs only, and offers it to the cluster's model gateway. |
+| ko | 앱은 X 모델을 GPU에서는 vLLM으로, CPU에서는 llama.cpp로 실행하고, 클러스터의 모델 게이트웨이에서 사용할 수 있게 합니다. |
+| zh | 应用在 GPU 上使用 vLLM，或仅用 CPU 时使用 llama.cpp 运行 X，并通过集群的模型网关提供该模型。 |
+| tc | 應用程式在 GPU 上使用 vLLM，或僅用 CPU 時使用 llama.cpp 執行 X，並透過叢集的模型閘道提供該模型。 |
+| ja | アプリはXを、GPUではvLLMで、CPUだけの場合はllama.cppで実行し、クラスターのモデルゲートウェイで使用できるようにします。 |
+
 ### What a change of a parameter does
 
 The `effect` of a parameter says in one line what its change does to a stack that runs. Give one only after the chart was rendered with both values and compared,

@@ -5,7 +5,7 @@ ENVTEST_VERSION ?= v0.25.3
 CONTROLLER_GEN_VERSION ?= v0.20.1
 IMAGE ?= quay.io/edgestack/kaas-app-catalog:dev
 
-.PHONY: all build fmt vet generate vendor models check-engine check-engine-dynamo check-lmcache check-adapters check-apis icons apps test test-integration images check-images mirror litellm-image litellm-image-name package image check-image verify-digests check-format check-generated check-chart check bump model-news
+.PHONY: all build fmt vet generate vendor models check-engine check-engine-dynamo check-lmcache check-adapters check-apis check-apis-cpu icons apps test test-integration images check-images mirror litellm-image litellm-image-name package image check-image verify-digests check-format check-generated check-chart check bump model-news
 
 all: check
 
@@ -102,6 +102,13 @@ check-apis:
 	mkdir -p catalog/apis
 	go run ./hack/models -apis | hack/models/check-apis.sh > /tmp/apis.yaml
 	mv /tmp/apis.yaml catalog/apis/vllm-$(VLLM_VERSION).yaml
+
+# The same of the models that run on processors alone, with the llama.cpp of charts/llama-cpp and their weights.
+LLAMA_CPP_VERSION = $(shell awk -F'"' '/^appVersion:/ {print $$2}' charts/llama-cpp/Chart.yaml)
+check-apis-cpu:
+	mkdir -p catalog/apis
+	go run ./hack/models -apis -engine llama-cpp | hack/models/check-apis.sh > /tmp/apis-cpu.yaml
+	mv /tmp/apis-cpu.yaml catalog/apis/llama-cpp-$(LLAMA_CPP_VERSION).yaml
 
 # The icons of catalog/icons, into the charts and the stack templates.
 icons:

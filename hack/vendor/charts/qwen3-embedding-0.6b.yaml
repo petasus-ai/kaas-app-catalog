@@ -1,2 +1,3 @@
 # Made by make models from catalog/models/qwen3-embedding-0.6b.yaml; do not edit it.
 - local: vllm
+- local: llama-cpp

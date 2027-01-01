@@ -7,7 +7,9 @@
 //	models -try <dir> [model]...    makes the apps with the profiles that wait for a test too, into a
 //	                                directory of its own, to test them; the catalog never has these
 //	models -requests                prints what the engine is to be asked, for check-engine.py
-//	models -apis                    prints the models to ask through the gateway, for check-apis.sh
+//	models -apis [-engine <name>]   prints the models to ask through the gateway, for check-apis.sh: those that vllm
+//	                                runs, or llama-cpp
+//	models -sizes <model>...        prints the sizes of models that run on processors, for measure-cpu.py
 //
 // It removes no chart: one that has lost its last tested profile, as after a change of charts/vllm, is an
 // error, to be tested again or to be deleted by hand.
@@ -34,13 +36,17 @@ func main() {
 	requests := flag.Bool("requests", false, "print what the engine is to be asked")
 	version := flag.String("version", "", "with -requests, the version of the engine in the image of another chart, dynamo-model")
 	apis := flag.Bool("apis", false, "print the models to ask through the gateway")
+	engine := flag.String("engine", models.Engine, "with -apis, the engine that runs them: vllm or llama-cpp")
+	sizes := flag.Bool("sizes", false, "print the sizes of the models named, to measure them")
 	flag.Parse()
 	var err error
 	switch {
 	case *requests:
 		err = printRequests(*version)
 	case *apis:
-		err = printAPIRequests()
+		err = printAPIRequests(*engine)
+	case *sizes:
+		err = printSizes(flag.Args())
 	case *try != "":
 		err = tryApps(*try, flag.Args())
 	default:
@@ -75,7 +81,7 @@ func printRequests(version string) error {
 		"engine": models.Engine, "version": version, "requests": asked})
 }
 
-func printAPIRequests() error {
+func printAPIRequests(engine string) error {
 	all, err := models.Load(".")
 	if err != nil {
 		return err
@@ -88,10 +94,40 @@ func printAPIRequests() error {
 	if err != nil {
 		return err
 	}
-	fmt.Println(models.Engine, on.EngineVersion, gateway)
+	version, asked := on.EngineVersion, models.APIRequests(all)
+	switch engine {
+	case models.Engine:
+	case models.CPUEngine:
+		version, asked = on.CPU.EngineVersion, models.CPURequests(all)
+	default:
+		return fmt.Errorf("-engine is %s or %s, not %q", models.Engine, models.CPUEngine, engine)
+	}
+	fmt.Println(engine, version, gateway)
 	lines := json.NewEncoder(os.Stdout)
-	for _, r := range models.APIRequests(all) {
+	for _, r := range asked {
 		if err := lines.Encode(r); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func printSizes(names []string) error {
+	on, err := models.EngineChart(".")
+	if err != nil {
+		return err
+	}
+	lines := json.NewEncoder(os.Stdout)
+	for _, name := range names {
+		text, err := os.ReadFile(filepath.Join(filepath.FromSlash(models.Dir), name+".yaml"))
+		if err != nil {
+			return err
+		}
+		sizes, err := models.SizesOf(text, on)
+		if err != nil {
+			return err
+		}
+		if err := lines.Encode(sizes); err != nil {
 			return err
 		}
 	}

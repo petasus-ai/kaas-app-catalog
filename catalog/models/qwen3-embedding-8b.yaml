@@ -13,7 +13,7 @@ chartVersion: 0.1.2
 offerUntested: true
 kind: embedding
 use: embedding
-order: 260
+order: 290
 icon: qwen
 level: minimal
 contextLength: 32768

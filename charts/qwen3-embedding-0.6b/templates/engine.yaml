@@ -1,0 +1,4 @@
+{{- /* Where the model runs decides its engine: a GPU has vLLM, and processors alone have llama.cpp. */ -}}
+{{- if eq (toString .Values.vllm.enabled) (toString (index .Values "llama-cpp" "enabled")) }}
+{{- fail "one of vllm.enabled and llama-cpp.enabled is true: the model runs on a GPU, or on processors alone" }}
+{{- end }}

@@ -1,7 +1,8 @@
 // Package models reads the model files (catalog/models), each a model with the ways to run it, and
 // makes an app of each: the chart charts/<model>, which wraps charts/vllm. A way to run a model is a
 // profile, and one that has not passed the test on its GPU is not in the app; a model without one that
-// has is no app at all (hack/models, make models).
+// has is no app at all (hack/models, make models). A model that processors alone run wraps charts/llama-cpp,
+// beside charts/vllm or instead of it.
 package models
 
 import (
@@ -30,7 +31,7 @@ import (
 const (
 	// Dir is where the model files are, under the repository's top.
 	Dir = "catalog/models"
-	// Engine is the one engine the apps run, the chart charts/vllm. Another's profiles may be in a
+	// Engine is the one engine the apps run on a GPU, the chart charts/vllm. Another's profiles may be in a
 	// model file, with the reason why they cannot be had.
 	Engine = "vllm"
 	// Distributed is the engine of the app dynamo-model, which spreads a model over several workers.
@@ -53,6 +54,8 @@ type Model struct {
 	Featured bool `json:"featured,omitempty"`
 	// Languages are those the maker says the model knows, nil where the maker does not say it.
 	Languages *Languages `json:"languages,omitempty"`
+	// Parameters is how many the maker says it has, for a model whose name does not say it.
+	Parameters int64 `json:"parameters,omitempty"`
 	// Reasoning is how a request tells the model to reason, nil for a model that does not, or that nobody can tell.
 	Reasoning *Reasoning `json:"reasoning,omitempty"`
 	// ChartVersion is the app's. A change of this file is a new one.
@@ -74,6 +77,8 @@ type Model struct {
 	// Engines are the engines that run the model, by name.
 	Engines  map[string]EngineSettings `json:"engines"`
 	Profiles []Profile                 `json:"profiles"`
+	// CPU is how the model runs without a GPU, nil for one that does not. A model without profiles has no source of its own.
+	CPU *CPU `json:"cpu,omitempty"`
 }
 
 // Languages are how many languages a model knows, as its maker says.
@@ -128,7 +133,7 @@ type License struct {
 // Requirements are what the cluster needs, for the app's description.
 type Requirements struct {
 	Kubernetes   string `json:"kubernetes"`
-	NvidiaDriver string `json:"nvidiaDriver"`
+	NvidiaDriver string `json:"nvidiaDriver,omitempty"`
 }
 
 // EngineSettings are an engine's for this model, whatever the profile.
@@ -383,9 +388,12 @@ func (m *Model) check() error {
 	if !namePattern.MatchString(m.Name) {
 		no("name %q is not up to 40 small letters, digits, - and .", m.Name)
 	}
-	for key, v := range map[string]string{"displayName": m.DisplayName, "description": m.Description, "icon": m.Icon, "level": m.Level,
-		"source.architecture": m.Source.Architecture, "license.name": m.License.Name, "license.url": m.License.URL,
-		"requirements.kubernetes": m.Requirements.Kubernetes, "requirements.nvidiaDriver": m.Requirements.NvidiaDriver} {
+	texts := map[string]string{"displayName": m.DisplayName, "description": m.Description, "icon": m.Icon, "level": m.Level,
+		"license.name": m.License.Name, "license.url": m.License.URL, "requirements.kubernetes": m.Requirements.Kubernetes}
+	if !m.onlyCPU() {
+		texts["source.architecture"], texts["requirements.nvidiaDriver"] = m.Source.Architecture, m.Requirements.NvidiaDriver
+	}
+	for key, v := range texts {
 		if strings.TrimSpace(v) == "" {
 			no("%s is empty", key)
 		}
@@ -418,12 +426,25 @@ func (m *Model) check() error {
 	if r := m.Reasoning; r != nil && (r.Levels < 0 || r.Levels == 1 || *r == Reasoning{}) {
 		no("reasoning has levels, two or more, or switch")
 	}
-	if !idPattern.MatchString(m.Source.ID) {
-		no("source.id %q is not <owner>/<name>", m.Source.ID)
+	if m.onlyCPU() {
+		if !reflect.DeepEqual(m.Source, Source{}) || len(m.Engines) > 0 || m.OfferUntested || m.Requirements.NvidiaDriver != "" {
+			no("a model without profiles has no source, engines, offerUntested and nvidiaDriver: cpu says where its file is from")
+		}
+	} else {
+		if !idPattern.MatchString(m.Source.ID) {
+			no("source.id %q is not <owner>/<name>", m.Source.ID)
+		}
+		if !commitPattern.MatchString(m.Source.Revision) {
+			no("source.revision %q is not a commit: a branch or a tag may change under a test", m.Source.Revision)
+		}
+		if m.Source.WeightsGB <= 0 {
+			no("source.weightsGB is the weights' size")
+		}
 	}
-	if !commitPattern.MatchString(m.Source.Revision) {
-		no("source.revision %q is not a commit: a branch or a tag may change under a test", m.Source.Revision)
+	if m.Parameters < 0 {
+		no("parameters is how many the maker says the model has")
 	}
+	bad = append(bad, m.checkCPU()...)
 	for _, file := range m.Source.Exclude {
 		if strings.TrimSpace(file) == "" {
 			no("source.exclude has an empty name, which would leave out nothing")
@@ -434,9 +455,6 @@ func (m *Model) check() error {
 	}
 	if _, ok := m.Engines[Distributed]; ok && m.Source.Tokenizer != "" {
 		no("engines.%s: the app dynamo-model takes no source.tokenizer", Distributed)
-	}
-	if m.Source.WeightsGB <= 0 {
-		no("source.weightsGB is the weights' size")
 	}
 	if m.ContextLength <= 0 {
 		no("contextLength is the model's")
@@ -461,7 +479,7 @@ func (m *Model) check() error {
 			}
 		}
 	}
-	if len(m.Profiles) == 0 {
+	if len(m.Profiles) == 0 && m.CPU == nil {
 		no("it has no profiles")
 	}
 	seen := map[string]bool{}
@@ -752,6 +770,15 @@ type On struct {
 	Exclude []string
 	// APIs are what the models answer to behind the gateway, nil when they were not asked.
 	APIs *APIChecks
+	// CPU is the same of charts/llama-cpp.
+	CPU OnCPU
+}
+
+// OnCPU is the version of charts/llama-cpp, that of the llama.cpp in it, and its image.
+type OnCPU struct {
+	Chart, EngineVersion string
+	Image                Image
+	APIs                 *APIChecks
 }
 
 // Image is an image as the catalog's charts give one.

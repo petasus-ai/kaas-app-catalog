@@ -143,6 +143,9 @@ images:
   gpu: true
   image: ghcr.io/ggml-org/llama.cpp:server-b10680
   level: full
+- digest: sha256:32ba20005892c83df1b9f609a27b5ccf58aa45e2f7539694a95c7dc971548461
+  image: ghcr.io/ggml-org/llama.cpp:server-b13880
+  level: minimal
 - digest: sha256:952424b09abc18668a9891041b275bf8c96afb6107d65d33ba104da9b18490c7
   gpu: true
   image: ghcr.io/ggml-org/llama.cpp:server-cuda-b10680
@@ -739,7 +742,6 @@ images:
   image: quay.io/petasus-ai/catalog/velero/velero:v1.18.2
   level: minimal
 - digest: sha256:dc55bc493cfca98619e251b35d836d18cb8e118035dae746c8917b3ba8f4ae50
-  gpu: true
   image: quay.io/petasus-ai/catalog/vllm/vllm-openai:v0.36.0
   level: minimal
 - digest: sha256:513d05bcb3e037c59e1b38ebb61a59c54b94fd7e5dd63ac49e5ff258568730d7

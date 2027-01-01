@@ -52,3 +52,68 @@ profiles:
       selectors: ['device.attributes["gpu.nvidia.com"].profile == "1g.10gb"']
       memoryGB: 10
       test: {status: pending}
+# Without a GPU, with llama.cpp. hack/models/measure-cpu.py measures a size.
+cpu:
+  source:
+    id: Qwen/Qwen3-Embedding-0.6B-GGUF
+    revision: 370f27d7550e0def9b39c1f16d3fbaa13aa67728
+    file: Qwen3-Embedding-0.6B-Q8_0.gguf
+    sha256: 06507c7b42688469c4e7298b0a1e16deff06caf291cf0a5b278c308249c3e439
+    sizeGB: 0.64
+    quantization: Q8_0
+  values: {contextLength: 8192, parallel: 4, batchSize: 8192, pooling: last}
+  sizes:
+  - intent: small
+    cpu: 2
+    memory: 2Gi
+    measured:
+      of: c3705fb18b121f5c
+      date: "2027-01-02"
+      processor: AMD EPYC 7763
+      architecture: amd64
+      instructions: AVX2
+      engineVersion: b13880
+      startSeconds: 1.6
+      memoryGiB: 1.03
+      speeds:
+      - {inputTokens: 20, parallel: 1, requestMs: 156, textsPerSecond: 6.36}
+      - {inputTokens: 20, parallel: 4, requestMs: 581, textsPerSecond: 6.88}
+      - {inputTokens: 275, parallel: 1, requestMs: 2077, textsPerSecond: 0.48}
+      - {inputTokens: 275, parallel: 4, requestMs: 8418, textsPerSecond: 0.47}
+      - {inputTokens: 274, parallel: 1, texts: 32, requestMs: 65858, textsPerSecond: 0.49}
+  - intent: standard
+    cpu: 4
+    memory: 4Gi
+    measured:
+      of: 47012e5016debacf
+      date: "2027-01-02"
+      processor: AMD EPYC 7763
+      architecture: amd64
+      instructions: AVX2
+      engineVersion: b13880
+      startSeconds: 1.3
+      memoryGiB: 1.04
+      speeds:
+      - {inputTokens: 20, parallel: 1, requestMs: 86, textsPerSecond: 11.45}
+      - {inputTokens: 20, parallel: 4, requestMs: 313, textsPerSecond: 12.82}
+      - {inputTokens: 275, parallel: 1, requestMs: 1120, textsPerSecond: 0.89}
+      - {inputTokens: 275, parallel: 4, requestMs: 4298, textsPerSecond: 0.92}
+      - {inputTokens: 274, parallel: 1, texts: 32, requestMs: 35059, textsPerSecond: 0.91}
+  - intent: fast
+    cpu: 8
+    memory: 4Gi
+    measured:
+      of: ed6322516046cada
+      date: "2027-01-02"
+      processor: AMD EPYC 7763
+      architecture: amd64
+      instructions: AVX2
+      engineVersion: b13880
+      startSeconds: 1.4
+      memoryGiB: 1.04
+      speeds:
+      - {inputTokens: 21, parallel: 1, requestMs: 50, textsPerSecond: 19.8}
+      - {inputTokens: 20, parallel: 4, requestMs: 175, textsPerSecond: 22.72}
+      - {inputTokens: 276, parallel: 1, requestMs: 602, textsPerSecond: 1.66}
+      - {inputTokens: 275, parallel: 4, requestMs: 2360, textsPerSecond: 1.69}
+      - {inputTokens: 274, parallel: 1, texts: 32, requestMs: 18448, textsPerSecond: 1.73}

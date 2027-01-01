@@ -45,7 +45,7 @@ license:
   name: Apache-2.0
   url: https://huggingface.co/Qwen/Qwen3-Embedding-8B/blob/1d8ad4ca9b3dd8059ad90a75d4983776a23d44af/LICENSE
 name: qwen3-embedding-8b
-order: 260
+order: 290
 profiles:
 - engine: vllm
   gpu:

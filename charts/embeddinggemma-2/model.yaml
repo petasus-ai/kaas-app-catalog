@@ -25,6 +25,137 @@ apis:
       tokens: false
     path: /v1/rerank
 contextLength: 8192
+cpu:
+  description: embeddinggemma-2, a small embedding model that is the fastest of the
+    catalog on CPUs.
+  descriptions:
+    ja: CPUで最も速い小さな埋め込みモデルです。
+    ko: CPU에서 가장 빠른 작은 임베딩 모델입니다.
+    tc: 在 CPU 上速度最快的小型嵌入模型。
+    zh: 在 CPU 上速度最快的小型嵌入模型。
+  engine:
+    chart: 1.0.0
+    name: llama-cpp
+    version: b13880
+  featured: true
+  sizes:
+  - cpu: 2
+    intent: small
+    measured:
+      architecture: amd64
+      date: "2027-01-02"
+      engineVersion: b13880
+      instructions: AVX2
+      memoryGiB: 0.26
+      of: 689564f70a8cdb30
+      processor: AMD EPYC 7763
+      speeds:
+      - inputTokens: 18
+        parallel: 1
+        requestMs: 59
+        textsPerSecond: 16.67
+      - inputTokens: 18
+        parallel: 4
+        requestMs: 207
+        textsPerSecond: 19.29
+      - inputTokens: 204
+        parallel: 1
+        requestMs: 600
+        textsPerSecond: 1.66
+      - inputTokens: 204
+        parallel: 4
+        requestMs: 2377
+        textsPerSecond: 1.7
+      - inputTokens: 203
+        parallel: 1
+        requestMs: 19555
+        texts: 32
+        textsPerSecond: 1.64
+      startSeconds: 1.4
+    memory: 2Gi
+    name: cpu-2
+  - cpu: 4
+    intent: standard
+    measured:
+      architecture: amd64
+      date: "2027-01-02"
+      engineVersion: b13880
+      instructions: AVX2
+      memoryGiB: 0.27
+      of: ff75f7088e33cc51
+      processor: AMD EPYC 7763
+      speeds:
+      - inputTokens: 19
+        parallel: 1
+        requestMs: 36
+        textsPerSecond: 27.69
+      - inputTokens: 18
+        parallel: 4
+        requestMs: 117
+        textsPerSecond: 34.17
+      - inputTokens: 205
+        parallel: 1
+        requestMs: 326
+        textsPerSecond: 3.04
+      - inputTokens: 204
+        parallel: 4
+        requestMs: 1313
+        textsPerSecond: 3.05
+      - inputTokens: 203
+        parallel: 1
+        requestMs: 10328
+        texts: 32
+        textsPerSecond: 3.1
+      startSeconds: 1.4
+    memory: 4Gi
+    name: cpu-4
+  - cpu: 8
+    intent: fast
+    measured:
+      architecture: amd64
+      date: "2027-01-02"
+      engineVersion: b13880
+      instructions: AVX2
+      memoryGiB: 0.27
+      of: a0afb65437fb2ff9
+      processor: AMD EPYC 7763
+      speeds:
+      - inputTokens: 19
+        parallel: 1
+        requestMs: 22
+        textsPerSecond: 44.2
+      - inputTokens: 18
+        parallel: 4
+        requestMs: 73
+        textsPerSecond: 54.66
+      - inputTokens: 205
+        parallel: 1
+        requestMs: 187
+        textsPerSecond: 5.27
+      - inputTokens: 204
+        parallel: 4
+        requestMs: 741
+        textsPerSecond: 5.4
+      - inputTokens: 203
+        parallel: 1
+        requestMs: 5799
+        texts: 32
+        textsPerSecond: 5.52
+      startSeconds: 1.4
+    memory: 4Gi
+    name: cpu-8
+  source:
+    file: embeddinggemma-2-Q8_0.gguf
+    id: ggml-org/embeddinggemma-2-GGUF
+    quantization: Q8_0
+    revision: 6ea3e3a309d12a4779cfda98b8c19800d2d5da71
+    sha256: 2188ac1deca4b77dffefd603c2776a9d76d9d74ec01841392982ebb840b09135
+    sizeGB: 0.31
+  values:
+    batchSize: 8192
+    contextLength: 8192
+    parallel: 4
+  volumeSize: 5Gi
 descriptions:
   ja: 長い文書を一度に読む小さな埋め込みモデルです。
   ko: 긴 문서 검색에 쓰는 작은 임베딩 모델입니다.
@@ -44,7 +175,7 @@ license:
   name: Apache-2.0
   url: https://huggingface.co/google/embeddinggemma-2
 name: embeddinggemma-2
-order: 270
+order: 260
 profiles:
 - engine: vllm
   gpu:

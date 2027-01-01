@@ -25,6 +25,131 @@ apis:
       tokens: false
     path: /v1/rerank
 contextLength: 8192
+cpu:
+  engine:
+    chart: 1.0.0
+    name: llama-cpp
+    version: b13880
+  featured: true
+  sizes:
+  - cpu: 2
+    intent: small
+    measured:
+      architecture: amd64
+      date: "2027-01-02"
+      engineVersion: b13880
+      instructions: AVX2
+      memoryGiB: 0.22
+      of: 56113e76280fd96f
+      processor: AMD EPYC 7763
+      speeds:
+      - inputTokens: 16
+        parallel: 1
+        requestMs: 97
+        textsPerSecond: 10.22
+      - inputTokens: 15
+        parallel: 4
+        requestMs: 329
+        textsPerSecond: 12.15
+      - inputTokens: 222
+        parallel: 1
+        requestMs: 1137
+        textsPerSecond: 0.87
+      - inputTokens: 221
+        parallel: 4
+        requestMs: 4692
+        textsPerSecond: 0.85
+      - inputTokens: 221
+        parallel: 1
+        requestMs: 38589
+        texts: 32
+        textsPerSecond: 0.83
+      startSeconds: 1.4
+    memory: 2Gi
+    name: cpu-2
+  - cpu: 4
+    intent: standard
+    measured:
+      architecture: amd64
+      date: "2027-01-02"
+      engineVersion: b13880
+      instructions: AVX2
+      memoryGiB: 0.22
+      of: 0a6264d03535bd9c
+      processor: AMD EPYC 7763
+      speeds:
+      - inputTokens: 16
+        parallel: 1
+        requestMs: 54
+        textsPerSecond: 18.26
+      - inputTokens: 15
+        parallel: 4
+        requestMs: 182
+        textsPerSecond: 21.88
+      - inputTokens: 222
+        parallel: 1
+        requestMs: 598
+        textsPerSecond: 1.66
+      - inputTokens: 221
+        parallel: 4
+        requestMs: 2503
+        textsPerSecond: 1.61
+      - inputTokens: 221
+        parallel: 1
+        requestMs: 20504
+        texts: 32
+        textsPerSecond: 1.56
+      startSeconds: 1.4
+    memory: 4Gi
+    name: cpu-4
+  - cpu: 8
+    intent: fast
+    measured:
+      architecture: amd64
+      date: "2027-01-02"
+      engineVersion: b13880
+      instructions: AVX2
+      memoryGiB: 0.22
+      of: d8e6e559a6ffeb33
+      processor: AMD EPYC 7763
+      speeds:
+      - inputTokens: 15
+        parallel: 1
+        requestMs: 32
+        textsPerSecond: 30.77
+      - inputTokens: 15
+        parallel: 4
+        requestMs: 104
+        textsPerSecond: 38.19
+      - inputTokens: 222
+        parallel: 1
+        requestMs: 327
+        textsPerSecond: 3.03
+      - inputTokens: 222
+        parallel: 4
+        requestMs: 1317
+        textsPerSecond: 3.02
+      - inputTokens: 221
+        parallel: 1
+        requestMs: 10951
+        texts: 32
+        textsPerSecond: 2.92
+      startSeconds: 1.4
+    memory: 4Gi
+    name: cpu-8
+  source:
+    file: bge-m3-q8_0.gguf
+    id: ggml-org/bge-m3-Q8_0-GGUF
+    quantization: Q8_0
+    revision: 9eba04c5d75ba5a1595e45de734d36bef4e5cb98
+    sha256: aa473d51f451a22f0fcf39ba3330c14bed38a385712b1113440f69df4047a173
+    sizeGB: 0.63
+  values:
+    batchSize: 8192
+    contextLength: 8192
+    parallel: 4
+    pooling: cls
+  volumeSize: 5Gi
 descriptions:
   ja: 多言語の文書検索に使う埋め込みモデルです。
   ko: 여러 언어 문서 검색에 쓰는 임베딩 모델입니다.

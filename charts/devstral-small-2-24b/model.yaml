@@ -64,7 +64,7 @@ license:
   name: Apache-2.0
   url: https://huggingface.co/mistralai/Devstral-Small-2-24B-Instruct-2512
 name: devstral-small-2-24b
-order: 230
+order: 280
 profiles:
 - engine: vllm
   gpu:

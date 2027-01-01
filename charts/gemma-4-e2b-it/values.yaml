@@ -1,0 +1,52 @@
+# Made by make models from catalog/models/gemma-4-e2b-it.yaml; do not edit it.
+# gemma-4-E2B-it, with llama.cpp on processors alone. The values are those of the app llama-cpp, under llama-cpp.
+llama-cpp:
+  # The processor cores and the memory of each pod, each size measured:
+  #   cpu-4: Standard: 4 CPU cores, 6Gi
+  #   cpu-8: Fast answers: 8 CPU cores, 8Gi
+  profile: cpu-4
+  # Your own changes to the profile, such as contextLength: 4096. What you change is not what was measured.
+  overrides: {}
+
+  # The model's file, at a fixed commit and with its sum.
+  model:
+    id: google/gemma-4-E2B-it-qat-q4_0-gguf
+    file: gemma-4-E2B_q4_0-it.gguf
+    revision: 675cff42a74c774d6cb76f76d8eacb49b48c9b93
+    sha256: fa401b55b07ee70a54c6dae3903c783a6e65064312529ea57175cb5f8dec6634
+    servedName: google/gemma-4-E2B-it-qat-q4_0-gguf
+    kind: chat
+  # The file's volume, which stays when the app is deleted. The file has 3.4 GB.
+  persistence:
+    size: 10Gi
+    # Empty: the cluster's default storage class.
+    storageClass: ""
+
+  # As for vLLM: the cluster's model gateway offers the model, and is the only way to it.
+  gateway:
+    register: true
+  networkPolicy:
+    sameProject: false
+  # The key of the project's models. The first model app of the project makes the Secret.
+  apiKeySecret:
+    name: petasus-model-key
+
+  # The image of the app llama-cpp, again: a site that mirrors the catalog's images has its mirror put before
+  # the registry here.
+  image:
+    registry: ghcr.io
+    repository: ggml-org/llama.cpp
+    tag: server-b13880
+
+  # What the sizes have in common, and the sizes. Change neither: use overrides.
+  modelDefaults:
+    batchSize: 2048
+    contextLength: 16384
+    parallel: 4
+  profiles:
+    cpu-4:
+      cpu: 4
+      memory: 6Gi
+    cpu-8:
+      cpu: 8
+      memory: 8Gi

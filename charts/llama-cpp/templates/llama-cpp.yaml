@@ -1,0 +1,534 @@
+{{- /*
+llama.cpp, one model, on one pod or several, each with processor cores of its own. The model is one file, on the claim
+<release>-models, which stays when the release goes, as the API key's Secret does. Of several pods without a storage class
+that nodes share, each has a volume of its own for as long as it lives.
+*/ -}}
+{{- $name := .Release.Name }}
+{{- $run := include "llamacpp.run" . | fromJson }}
+{{- $scaling := .Values.autoscaling }}
+{{- $keep := or .Values.keepReplicas $scaling.enabled }}
+{{- $keySecret := include "llamacpp.keySecret" . }}
+{{- if not (has .Values.model.kind (list "chat" "embedding")) }}
+{{- fail (printf "model.kind is chat or embedding, not %v" .Values.model.kind) }}
+{{- end }}
+{{- range $key := list "id" "file" }}
+{{- if not (regexMatch "^[A-Za-z0-9][A-Za-z0-9._-]*(/[A-Za-z0-9][A-Za-z0-9._-]*)*$" (index $.Values.model $key)) }}
+{{- fail (printf "model.%s is a path on Hugging Face, not %q" $key (index $.Values.model $key)) }}
+{{- end }}
+{{- end }}
+{{- if $scaling.enabled }}
+{{- if lt (int $scaling.maxReplicas) (int $scaling.minReplicas) }}
+{{- fail "autoscaling.maxReplicas is not less than autoscaling.minReplicas" }}
+{{- end }}
+{{- range $scaling.schedules }}
+{{- if gt (int .minReplicas) (int $scaling.maxReplicas) }}
+{{- fail (printf "autoscaling.schedules: minReplicas %d is over maxReplicas" (int .minReplicas)) }}
+{{- end }}
+{{- end }}
+{{- if not .Values.metrics.enabled }}
+{{- fail "autoscaling.enabled needs metrics.enabled: it goes by the requests that wait" }}
+{{- end }}
+{{- end }}
+{{- $want := $scaling.enabled | ternary $scaling.minReplicas .Values.replicas }}
+{{- $several := or (gt (int .Values.replicas) 1) (and $scaling.enabled (gt (int $scaling.maxReplicas) 1)) }}
+{{- $shared := or .Values.persistence.existingClaim .Values.persistence.sharedStorageClass }}
+{{- /* Each pod its own volume: its storage is asked for with the pod, and goes with it. */ -}}
+{{- $perPod := and $several (not $shared) }}
+{{- if and $perPod (not .Values.model.download) }}
+{{- fail "several pods without model.download need a volume that they share: persistence.sharedStorageClass or persistence.existingClaim" }}
+{{- end }}
+{{- $claim := include "llamacpp.claimName" . }}
+{{- if and $several $shared }}
+{{- $modes := dig "spec" "accessModes" list (lookup "v1" "PersistentVolumeClaim" .Release.Namespace $claim | default dict) }}
+{{- if and $modes (not (or (has "ReadWriteMany" $modes) (has "ReadOnlyMany" $modes))) }}
+{{- fail (printf "more than one pod needs a volume that several nodes mount, and the volume %s is %s" $claim (join ", " $modes)) }}
+{{- end }}
+{{- end }}
+{{- $podsService := dig "metadata" "labels" "app.kubernetes.io/instance" "" (lookup "v1" "Service" .Release.Namespace (printf "%s-pods" $name) | default dict) }}
+{{- $podsService = or $several (eq $podsService $name) }}
+{{- if include "llamacpp.makesKeySecret" . }}
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $keySecret }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "llamacpp.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+stringData:
+  api-key: {{ include "llamacpp.apiKey" . | quote }}
+{{- end }}
+---
+# How to connect, without the key: what a stack's next task reads as outputs (an output cannot read a Secret), the key's
+# Secret by its name.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-connection
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "llamacpp.labels" . | nindent 4 }}
+    {{- if .Values.gateway.register }}
+    # By this label the platform finds the model, to add it to the cluster's gateway.
+    models.petasus.io/register: "true"
+    {{- end }}
+data:
+  baseURL: {{ printf "http://%s.%s.svc:8000/v1" $name .Release.Namespace | quote }}
+  model: {{ include "llamacpp.servedName" . | quote }}
+  apiKeySecret: {{ $keySecret | quote }}
+  kind: {{ .Values.model.kind | quote }}
+  {{- if and $several .Values.sameReplica (eq .Values.model.kind "chat") }}
+  podsURL: {{ printf "http://%s-pods.%s.svc:8000/v1" $name .Release.Namespace | quote }}
+  {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "llamacpp.labels" . | nindent 4 }}
+spec:
+  selector:
+    {{- include "llamacpp.selectorLabels" . | nindent 4 }}
+  ports:
+  - name: http
+    port: 8000
+    targetPort: http
+{{- if $podsService }}
+---
+# The name of this one gives the address of each pod that is ready. Its labels are not those that <release>-metrics looks
+# for: each metric would count twice.
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}-pods
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- $labels := include "llamacpp.labels" . | fromYaml }}
+    {{- $_ := set $labels "app.kubernetes.io/name" (printf "%s-pods" .Chart.Name) }}
+    {{- toYaml $labels | nindent 4 }}
+spec:
+  clusterIP: None
+  selector:
+    {{- include "llamacpp.selectorLabels" . | nindent 4 }}
+  ports:
+  - name: http
+    port: 8000
+    targetPort: http
+{{- end }}
+{{- if and (not $perPod) (not .Values.persistence.existingClaim) }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ $claim }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "llamacpp.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+    models.petasus.io/models: {{ include "llamacpp.modelsOnClaim" . | quote }}
+spec:
+  {{- if .Values.persistence.sharedStorageClass }}
+  accessModes: [ReadWriteMany]
+  storageClassName: {{ .Values.persistence.sharedStorageClass }}
+  {{- else }}
+  accessModes: [ReadWriteOnce]
+  {{- with .Values.persistence.storageClass }}
+  storageClassName: {{ . }}
+  {{- end }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ include "llamacpp.volumeSize" . }}
+{{- end }}
+{{- if .Values.networkPolicy.enabled }}
+{{- $from := list }}
+{{- if .Values.networkPolicy.sameProject }}
+{{- $from = append $from (dict "podSelector" dict) }}
+{{- end }}
+{{- if .Values.metrics.enabled }}
+{{- $from = append $from (include "llamacpp.peer" (list .Values.metrics.prometheusProject "prometheus") | fromYaml) }}
+{{- end }}
+{{- if .Values.gateway.register }}
+{{- $from = append $from (include "llamacpp.peer" (list .Values.gateway.project "litellm") | fromYaml) }}
+{{- /* Only the platform runs pods there: the one that registers models is among them. */}}
+{{- $from = append $from (include "llamacpp.peer" (list "petasus-system" "") | fromYaml) }}
+{{- end }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "llamacpp.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "llamacpp.selectorLabels" . | nindent 6 }}
+  policyTypes: [Ingress]
+  {{- /* A rule without peers would let everyone in: with nobody to let in, there is no rule. */}}
+  {{- if $from }}
+  ingress:
+  - from:
+      {{- toYaml $from | nindent 6 }}
+    ports:
+    - port: http
+  {{- else }}
+  ingress: []
+  {{- end }}
+{{- end }}
+{{- if $several }}
+---
+# Maintenance of nodes takes one pod at a time.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "llamacpp.labels" . | nindent 4 }}
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      {{- include "llamacpp.selectorLabels" . | nindent 6 }}
+{{- end }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "llamacpp.labels" . | nindent 4 }}
+spec:
+  replicas: {{ include "llamacpp.replicas" (dict "ns" .Release.Namespace "name" $name "want" $want "keep" $keep) }}
+  strategy:
+    {{- if or $keep (gt (int .Values.replicas) 1) }}
+    # A new pod beside the old ones would need cores that may not be there, so one goes first.
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 0
+      maxUnavailable: 1
+    {{- else }}
+    # The old pod goes first: it has the volume, and the cores that the new one needs.
+    type: Recreate
+    {{- end }}
+  # A first start downloads the model.
+  progressDeadlineSeconds: 7200
+  selector:
+    matchLabels:
+      {{- include "llamacpp.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "llamacpp.selectorLabels" . | nindent 8 }}
+    spec:
+      # For the answers, for the time before, and for the server to end.
+      terminationGracePeriodSeconds: {{ add (int .Values.drainSeconds) 70 }}
+      # The containers' programs are then not the process 1, which does not hear that it has to go while it downloads.
+      shareProcessNamespace: true
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 2000
+        runAsGroup: 2000
+        fsGroup: 2000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      {{- with include "llamacpp.priorityClass" . }}
+      priorityClassName: {{ . }}
+      {{- end }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- if $several }}
+      # Another node for each pod where there is one: a node that fails then takes one pod.
+      topologySpreadConstraints:
+      - maxSkew: 1
+        topologyKey: kubernetes.io/hostname
+        whenUnsatisfiable: ScheduleAnyway
+        labelSelector:
+          matchLabels:
+            {{- include "llamacpp.selectorLabels" . | nindent 12 }}
+      {{- end }}
+      {{- if .Values.model.download }}
+      initContainers:
+      # <file>.downloaded says of which revision the file is: with it the pod starts without Hugging Face. A download cut
+      # short goes on where it stopped.
+      - name: download
+        image: {{ .Values.image.registry }}/{{ .Values.image.repository }}:{{ .Values.image.tag }}
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        command: [bash, -euc]
+        args:
+        - |
+          {{- .Files.Get "files/download.sh" | nindent 10 }}
+        env:
+        - name: MODEL_ID
+          value: {{ .Values.model.id | quote }}
+        - name: MODEL_FILE
+          value: {{ .Values.model.file | quote }}
+        - name: MODEL_REVISION
+          value: {{ .Values.model.revision | default "main" | quote }}
+        - name: MODEL_SHA256
+          value: {{ .Values.model.sha256 | quote }}
+        - name: HF_ENDPOINT
+          value: {{ .Values.model.endpoint | default "https://huggingface.co" | quote }}
+        - name: PROGRESS
+          value: {{ .Values.model.progress | ternary "true" "" | quote }}
+        {{- with .Values.model.proxy }}
+        - name: HTTPS_PROXY
+          value: {{ . | quote }}
+        - name: http_proxy
+          value: {{ . | quote }}
+        - name: NO_PROXY
+          value: localhost,127.0.0.1,.svc,.svc.cluster.local,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
+        {{- end }}
+        {{- with .Values.model.tokenSecret }}
+        {{- if .name }}
+        - name: HF_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: {{ .name }}
+              key: {{ .key }}
+        {{- end }}
+        {{- end }}
+        resources:
+          requests: {cpu: 100m, memory: 128Mi}
+          limits: {cpu: "1", memory: 512Mi}
+        securityContext:
+          {{- include "llamacpp.containerSecurityContext" . | nindent 10 }}
+        volumeMounts:
+        - name: models
+          mountPath: /models
+      {{- end }}
+      containers:
+      - name: llama-cpp
+        image: {{ .Values.image.registry }}/{{ .Values.image.repository }}:{{ .Values.image.tag }}
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        args:
+        {{- $args := list "--model" (printf "/models/%s/%s" .Values.model.id .Values.model.file) "--alias" (include "llamacpp.servedName" .) "--host" "0.0.0.0" "--port" "8000" "--metrics"
+              "--threads" (int $run.cpu) "--ctx-size" (int $run.contextLength) "--parallel" (int $run.parallel) "--kv-unified" "--batch-size" (int $run.batchSize) }}
+        {{- if eq .Values.model.kind "embedding" }}
+        {{- $args = concat $args (list "--embedding" "--ubatch-size" (int $run.batchSize)) }}
+        {{- with $run.pooling }}
+        {{- $args = concat $args (list "--pooling" .) }}
+        {{- end }}
+        {{- else }}
+        {{- $args = concat $args (list "--cache-ram" (int $run.promptCacheMiB)) }}
+        {{- if not $run.reasoningByDefault }}
+        {{- $args = concat $args (list "--reasoning" "off") }}
+        {{- end }}
+        {{- end }}
+        {{- range concat $args $run.extraArgs }}
+        - {{ toString . | quote }}
+        {{- end }}
+        env:
+        - name: LLAMA_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: {{ $keySecret }}
+              key: api-key
+        - name: HOME
+          value: /tmp
+        ports:
+        - name: http
+          containerPort: 8000
+        # Requests still come here for a moment after the pod has to go: 30 seconds in the cluster's DNS, and 5 of the
+        # gateway's own. llama-server cuts off the answers that it writes when it has to end, so it hears of it after them.
+        lifecycle:
+          preStop:
+            exec:
+              command:
+              - bash
+              - -c
+              - |
+                sleep 40
+                end=$((SECONDS + {{ int .Values.drainSeconds }}))
+                while [ $SECONDS -lt $end ]; do
+                  curl -sf -m 5 -H "Authorization: Bearer $LLAMA_API_KEY" http://127.0.0.1:8000/metrics |
+                    grep -Eq '^llamacpp:requests_(processing|deferred) [1-9]' || break
+                  sleep 1
+                done
+        # It answers 503 until it has read the model.
+        startupProbe:
+          httpGet:
+            path: /health
+            port: http
+          periodSeconds: 5
+          timeoutSeconds: 5
+          failureThreshold: {{ mul (int .Values.startupMinutes) 12 }}
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: http
+          periodSeconds: 10
+          timeoutSeconds: 10
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: http
+          periodSeconds: 20
+          timeoutSeconds: 20
+          failureThreshold: 6
+        resources:
+          requests: {cpu: {{ int $run.cpu | quote }}, memory: {{ $run.memory }}}
+          limits: {cpu: {{ int $run.cpu | quote }}, memory: {{ $run.memory }}}
+        securityContext:
+          {{- include "llamacpp.containerSecurityContext" . | nindent 10 }}
+        volumeMounts:
+        - name: models
+          mountPath: /models
+          readOnly: true
+        - name: tmp
+          mountPath: /tmp
+      volumes:
+      - name: models
+        {{- if $perPod }}
+        ephemeral:
+          volumeClaimTemplate:
+            metadata:
+              labels:
+                {{- include "llamacpp.selectorLabels" . | nindent 16 }}
+            spec:
+              accessModes: [ReadWriteOnce]
+              {{- with .Values.persistence.storageClass }}
+              storageClassName: {{ . }}
+              {{- end }}
+              resources:
+                requests:
+                  storage: {{ .Values.persistence.size }}
+        {{- else }}
+        persistentVolumeClaim:
+          claimName: {{ $claim }}
+        {{- end }}
+      - name: tmp
+        emptyDir:
+          sizeLimit: 1Gi
+{{- if and .Values.metrics.enabled (.Capabilities.APIVersions.Has "monitoring.coreos.com/v1/ServiceMonitor") }}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ $name }}-metrics
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "llamacpp.labels" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "llamacpp.selectorLabels" . | nindent 6 }}
+  endpoints:
+  - port: http
+    path: /metrics
+    interval: 30s
+    authorization:
+      type: Bearer
+      credentials:
+        name: {{ $keySecret }}
+        key: api-key
+{{- end }}
+{{- if and .Values.metrics.enabled (.Capabilities.APIVersions.Has "monitoring.coreos.com/v1/PrometheusRule") }}
+{{- $of := printf "{namespace=%q,service=%q}" .Release.Namespace $name }}
+---
+# The platform reads the figures of a model server by the names that vLLM gives them. These are the ones that llama.cpp
+# has too, by those names, each with the label engine. What it does not have, such as the time to the first token, is not here.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: {{ $name }}-figures
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "llamacpp.labels" . | nindent 4 }}
+spec:
+  groups:
+  - name: {{ .Release.Namespace }}-{{ $name }}-figures
+    interval: 30s
+    rules:
+    {{- range $record, $expr := dict
+          "vllm:num_requests_waiting" (printf "llamacpp:requests_deferred%s" $of)
+          "vllm:num_requests_running" (printf "llamacpp:requests_processing%s" $of)
+          "vllm:generation_tokens_total" (printf "llamacpp:tokens_predicted_total%s" $of)
+          "vllm:prompt_tokens_cached_total" (printf "llamacpp:prompt_tokens_cached_total%s" $of)
+          "vllm:prompt_tokens_total" (printf "llamacpp:prompt_tokens_total%s + llamacpp:prompt_tokens_cached_total%s" $of $of) }}
+    - record: {{ $record }}
+      labels:
+        engine: llama.cpp
+      expr: {{ $expr | quote }}
+    {{- end }}
+    {{- if $scaling.enabled }}
+    # The platform's Prometheus Adapter offers each metric named hpa_ to autoscalers.
+    - record: hpa_vllm_load
+      labels:
+        namespace: {{ .Release.Namespace }}
+        service: {{ $name }}
+      expr: |
+        {{- include "llamacpp.load" (dict "ns" .Release.Namespace "name" $name "waiting" (int $scaling.waitingPerReplica) "parallel" (int $run.parallel)) | nindent 8 }}
+    {{- end }}
+{{- end }}
+{{- if $scaling.enabled }}
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "llamacpp.labels" . | nindent 4 }}
+    # The platform's controller changes the minimum of one with this label by the schedules.
+    models.petasus.io/autoscaling: "true"
+  annotations:
+    models.petasus.io/min-replicas: {{ int $scaling.minReplicas | quote }}
+    models.petasus.io/time-zone: {{ $scaling.timeZone | quote }}
+    models.petasus.io/schedules: {{ toJson $scaling.schedules | quote }}
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: {{ $name }}
+  {{- /* In a time of a schedule the controller has set a higher one: see the chart vllm. */ -}}
+  {{- $least := int $scaling.minReplicas }}
+  {{- if $scaling.schedules }}
+  {{- $live := dig "spec" "minReplicas" 0 (lookup "autoscaling/v2" "HorizontalPodAutoscaler" .Release.Namespace $name | default dict) }}
+  {{- $least = min (max $least (int $live)) (int $scaling.maxReplicas) }}
+  {{- end }}
+  minReplicas: {{ $least }}
+  maxReplicas: {{ int $scaling.maxReplicas }}
+  metrics:
+  - type: External
+    external:
+      metric:
+        name: hpa_vllm_load
+        selector:
+          matchLabels:
+            service: {{ $name }}
+      target:
+        type: Value
+        value: "1"
+  behavior:
+    {{- range $way := list "scaleUp" "scaleDown" }}
+    {{- $by := index $scaling $way }}
+    {{ $way }}:
+      stabilizationWindowSeconds: {{ int $by.afterSeconds }}
+      policies:
+      - type: Pods
+        value: {{ int $by.pods }}
+        periodSeconds: {{ int $by.afterSeconds }}
+    {{- end }}
+{{- end }}

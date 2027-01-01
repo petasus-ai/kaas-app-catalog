@@ -245,7 +245,8 @@ The release must be in `petasus-system`, the namespace of the App Store's Config
 This repository is Apache-2.0 (`LICENSE`), with code from openpitrix-jobs (`NOTICE`). The apps have
 licenses of their own: [docs/apps.md](docs/apps.md) names each, and `NOTICE` the charts of others
 that the catalog holds. The logos in `catalog/icons/apps` are their owners' trademarks, there to
-tell the apps apart.
+tell the apps apart. llama.cpp's is from [ggml-org/llama-brand](https://github.com/ggml-org/llama-brand), under its
+`BRAND-USAGE.md`, which asks to be named.
 
 The catalog carries no Bitnami chart: Broadcom's 2026 terms forbid their free use outside
 one's organization. Published charts that bundle some, as Gitea's does, are vendored without them

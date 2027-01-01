@@ -13,7 +13,7 @@ chartVersion: 0.1.2
 offerUntested: true
 kind: chat
 use: coding
-order: 230
+order: 280
 icon: mistral
 level: minimal
 contextLength: 262144

@@ -1,0 +1,145 @@
+# llama.cpp of the Petasus KaaS App Catalog. Where a value is one of the chart vllm too, it has the same name and does
+# the same there, so that whoever changes the one can change the other.
+
+# The official image, for processors: linux/amd64 and linux/arm64. It picks the code for the processor it finds. A site
+# that mirrors the catalog's images has its mirror put before the registry when the catalog puts the chart in the App Store.
+image:
+  registry: ghcr.io
+  repository: ggml-org/llama.cpp
+  tag: server-b13880
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+model:
+  # The repository on Hugging Face with the model's file, as <owner>/<name>, and the file: one GGUF, which holds the
+  # weights, already made smaller, and the tokenizer.
+  id: Qwen/Qwen3-0.6B-GGUF
+  file: Qwen3-0.6B-Q8_0.gguf
+  # A branch, tag or commit.
+  revision: main
+  # The file's SHA-256. With it a file that is another one is not used. Empty: it is not compared.
+  sha256: ""
+  # The name the API gives the model. Empty: the id.
+  servedName: ""
+  # What it is for: chat, or embedding.
+  kind: chat
+  # Off, the file has to be on the volume already, at <id>/<file>, and the pod needs no Internet at all.
+  download: true
+  # A mirror of Hugging Face, such as https://hf.example.com. Empty: https://huggingface.co.
+  endpoint: ""
+  # The proxy through which the pod downloads the model, such as http://proxy.example.org:3128. Empty: none.
+  proxy: ""
+  # The Secret with the access token, for a model that asks for one. Empty: no token.
+  tokenSecret:
+    name: ""
+    key: token
+  # Whether the init container's log says every few seconds how much of the file is there: downloaded 1932735283 of
+  # 3314567890 bytes.
+  progress: false
+
+# The model's volume. An upgrade makes it larger where its storage class allows that, and never smaller.
+persistence:
+  size: 5Gi
+  # Empty: the cluster's default storage class. One node mounts the volume.
+  storageClass: ""
+  # For more than one pod: a storage class whose volumes many nodes mount at once (ReadWriteMany). It has a volume of its
+  # own, <release>-models-<class>: the model is downloaded to it once, for all pods. Without it each of several pods has a
+  # volume of its own, which goes with the pod, and downloads the model to it at its start.
+  sharedStorageClass: ""
+  # A claim of your own to use instead.
+  existingClaim: ""
+  # The chart writes on its claim which models it holds. An install that finds the volume of an earlier app of the same
+  # name, with another model on it, stops. true: put this model beside that one.
+  allowOtherModel: false
+
+# The processor cores and the memory of each pod, which it has for itself. llama.cpp starts one thread for each core.
+cpu: 4
+memory: 4Gi
+
+# Tokens of a request and its answer together. The requests that are worked on at once share them.
+contextLength: 8192
+# How many requests are worked on at once. More have to wait.
+parallel: 4
+# Tokens of one step. A text to embed has to fit in one.
+batchSize: 2048
+# How a model that makes vectors puts those of a text's tokens together: mean, cls or last. Empty: as its file says.
+pooling: ""
+# MiB of memory that keep the beginnings of earlier requests, so that they are not computed again.
+promptCacheMiB: 256
+# Whether a chat model that can reason does so where a request does not say it. A request turns it on with
+# chat_template_kwargs {"enable_thinking": true}. Without it the first word of an answer comes much sooner.
+reasoningByDefault: false
+# More arguments of llama-server, a list. What this chart sets itself is refused here.
+extraArgs: []
+
+# The profile in use, a tested size. The app of one model brings profiles; this chart by itself has none. A profile sets
+# what is from cpu to extraArgs above, and overrides changes it.
+profile: ""
+profiles: {}
+#  cpu-4: {cpu: 4, memory: 6Gi}
+modelDefaults: {}
+overrides: {}
+
+# How long llama.cpp may take to read the model, after the download, before it is started again.
+startupMinutes: 15
+# How long a pod that has to go may still write the answers it has begun.
+drainSeconds: 300
+
+# How many pods serve the model. An upgrade changes one at a time.
+replicas: 1
+# An upgrade leaves the number of pods as it finds it, for a controller that sets it. It does that with
+# autoscaling.enabled too.
+keepReplicas: false
+# More pods while requests wait, and fewer again when one less would do. It needs metrics.enabled, and the platform's
+# monitoring, which offers metrics to autoscalers: without it the number stays as it is.
+autoscaling:
+  enabled: false
+  minReplicas: 1
+  maxReplicas: 4
+  # How many requests may wait, on average, for each pod.
+  waitingPerReplica: 5
+  # One more pod when more have waited for afterSeconds, and one less after a quiet afterSeconds.
+  scaleUp: {afterSeconds: 60, pods: 1}
+  scaleDown: {afterSeconds: 600, pods: 1}
+  # Times with a higher minimum. The chart only writes them on the HorizontalPodAutoscaler; the platform's controller goes
+  # by them. Of two at one time the higher one counts.
+  timeZone: Asia/Seoul
+  schedules: []
+  #  - {days: Mon-Fri, from: "08:00", to: "20:00", minReplicas: 2}
+
+# With several pods, whether the gateway sends a conversation to the pod that has its beginning in memory.
+sameReplica: true
+
+# The PriorityClass of the pods. It has to exist. Empty: petasus-model-server, which the platform brings, for new pods of a
+# cluster that has it.
+priorityClassName: ""
+
+# The Secret with the key that the API asks for, under api-key. Empty: one of the app's own, named as the release. Apps
+# that name the same one share its key: the first makes the Secret, and it stays when they are deleted.
+apiKeySecret:
+  name: ""
+
+# The cluster's model gateway, LiteLLM of the stack LLM Gateway.
+gateway:
+  # Offer the model to it: the network policy lets the gateway in, and the platform, and the ConfigMap
+  # <release>-connection gets the label models.petasus.io/register.
+  register: false
+  # The gateway's project.
+  project: llm-gateway
+
+# llama.cpp's metrics, such as the requests that wait, for the cluster's monitoring and for scaling by them. They ask for
+# the key too, which the ServiceMonitor names.
+metrics:
+  enabled: true
+  # The project of the cluster's Prometheus, which the network policy lets in.
+  prometheusProject: monitoring-system
+
+# Who reaches the model: the pods of the app's own project, Prometheus with metrics.enabled, and the gateway with
+# gateway.register.
+networkPolicy:
+  enabled: true
+  # Off, the app's own project is kept out too, so that the gateway is the only way to the model.
+  sameProject: true
+
+nodeSelector: {}
+tolerations: []

@@ -1,0 +1,30 @@
+# Made by make models from catalog/models/gemma-4-e2b-it.yaml; do not edit it.
+annotations:
+  catalog.petasus.io/license: model Apache-2.0; llama.cpp MIT
+  catalog.petasus.io/model: chat
+apiVersion: v2
+appVersion: b13880
+dependencies:
+- name: llama-cpp
+  version: 1.0.0
+description: gemma-4-E2B-it, a small language model for short chats, summaries and
+  rewriting, which runs on CPUs without a GPU. The app runs gemma-4-E2B-it with llama.cpp
+  on CPUs only, and offers it to the cluster's model gateway. The model comes from
+  Hugging Face, once, to a volume that stays when the app is deleted.
+home: https://huggingface.co/google/gemma-4-E2B-it-qat-q4_0-gguf
+keywords:
+- model
+- chat
+- llama.cpp
+- cpu
+kubeVersion: '>=1.30.0-0'
+maintainers:
+- name: Petasus
+  url: https://github.com/petasus-ai/kaas-app-catalog
+name: gemma-4-e2b-it
+sources:
+- https://github.com/petasus-ai/kaas-app-catalog
+- https://github.com/ggml-org/llama.cpp
+type: application
+version: 1.0.0
+icon: data:image/svg+xml;base64,PHN2ZyBoZWlnaHQ9IjI0IiB2aWV3Qm94PSIwIDAgMjQgMjQiIHdpZHRoPSIyNCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cGF0aCBkPSJNMjMgMTIuMjQ1YzAtLjkwNS0uMDc1LTEuNTY1LS4yMzYtMi4yNWgtMTAuNTR2NC4wODNoNi4xODZjLS4xMjQgMS4wMTQtLjc5NyAyLjU0Mi0yLjI5NCAzLjU2OWwtLjAyMS4xMzYgMy4zMzIgMi41My4yMy4wMjJDMjEuNzc5IDE4LjQxNyAyMyAxNS41OTMgMjMgMTIuMjQ1eiIgZmlsbD0iIzQyODVGNCI+PC9wYXRoPjxwYXRoIGQ9Ik0xMi4yMjUgMjNjMy4wMyAwIDUuNTc0LS45NzggNy40MzMtMi42NjVsLTMuNTQyLTIuNjg4Yy0uOTQ4LjY0OC0yLjIyIDEuMS0zLjg5MSAxLjFhNi43NDUgNi43NDUgMCAwMS02LjM4Ni00LjU3MmwtLjEzMi4wMTEtMy40NjUgMi42MjgtLjA0NS4xMjRDNC4wNDMgMjAuNTMxIDcuODM1IDIzIDEyLjIyNSAyM3oiIGZpbGw9IiMzNEE4NTMiPjwvcGF0aD48cGF0aCBkPSJNNS44NCAxNC4xNzVBNi42NSA2LjY1IDAgMDE1LjQ2MyAxMmMwLS43NTguMTM4LTEuNDkxLjM2MS0yLjE3NWwtLjAwNi0uMTQ3LTMuNTA4LTIuNjctLjExNS4wNTRBMTAuODMxIDEwLjgzMSAwIDAwMSAxMmMwIDEuNzcyLjQzNiAzLjQ0NyAxLjE5NyA0LjkzOGwzLjY0Mi0yLjc2M3oiIGZpbGw9IiNGQkJDMDUiPjwvcGF0aD48cGF0aCBkPSJNMTIuMjI1IDUuMjUzYzIuMTA4IDAgMy41MjkuODkyIDQuMzQgMS42MzhsMy4xNjctMy4wMzFDMTcuNzg3IDIuMDg4IDE1LjI1NSAxIDEyLjIyNSAxIDcuODM0IDEgNC4wNDMgMy40NjkgMi4xOTcgNy4wNjJsMy42MyAyLjc2M2E2Ljc3IDYuNzcgMCAwMTYuMzk4LTQuNTcyeiIgZmlsbD0iI0VCNDMzNSI+PC9wYXRoPjwvc3ZnPg==

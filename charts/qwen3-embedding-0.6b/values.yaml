@@ -1,6 +1,8 @@
 # Made by make models from catalog/models/qwen3-embedding-0.6b.yaml; do not edit it.
 # Qwen3-Embedding-0.6B, with vLLM. The values are those of the app vllm, under vllm.
 vllm:
+  # Off, with llama-cpp.enabled on, the model runs on processors alone.
+  enabled: true
   # The way to run the model, and the GPU. One that is not tested yet has settings that are worked out, not
   # measured: it may not fit on the GPU, or be slow.
   #   standard-mig-1g-23gb: Standard: 1 × MIG 1g.23gb, up to 32,768 tokens (not tested yet)
@@ -57,3 +59,62 @@ vllm:
         selectors:
         - device.attributes["gpu.nvidia.com"].profile == "1g.23gb"
       maxModelLen: 32768
+
+# Qwen3-Embedding-0.6B, with llama.cpp on processors alone. The values are those of the app llama-cpp, under llama-cpp.
+llama-cpp:
+  # On instead of vllm.enabled, the model runs on processors alone. An app has one of the two.
+  enabled: false
+  # The processor cores and the memory of each pod, each size measured:
+  #   cpu-2: Small: 2 CPU cores, 2Gi
+  #   cpu-4: Standard: 4 CPU cores, 4Gi
+  #   cpu-8: Fast: 8 CPU cores, 4Gi
+  profile: cpu-4
+  # Your own changes to the profile, such as contextLength: 4096. What you change is not what was measured.
+  overrides: {}
+
+  # The model's file, at a fixed commit and with its sum.
+  model:
+    id: Qwen/Qwen3-Embedding-0.6B-GGUF
+    file: Qwen3-Embedding-0.6B-Q8_0.gguf
+    revision: 370f27d7550e0def9b39c1f16d3fbaa13aa67728
+    sha256: 06507c7b42688469c4e7298b0a1e16deff06caf291cf0a5b278c308249c3e439
+    servedName: Qwen/Qwen3-Embedding-0.6B
+    kind: embedding
+  # The file's volume, which stays when the app is deleted. The file has 0.6 GB.
+  persistence:
+    size: 5Gi
+    # Empty: the cluster's default storage class.
+    storageClass: ""
+
+  # As for vLLM: the cluster's model gateway offers the model, and is the only way to it.
+  gateway:
+    register: true
+  networkPolicy:
+    sameProject: false
+  # The key of the project's models. The first model app of the project makes the Secret.
+  apiKeySecret:
+    name: petasus-model-key
+
+  # The image of the app llama-cpp, again: a site that mirrors the catalog's images has its mirror put before
+  # the registry here.
+  image:
+    registry: ghcr.io
+    repository: ggml-org/llama.cpp
+    tag: server-b13880
+
+  # What the sizes have in common, and the sizes. Change neither: use overrides.
+  modelDefaults:
+    batchSize: 8192
+    contextLength: 8192
+    parallel: 4
+    pooling: last
+  profiles:
+    cpu-2:
+      cpu: 2
+      memory: 2Gi
+    cpu-4:
+      cpu: 4
+      memory: 4Gi
+    cpu-8:
+      cpu: 8
+      memory: 4Gi

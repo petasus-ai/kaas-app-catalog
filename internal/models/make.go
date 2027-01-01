@@ -8,6 +8,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
@@ -22,9 +23,19 @@ import (
 // category is the model apps' in the App Store.
 const category = "AI/ML"
 
-// EngineChart reads the versions of charts/vllm and of its vLLM, and the image.
+// EngineChart reads the versions of charts/vllm and of its vLLM, and the image, and those of charts/llama-cpp.
 func EngineChart(root string) (On, error) {
-	data, err := os.ReadFile(filepath.Join(root, "charts", Engine, "Chart.yaml"))
+	on, err := engineChart(root, Engine)
+	if err != nil {
+		return On{}, err
+	}
+	cpu, err := engineChart(root, CPUEngine)
+	on.CPU = OnCPU{Chart: cpu.Chart, EngineVersion: cpu.EngineVersion, Image: cpu.Image, APIs: cpu.APIs}
+	return on, err
+}
+
+func engineChart(root, engine string) (On, error) {
+	data, err := os.ReadFile(filepath.Join(root, "charts", engine, "Chart.yaml"))
 	if err != nil {
 		return On{}, err
 	}
@@ -35,7 +46,7 @@ func EngineChart(root string) (On, error) {
 	if err := yaml.Unmarshal(data, &c); err != nil {
 		return On{}, err
 	}
-	if data, err = os.ReadFile(filepath.Join(root, "charts", Engine, "values.yaml")); err != nil {
+	if data, err = os.ReadFile(filepath.Join(root, "charts", engine, "values.yaml")); err != nil {
 		return On{}, err
 	}
 	var v struct {
@@ -48,15 +59,15 @@ func EngineChart(root string) (On, error) {
 		return On{}, err
 	}
 	if v.Image.Registry == "" || v.Image.Repository == "" || v.Image.Tag == "" {
-		return On{}, fmt.Errorf("charts/%s has no image with a registry, a repository and a tag", Engine)
+		return On{}, fmt.Errorf("charts/%s has no image with a registry, a repository and a tag", engine)
 	}
-	apis, err := LoadAPIs(root, Engine, c.AppVersion)
+	apis, err := LoadAPIs(root, engine, c.AppVersion)
 	return On{Chart: c.Version, EngineVersion: c.AppVersion, Image: v.Image, Exclude: v.Model.Exclude, APIs: apis}, err
 }
 
 // Made is what the model files make.
 type Made struct {
-	// Files are all files, by their path under the root: the charts with their copies of charts/vllm,
+	// Files are all files, by their path under the root: the charts with their copies of charts/vllm and charts/llama-cpp,
 	// their lists for hack/vendor, and the catalog's settings with their lines in them.
 	Files map[string]string
 	// Charts are the names of the charts.
@@ -95,7 +106,7 @@ func Make(root string) (*Made, error) {
 	var levels, categories []string
 	for _, m := range all {
 		options := m.Options(on)
-		usable := false
+		usable := m.CPU != nil
 		for _, o := range options {
 			usable = usable || o.Why == ""
 			if o.Why != "" {
@@ -124,9 +135,9 @@ func Make(root string) (*Made, error) {
 		for name, text := range files {
 			made.Files[path.Join("charts", m.Name, name)] = text
 		}
-		made.Files[path.Join(vendored.Dir, m.Name+".yaml")] = fmt.Sprintf(generated, m.Name) + "- local: " + Engine + "\n"
+		made.Files[path.Join(vendored.Dir, m.Name+".yaml")] = fmt.Sprintf(generated, m.Name) + "- local: " + strings.Join(m.engineCharts(options), "\n- local: ") + "\n"
 		made.Charts = append(made.Charts, m.Name)
-		if on.APIs.of(m) == nil {
+		if (len(m.Profiles) > 0 && on.APIs.of(m) == nil) || (m.CPU != nil && on.CPU.APIs.find(m.cpuRequest().EngineRequest) == nil) {
 			made.Unasked = append(made.Unasked, m.Name)
 		}
 		levels = append(levels, fmt.Sprintf("  %s: %s", m.Name, m.Level))
@@ -146,26 +157,43 @@ func Make(root string) (*Made, error) {
 	return made, nil
 }
 
-// App is the whole chart of the model with the options, charts/vllm's copy with it.
+// engineCharts are the charts that the model's app wraps.
+func (m *Model) engineCharts(options []Option) []string {
+	var out []string
+	if slices.ContainsFunc(options, func(o Option) bool { return o.Why == "" }) {
+		out = append(out, Engine)
+	}
+	if m.CPU != nil {
+		out = append(out, CPUEngine)
+	}
+	return out
+}
+
+// App is the whole chart of the model with the options, the copies of its engines' charts with it.
 func (m *Model) App(root string, on On, options []Option, icon string) (map[string]string, error) {
 	files, err := m.Files(on, options, icon)
 	if err != nil {
 		return nil, err
 	}
-	src := filepath.Join(root, "charts", Engine)
-	err = filepath.WalkDir(src, func(file string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
+	for _, engine := range m.engineCharts(options) {
+		src := filepath.Join(root, "charts", engine)
+		err = filepath.WalkDir(src, func(file string, d fs.DirEntry, err error) error {
+			if err != nil || d.IsDir() {
+				return err
+			}
+			data, err := os.ReadFile(file)
+			if err != nil {
+				return err
+			}
+			rel, err := filepath.Rel(src, file)
+			files[path.Join("charts", engine, filepath.ToSlash(rel))] = string(data)
 			return err
-		}
-		data, err := os.ReadFile(file)
+		})
 		if err != nil {
-			return err
+			return nil, err
 		}
-		rel, err := filepath.Rel(src, file)
-		files[path.Join("charts", Engine, filepath.ToSlash(rel))] = string(data)
-		return err
-	})
-	return files, err
+	}
+	return files, nil
 }
 
 const (

@@ -119,21 +119,32 @@ func (m *Model) Files(on On, options []Option, icon string) (map[string]string, 
 			use = append(use, o)
 		}
 	}
-	if len(use) == 0 {
+	if len(use) == 0 && m.CPU == nil {
 		return nil, fmt.Errorf("%s has no profile that has passed its test", m.Name)
 	}
 	schema, err := m.schema(use)
 	if err != nil {
 		return nil, err
 	}
-	return map[string]string{
+	values := ""
+	if len(use) > 0 {
+		values = m.valuesYAML(on, use)
+	}
+	if m.CPU != nil {
+		values = strings.TrimPrefix(values+"\n"+m.cpuValues(on, len(use) > 0), "\n")
+	}
+	files := map[string]string{
 		"Chart.yaml":          m.chartYAML(on, use, icon),
-		"values.yaml":         m.valuesYAML(on, use),
+		"values.yaml":         fmt.Sprintf(generated, m.Name) + values,
 		"values.schema.json":  schema,
 		"README.md":           m.readme(options),
 		"model.yaml":          m.card(on, options),
 		"templates/NOTES.txt": notes,
-	}, nil
+	}
+	if m.CPU != nil && len(use) > 0 {
+		files["templates/engine.yaml"] = oneEngine
+	}
+	return files, nil
 }
 
 const generated = "# Made by make models from catalog/models/%s.yaml; do not edit it.\n"
@@ -144,27 +155,48 @@ offers it once it answers, if an administrator has approved the project.
 `
 
 func (m *Model) chartYAML(on On, use []Option, icon string) string {
-	keywords := []string{"model", m.Kind, "vllm", "gpu"}
-	how := fmt.Sprintf(descriptions.ModelRunsTested[descriptions.English], m.DisplayName)
+	runs, version, license := descriptions.ModelRunsTested, on.EngineVersion, "model "+m.License.Name
+	keywords, sources := []string{"model", m.Kind}, []string{"https://github.com/petasus-ai/kaas-app-catalog"}
+	var dependencies []map[string]string
+	annotations := map[string]string{constants.ModelAnnotationKey: m.Kind}
 	if untested(use) {
-		how = descriptions.ModelUntested[descriptions.English] + " " + fmt.Sprintf(descriptions.ModelRuns[descriptions.English], m.DisplayName)
+		runs = descriptions.ModelRuns
+	}
+	if len(use) > 0 {
+		keywords, sources = append(keywords, "vllm", "gpu"), append(sources, "https://github.com/vllm-project/vllm")
+		license += "; vLLM Apache-2.0; the image holds NVIDIA's CUDA libraries, under NVIDIA's terms"
+		dependencies = append(dependencies, map[string]string{"name": Engine, "version": on.Chart})
+	}
+	switch {
+	case m.CPU == nil:
+		annotations[requires.Annotation] = requires.GPU
+	case len(use) > 0:
+		runs = descriptions.ModelRunsOnBoth
+		dependencies[0]["condition"] = Engine + ".enabled"
+		dependencies = append(dependencies, map[string]string{"name": CPUEngine, "version": on.CPU.Chart, "condition": CPUEngine + ".enabled"})
+	default:
+		runs, version = descriptions.ModelRunsOnCPU, on.CPU.EngineVersion
+		dependencies = append(dependencies, map[string]string{"name": CPUEngine, "version": on.CPU.Chart})
+	}
+	if m.CPU != nil {
+		keywords, sources = append(keywords, "llama.cpp", "cpu"), append(sources, "https://github.com/ggml-org/llama.cpp")
+		license += "; llama.cpp MIT"
+	}
+	annotations[constants.LicenseAnnotationKey] = license
+	how := fmt.Sprintf(runs[descriptions.English], m.DisplayName)
+	if untested(use) {
+		how = descriptions.ModelUntested[descriptions.English] + " " + how
 	}
 	desc := strings.Join([]string{sentence(m.Description), how, descriptions.ModelVolume[descriptions.English]}, " ")
 	head := map[string]interface{}{
 		"apiVersion": "v2", "name": m.Name, "description": desc, "type": "application", "version": m.ChartVersion,
-		"appVersion": on.EngineVersion, "kubeVersion": m.Requirements.Kubernetes + "-0",
-		"home":     "https://huggingface.co/" + m.Source.ID,
-		"sources":  []string{"https://github.com/petasus-ai/kaas-app-catalog", "https://github.com/vllm-project/vllm"},
-		"keywords": keywords,
-		"dependencies": []map[string]string{
-			{"name": Engine, "version": on.Chart},
-		},
-		"annotations": map[string]string{
-			constants.ModelAnnotationKey:   m.Kind,
-			constants.LicenseAnnotationKey: fmt.Sprintf("model %s; vLLM Apache-2.0; the image holds NVIDIA's CUDA libraries, under NVIDIA's terms", m.License.Name),
-			requires.Annotation:            requires.GPU,
-		},
-		"maintainers": []map[string]string{{"name": "Petasus", "url": "https://github.com/petasus-ai/kaas-app-catalog"}},
+		"appVersion": version, "kubeVersion": m.Requirements.Kubernetes + "-0",
+		"home":         "https://huggingface.co/" + m.source().ID,
+		"sources":      sources,
+		"keywords":     keywords,
+		"dependencies": dependencies,
+		"annotations":  annotations,
+		"maintainers":  []map[string]string{{"name": "Petasus", "url": "https://github.com/petasus-ai/kaas-app-catalog"}},
 	}
 	return fmt.Sprintf(generated, m.Name) + marshal(head) + "icon: " + icon + "\n"
 }
@@ -241,9 +273,13 @@ func (m *Model) valuesYAML(on On, use []Option) string {
 	if m.Source.Tokenizer != "" {
 		tokenizer = "    tokenizer: " + m.Source.Tokenizer + "\n"
 	}
-	return fmt.Sprintf(generated, m.Name) + fmt.Sprintf(`# %[1]s, with vLLM. The values are those of the app vllm, under vllm.
+	enabled := ""
+	if m.CPU != nil {
+		enabled = "  # Off, with llama-cpp.enabled on, the model runs on processors alone.\n  enabled: true\n"
+	}
+	return fmt.Sprintf(`# %[1]s, with vLLM. The values are those of the app vllm, under vllm.
 vllm:
-  # %[15]s
+%[20]s  # %[15]s
 %[2]s  profile: %[3]s
   # Your own changes to the profile, such as maxModelLen: 32768. %[17]s
   overrides: {}
@@ -281,7 +317,7 @@ vllm:
   # What the profiles have in common, and the profiles. Change neither: use overrides.
 `, m.DisplayName, list.String(), use[0].Name, token, m.Source.ID, m.Source.Revision, m.Kind, secret,
 		strings.TrimSuffix(gb(m.Source.WeightsGB), ".0"), m.volumeSize(), KeySecret,
-		on.Image.Registry, on.Image.Repository, on.Image.Tag, way, commit, change, tokenizer, m.exclude(on)) +
+		on.Image.Registry, on.Image.Repository, on.Image.Tag, way, commit, change, tokenizer, m.exclude(on), enabled) +
 		indent(marshal(map[string]interface{}{
 			"modelDefaults": m.Engines[Engine].Settings.toMap(),
 			"profiles":      profiles,
@@ -321,6 +357,23 @@ type object = map[string]interface{}
 
 // schema is values.schema.json. The console makes its short form of the values marked form.
 func (m *Model) schema(use []Option) (string, error) {
+	properties := object{}
+	if m.CPU != nil {
+		properties[CPUEngine] = m.cpuSchema(len(use) > 0)
+	}
+	if len(use) > 0 {
+		properties[Engine] = m.gpuSchema(use)
+	}
+	data, err := json.MarshalIndent(object{
+		"$schema": "http://json-schema.org/draft-07/schema#",
+		"title":   m.DisplayName, "type": "object",
+		"properties": properties,
+	}, "", "  ")
+	return string(data) + "\n", err
+}
+
+// gpuSchema is the part for vLLM.
+func (m *Model) gpuSchema(use []Option) object {
 	var names []string
 	var options []object
 	for _, o := range use {
@@ -350,21 +403,48 @@ func (m *Model) schema(use []Option) (string, error) {
 				"description": "The Secret of this project whose key token holds the token of an account that has agreed to the model's terms."},
 		}}}}
 	}
-	data, err := json.MarshalIndent(object{
-		"$schema": "http://json-schema.org/draft-07/schema#",
-		"title":   m.DisplayName, "type": "object",
-		"properties": object{Engine: object{"type": "object", "properties": vllm}},
-	}, "", "  ")
-	return string(data) + "\n", err
+	return object{"type": "object", "properties": vllm}
 }
 
 // readme is the app's page in the console.
 func (m *Model) readme(options []Option) string {
 	var b strings.Builder
+	source := m.source()
 	fmt.Fprintf(&b, "# %s\n\n%s\n\n", m.DisplayName, sentence(m.Description))
-	fmt.Fprintf(&b, "| | |\n|---|---|\n| Model | [%[1]s](https://huggingface.co/%[1]s/tree/%[2]s), commit `%[3]s` |\n", m.Source.ID, m.Source.Revision, m.Source.Revision[:12])
-	fmt.Fprintf(&b, "| License | [%s](%s) |\n| Weights | %s GB |\n| Most tokens | %s |\n| Needs | Kubernetes %s, NVIDIA driver %s |\n",
-		m.License.Name, m.License.URL, gb(m.Source.WeightsGB), thousands(m.ContextLength), m.Requirements.Kubernetes, m.Requirements.NvidiaDriver)
+	fmt.Fprintf(&b, "| | |\n|---|---|\n| Model | [%[1]s](https://huggingface.co/%[1]s/tree/%[2]s), commit `%[3]s` |\n", source.ID, source.Revision, source.Revision[:12])
+	needs := "Kubernetes " + m.Requirements.Kubernetes
+	if !m.onlyCPU() {
+		needs += ", NVIDIA driver " + m.Requirements.NvidiaDriver
+		if m.CPU != nil {
+			needs += " for a GPU"
+		}
+	}
+	fmt.Fprintf(&b, "| License | [%s](%s) |\n| Weights | %s GB |\n| Most tokens | %s |\n| Needs | %s |\n",
+		m.License.Name, m.License.URL, gb(source.WeightsGB), thousands(m.ContextLength), needs)
+	if !m.onlyCPU() {
+		b.WriteString(m.gpuReadme(options))
+	}
+	setting := "`vllm.overrides`, as in `maxModelLen: 32768`."
+	if m.CPU != nil {
+		b.WriteString(m.cpuReadme())
+		if setting = "`llama-cpp.overrides`, as in `contextLength: 4096`."; !m.onlyCPU() {
+			setting = "`vllm.overrides`, as in `maxModelLen: 32768`, or under `llama-cpp.overrides`, as in `contextLength: 4096`."
+		}
+	}
+	b.WriteString("\n## Use it\n\nInstall the app in a project that an administrator has approved for models. " +
+		"Once the model answers, the model gateway offers it, and a key of the gateway calls it. " +
+		"The app's ConfigMap `<release>-connection` holds its name and its address inside the cluster.\n\n" +
+		"To change a setting, put it under " + setting)
+	if !untested(options) {
+		b.WriteString(" That is no longer what was tested.")
+	}
+	b.WriteString("\n")
+	return b.String()
+}
+
+// gpuReadme is the part of the app's page on GPUs.
+func (m *Model) gpuReadme(options []Option) string {
+	var b strings.Builder
 	intro := "A profile has been tested on the GPU it names, with these results."
 	if untested(options) {
 		intro = "A profile that says \"not yet\" has not been tested on its GPU: its settings and the memory it needs are worked out, not\n" +
@@ -397,14 +477,6 @@ func (m *Model) readme(options []Option) string {
 	if text := unavailable(not); text != "" {
 		b.WriteString("\nNot offered yet:\n\n" + text)
 	}
-	b.WriteString("\n## Use it\n\nInstall the app in a project that an administrator has approved for models. " +
-		"Once the model answers, the model gateway offers it, and a key of the gateway calls it. " +
-		"The app's ConfigMap `<release>-connection` holds its name and its address inside the cluster.\n\n" +
-		"To change a setting, put it under `vllm.overrides`, as in `maxModelLen: 32768`.")
-	if !untested(options) {
-		b.WriteString(" That is no longer what was tested.")
-	}
-	b.WriteString("\n")
 	return b.String()
 }
 
@@ -422,7 +494,7 @@ func unavailable(options []Option) string {
 // card is model.yaml of the chart: what the console and the platform know of the model without a
 // look into its values.
 func (m *Model) card(on On, options []Option) string {
-	var profiles []object
+	profiles := []object{}
 	for _, o := range options {
 		if o.Why != "" && o.Profile.Unavailable == "" {
 			continue
@@ -445,10 +517,19 @@ func (m *Model) card(on On, options []Option) string {
 		profiles = append(profiles, p)
 	}
 	card := object{
-		"name": m.Name, "displayName": m.DisplayName, "kind": m.Kind, "contextLength": m.ContextLength, "source": m.Source,
+		"name": m.Name, "displayName": m.DisplayName, "kind": m.Kind, "contextLength": m.ContextLength, "source": m.source(),
 		"license": m.License, "requirements": m.Requirements,
 		"engine": object{"name": Engine, "version": on.EngineVersion, "chart": on.Chart}, "profiles": profiles,
 		"use": m.Use, "descriptions": m.Descriptions, "order": m.Order,
+	}
+	if m.CPU != nil && !slices.ContainsFunc(options, func(o Option) bool { return o.Why == "" }) {
+		card["engine"] = object{"name": CPUEngine, "version": on.CPU.EngineVersion, "chart": on.CPU.Chart}
+	}
+	if m.CPU != nil {
+		card["cpu"] = m.cpuCard(on)
+	}
+	if m.Parameters > 0 {
+		card["parameters"] = m.Parameters
 	}
 	if m.Featured {
 		card["featured"] = true

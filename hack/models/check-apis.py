@@ -1,9 +1,9 @@
 # Asks each model of catalog/models through the APIs that the model gateway opens, and says which of them
 # answer (make check-apis). It has two parts, each in the image of what it needs:
 #
-#   serve   in vLLM's image for processors: runs one model, as its file has it.
+#   serve   in vLLM's image for processors: runs one model, as its file has it. llama.cpp runs its own without this.
 #   ask     in LiteLLM's image: registers that model with the gateway as the console does, calls it, and prints
-#           its part of catalog/apis/vllm-<version>.yaml.
+#           its part of catalog/apis/<engine>-<version>.yaml.
 #
 # hack/models/check-apis.sh runs both, one model after another.
 #

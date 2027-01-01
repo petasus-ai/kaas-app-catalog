@@ -7,7 +7,7 @@ A way to run a model on a GPU is a **profile**. It gets into the app once it has
 that if the file has `offerUntested: true`. The App Store then says that it is not tested yet, and the app has a version below 1.0.0.
 
 [The steps](#the-steps) · [the file](#the-file) · [the engine's check](#the-engines-check) · [the APIs](#the-apis) · [the test](#the-test) ·
-[performance](#performance) · [before the test](#before-the-test) · [a cluster without the GPU](#a-cluster-without-the-gpu) · [when a test counts no more](#when-a-test-counts-no-more)
+[performance](#performance) · [without a GPU](#without-a-gpu) · [before the test](#before-the-test) · [a cluster without the GPU](#a-cluster-without-the-gpu) · [when a test counts no more](#when-a-test-counts-no-more)
 
 ## The steps
 
@@ -147,6 +147,34 @@ It is of the settings that the test was of. Once the test counts no more, neithe
 
 `kvOffload` and `speculativeConfig` make some loads faster and others slower. A profile with one of them is offered only
 when a measurement on that GPU, with the same load and goal, gives a tenth more requests than without it. `offerUntested` does not change that.
+
+## Without a GPU
+
+A model that is small enough runs on processors alone, with llama.cpp (`charts/llama-cpp`). Where a model runs decides its engine, and nobody
+chooses one. The part `cpu` of the file says how. A model for both has it beside `profiles`: it is one app with both charts, of which an install
+enables one. A model for processors alone has no `source`, `engines` and `offerUntested`, and `profiles: []`.
+
+| Key | |
+|---|---|
+| `cpu.source` | The file: its repository on Hugging Face, the commit, the name, `sha256`, the size in 10^9 bytes, and what its weights were made, such as `Q8_0`. The maker's own file before another's. Its license is the model's |
+| `cpu.values` | Settings of `charts/llama-cpp`, for every size: `contextLength`, `parallel`, `batchSize`, `pooling` and `extraArgs`. A text to embed has to fit in `batchSize` |
+| `cpu.sizes[].intent` | `standard`, which the app has by itself, and `fast`. A model that makes vectors may have `small` too |
+| `cpu.sizes[].cpu`, `memory` | Whole cores and Gi of a pod |
+| `cpu.sizes[].measured` | What was measured of it. A size without one is refused, and so is one that has changed since |
+| `cpu.featured` | `true` puts the model over the shelf of an App Store without a GPU |
+| `cpu.description`, `cpu.descriptions` | What to say there in place of the model's own description, where another thing sets it apart |
+| `parameters` | For a model whose name does not say how many it has, as the maker counts them |
+
+To measure the sizes, take a Linux machine with Docker that does nothing else, and more cores than the largest size:
+
+```sh
+go run ./hack/models -sizes bge-m3 | hack/models/measure-cpu.py ~/models
+```
+
+It prints `measured` for each size, to copy into the file. A newer llama.cpp does not make a measurement wrong: it names its version, and the App
+Store shows it. Measure again when a release says that it is faster, and then all sizes of a model.
+
+Then `make check-apis-cpu`, where Docker is: it asks the whole model through LiteLLM, and writes `catalog/apis/llama-cpp-<version>.yaml`.
 
 ## Before the test
 

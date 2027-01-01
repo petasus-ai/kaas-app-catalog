@@ -28,6 +28,20 @@ var (
 		"tc":    "應用程式使用 vLLM 執行 %s，所用的 GPU 由經過測試的設定檔指定，並透過叢集的模型閘道提供該模型。",
 		"ja":    "アプリは、テスト済みのプロファイルのGPUで%sをvLLMで実行し、クラスターのモデルゲートウェイで使用できるようにします。",
 	}
+	ModelRunsOnCPU = map[string]string{
+		English: "The app runs %s with llama.cpp on CPUs only, and offers it to the cluster's model gateway.",
+		"ko":    "앱은 GPU 없이 CPU에서 %s 모델을 llama.cpp로 실행하고, 클러스터의 모델 게이트웨이에서 사용할 수 있게 합니다.",
+		"zh":    "应用仅使用 CPU，通过 llama.cpp 运行 %s，并通过集群的模型网关提供该模型。",
+		"tc":    "應用程式僅使用 CPU，透過 llama.cpp 執行 %s，並透過叢集的模型閘道提供該模型。",
+		"ja":    "アプリは、GPUを使わずCPUだけで%sをllama.cppで実行し、クラスターのモデルゲートウェイで使用できるようにします。",
+	}
+	ModelRunsOnBoth = map[string]string{
+		English: "The app runs %s with vLLM on a GPU, or with llama.cpp on CPUs only, and offers it to the cluster's model gateway.",
+		"ko":    "앱은 %s 모델을 GPU에서는 vLLM으로, CPU에서는 llama.cpp로 실행하고, 클러스터의 모델 게이트웨이에서 사용할 수 있게 합니다.",
+		"zh":    "应用在 GPU 上使用 vLLM，或仅用 CPU 时使用 llama.cpp 运行 %s，并通过集群的模型网关提供该模型。",
+		"tc":    "應用程式在 GPU 上使用 vLLM，或僅用 CPU 時使用 llama.cpp 執行 %s，並透過叢集的模型閘道提供該模型。",
+		"ja":    "アプリは%sを、GPUではvLLMで、CPUだけの場合はllama.cppで実行し、クラスターのモデルゲートウェイで使用できるようにします。",
+	}
 	ModelUntested = map[string]string{
 		English: "Not tested on a GPU yet: what it needs of one is an estimate.",
 		"ko":    "아직 GPU에서 테스트하지 않았으므로, 필요한 GPU 사양은 추정한 값입니다.",
@@ -82,6 +96,11 @@ func ofModel(chrt *chart.Chart) Text {
 	untested := strings.Contains(own, ModelUntested[English])
 	if untested {
 		runs = ModelRuns
+	}
+	for _, where := range []map[string]string{ModelRunsOnCPU, ModelRunsOnBoth} {
+		if strings.Contains(own, strings.ReplaceAll(where[English], "%s", record.DisplayName)) {
+			runs = where
+		}
 	}
 	for language, text := range short {
 		if strings.TrimSpace(text) == "" {
