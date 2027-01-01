@@ -402,6 +402,45 @@
       ]
     },
     {
+      "description": "Images of a chart below that of others: they come with the rights and the CustomResourceDefinitions of its version. hack/bump moves them with the chart. The test TestImagesOfChartsBelowMoveWithTheChart says which are missing here.",
+      "matchFileNames": [
+        "charts/dynamo/values.yaml",
+        "charts/gitlab/values.yaml",
+        "charts/k8ssandra-operator/values.yaml",
+        "charts/kagent/values.yaml",
+        "charts/kubeflow-trainer/values.yaml"
+      ],
+      "matchPackageNames": [
+        "ghcr.io/k8ssandra/cass-operator",
+        "ghcr.io/kagent-dev/kagent/tools",
+        "ghcr.io/kagent-dev/kmcp/controller",
+        "nvcr.io/nvidia/ai-dynamo/kubernetes-operator",
+        "registry.gitlab.com/gitlab-org/build/cng/gitaly",
+        "registry.gitlab.com/gitlab-org/build/cng/gitlab-container-registry",
+        "registry.gitlab.com/gitlab-org/build/cng/gitlab-kas",
+        "registry.gitlab.com/gitlab-org/build/cng/gitlab-pages",
+        "registry.gitlab.com/gitlab-org/build/cng/gitlab-shell",
+        "registry.k8s.io/jobset/jobset"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "Knative Serving's images and its version are those that the operator has in it: one that it does not have, it does not install.",
+      "matchFileNames": [
+        "charts/knative-serving/values.yaml"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "What a new Knative operator needs beside it.",
+      "matchPackageNames": [
+        "knative-operator"
+      ],
+      "prBodyNotes": [
+        "Knative Serving moves by hand, on this branch: `cmd/operator/kodata` in the operator's source at this version has the versions of Serving (`knative-serving`) and of Kourier (`ingress`) that it installs. When there is a newer one, set `version` and the images in `charts/knative-serving/values.yaml`, then run `make bump`."
+      ]
+    },
+    {
       "description": "The catalog's own image of LiteLLM, which images/litellm makes.",
       "matchPackageNames": [
         "quay.io/petasus-ai/litellm"
