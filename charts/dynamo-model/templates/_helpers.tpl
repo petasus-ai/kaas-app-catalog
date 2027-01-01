@@ -159,10 +159,67 @@ podTemplate:
     - name: gpu
       resourceClaimTemplateName: {{ include "dynamo-model.claimTemplateName" .root }}
     {{- $download := and $values.model.download (not $values.model.image) }}
+    {{- $s3 := and $download $values.model.s3.uri }}
+    {{- if and $s3 (not (regexMatch "^s3://[a-z0-9][a-z0-9.-]{1,61}[a-z0-9](/[^/$]+)*/?$" $s3)) }}
+    {{- fail (printf "model.s3.uri is s3://<bucket>/<folder>, not %s" $s3) }}
+    {{- end }}
     {{- if or $download $values.model.check }}
     initContainers:
     {{- end }}
-    {{- if $download }}
+    {{- if $s3 }}
+    # The file .downloaded says which folder and revision the directory holds, whole: with it the pod starts
+    # without the storage. Workers that start together share one download.
+    - name: download
+      image: {{ include "dynamo-model.image" .root }}
+      imagePullPolicy: {{ $values.image.pullPolicy }}
+      # -P: no module comes from the working directory.
+      command: [python3, -P, -c]
+      args:
+      - |
+        {{- .root.Files.Get "files/download-s3.py" | nindent 8 }}
+      - {{ $dir | quote }}
+      - --lock
+      {{- range $values.model.exclude }}
+      - {{ printf "--exclude=%s" . | quote }}
+      {{- end }}
+      env:
+      {{- with $values.model.s3 }}
+      - name: MODEL_S3_URI
+        value: {{ .uri | quote }}
+      - name: MODEL_REVISION
+        value: {{ $values.model.revision | quote }}
+      {{- with .endpoint }}
+      - name: MODEL_S3_ENDPOINT
+        value: {{ . | quote }}
+      {{- end }}
+      {{- with .region }}
+      - name: MODEL_S3_REGION
+        value: {{ . | quote }}
+      {{- end }}
+      # No key but the one below: none of the node's, and none of a file.
+      - name: AWS_EC2_METADATA_DISABLED
+        value: "true"
+      {{- if .accessKeySecret.name }}
+      - name: AWS_ACCESS_KEY_ID
+        valueFrom:
+          secretKeyRef:
+            name: {{ .accessKeySecret.name }}
+            key: {{ .accessKeySecret.accessKey }}
+      - name: AWS_SECRET_ACCESS_KEY
+        valueFrom:
+          secretKeyRef:
+            name: {{ .accessKeySecret.name }}
+            key: {{ .accessKeySecret.secretKey }}
+      {{- end }}
+      {{- end }}
+      resources:
+        {{- toYaml $values.frontend.resources | nindent 8 }}
+      securityContext:
+        {{- include "dynamo-model.containerSecurityContext" . | nindent 8 }}
+      volumeMounts:
+      - name: models
+        mountPath: /models
+    {{- else if $download }}
     # The file .downloaded says which model and revision the directory holds, whole: with it the
     # pod starts without Hugging Face. A download cut short goes on where it stopped, and workers that
     # start together share one: hf locks each file.

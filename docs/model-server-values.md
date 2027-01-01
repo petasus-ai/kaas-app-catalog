@@ -15,7 +15,7 @@ engine. It is a copy that [`make check-engine`](authoring-models.md#the-engines-
 
 ## What an upgrade restarts
 
-The upgrade to 1.5.0 starts every model anew. The one from 1.5.0 to 1.6.0 starts none.
+The upgrade to 1.5.0 starts every model anew. Those from 1.5.0 to 1.6.0 and to 1.7.0 start none.
 
 | Changed | Pods |
 |---|---|
@@ -163,6 +163,23 @@ Whether the metric arrives, and whether the quota has room for `maxReplicas`, th
 With `model.progress`, from version 1.6.0 on, the log of the init container `download` says every few seconds how far the download
 is, `downloaded 19327352832 of 33145678901 bytes`. The console turns it on at an install and shows it. It is off by itself, as a
 change of it starts the pods anew.
+
+With `model.s3.uri`, from version 1.7.0 on, the model comes from a folder of an S3-compatible storage instead of Hugging Face:
+
+```yaml
+model:
+  id: qwen3.8-27b-support            # its directory on the volume, and its name without servedName
+  revision: sha256:<64 digits>       # the sum of the folder's list of files; main: whatever is there
+  s3:
+    uri: s3://models/qwen3.8-27b-support/
+    endpoint: https://s3.example.com # empty: AWS S3
+    accessKeySecret: {name: models-bucket-key}   # with the keys accessKey and secretKey; empty: no key
+```
+
+The console's import finds the sum: the SHA-256 of a line `"<name>" <size> <ETag>` for each file, in the order of the names. The init container
+`download` compares it before and after the download, and its termination message says why it stopped. So a folder that changed is not
+taken for the one that was checked. In `<id>@<revision>` the `:` is a `-`. The download always says how far it is, goes on after a
+restart with the files that are missing, and takes away those of the revision before. `model.trustRemoteCode` is not for such a model.
 
 On a shared volume the first pod downloads the model, and the others wait for it. Each revision has its own directory, so that a pod
 with the old values can still start while a change runs. The chart deletes none.

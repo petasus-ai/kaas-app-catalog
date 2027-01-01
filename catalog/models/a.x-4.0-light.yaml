@@ -4,7 +4,7 @@ displayName: A.X 4.0 Light
 description: A.X 4.0 Light, SK Telecom's small language model for Korean.
 # Offered before its tests on a GPU, and named so in the App Store. 1.0.0, without offerUntested, comes
 # once every profile here has passed.
-chartVersion: 0.1.2
+chartVersion: 0.1.3
 offerUntested: true
 kind: chat
 icon: skt

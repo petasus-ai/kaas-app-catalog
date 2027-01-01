@@ -181,6 +181,7 @@ The need of GPU memory is an estimate there. The Job needs a way to Hugging Face
 | `model.id` | The model, by its name on Hugging Face |
 | `model.kind` | `chat`, or `embedding` |
 | `model.tokenSecret.name` | A Secret of the project with a token, for a model that asks for one |
+| `model.s3.uri`, `model.s3.endpoint`, `model.s3.accessKeySecret.name` | A folder of an S3-compatible storage instead of Hugging Face, such as `s3://models/qwen3-8b/`, the storage's address, and a Secret of the project with the keys `accessKey` and `secretKey`. Give `model.id` the folder's name then |
 | `model.image` | An image with the model's files, for a cluster without the Internet. It needs Kubernetes 1.35 or later. |
 | `persistence.size` | The volume for the model's files, `40Gi` by default |
 | `gpu.count`, `gpu.deviceClass` | How many GPUs, all of one node, and which, such as `h100-80gb.gpu.nvidia.com`. Where a quota limits GPUs by model, the default `gpu.nvidia.com` is refused. |
