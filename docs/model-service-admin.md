@@ -1622,6 +1622,8 @@ If a model answers what it must not, stop its calls at once: open it in **Model 
 - A model group goes on with its other models. If all of them are stopped, it refuses its calls in the same way. A group can be stopped by itself too:
   its models then go on under their own names.
 - The page says who stopped the calls, and when. **Reopen** has the gateway take them within a minute. The audit log has both.
+- The log of requests shows each refused call as **Emergency stop**. It is no failure of the model: it is in no number of failures and asks for no
+  action.
 - The stop holds when the gateway or the console restarts. It goes when the app is deleted.
 
 In Kubernetes it is `spec.halted` of the `ModelServiceObjective` of the app's name, or of the `ModelRoute`, which only the console writes.

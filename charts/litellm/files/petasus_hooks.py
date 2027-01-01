@@ -180,11 +180,15 @@ def end_of(model):
 
 def not_halted(model):
     """Refuses a call of a model whose workspace has stopped its calls (pkg/modelregistrar/halts.go of the console). One
-    entry that says so is enough, while the others go or come back. petasus_errors adds the code service_halted."""
+    entry that says so is enough, while the others go or come back. petasus_errors adds the code service_halted, and
+    the log and the page of failed requests know these calls by the message and by the class in the metrics."""
     from litellm.proxy._types import ProxyException
 
     if any(((e.get("model_info") or {}).get("petasus_end") or {}).get("halted") is True for e in entries(model)):
-        raise ProxyException(message=f"The service {model} was stopped by its workspace for now.", type="service_halted", param="model", code=503)
+        halted = ProxyException(message=f"The service {model} was stopped by its workspace for now.", type="service_halted", param="model", code=503)
+        # LiteLLM's label exception_class. A database that is away is a ProxyException with the status 503 too.
+        halted.prometheus_exception_class_name = "ServiceHalted"
+        raise halted
 
 
 async def may_call(model, auth):
