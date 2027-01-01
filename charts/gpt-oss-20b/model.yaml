@@ -51,7 +51,7 @@ descriptions:
   zh: 用于推理和工具调用的小型模型。
 displayName: gpt-oss-20b
 engine:
-  chart: 1.9.0
+  chart: 1.9.1
   name: vllm
   version: 0.36.0
 kind: chat

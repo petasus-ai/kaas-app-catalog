@@ -54,7 +54,7 @@ descriptions:
   zh: 适合韩语对话和文档工作的模型。
 displayName: Midm-2.0-Base
 engine:
-  chart: 1.9.0
+  chart: 1.9.1
   name: vllm
   version: 0.36.0
 kind: chat

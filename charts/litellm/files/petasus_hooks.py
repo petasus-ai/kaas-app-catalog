@@ -378,7 +378,7 @@ def keep_together(data, auth, call_type):
 
 
 # What a call was told that was refused on purpose: no model failed.
-ON_PURPOSE = ("was stopped by its workspace for now",)
+ON_PURPOSE = ("was stopped by its workspace for now", "It starts before then when it is called")
 
 
 def refused_on_purpose(payload):
@@ -388,7 +388,7 @@ def refused_on_purpose(payload):
     return error.get("error_class") == "ProxyException" and any(text in str(error.get("error_message")) for text in ON_PURPOSE)
 
 
-def count_no_failures_of_a_stop():
+def count_no_failures_on_purpose():
     """LiteLLM adds up for each day, key and model what was asked and what failed, and not why. The console has its
     usage and its reports from there. LiteLLM has no hook for it, so this goes around the one function that counts."""
     from litellm.proxy.db.db_spend_update_writer import DBSpendUpdateWriter as Writer
@@ -409,7 +409,7 @@ def count_no_failures_of_a_stop():
 
 
 try:
-    count_no_failures_of_a_stop()
+    count_no_failures_on_purpose()
 except Exception:
     warn("calls that are refused on purpose count as failed")
 

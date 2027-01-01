@@ -56,7 +56,7 @@ descriptions:
   zh: 用于推理、编程和智能体任务的超大型模型。
 displayName: DeepSeek-V4.1-Flash
 engine:
-  chart: 1.9.0
+  chart: 1.9.1
   name: vllm
   version: 0.36.0
 imageInput: true

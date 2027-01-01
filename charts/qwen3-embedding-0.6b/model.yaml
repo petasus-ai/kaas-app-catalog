@@ -32,7 +32,7 @@ descriptions:
   zh: 用于文档检索和 RAG 的嵌入模型。
 displayName: Qwen3-Embedding-0.6B
 engine:
-  chart: 1.9.0
+  chart: 1.9.1
   name: vllm
   version: 0.36.0
 kind: embedding

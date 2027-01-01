@@ -54,7 +54,7 @@ descriptions:
   zh: 适合智能体阅读和修改代码的编程模型。
 displayName: Devstral-Small-2-24B
 engine:
-  chart: 1.9.0
+  chart: 1.9.1
   name: vllm
   version: 0.36.0
 imageInput: true

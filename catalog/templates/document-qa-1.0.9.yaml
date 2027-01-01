@@ -13,7 +13,7 @@
 apiVersion: stacks.petasus.io/v1alpha1
 kind: StackTemplate
 metadata:
-  name: document-qa-1.0.8
+  name: document-qa-1.0.9
   annotations:
     # The color of its frame in the App Store, and its drawing, from catalog/icons (make icons).
     catalog.petasus.io/area: ai
@@ -22,7 +22,7 @@ metadata:
     catalog.petasus.io/requires: gpu,shared-gateway
 spec:
   name: document-qa
-  version: 1.0.8
+  version: 1.0.9
   state: Released
   displayName: Document Q&A (RAGFlow, vLLM)
   description: >-
@@ -179,7 +179,7 @@ spec:
     timeout: 2h
     helm:
       app: vllm
-      version: 1.9.0
+      version: 1.9.1
       project: document-qa
       releaseName: vllm
       values: |

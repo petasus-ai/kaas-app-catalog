@@ -32,7 +32,7 @@ descriptions:
   zh: 可一次读取长文档的小型嵌入模型。
 displayName: embeddinggemma-2
 engine:
-  chart: 1.9.0
+  chart: 1.9.1
   name: vllm
   version: 0.36.0
 kind: embedding
