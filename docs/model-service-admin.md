@@ -172,9 +172,10 @@ You need a project with room in its quota for the GPUs, and its name on the appr
 is for and the GPU. The page checks first whether the model runs there: a server with enough free GPUs, CPU and memory, the quota, the
 storage. The models marked as not tested on a GPU have settings that were calculated, not measured.
 
-**Another model.** Click **Import Model** on the same shelf. It takes a model of Hugging Face, the files in a volume of the project, or an
-image with the files. Before the installation a Job in the project reads the model's files, for up to 20 minutes, and says whether the engine
-can serve the model. These are refused:
+**Another model.** Click **Import Model** on the same shelf. It takes a model of Hugging Face, a folder of an S3-compatible storage, the
+files in a volume of the project, or an image with the files. Before the installation a Job in the project reads the model's files, for up to 20 minutes, and says whether the engine
+can serve the model. Where the policy asks for approvals, you request one here, and the model is on the shelf once it is approved: see
+[Approve every model](#approve-every-model). These are refused:
 
 - Models that run only with program code of their own, until you approve it: see [Models with their own code](#models-with-their-own-code)
 - Adapters, such as LoRA, which are added to an installed model instead: see [LoRA adapters](#lora-adapters)
@@ -286,8 +287,8 @@ Offering**. It is saved only with that choice, and asks again if there are other
 its GPU.
 
 **A model.** A user asks with **Request Approval**, under **Import Model** or at the model in **Services**. **Register Model** takes one up without
-a request: pick it from the [places you set](#change-the-settings-later), and give it a name, and one workspace that it is for or all of them. The name is shown in
-**Model Management** only. The workspace is filled in when you approve the model. The page shows where the model comes from, its commit or digest, its license, its files with their hashes, the GPUs it needs, and what
+a request: pick it from the [places you set](#change-the-settings-later), and give it a name, and one workspace that it is for or all of them. The name is the one
+that the App Store shows. A model that the App Store already has is taken at the commit that it installs. The workspace is filled in when you approve the model. The page shows where the model comes from, its commit or digest, its license, its files with their hashes, the GPUs it needs, and what
 the checks found. The GPUs are an estimate from the files. The license is what the model's page says, and nobody has checked it. Then you approve
 the model, for all projects or for some, or reject it with a reason.
 
@@ -309,6 +310,18 @@ the model, for all projects or for some, or reject it with a reason.
   and the same tokenizer. The weights are not compared, so the same in both is a sign and no proof.
 - **Automatic Approval** is for owners on Hugging Face and licenses that you name, and only when every check passes.
 - A model's own code keeps [its own approval](#models-with-their-own-code). A model with such code needs both.
+
+**In the App Store.** An approved model is on the shelf **App Store** > **Models**, whether or not the policy asks for approvals. A model that the App Store already
+has keeps its card, which then says since when it is approved. Any other model gets a card and a page from what the checks found in its files: its size, license, and
+the GPUs it needs. **Install** there opens **Import Model** with the model filled in, and its files are read again. A private bucket or registry needs a
+Secret of the project.
+
+- **Who sees it:** everyone, for a model that is approved for all projects, or that you registered for all workspaces. A model that is approved for some projects
+  is shown to those who can see one of them. A model on a volume is shown only to those who can see the volume's project.
+- **The name** is the one you registered. If nobody registered the model, it is the name from the request, or else the name of its files.
+- **Administrator approval required** is on the card when the policy asks for approvals and the model is not approved for the selected project. The model can be
+  installed all the same, but is not offered before the approval.
+- After **Withdraw Approval**, the card is gone within a few seconds. Apps that run the model stay.
 
 **One administrator.** A platform with one administrator has nobody else to approve what that administrator asked for or installed. Turn on
 **Approval of Own Requests** in the **Approval Policy** for it. It is off by default, and only a platform administrator can change it.
