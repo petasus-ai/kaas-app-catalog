@@ -25,6 +25,8 @@
 #                   as those of a stop.
 #   the length      Of the two models that a name chooses between by how hard the question is, one answers what is
 #                   too long for the other.
+#   the stand-ins   Where the chosen one of them fails, or takes too long to begin, the other answers, and after it the
+#                   models that the name has for that (petasus_standby in its model_info).
 #
 # Where a part fails:
 #   the salt        The call is refused. It never goes to a vLLM server without one.
@@ -37,6 +39,7 @@
 #   the rest        The call is refused and told that it starts nothing. The controller then lets no model rest for want
 #                   of calls, and starts those that do. One that rests at set times starts at their end.
 #   the length      The call is refused as too long.
+#   the stand-ins   The call fails with the chosen model.
 #
 # It keeps nothing between calls, so any number of gateways may run. No salt and no text goes to a log.
 import email.utils
@@ -65,9 +68,9 @@ CLASSES = {"realtime": -10, "batch": 10}
 # Those that a smaller model can answer.
 TEXT = {"acompletion", "atext_completion", "aresponses", "anthropic_messages"}
 # Where the notes for the headers of the answer are, in the metadata of the call.
-ASKED, WHY, PAIR = "petasus_asked_model", "petasus_replaced", "petasus_pair"
+ASKED, WHY, PAIR, STANDBY = "petasus_asked_model", "petasus_replaced", "petasus_pair", "petasus_standby"
 REMOVED = "removed: it has the salt of the workspace's cache"
-LONG = "context_window_fallbacks"
+LONG, TOO_LONG = "context_window_fallbacks", "ContextWindowExceededError"
 FALLBACKS = ("fallbacks", LONG, "content_policy_fallbacks")
 # The user of the key with which the console's controller tries the models (keys.py).
 REGISTRATION = "petasus-registration"
@@ -405,10 +408,33 @@ def by_length(data):
         return
 
 
+def stand_ins(data):
+    """Where LiteLLM chooses between two models by how hard the question is, it sends the call to the chosen one by that
+    one's own name, with that one's own settings. So what the name says of a model that fails goes with the call: which
+    others are asked, one after the other, how often each is asked again, and how long a stream may take to begin."""
+    for e in entries(data.get("model")):
+        standby = (e.get("model_info") or {}).get(STANDBY)
+        if not isinstance(standby, dict) or not isinstance(standby.get("models"), dict):
+            continue
+        # The caller's own would lead elsewhere.
+        data["fallbacks"] = [{model: list(others)} for model, others in standby["models"].items()]
+        data["num_retries"] = int(standby.get("retries") or 0)
+        data.pop("stream_ttft_timeout", None)
+        if standby.get("firstTokenSeconds"):
+            # With the mark that a caller's own limit has, LiteLLM does not count against the model what this name alone
+            # finds too slow: others call the model too.
+            data["stream_ttft_timeout"], data["client_side_stream_ttft_timeout"] = float(standby["firstTokenSeconds"]), True
+        metadata(data)[STANDBY] = sorted({*standby["models"], *(m for others in standby["models"].values() for m in others)})
+        return
+
+
 def longer(data):
-    """The model that has answered in the place of the one that was chosen for the question, or None. LiteLLM goes
-    from the one to the other only where the call is too long, unless the caller has asked for more."""
+    """The model that has answered in the place of the one that was chosen for the question, as the call was too long
+    for that, or None."""
     meta = metadata(data)
+    tried = meta.get("previous_models")
+    if tried and tried[-1].get("exception_type") != TOO_LONG:
+        return None
     chosen = (meta.get("routing_decision") or {}).get("routed_model")
     # The entry that the call was sent to last. An answer of Anthropic's API has it nowhere else.
     details = getattr(data.get("litellm_logging_obj"), "model_call_details", None) or {}
@@ -502,6 +528,7 @@ class Hooks(CustomLogger):
                     notes.pop(ASKED, None)
                     notes.pop(WHY, None)
                     notes.pop(PAIR, None)
+                    notes.pop(STANDBY, None)
         for part in parts(data):
             # The name of a picture in vLLM's cache: another workspace's could be asked for by it.
             part.pop("uuid", None)
@@ -520,6 +547,10 @@ class Hooks(CustomLogger):
                 by_length(data)
             except Exception:
                 warn("a call that is too long for one model goes to no other")
+            try:
+                stand_ins(data)
+            except Exception:
+                warn("no other model answers where the chosen one fails")
             try:
                 keep_together(data, user_api_key_dict, call_type)
             except Exception:

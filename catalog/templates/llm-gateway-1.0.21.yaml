@@ -18,7 +18,7 @@
 apiVersion: stacks.petasus.io/v1alpha1
 kind: StackTemplate
 metadata:
-  name: llm-gateway-1.0.20
+  name: llm-gateway-1.0.21
   annotations:
     # The color of its frame in the App Store, and its drawing, from catalog/icons (make icons).
     catalog.petasus.io/area: ai
@@ -35,7 +35,7 @@ metadata:
     catalog.petasus.io/requires: crd:clusters.postgresql.cnpg.io
 spec:
   name: llm-gateway
-  version: 1.0.20
+  version: 1.0.21
   state: Released
   displayName: LLM Gateway
   description: >-
@@ -694,7 +694,7 @@ spec:
     timeout: 30m
     helm:
       app: litellm
-      version: 1.4.8
+      version: 1.4.9
       project: llm-gateway
       releaseName: litellm
       # Its API is under /litellm, beside Langfuse on the one hostname that HTTPS serves. It is not

@@ -1477,6 +1477,8 @@ be changed without a change to the program. Who may install apps in the project 
   again on the same model, and fail.
 - **By difficulty:** a small model judges how hard a question is. **Judge Only** records that, and the large model answers everything. With **On** the
   small model answers the easier questions, once [a test has passed](#test-the-choice-by-difficulty). Judging uses tokens of the caller.
+  When one of the two fails or takes too long to begin, the other answers, and after both of them the models that were added to the group, one by one.
+  When the small model cannot judge, the large model answers. A group by difficulty needs the `litellm` app 1.4.9 or later for this.
 - An answer that has begun is not moved to another model: if it breaks off, the program has to ask again.
 - A request that is too long for one of the models goes to one that can take it, and one that is too long for all of them gets `400`. By difficulty,
   such an answer has the header `x-petasus-replaced: length`. The gateway estimates the tokens of a long request, so one near the limit may go to the longer model too.

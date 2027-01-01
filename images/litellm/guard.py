@@ -65,6 +65,9 @@ class Server(BaseHTTPRequestHandler):
         asked = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)))
         sent.append(asked)
         text = f"This is {CARD} and more" if asked["model"].endswith("card") else TEXT
+        if "response_format" in asked:
+            # The question of how hard a question is.
+            text = json.dumps({"tier": "SIMPLE"})
         whole, events = getattr(self, "say_" + self.path.rsplit("/", 1)[1])(text)
         body = json.dumps(whole).encode()
         if asked.get("stream"):
@@ -138,7 +141,7 @@ def ask(path, body):
 def gateway(name, callbacks, test):
     folder = "/tmp/" + name
     os.makedirs(folder)
-    for file in ("petasus_guard.py", "petasus_guard_scan.py"):
+    for file in ("petasus_guard.py", "petasus_guard_scan.py", "petasus_hooks.py"):
         with open("/plugin/" + file) as f, open(f"{folder}/{file}", "w") as g:
             g.write(f.read())
     with open(folder + "/preload.py", "w") as f:
@@ -150,10 +153,16 @@ def gateway(name, callbacks, test):
               for n, p, v in (("a", "hosted_vllm", "/v1"), ("openai", "openai", "/v1"), ("anthropic", "anthropic", "")) for suffix in ("", "-card")]
     # The models outside, as the platform names them.
     models += [{"model_name": p, "litellm_params": {"model": f"openai/external/{p}/mini", "api_key": "sk-model", "api_base": base + "/v1", "num_retries": 0}} for p in ("acme", "other")]
+    # Names that choose by how hard the question is, without a model outside and with one that stands in for both.
+    for route, more in (("choice", []), ("choice-outside", ["acme"])):
+        config = {"tiers": {"SIMPLE": "a", "MEDIUM": "a", "COMPLEX": "openai", "REASONING": "openai"}, "classifier_type": "llm", "classifier_llm_config": {"model": "a", "timeout_ms": 5000},
+                  "classifier_fallback": "default_model", "max_tokens_from_tier_model": False, "context_compaction": False}
+        models.append({"model_name": route, "litellm_params": {"model": "auto_router/complexity_router", "complexity_router_default_model": "openai", "complexity_router_config": config},
+                       "model_info": {"petasus_standby": {"models": {"a": ["openai", *more], "openai": ["a", *more]}, "retries": 0}}})
     with open(folder + "/config.yaml", "w") as f:
         json.dump({"model_list": models, "litellm_settings": {"callbacks": callbacks}, "general_settings": {"master_key": "sk-guard"}}, f)
     log = open(folder + "/log", "w+")
-    there = {"PETASUS_GUARD_DATABASE": "guardrails", "DATABASE_HOST": "127.0.0.1", "DATABASE_PORT": "1", "DATABASE_USER": "u", "DATABASE_PASSWORD": "p"}
+    there = {"PETASUS_GUARD_DATABASE": "guardrails", "DATABASE_HOST": "127.0.0.1", "DATABASE_PORT": "1", "DATABASE_USER": "u", "DATABASE_PASSWORD": "p", "PETASUS_CACHE_SALT_KEY": "k" * 32}
     run = subprocess.Popen(["litellm", "--port", "4000", "--config", folder + "/config.yaml"], stdout=log, stderr=log, env={**os.environ, **there})
     try:
         for _ in range(120):
@@ -256,6 +265,14 @@ def whole():
     check("a logger", (logged.count("\n") > 20, NUMBER in logged, PLAIN in logged, CARD in logged), (True, False, False, False))
 
 
+def choice():
+    # What may go outside when both fail is masked as for there, whoever answers, and for the judge too.
+    for name, goes in (("choice", MAIL), ("choice-outside", MAIL_LABEL)):
+        for path in ("/v1/chat/completions", "/v1/messages"):
+            status, answer = ask(path, {"model": name, "max_tokens": 5, "messages": [{"role": "user", "content": f"Write to {MAIL} now."}]})
+            check(f"{path}: a mail address to {name}", (status, f"Write to {goes} now." in json.dumps(sent[-1]), MAIL in json.dumps(sent)), (200, True, goes == MAIL))
+
+
 def paths():
     sys.path.insert(0, "/plugin")
     import petasus_guard as guard
@@ -271,6 +288,7 @@ model = ThreadingHTTPServer(("127.0.0.1", 0), Server)
 threading.Thread(target=model.serve_forever, daemon=True).start()
 gateway("unread", ["petasus_guard.handler"], unread)
 gateway("whole", ["petasus_guard.handler", "preload.handler", "logger.handler"], whole)
+gateway("choice", ["petasus_hooks.handler", "petasus_guard.handler", "preload.handler"], choice)
 paths()
 print("\n".join(wrong) or "guard: nothing goes past the policies")
 sys.stdout.flush()

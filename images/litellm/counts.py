@@ -1,5 +1,5 @@
 """Tests in the image that the gateway counts the lengths of the inputs, and which model was chosen for a question
-(charts/litellm/files/petasus_counts.py):
+(charts/litellm/files/petasus_counts.py), and that others answer where that one fails (charts/litellm/files/petasus_hooks.py):
 
     docker run --rm -i --network none -v "$PWD/charts/litellm/files:/plugin:ro" --entrypoint python <image> - < images/litellm/counts.py
 
@@ -18,7 +18,7 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 os.environ |= {"LITELLM_LOCAL_MODEL_COST_MAP": "True", "LITELLM_OFFLINE_MODE": "true", "LITELLM_TELEMETRY_DISABLED": "true"}
-wrong = []
+wrong, reached = [], []
 
 
 class Server(BaseHTTPRequestHandler):
@@ -36,6 +36,13 @@ class Server(BaseHTTPRequestHandler):
             return self.say(200, "application/json", json.dumps({"id": "a", "created": 1, "model": "m", "object": "chat.completion",
                 "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2},
                 "choices": [{"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": json.dumps({"tier": tier})}}]}))
+        reached.append(asked["model"])
+        # "easy, small down": what becomes of the question at each model.
+        states = dict(part.split() for part in said.split(", ")[1:])
+        if states.get(asked["model"]) == "slow":
+            time.sleep(4)
+        if states.get(asked["model"]) == "down":
+            return self.say(500, "application/json", json.dumps({"error": {"message": "down"}}))
         usage = {"prompt_tokens": int(said) if said.isdigit() else 1, "completion_tokens": 1, "total_tokens": 2}
         base = {"id": "a", "created": 1, "model": "m"}
         if said == "easy and long" and asked["model"] == "small":
@@ -53,11 +60,15 @@ class Server(BaseHTTPRequestHandler):
         self.say(status, kind, data)
 
     def say(self, status, kind, data):
-        self.send_response(status)
-        self.send_header("Content-Type", kind)
-        self.send_header("Content-Length", str(len(data)))
-        self.end_headers()
-        self.wfile.write(data.encode())
+        try:
+            self.send_response(status)
+            self.send_header("Content-Type", kind)
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data.encode())
+        except OSError:
+            # The gateway waits no longer.
+            pass
 
 
 def ask(path, body=None):
@@ -82,7 +93,7 @@ def counted():
 
 def chosen():
     _, text = ask("/metrics/")
-    return {(name, model): float(value) for name, model, value in re.findall(r'^petasus_chosen_requests_total\{model="([^"]*)",requested_model="([^"]*)"\} (\S+)$', text, re.M)}
+    return {tuple(labels): float(value) for *labels, value in re.findall(r'^petasus_chosen_requests_total\{chosen="([^"]*)",model="([^"]*)",requested_model="([^"]*)",why="([^"]*)"\} (\S+)$', text, re.M)}
 
 
 threading.Thread(target=ThreadingHTTPServer(("127.0.0.1", 8000), Server).serve_forever, daemon=True).start()
@@ -92,16 +103,24 @@ for name in ("petasus_counts.py", "petasus_hooks.py"):
     shutil.copy("/plugin/" + name, folder)
 
 
-def entry(name):
-    return {"model_name": name, "litellm_params": {"model": "hosted_vllm/" + name.split("/")[1], "api_base": "http://127.0.0.1:8000/v1"}}
+def entry(name, model=None):
+    return {"model_name": name, "litellm_params": {"model": model or "hosted_vllm/" + name.split("/")[1], "api_key": "sk-model", "api_base": "http://127.0.0.1:8000/v1"}}
 
 
-CHOICE = {"model_name": "team/auto", "litellm_params": {"model": "auto_router/complexity_router", "complexity_router_default_model": "team/large", "complexity_router_config": {
-    "tiers": {"SIMPLE": "team/small", "MEDIUM": "team/small", "COMPLEX": "team/large", "REASONING": "team/large"}, "classifier_type": "llm",
-    "classifier_llm_config": {"model": "team/small", "timeout_ms": 5000}, "classifier_fallback": "default_model", "session_affinity": True,
-    "max_tokens_from_tier_model": False, "context_compaction": False}}}
+def choice(name, **info):
+    return {"model_name": name, "model_info": info, "litellm_params": {"model": "auto_router/complexity_router", "complexity_router_default_model": "team/large", "complexity_router_config": {
+        "tiers": {"SIMPLE": "team/small", "MEDIUM": "team/small", "COMPLEX": "team/large", "REASONING": "team/large"}, "classifier_type": "llm",
+        "classifier_llm_config": {"model": "team/small", "timeout_ms": 5000}, "classifier_fallback": "default_model", "session_affinity": True,
+        "max_tokens_from_tier_model": False, "context_compaction": False}}}
+
+
+# As the console's registration controller writes it (pkg/modelregistrar/routes.go): LiteLLM asks a model again only where
+# the name has an entry that is no choice.
+OUTSIDE = "team/spare/outside/acme/mini"
+SPARE = [choice("team/spare", petasus_standby={"models": {"team/small": ["team/large", OUTSIDE], "team/large": ["team/small", OUTSIDE]}, "retries": 1, "firstTokenSeconds": 1}),
+         entry("team/spare", "hosted_vllm/large"), entry(OUTSIDE, "openai/external/acme/mini")]
 with open(folder + "/config.yaml", "w") as f:
-    json.dump({"model_list": [{"model_name": "team/qa", "litellm_params": {"model": "hosted_vllm/m", "api_base": "http://127.0.0.1:8000/v1"}}, entry("team/small"), entry("team/large"), CHOICE],
+    json.dump({"model_list": [{"model_name": "team/qa", "litellm_params": {"model": "hosted_vllm/m", "api_base": "http://127.0.0.1:8000/v1"}}, entry("team/small"), entry("team/large"), choice("team/auto"), *SPARE],
                "litellm_settings": {"callbacks": ["petasus_hooks.handler", "petasus_counts.handler", "prometheus"]}, "general_settings": {"master_key": "sk-counts"}}, f)
 log = open("/tmp/log", "w")
 run = subprocess.Popen(["litellm", "--port", "4000", "--config", folder + "/config.yaml"], stdout=log, stderr=log, env={**os.environ, "PETASUS_CACHE_SALT_KEY": "k" * 32})
@@ -134,7 +153,23 @@ try:
         if status != 200:
             wrong.append(f"{path} {said}: {status} {text[:300]}")
     ask("/v1/chat/completions", {"model": "team/large", "messages": [{"role": "user", "content": "1"}]})
-    want = {("team/small", "team/auto"): 3, ("team/large", "team/auto"): 3}
+    want = {("team/small", "team/small", "team/auto", ""): 3, ("team/large", "team/large", "team/auto", ""): 2, ("team/small", "team/large", "team/auto", "length"): 1}
+    # Where the chosen one fails, it is asked once more, then the other, and then the one outside. One that is slow is so for a stream alone.
+    for path, said, stream, models, why in (
+        ("/v1/chat/completions", "easy", False, ["small"], ""), ("/v1/chat/completions", "hard", True, ["large"], ""),
+        ("/v1/chat/completions", "easy, small down", False, ["small", "small", "large"], "failed"), ("/v1/messages", "easy, small down", False, ["small", "small", "large"], "failed"),
+        ("/v1/chat/completions", "hard, large down", True, ["large", "large", "small"], "failed"), ("/v1/chat/completions", "easy, small slow", True, ["small", "small", "large"], "slow"),
+        ("/v1/chat/completions", "hard, small down, large down", False, ["large", "large", "small", "small", "external/acme/mini"], "failed"),
+        ("/v1/chat/completions", "easy and long", False, ["small", "large"], "length"),
+    ):
+        reached.clear()
+        # The caller's own say of it counts for nothing.
+        status, text = ask(path, {"model": "team/spare", "stream": stream, "max_tokens": 9, "messages": [{"role": "user", "content": said}], "fallbacks": ["team/qa"]})
+        if status != 200 or reached != models:
+            wrong.append(f"{path} {said}: {status}, asked {reached}, want {models} {text[:300]}")
+        name = {"small": "team/small", "large": "team/large"}
+        labels = name[models[0]], name.get(models[-1], OUTSIDE), "team/spare", why
+        want[labels] = want.get(labels, 0) + 1
     for _ in range(30):
         got = chosen()
         if got == want:

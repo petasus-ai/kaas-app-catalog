@@ -18,7 +18,7 @@ func latestGateway(t *testing.T, values map[string]interface{}) []catalog.TaskRe
 	t.Helper()
 	c := load(t)
 	for _, tpl := range c.Templates {
-		if tpl.Name() != "llm-gateway-1.0.20" {
+		if tpl.Name() != "llm-gateway-1.0.21" {
 			continue
 		}
 		rendered, err := c.RenderTemplate(tpl, catalog.SampleValues, values)
@@ -27,7 +27,7 @@ func latestGateway(t *testing.T, values map[string]interface{}) []catalog.TaskRe
 		}
 		return rendered
 	}
-	t.Fatal("no llm-gateway-1.0.20")
+	t.Fatal("no llm-gateway-1.0.21")
 	return nil
 }
 

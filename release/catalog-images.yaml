@@ -357,7 +357,7 @@ images:
   librechat-1.0.0:
   - ghcr.io/librechat-ai/librechat-api:v0.8.9
   - quay.io/petasus-ai/catalog/percona/percona-server-mongodb:8.3.17-5
-  litellm-1.4.8:
+  litellm-1.4.9:
   - quay.io/petasus-ai/litellm:v1.115.1-oss.3
   llama-cpp-1.0.0:
   - ghcr.io/ggml-org/llama.cpp:server-b13880
@@ -746,7 +746,7 @@ levels:
   langflow-ide-1.1.0: full
   langfuse-1.3.0: standard
   librechat-1.0.0: full
-  litellm-1.4.8: minimal
+  litellm-1.4.9: minimal
   llama-cpp-1.0.0: minimal
   llm-d-1.2.0: full
   lmcache-1.1.1: standard

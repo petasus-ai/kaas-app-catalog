@@ -11,7 +11,7 @@
 apiVersion: stacks.petasus.io/v1alpha1
 kind: StackTemplate
 metadata:
-  name: llm-chat-cpu-1.0.0
+  name: llm-chat-cpu-1.0.1
   annotations:
     # The color of its frame in the App Store, and its drawing, from catalog/icons (make icons).
     catalog.petasus.io/area: ai
@@ -29,7 +29,7 @@ metadata:
     catalog.petasus.io/requires: shared-gateway
 spec:
   name: llm-chat-cpu
-  version: 1.0.0
+  version: 1.0.1
   state: Released
   displayName: Private LLM Chat (CPU)
   description: >-
@@ -231,7 +231,7 @@ spec:
     dependsOn: [gatewaydb, valkey, llamacpp]
     helm:
       app: litellm
-      version: 1.4.8
+      version: 1.4.9
       project: llm-chat-cpu
       releaseName: litellm
       values: |
