@@ -15,6 +15,7 @@
   ],
   "minimumReleaseAgeBehaviour": "timestamp-optional",
   "prHourlyLimit": 0,
+  "rebaseWhen": "conflicted",
   "ignorePaths": [
     "charts/*/charts/**"
   ],
@@ -133,6 +134,10 @@
         "commands": [
           "go run ./hack/bump"
         ],
+        "installTools": {
+          "golang": {},
+          "helm": {}
+        },
         "fileFilters": [
           "**/*"
         ],

@@ -40,10 +40,11 @@ jobs:
             echo "::error::The secret RENOVATE_TOKEN is missing: README, \"New versions of others\", says how to make it."
             exit 1
           fi
-      # The image -full has Go and Helm, which hack/bump needs. It reads the repository from GitHub itself.
+      # It reads the repository from GitHub itself, and installs the Go and the Helm that hack/bump needs (installTools in
+      # renovate.json). The image -full has them, and is of 10 GB: the runner's disk was full before hack/bump was built.
       - name: Run Renovate
         env:
-          RENOVATE_IMAGE: docker.io/renovate/renovate:45.60.9-full@sha256:37f4664decb7396bb06fc31f61d4e77debaba6d5d482edb43599b8e82f249366
+          RENOVATE_IMAGE: docker.io/renovate/renovate:45.60.9@sha256:6e5f1112fdb171fe1bfaffc24a4a855cf07bb43be113576dba352a3073e14d51
           RENOVATE_TOKEN: ${{ secrets.RENOVATE_TOKEN }}
           RENOVATE_REPOSITORIES: ${{ github.repository }}
           RENOVATE_ALLOWED_COMMANDS: '["^go run \\./hack/bump$"]'
