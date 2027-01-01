@@ -9,7 +9,8 @@ chat page and programs an API for it. What they write stays in the cluster:
 - **Open WebUI** is the chat page, on a route of the cluster's shared gateway.
 - Two **PostgreSQL** databases and a **Valkey** serve LiteLLM and Open WebUI.
 
-A cluster takes one, in the project `llm-chat`.
+A cluster takes one, in the project `llm-chat`. For a cluster without a GPU there is
+[Private LLM Chat (CPU)](llm-chat-cpu.md), with a small model. A cluster can have both.
 
 This page is for the user who installs the stack and for the cluster administrator who prepares
 the cluster.

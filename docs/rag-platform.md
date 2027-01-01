@@ -13,7 +13,7 @@ closest to a question go to the language model with it.
 A cluster takes one, in the project `rag-platform`.
 
 The stack brings no language model. Dify uses one that is there: the stack
-[Private LLM Chat](llm-chat.md), the app Ollama, or a provider on the Internet.
+[Private LLM Chat](llm-chat.md), [the one for CPUs](llm-chat-cpu.md), the app Ollama, or a provider on the Internet.
 
 This page is for the user who installs the stack and for the administrator of Dify.
 

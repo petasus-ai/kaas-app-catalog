@@ -558,6 +558,7 @@ The catalog's own templates to look at, by what they show:
 | Custom resources, and Jobs that wait | `streaming-analytics` |
 | An operator and its resources in one stack | `secret-management`, `slurm-cluster` |
 | A GPU | `llm-chat`, `training-platform` |
+| A model on processors alone, and a parameter that chooses between tested sizes | `llm-chat-cpu` |
 
 ## Try it
 

@@ -16,6 +16,7 @@ cluster when the site turns it on.
 | `git-server-1.0.4` | `postgresql` 1.1.0, `gitea` 1.0.0 | Tasks in order, one task's outputs as the next one's values, a manifest task (a route). A Git server inside the cluster for Git-based apps and the Git tasks of stacks. |
 | `three-tier-web-app-1.0.5` | `postgresql` 1.1.0, `valkey` 1.1.0, `web-app` 1.0.2 | Two tasks side by side, and a third that takes the outputs of both. The one to copy for your own application: it runs a small sample until the copy sets an image. |
 | `llm-chat-1.0.23` | `postgresql` (twice) 1.1.0, `valkey` 1.1.0, `vllm` 1.9.2, `litellm` 1.4.8, `open-webui` 1.0.0 | A longer chain with a GPU: a model served by vLLM, LiteLLM as the gateway in front of it, and Open WebUI to chat with it. |
+| `llm-chat-cpu-1.0.0` | `postgresql` (twice) 1.1.0, `valkey` 1.1.0, `llama-cpp` 1.0.0, `litellm` 1.4.8, `open-webui` 1.0.0 | The same chain without a GPU: llama.cpp runs a small model on processors, in one of two sizes that a parameter chooses, and Open WebUI asks it for nothing but the answer. |
 | `wordpress-1.0.6` | `mariadb` 1.2.0, `wordpress` 1.0.1 | The one that needs nothing of the cluster but storage, and so the one to try a new cluster with. A WordPress site on nginx and PHP-FPM, at an IP address of its own where a Service Hub gives one, else at a port of the nodes. |
 | `cicd-suite-1.0.7` | `postgresql-cluster` (twice) 1.1.2, `sonarqube` 1.1.0, `gitea` 1.0.0, `gitea-actions` 1.0.0 | A Secret that two apps share and nobody makes by hand, one hostname for two apps, and one app's token handed to another's jobs. A Git server that runs workflows and checks code. |
 | `distributed-inference-1.0.22` | `kai-scheduler` 1.2.0, `grove` 1.0.0, `dynamo` 1.0.1, `dynamo-model` 1.6.1, `postgresql-cluster` 1.1.2, `litellm` 1.4.8 | Three operators for the whole cluster that work together, and a model on several GPUs: Dynamo splits it into prefill and decode workers, Grove runs them as one unit, KAI Scheduler gives them their GPUs together, and LiteLLM is the gateway in front. |
@@ -52,9 +53,9 @@ cluster when the site turns it on.
 
 How to use each template: [docs](docs/README.md). All the Helm apps: [docs/apps.md](docs/apps.md).
 
-The first four are the `minimal` ones, the last seven are `full`, and those between `standard`. All but `wordpress`,
+The first five are the `minimal` ones, the last seven are `full`, and those between `standard`. All but `wordpress`,
 `slurm-cluster`, `change-data-capture` and `distributed-inference-base` put a route on the cluster's shared gateway, and a cluster without one does not get
-them, but for `llm-gateway`, which then installs without a route. `llm-chat`, `training-platform`, `distributed-inference`, `distributed-inference-base` and `document-qa` need a GPU. The templates with
+them, but for `llm-gateway`, which then installs without a route. `llm-chat`, `training-platform`, `distributed-inference`, `distributed-inference-base` and `document-qa` need a GPU. `llm-chat-cpu` is the chat for a cluster without one. The templates with
 `postgresql-cluster` need the operator CloudNativePG, the app `cloudnative-pg`, in the cluster first
 ([The database of a stack](docs/postgresql.md)). `experiment-tracking` and
 `vision-training` need `mongodb-operator` in the same way, and `model-serving` needs `kserve-crd` and `kserve-resources`.

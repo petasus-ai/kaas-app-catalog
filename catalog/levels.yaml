@@ -184,6 +184,7 @@ charts:
 templates:
   git-server: minimal
   llm-chat: minimal
+  llm-chat-cpu: minimal
   three-tier-web-app: minimal
   wordpress: minimal
 
