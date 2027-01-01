@@ -5,7 +5,7 @@ ENVTEST_VERSION ?= v0.25.3
 CONTROLLER_GEN_VERSION ?= v0.20.1
 IMAGE ?= quay.io/edgestack/kaas-app-catalog:dev
 
-.PHONY: all build fmt vet generate vendor models check-engine check-engine-dynamo check-lmcache check-apis icons apps test test-integration images check-images mirror litellm-image litellm-image-name package image verify-digests check-format check-generated check-chart check
+.PHONY: all build fmt vet generate vendor models check-engine check-engine-dynamo check-lmcache check-apis icons apps test test-integration images check-images mirror litellm-image litellm-image-name package image verify-digests check-format check-generated check-chart check bump model-news
 
 all: check
 
@@ -45,6 +45,15 @@ test-integration:
 # The subcharts of hack/vendor/charts, into charts/<chart>/charts.
 vendor:
 	go run ./hack/vendor
+
+# What a new version of another's chart or image brings with it, once it is written in hack/vendor/charts, in a
+# chart's values or in a stack template: Renovate runs this before it commits (hack/bump).
+bump:
+	go run ./hack/bump
+
+# What is new on Hugging Face for the catalog's models (.github/workflows/model-news.yml).
+model-news:
+	@go run ./hack/model-news
 
 # The model apps, from the model files catalog/models (docs/authoring-models.md). make apps images after it.
 models:

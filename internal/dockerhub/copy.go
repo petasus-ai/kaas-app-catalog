@@ -37,39 +37,67 @@ func Exists(ctx context.Context, image string, auth remote.Option) (bool, error)
 // they are, digest and all; the index over them is new, without the other platforms: a cluster does
 // not need them, and Windows' layers have a license of their own.
 func (c Copy) Run(ctx context.Context) error {
-	from, err := name.ParseReference(c.From, name.StrictValidation)
-	if err != nil {
-		return err
-	}
 	to, err := name.ParseReference(c.To, name.StrictValidation)
 	if err != nil {
 		return err
 	}
-	opts := []remote.Option{remote.WithContext(ctx), remote.WithAuthFromKeychain(authn.DefaultKeychain)}
-	desc, err := remote.Get(from, opts...)
+	img, idx, err := c.read(ctx)
 	if err != nil {
 		return err
+	}
+	opts := options(ctx)
+	if idx == nil {
+		return remote.Write(to, img, opts...)
+	}
+	return remote.WriteIndex(to, idx, opts...)
+}
+
+// Digest is the one that the copy has, or will have once it is made.
+func (c Copy) Digest(ctx context.Context) (string, error) {
+	img, idx, err := c.read(ctx)
+	if err != nil {
+		return "", err
+	}
+	var d v1.Hash
+	if idx == nil {
+		d, err = img.Digest()
+	} else {
+		d, err = idx.Digest()
+	}
+	return d.String(), err
+}
+
+func options(ctx context.Context) []remote.Option {
+	return []remote.Option{remote.WithContext(ctx), remote.WithAuthFromKeychain(authn.DefaultKeychain)}
+}
+
+// read gives what the copy is made of: an image, or an index over those for the wanted platforms.
+func (c Copy) read(ctx context.Context) (v1.Image, v1.ImageIndex, error) {
+	from, err := name.ParseReference(c.From, name.StrictValidation)
+	if err != nil {
+		return nil, nil, err
+	}
+	desc, err := remote.Get(from, options(ctx)...)
+	if err != nil {
+		return nil, nil, err
 	}
 	if !desc.MediaType.IsIndex() {
 		img, err := desc.Image()
-		if err != nil {
-			return err
-		}
-		return remote.Write(to, img, opts...)
+		return img, nil, err
 	}
 	idx, err := desc.ImageIndex()
 	if err != nil {
-		return err
+		return nil, nil, err
 	}
 	idx = mutate.RemoveManifests(idx, func(d v1.Descriptor) bool { return !wanted(d.Platform) })
 	m, err := idx.IndexManifest()
 	if err != nil {
-		return err
+		return nil, nil, err
 	}
 	if len(m.Manifests) == 0 {
-		return fmt.Errorf("%s has no image for linux/amd64 or linux/arm64", c.From)
+		return nil, nil, fmt.Errorf("%s has no image for linux/amd64 or linux/arm64", c.From)
 	}
-	return remote.WriteIndex(to, idx, opts...)
+	return nil, idx, nil
 }
 
 func wanted(p *v1.Platform) bool {

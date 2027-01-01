@@ -2,6 +2,7 @@
 # the Apache archive's: downloads.apache.org keeps the newest versions only. The digest is the one
 # the release's index gives:
 # https://archive.apache.org/dist/flink/flink-kubernetes-operator-1.16.1/index.yaml.
+# renovate: datasource=github-tags depName=apache/flink-kubernetes-operator extractVersion=^release-(?<version>\d+\.\d+\.\d+)$
 - name: flink-kubernetes-operator
   version: 1.16.1
   url: https://archive.apache.org/dist/flink/flink-kubernetes-operator-1.16.1/flink-kubernetes-operator-1.16.1-helm.tgz

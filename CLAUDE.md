@@ -49,7 +49,8 @@ When you add or reword one, however small the change, settle the terms first and
 
 ## What a change brings with it
 
-CI fails when one of these is forgotten:
+CI fails when one of these is forgotten. For a new version of another's chart or image, `make bump` does all of it: write the
+version, run it, read what it says is left.
 
 | You changed | Do this in the same commit |
 |---|---|

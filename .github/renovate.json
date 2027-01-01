@@ -1,14 +1,32 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "description": "The Actions, the base images, the Go modules, the charts of others and the apps' images. A new chart or image version is a new version of the catalog's chart and of the templates that install it: the PR fails the catalog's checks until they are made (README, \"Changing the catalog\").",
-  "extends": ["github>petasus-ai/.github//renovate/default"],
-  "enabledManagers": ["github-actions", "dockerfile", "gomod", "custom.regex"],
-  "postUpdateOptions": ["gomodTidy"],
+  "description": "The Actions, the base images, the Go modules, the charts of others and the apps' images. The workflow renovate.yml runs it each day, and hack/bump then makes what a new chart or image version brings with it: the digests, the new versions of the catalog's charts and of the templates that install them, and the lists (README, \"New versions of others\").",
+  "extends": [
+    "github>petasus-ai/.github//renovate/default"
+  ],
+  "enabledManagers": [
+    "github-actions",
+    "dockerfile",
+    "gomod",
+    "custom.regex"
+  ],
+  "postUpdateOptions": [
+    "gomodTidy"
+  ],
+  "minimumReleaseAgeBehaviour": "timestamp-optional",
+  "ignorePaths": [
+    "charts/*/charts/**"
+  ],
+  "ignoreDeps": [
+    "harbor.example.com/models/qwen3-8b"
+  ],
   "customManagers": [
     {
       "customType": "regex",
-      "description": "A chart of others, vendored by hack/vendor from its list; the sha256 is set by hand, and url too where it has the version",
-      "managerFilePatterns": ["/^hack/vendor/charts/[^/]+\\.yaml$/"],
+      "description": "A chart of others, vendored by hack/vendor from its list; hack/bump sets its url and sha256",
+      "managerFilePatterns": [
+        "/^hack/vendor/charts/[^/]+\\.yaml$/"
+      ],
       "matchStrings": [
         "# renovate: registryUrl=(?<registryUrl>\\S+)\\n- name: (?<depName>\\S+)\\n\\s+version: \"?(?<currentValue>[^\"\\s]+)\"?"
       ],
@@ -17,7 +35,9 @@
     {
       "customType": "regex",
       "description": "A chart of others in an OCI registry, vendored the same way",
-      "managerFilePatterns": ["/^hack/vendor/charts/[^/]+\\.yaml$/"],
+      "managerFilePatterns": [
+        "/^hack/vendor/charts/[^/]+\\.yaml$/"
+      ],
       "matchStrings": [
         "- name: \\S+\\n\\s+version: \"?(?<currentValue>[^\"\\s]+)\"?\\n\\s+url: oci://(?<depName>\\S+)"
       ],
@@ -25,13 +45,385 @@
     },
     {
       "customType": "regex",
-      "description": "An app's image in a chart's values, as registry, repository and tag (README, \"Where the images come from\")",
-      "managerFilePatterns": ["/^charts/[^/]+/values\\.yaml$/"],
+      "description": "A chart of others that is in no repository of charts, by the tags of its source",
+      "managerFilePatterns": [
+        "/^hack/vendor/charts/[^/]+\\.yaml$/"
+      ],
       "matchStrings": [
-        "registry: (?<registry>\\S+)\\n\\s+repository: (?<repository>\\S+)\\n\\s+tag: \"?(?<currentValue>[^\"\\s]+)\"?"
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+) extractVersion=(?<extractVersion>\\S+)\\n- name: \\S+\\n\\s+version: \"?(?<currentValue>[^\"\\s]+)\"?"
+      ]
+    },
+    {
+      "customType": "regex",
+      "description": "An app's image as registry, repository and tag, in a chart's values or a stack template's (README, \"Where the images come from\")",
+      "managerFilePatterns": [
+        "/^charts/[^/]+/values\\.yaml$/",
+        "/^catalog/templates/[^/]+\\.yaml$/"
+      ],
+      "matchStrings": [
+        "registry: \"?(?:\\$\\{IMAGE_REGISTRY\\})?(?<registry>[a-z0-9][^\"\\s]*)\"?\\n\\s+repository: \"?(?<repository>[^\"\\s]+)\"?\\n\\s+tag: \"?(?<currentValue>[^\"\\s]+)\"?"
       ],
       "depNameTemplate": "{{{registry}}}/{{{repository}}}",
       "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "An app's image in a chart's values, with the registry in the repository's name, as some charts of others want it",
+      "managerFilePatterns": [
+        "/^charts/[^/]+/values\\.yaml$/"
+      ],
+      "matchStrings": [
+        "(?:[rR]epository|name): \"?(?<depName>[a-z0-9-]+(?:\\.[a-z0-9-]+)+/[^\"\\s:]+)\"?\\n\\s+\\w*[tT]ag: \"?(?<currentValue>[^\"\\s]+)\"?"
+      ],
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "An image in one line, in a chart or in a stack template",
+      "managerFilePatterns": [
+        "/^charts/[^/]+/values\\.yaml$/",
+        "/^charts/[^/]+/templates/.+$/",
+        "/^catalog/templates/[^/]+\\.yaml$/"
+      ],
+      "matchStrings": [
+        "(?:[\\s\"'=]|\\$\\{IMAGE_REGISTRY\\})(?<depName>(?:[a-z0-9-]+\\.)+[a-z]+/[a-z0-9._/-]+):(?<currentValue>[A-Za-z0-9_](?:[A-Za-z0-9._-]*[A-Za-z0-9])?)"
+      ],
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "Renovate's own image, which the workflow renovate.yml runs",
+      "managerFilePatterns": [
+        "/^\\.github/workflows/renovate\\.yml$/"
+      ],
+      "matchStrings": [
+        "RENOVATE_IMAGE: (?<depName>[^:\\s]+):(?<currentValue>[^@\\s]+)@(?<currentDigest>sha256:[a-f0-9]{64})"
+      ],
+      "datasourceTemplate": "docker"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "The catalog keeps copies of Docker Hub's images, and has only the tags it uses: new ones are at Docker Hub.",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "quay.io/petasus-ai/catalog/**"
+      ],
+      "overridePackageName": "{{{replace '^quay\\.io/petasus-ai/catalog/' 'docker.io/' packageName}}}"
+    },
+    {
+      "description": "What the catalog installs in a cluster is merged by a person, whatever the checks say: they do not see a database that migrates, a license that changes, or a GPU.",
+      "matchManagers": [
+        "custom.regex"
+      ],
+      "automerge": false
+    },
+    {
+      "description": "hack/bump makes the rest of the change before the commit. Only a Renovate of our own may run a command: the workflow renovate.yml allows this one.",
+      "matchFileNames": [
+        "charts/**",
+        "catalog/templates/**",
+        "hack/vendor/**",
+        "images/litellm/**"
+      ],
+      "postUpgradeTasks": {
+        "commands": [
+          "go run ./hack/bump"
+        ],
+        "fileFilters": [
+          "**/*"
+        ],
+        "executionMode": "branch"
+      }
+    },
+    {
+      "description": "A chart of the catalog, its subchart of others and its images move in one pull request.",
+      "matchFileNames": [
+        "charts/*/values.yaml",
+        "charts/*/templates/**",
+        "hack/vendor/charts/*.yaml"
+      ],
+      "groupName": "app {{{replace '^(?:hack/vendor/)?charts/([^/.]+(?:\\.[^/]+)?)(?:/.*|\\.yaml)$' '$1' packageFile}}}"
+    },
+    {
+      "description": "As a major: Python's minor versions, and the small programs beside an app that the chart of others names. Those come with that chart's next version (hack/bump), and alone only by choice.",
+      "matchManagers": [
+        "custom.regex"
+      ],
+      "matchPackageNames": [
+        "docker.io/library/python",
+        "registry.k8s.io/**",
+        "quay.io/brancz/kube-rbac-proxy",
+        "quay.io/coreos/etcd",
+        "quay.io/prometheus/statsd-exporter",
+        "docker.io/library/traefik",
+        "docker.io/otel/**",
+        "docker.io/mher/flower",
+        "docker.io/natsio/nats-server-config-reloader",
+        "docker.io/openpolicyagent/opa"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch"
+      ],
+      "dependencyDashboardApproval": true
+    },
+    {
+      "description": "Those small programs are a pull request of their own: one that waits for a tick holds all of its group.",
+      "matchFileNames": [
+        "charts/*/values.yaml",
+        "charts/*/templates/**"
+      ],
+      "matchPackageNames": [
+        "docker.io/library/python",
+        "registry.k8s.io/**",
+        "quay.io/brancz/kube-rbac-proxy",
+        "quay.io/coreos/etcd",
+        "quay.io/prometheus/statsd-exporter",
+        "docker.io/library/traefik",
+        "docker.io/otel/**",
+        "docker.io/mher/flower",
+        "docker.io/natsio/nats-server-config-reloader",
+        "docker.io/openpolicyagent/opa"
+      ],
+      "groupName": "parts of {{{replace '^(?:hack/vendor/)?charts/([^/.]+(?:\\.[^/]+)?)(?:/.*|\\.yaml)$' '$1' packageFile}}}"
+    },
+    {
+      "description": "An image that several charts run moves in all of them at once, in a pull request of its own.",
+      "matchManagers": [
+        "custom.regex"
+      ],
+      "matchPackageNames": [
+        "quay.io/edgestack/postgres",
+        "quay.io/prometheuscommunity/postgres-exporter",
+        "quay.io/oliver006/redis_exporter",
+        "quay.io/prometheus/mysqld-exporter",
+        "ghcr.io/cloudnative-pg/postgresql",
+        "ghcr.io/mlflow/mlflow",
+        "registry.k8s.io/kubectl",
+        "registry.k8s.io/pause",
+        "quay.io/petasus-ai/catalog/alpine/kubectl",
+        "quay.io/petasus-ai/catalog/chrislusf/seaweedfs",
+        "quay.io/petasus-ai/catalog/clickhouse/clickhouse-server",
+        "quay.io/petasus-ai/catalog/envoyproxy/envoy",
+        "quay.io/petasus-ai/catalog/library/haproxy",
+        "quay.io/petasus-ai/catalog/library/mariadb",
+        "quay.io/petasus-ai/catalog/library/nats",
+        "quay.io/petasus-ai/catalog/library/nginx",
+        "quay.io/petasus-ai/catalog/library/python",
+        "quay.io/petasus-ai/catalog/library/rabbitmq",
+        "quay.io/petasus-ai/catalog/natsio/prometheus-nats-exporter",
+        "quay.io/petasus-ai/catalog/opensearchproject/opensearch",
+        "quay.io/petasus-ai/catalog/percona/percona-server-mongodb",
+        "quay.io/petasus-ai/catalog/prefecthq/prefect",
+        "quay.io/petasus-ai/catalog/pytorch/pytorch",
+        "quay.io/petasus-ai/catalog/valkey/valkey",
+        "quay.io/petasus-ai/catalog/vllm/vllm-openai",
+        "docker.io/alpine/kubectl",
+        "docker.io/chrislusf/seaweedfs",
+        "docker.io/clickhouse/clickhouse-server",
+        "docker.io/envoyproxy/envoy",
+        "docker.io/library/haproxy",
+        "docker.io/library/mariadb",
+        "docker.io/library/nats",
+        "docker.io/library/nginx",
+        "docker.io/library/python",
+        "docker.io/library/rabbitmq",
+        "docker.io/natsio/prometheus-nats-exporter",
+        "docker.io/opensearchproject/opensearch",
+        "docker.io/percona/percona-server-mongodb",
+        "docker.io/prefecthq/prefect",
+        "docker.io/pytorch/pytorch",
+        "docker.io/valkey/valkey",
+        "docker.io/vllm/vllm-openai"
+      ],
+      "groupName": null
+    },
+    {
+      "description": "kagent-crds has the version of kagent, and moves with it.",
+      "matchFileNames": [
+        "charts/kagent-crds/values.yaml",
+        "charts/kagent-crds/templates/**",
+        "hack/vendor/charts/kagent-crds.yaml"
+      ],
+      "matchUpdateTypes": [
+        "major",
+        "minor",
+        "patch"
+      ],
+      "groupName": "app kagent"
+    },
+    {
+      "description": "kserve-crd has the version of kserve-resources, and moves with it.",
+      "matchFileNames": [
+        "charts/kserve-crd/values.yaml",
+        "charts/kserve-crd/templates/**",
+        "hack/vendor/charts/kserve-crd.yaml"
+      ],
+      "matchUpdateTypes": [
+        "major",
+        "minor",
+        "patch"
+      ],
+      "groupName": "app kserve-resources"
+    },
+    {
+      "description": "gha-runner-scale-set-controller has the version of gha-runner-scale-set, and moves with it.",
+      "matchFileNames": [
+        "charts/gha-runner-scale-set-controller/values.yaml",
+        "charts/gha-runner-scale-set-controller/templates/**",
+        "hack/vendor/charts/gha-runner-scale-set-controller.yaml"
+      ],
+      "matchUpdateTypes": [
+        "major",
+        "minor",
+        "patch"
+      ],
+      "groupName": "app gha-runner-scale-set"
+    },
+    {
+      "description": "kyverno-policies has the version of kyverno, and moves with it.",
+      "matchFileNames": [
+        "charts/kyverno-policies/values.yaml",
+        "charts/kyverno-policies/templates/**",
+        "hack/vendor/charts/kyverno-policies.yaml"
+      ],
+      "matchUpdateTypes": [
+        "major",
+        "minor",
+        "patch"
+      ],
+      "groupName": "app kyverno"
+    },
+    {
+      "description": "slurm-operator has the version of slurm, and moves with it.",
+      "matchFileNames": [
+        "charts/slurm-operator/values.yaml",
+        "charts/slurm-operator/templates/**",
+        "hack/vendor/charts/slurm-operator.yaml"
+      ],
+      "matchUpdateTypes": [
+        "major",
+        "minor",
+        "patch"
+      ],
+      "groupName": "app slurm"
+    },
+    {
+      "description": "Strimzi's images are of one version with its operator.",
+      "matchPackageNames": [
+        "quay.io/strimzi/**"
+      ],
+      "groupName": "app strimzi-kafka-operator"
+    },
+    {
+      "description": "A new major version, and a new minor of what breaks with one, is only listed in the Dependency Dashboard until somebody ticks it there: read its upgrade notes, and its license again (release/docker-hub-images.yaml).",
+      "matchManagers": [
+        "custom.regex"
+      ],
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "dependencyDashboardApproval": true
+    },
+    {
+      "description": "Tags with the kind of image before the version, such as distroless-v1.40.2, alpine-8.0.1 and ubuntu-24.04-v26.12.28.",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchCurrentValue": "/^[a-z][a-z0-9.-]*-v?\\d+\\.\\d+\\.\\d+$/",
+      "versioning": "regex:^(?<compatibility>[a-z][a-z0-9.-]*-)v?(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$"
+    },
+    {
+      "description": "Debezium's tags.",
+      "matchPackageNames": [
+        "quay.io/debezium/**"
+      ],
+      "versioning": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)\\.Final$"
+    },
+    {
+      "description": "Jitsi's tags count the builds.",
+      "matchPackageNames": [
+        "ghcr.io/jitsi/**"
+      ],
+      "versioning": "regex:^(?<compatibility>stable-)(?<minor>\\d+)$"
+    },
+    {
+      "description": "llama.cpp's tags count the builds.",
+      "matchPackageNames": [
+        "ghcr.io/ggml-org/llama.cpp"
+      ],
+      "versioning": "regex:^(?<compatibility>server-(?:cuda-)?b)(?<minor>\\d+)$"
+    },
+    {
+      "description": "The tags of Jenkins' agent.",
+      "matchPackageNames": [
+        "docker.io/jenkins/inbound-agent"
+      ],
+      "versioning": "regex:^(?<minor>\\d+)\\.v[0-9a-f_]+-(?<patch>\\d+)(?<compatibility>-jdk\\d+)$"
+    },
+    {
+      "description": "The tags of SonarSource's scanner: its version, the build, and the version of the image.",
+      "matchPackageNames": [
+        "docker.io/sonarsource/sonar-scanner-cli"
+      ],
+      "versioning": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)\\.\\d+_(?<build>\\d+)\\.\\d+\\.\\d+$"
+    },
+    {
+      "description": "Tags that look like a version and are none: Gitea's 29.0.0, falcosidekick's 99.99.99, and the browsers' of Selenium.",
+      "matchPackageNames": [
+        "docker.gitea.com/gitea",
+        "public.ecr.aws/falcosecurity/falcosidekick",
+        "docker.io/selenium/**"
+      ],
+      "allowedVersions": "<20"
+    },
+    {
+      "description": "A tag that moves is no version.",
+      "matchManagers": [
+        "custom.regex"
+      ],
+      "matchCurrentValue": "/^latest/",
+      "enabled": false
+    },
+    {
+      "description": "LiteLLM stays at 1.115 until its next long-term version, 1.120. The Dockerfile of images/litellm names the official image; hack/bump then names ours in the chart.",
+      "matchPackageNames": [
+        "ghcr.io/berriai/litellm"
+      ],
+      "allowedVersions": "/^v1\\.(115|120)\\.\\d+$/",
+      "groupName": "app litellm",
+      "automerge": false,
+      "prBodyNotes": [
+        "The workflow Image builds the catalog's own image of this version from this branch. Once it is there, run `make images` on the branch: the checks fail until its digest is in release/image-digests.yaml."
+      ]
+    },
+    {
+      "description": "The catalog's own image of LiteLLM, which images/litellm makes.",
+      "matchPackageNames": [
+        "quay.io/petasus-ai/litellm"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "What a new vLLM needs beside it.",
+      "matchPackageNames": [
+        "docker.io/vllm/vllm-openai"
+      ],
+      "prBodyNotes": [
+        "The checks fail until somebody runs `make check-engine`, `make check-apis` and `make check-lmcache` on this branch, where Docker is, then `make models apps images`. No check here runs a model on a GPU."
+      ]
+    },
+    {
+      "description": "Renovate has several versions a day: one a month is enough.",
+      "matchPackageNames": [
+        "docker.io/renovate/renovate"
+      ],
+      "schedule": [
+        "* * 1 * *"
+      ]
     }
   ]
 }
