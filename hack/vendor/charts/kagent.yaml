@@ -9,9 +9,9 @@
 # The patch takes the database's password from a Secret, and the names of host and Secret as templates, so
 # that they can name the release's PostgreSQL. The chart's own PostgreSQL has the password kagent everywhere.
 - name: kagent
-  version: 0.10.7
+  version: 0.10.8
   url: oci://ghcr.io/kagent-dev/kagent/helm/kagent
-  sha256: 557452eadd4df708a2a3ab80bc65921cc702b59c1891d06a0cda43b7d1cf125d
+  sha256: c080bfb4012ad492dd30fed0aeb351dc34ce95e467a8d5d8e17ed8bd73dcc962
   drop: [substrate, grafana-mcp, observability-agent, oauth2-proxy]
   remove: [Chart-template.yaml, templates/NOTES.txt, templates/oauth2-proxy-templates.yaml, tests]
   patches: [kagent.patch]

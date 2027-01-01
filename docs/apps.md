@@ -38,8 +38,8 @@ uses an operator needs the operator there first, and the `admin` role in its pro
 | `inkling-2-small` | Inkling-2-Small, a large language model for reasoning over expert work and long texts. Needs a GPU. | `minimal` | 0.1.1 | 0.36.0 | model Apache-2.0; vLLM Apache-2.0; the image holds NVIDIA's CUDA libraries, under NVIDIA's terms |
 | `jupyterhub` | JupyterHub provides notebook servers for many users: each user signs in and gets their own JupyterLab with a volume. | `standard` | 1.0.1 | 5.5.5 | BSD-3-Clause; MLflow Apache-2.0 |
 | `k-exaone-2.0` | K-EXAONE-2.0, LG AI Research's very large language model for reasoning in Korean and nine other languages. Needs a GPU. | `minimal` | 0.1.1 | 0.36.0 | model Apache-2.0; vLLM Apache-2.0; the image holds NVIDIA's CUDA libraries, under NVIDIA's terms |
-| `kagent` | kagent runs AI agents that help you operate a Kubernetes cluster. | `full` | 1.1.0 | 0.10.7 | kagent Apache-2.0; PostgreSQL License; postgres_exporter Apache-2.0 |
-| `kagent-crds` | This app installs the CRDs of kagent, such as Agent, ModelConfig, RemoteMCPServer, and MCPServer. | `full` | 1.0.0 | 0.10.7 | Apache-2.0 |
+| `kagent` | kagent runs AI agents that help you operate a Kubernetes cluster. | `full` | 1.1.1 | 0.10.8 | kagent Apache-2.0; PostgreSQL License; postgres_exporter Apache-2.0 |
+| `kagent-crds` | This app installs the CRDs of kagent, such as Agent, ModelConfig, RemoteMCPServer, and MCPServer. | `full` | 1.0.1 | 0.10.8 | Apache-2.0 |
 | `kai-scheduler` | KAI Scheduler is the NVIDIA scheduler for AI workloads. Needs a GPU. | `standard` | 1.2.0 | 0.22.0 | Apache-2.0 |
 | `kanana-1.5-8b` | kanana-1.5-8b, Kakao's small language model for Korean and English. Needs a GPU. | `minimal` | 0.1.1 | 0.36.0 | model Apache-2.0; vLLM Apache-2.0; the image holds NVIDIA's CUDA libraries, under NVIDIA's terms |
 | `kserve-crd` | This app installs the CRDs of KServe, which serves machine learning models that you define as Kubernetes resources (InferenceService). | `standard` | 1.0.0 | 0.21.0 | Apache-2.0 |

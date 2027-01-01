@@ -11,8 +11,8 @@ description: >-
 type: application
 # The catalog's own version of the chart; kagent's is appVersion. A change, of the chart or an image, is a
 # new version: a released stack template names this one for good.
-version: 1.1.0
-appVersion: "0.10.7"
+version: 1.1.1
+appVersion: "0.10.8"
 kubeVersion: ">=1.30.0-0"
 home: https://kagent.dev
 sources:
@@ -41,7 +41,7 @@ icon: data:image/webp;base64,UklGRhgGAABXRUJQVlA4WAoAAAAQAAAArwAArwAAQUxQSLcBAAA
 # from charts/.
 dependencies:
 - name: kagent
-  version: 0.10.7
+  version: 0.10.8
 - name: postgresql
   version: 1.1.0
   condition: postgresql.enabled

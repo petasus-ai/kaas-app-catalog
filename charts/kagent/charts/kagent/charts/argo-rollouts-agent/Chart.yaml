@@ -2,4 +2,4 @@ apiVersion: v2
 description: A Argo Rollouts Agent for kagent
 name: argo-rollouts-agent
 type: application
-version: 0.10.7
+version: 0.10.8

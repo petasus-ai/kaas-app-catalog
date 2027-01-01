@@ -7,8 +7,8 @@ description: >-
 type: application
 # The catalog's own version of the chart; kagent's is appVersion. A change is a new version: a released
 # stack template names this one for good.
-version: 1.0.0
-appVersion: "0.10.7"
+version: 1.0.1
+appVersion: "0.10.8"
 kubeVersion: ">=1.30.0-0"
 home: https://kagent.dev
 sources:
@@ -33,4 +33,4 @@ icon: data:image/webp;base64,UklGRhgGAABXRUJQVlA4WAoAAAAQAAAArwAArwAAQUxQSLcBAAA
 # kagent's own chart, vendored by hack/vendor. Without a repository: it comes from charts/.
 dependencies:
 - name: kagent-crds
-  version: 0.10.7
+  version: 0.10.8

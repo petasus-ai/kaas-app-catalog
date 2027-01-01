@@ -70,20 +70,20 @@ kagent:
     image:
       registry: ghcr.io
       repository: kagent-dev/kagent/controller
-      tag: 0.10.7
+      tag: 0.10.8
     # What the agents run in: those of runtime python, those of runtime go, and what fetches skills.
     agentImage:
       registry: ghcr.io
       repository: kagent-dev/kagent/app
-      tag: 0.10.7
+      tag: 0.10.8
     goAgentImage:
       registry: ghcr.io
       repository: kagent-dev/kagent/golang-adk
-      tag: 0.10.7
+      tag: 0.10.8
     skillsInitImage:
       registry: ghcr.io
       repository: kagent-dev/kagent/skills-init
-      tag: 0.10.7
+      tag: 0.10.8
     # It waits for the database.
     startupProbe:
       httpGet:
@@ -103,7 +103,7 @@ kagent:
     image:
       registry: ghcr.io
       repository: kagent-dev/kagent/ui
-      tag: 0.10.7
+      tag: 0.10.8
     startupProbe:
       httpGet:
         path: /health
@@ -142,7 +142,7 @@ kagent:
       image:
         registry: ghcr.io
         repository: kagent-dev/kagent/tools
-        tag: 0.3.2
+        tag: 0.3.3
       resources:
         requests:
           cpu: 20m

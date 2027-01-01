@@ -4,9 +4,9 @@
 #
 # The patch keeps the kinds when the release goes, with every agent.
 - name: kagent-crds
-  version: 0.10.7
+  version: 0.10.8
   url: oci://ghcr.io/kagent-dev/kagent/helm/kagent-crds
-  sha256: 7b9ba6ab3f7d31ea433181ea4caab4b7fd3d55e2ca5c958e8dc634599ffe8356
+  sha256: 1c12e0487078d4067729271e464c29263bcfa2b7c651ab944a13e9e22ea758c7
   drop: [substrate-crds]
   remove: [Chart-template.yaml, templates/NOTES.txt]
   # Agent and SandboxAgent hold a pod's whole description.
