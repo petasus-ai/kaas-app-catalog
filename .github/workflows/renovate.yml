@@ -43,7 +43,7 @@ jobs:
             exit 1
           fi
       # A fine-grained token cannot read the checks of a commit, only its statuses, and Renovate merges nothing whose checks it
-      # does not see. So this says in a status of each branch how its CI and Image ended.
+      # does not see. So this says in a status of each branch how its CI, Image and Try ended.
       - name: Tell Renovate which branches passed
         if: ${{ !inputs.dryRun }}
         env:
@@ -53,14 +53,18 @@ jobs:
           set -euo pipefail
           gh api --paginate "repos/$REPO/git/matching-refs/heads/renovate/" --jq '.[] | "\(.ref) \(.object.sha)"' |
           while read -r ref sha; do
+            # An app has to have been tried on a cluster too (try.yml).
+            need='["CI", "Image"]'
+            if [[ "$ref" == refs/heads/renovate/app-* ]]; then need='["CI", "Image", "Try"]'; fi
             state=$(gh api "repos/$REPO/actions/runs?head_sha=$sha&event=push&per_page=100" --jq '
-              [.workflow_runs[] | select(.name == "CI" or .name == "Image")] as $runs
+              '"$need"' as $need
+              | [.workflow_runs[] | select(.name | IN($need[]))] as $runs
               | if any($runs[]; .status == "completed" and .conclusion != "success") then "failure"
-                elif ($runs | map(select(.conclusion == "success") | .name) | unique) == ["CI", "Image"]
+                elif ($runs | map(select(.conclusion == "success") | .name) | unique) == $need
                   and all($runs[]; .status == "completed") then "success"
                 else "pending" end')
             echo "$ref $sha $state"
-            gh api --silent "repos/$REPO/statuses/$sha" -f state="$state" -f context="CI and Image" \
+            gh api --silent "repos/$REPO/statuses/$sha" -f state="$state" -f context="Checks" \
               -f description="What Renovate reads before it merges"
           done
       # It reads the repository from GitHub itself, and installs the Go and the Helm that hack/bump needs (installTools in

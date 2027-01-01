@@ -1,0 +1,2 @@
+auth: {database: openwebui, username: openwebui}
+persistence: {size: 1Gi}

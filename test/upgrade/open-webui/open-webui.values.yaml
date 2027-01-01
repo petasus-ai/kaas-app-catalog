@@ -1,0 +1,4 @@
+database:
+  host: postgresql
+  passwordSecret: {name: postgresql}
+persistence: {size: 1Gi}

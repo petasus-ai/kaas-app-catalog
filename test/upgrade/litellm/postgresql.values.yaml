@@ -1,0 +1,2 @@
+auth: {database: litellm, username: litellm}
+persistence: {size: 1Gi}

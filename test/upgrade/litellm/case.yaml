@@ -1,0 +1,2 @@
+# A key with a budget, and a model, in the gateway's PostgreSQL. The model is one that LiteLLM answers for itself.
+first: [postgresql, valkey]

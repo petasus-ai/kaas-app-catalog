@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -80,5 +81,63 @@ func TestCases(t *testing.T) {
 	}
 	if _, err := probeImage(root); err != nil {
 		t.Error(err)
+	}
+}
+
+func TestLicenses(t *testing.T) {
+	t.Parallel()
+	got := parseLicenses([]byte(`[{"name":"LICENSE","sha":"1"},{"name":"LICENSE-ENTERPRISE","sha":"2"},{"name":"README.md","sha":"3"}]`))
+	if len(got) != 2 || got["LICENSE"] != "1" || got["LICENSE-ENTERPRISE"] != "2" {
+		t.Errorf("license files %v", got)
+	}
+	why := person(nil, []string{"redash"}, []string{"redash"}, "")
+	if len(why) != 1 {
+		t.Errorf("a chart that was not tried gives %v, want one reason", why)
+	}
+}
+
+// An app that can be tried merges itself, and no other does.
+func TestTheAppsThatMergeThemselvesAreTheTried(t *testing.T) {
+	t.Parallel()
+	text, err := os.ReadFile(filepath.Join(root, ".github", "renovate.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var config struct {
+		PackageRules []struct {
+			MatchFileNames []string
+			Automerge      bool
+		}
+	}
+	if err := json.Unmarshal(text, &config); err != nil {
+		t.Fatal(err)
+	}
+	merges := map[string]bool{}
+	for _, rule := range config.PackageRules {
+		for _, file := range rule.MatchFileNames {
+			if app, ok := strings.CutPrefix(file, "charts/"); ok && rule.Automerge {
+				merges[strings.TrimSuffix(app, "/values.yaml")] = true
+			}
+		}
+	}
+	cases, err := Cases(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tried := map[string]bool{}
+	for _, c := range cases {
+		for _, app := range append(c.Covers, c.App) {
+			tried[app] = app != "litellm" // its image is ours
+		}
+	}
+	for app, yes := range tried {
+		if yes != merges[app] {
+			t.Errorf("%s is tried, and merges itself: %v (.github/renovate.json)", app, merges[app])
+		}
+	}
+	for app := range merges {
+		if !tried[app] {
+			t.Errorf("%s merges itself, and %s has nothing for it", app, casesDir)
+		}
 	}
 }

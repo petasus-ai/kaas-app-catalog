@@ -1,0 +1,5 @@
+# Rows in a cluster of three, which the operator CloudNativePG keeps running, also when its primary goes.
+covers: [cloudnative-pg]
+first: [cloudnative-pg]
+groups: [postgresql.cnpg.io, barmancloud.cnpg.io]
+license: PostgreSQL keeps its license; that of the operator is compared

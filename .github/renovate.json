@@ -469,6 +469,52 @@
       "schedule": [
         "* * 1 * *"
       ]
+    },
+    {
+      "description": "The apps that test/upgrade tries on a cluster merge themselves with a patch, when the try passed, every chart of the pull request was tried, and no license changed (try.yml says so in a status). LiteLLM does not: its image is ours, with our changes.",
+      "matchManagers": [
+        "custom.regex"
+      ],
+      "matchFileNames": [
+        "charts/cloudnative-pg/values.yaml",
+        "hack/vendor/charts/cloudnative-pg.yaml",
+        "charts/gitea/values.yaml",
+        "hack/vendor/charts/gitea.yaml",
+        "charts/grafana/values.yaml",
+        "hack/vendor/charts/grafana.yaml",
+        "charts/grove/values.yaml",
+        "hack/vendor/charts/grove.yaml",
+        "charts/kagent/values.yaml",
+        "hack/vendor/charts/kagent.yaml",
+        "charts/kagent-crds/values.yaml",
+        "hack/vendor/charts/kagent-crds.yaml",
+        "charts/open-webui/values.yaml",
+        "hack/vendor/charts/open-webui.yaml",
+        "charts/postgresql/values.yaml",
+        "hack/vendor/charts/postgresql.yaml",
+        "charts/postgresql-cluster/values.yaml",
+        "hack/vendor/charts/postgresql-cluster.yaml",
+        "charts/valkey/values.yaml",
+        "hack/vendor/charts/valkey.yaml"
+      ],
+      "matchUpdateTypes": [
+        "patch"
+      ],
+      "automerge": true
+    },
+    {
+      "description": "Grafana keeps its dashboards over a minor version too.",
+      "matchManagers": [
+        "custom.regex"
+      ],
+      "matchFileNames": [
+        "charts/grafana/values.yaml",
+        "hack/vendor/charts/grafana.yaml"
+      ],
+      "matchUpdateTypes": [
+        "minor"
+      ],
+      "automerge": true
     }
   ]
 }
