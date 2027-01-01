@@ -1,7 +1,7 @@
 # A.X 4.0 Light, for Korean. It takes 16,384 tokens at most, so there is no profile for long documents.
 name: a.x-4.0-light
 displayName: A.X-4.0-Light
-description: A.X-4.0-Light, SK Telecom's small language model for Korean.
+description: A.X-4.0-Light is a small language model for Korean from SK Telecom.
 descriptions:
   ko: 한국어 이해와 문서 작성에 맞춘 경량 모델.
   zh: 针对韩语理解和文档撰写的轻量模型。
@@ -9,7 +9,7 @@ descriptions:
   ja: 韓国語の理解と文書作成に合わせた軽量モデル。
 # Offered before its tests on a GPU, and named so in the App Store. 1.0.0, without offerUntested, comes
 # once every profile here has passed.
-chartVersion: 0.1.4
+chartVersion: 0.1.5
 offerUntested: true
 kind: chat
 use: korean

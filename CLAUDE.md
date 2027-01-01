@@ -19,6 +19,34 @@ make check  # what CI checks: about 5 minutes, and it needs the internet and hel
   stops a package after 10. Only a test that sets an environment variable or changes directory cannot have it.
 - **When you change what CI checks, change `make check` with it,** and the other way round.
 
+## Every text users read is in all five languages
+
+The console offers `en`, `ko`, `zh` (Simplified Chinese), `tc` (Traditional Chinese, Taiwan) and `ja`. The catalog is sold to customers who read each
+of them, so a missing language, an English text in another one and a wrong term are defects, as in ks-console. These texts are the catalog's:
+
+| Text | Where |
+|---|---|
+| The description of an app | `catalog/descriptions/<chart>.yaml` |
+| The description of a stack template, and of each of its `outputs` | `description` and `descriptions` in `catalog/templates` |
+| The `label` and `description` of each parameter | the same file |
+| The description of a model | `description` and `descriptions` in `catalog/models` |
+
+When you add or reword one, however small the change, settle the terms first and translate second:
+
+1. **Write the English** so that a reader who is not a native speaker understands it at the first reading, in the sentences of
+   [the glossary](docs/localization/glossary.md) where it has one for the case.
+2. **Settle the terms.** Look each one up in the console's glossaries (`docs/localization/glossary-<language>.md` in ks-console), which decide, and then in
+   the catalog's, which has what the console's lack. Where both lack it, find what vendors publish in that region, and add the row to the
+   catalog's glossary in the same commit, before you translate. [How](docs/localization/README.md#adding-a-term).
+3. **Translate each language from the English,** in the same commit. Never make `tc` from `zh`, or `ja` from either. Do not leave a language for later,
+   and do not fill one with the English.
+4. **If you change the English, change every language that said the same thing.** No test sees that a translation is of the English before.
+5. **If you change a term or a recurring sentence,** change every text that has it, in all files, and the glossary, in the same commit.
+6. **Read each text again on its own,** as its reader will, after you compared it with the English. An AI agent gives this reading to another
+   agent that has not seen the text, one for each language.
+7. **Run `go test ./test/catalog -run 'Language|Glossary|Chinese'`.** It fails where a language is missing, where a text has a form the glossary rules
+   out, characters of another language or a space that a line break left. It does not read for meaning: that is yours.
+
 ## What a change brings with it
 
 CI fails when one of these is forgotten:
@@ -27,6 +55,7 @@ CI fails when one of these is forgotten:
 |---|---|
 | A chart or an image | Raise `version` in its `Chart.yaml`. The image carries one version of each chart, so every stack template that names the chart takes the new one. |
 | A stack template | Never change a released version: rename the file to the next version, and change `metadata.name` and `spec.version` with it. Then the table in `README.md`, and the tests that name the old version (`git grep <name>-<old version>`). |
+| A text that users read | All five languages, and the glossary where a term is new: [above](#every-text-users-read-is-in-all-five-languages) |
 | The version, the description or the license of a chart | `make apps`, which writes `docs/apps.md` |
 | An image of a chart, or the name or version of a chart or a stack | `make images`, which writes `release/catalog-images.yaml`, `release/image-digests.yaml` and the Job chart's `images.yaml` |
 | A model in `catalog/models` | `make models apps images` |

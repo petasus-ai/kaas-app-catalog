@@ -136,9 +136,8 @@ Why `host` has its default as its only `enum`: a project may use the hostname `<
 the cluster has a domain there is one right answer, and the enum locks it. Where it has none, both go, and the user enters a name.
 
 **Five languages.** `label` and `description` have `en`, `ko`, `zh` (Simplified Chinese), `tc` (Traditional Chinese, Taiwan) and `ja`. Write
-English first, and translate from it. Take the terms from the console, not from a dictionary: the glossaries are in the console's
-repository, `docs/localization/glossary-*.md`, and without access to it, the templates in `catalog/templates` have most of the
-words you need. For example:
+English first, and translate from it, in the terms of the glossaries: [The languages of the catalog](localization/README.md) says which, and how
+to add a term. For example:
 
 | en | ko | zh | tc | ja |
 |---|---|---|---|---|
@@ -149,12 +148,11 @@ words you need. For example:
 | Secret | 시크릿 | 保密字典 | 祕密 | シークレット |
 | Replicas | 복제본 | 副本 | 複本 | レプリカ |
 
-If you cannot write one of them, leave that language out and say so in the pull request: the console then shows English. The display
-name is in English alone.
+A test fails where a language is missing. If you cannot write one of them, say so in the pull request: it is written before the merge. The
+display name is in English alone.
 
-The template's description and those of its `outputs` are in English too, and in the other four languages in `descriptions`
-beside them. Keep each on one line: YAML makes a space of a line break, which Chinese and Japanese do not have. A test fails
-where one is missing. When you change the English, change all of them.
+The template's description and those of its `outputs` are in English too, and in the other four languages in `descriptions` beside them. Keep each
+text on one line: YAML makes a space of a line break, which Chinese and Japanese do not have. When you change the English, change all of them.
 
 ## Tasks
 
@@ -443,9 +441,10 @@ spec:
   state: Released
   displayName: Team Notes (Memos)
   description: >-
-    Installs PostgreSQL, then Memos, where a team writes short notes in Markdown, then a route on the
-    cluster's shared gateway. One per cluster, in the project team-notes. Deleting the stack leaves the
-    notes, the files and the database's password in the project, and installing it again picks them up.
+    Installs Memos, where a team writes short notes in Markdown, and PostgreSQL, which stores them. Memos
+    is available through the cluster's shared gateway. Only one can be installed per cluster, in the
+    project team-notes. When you delete the stack, the notes, the files and the database password are
+    kept in the project. If you reinstall the stack, it uses them again.
   # descriptions: the same in ko, zh, tc and ja, and so for each output below.
   parameters:
   - name: host
@@ -459,23 +458,13 @@ spec:
     label: {en: Hostname, ko: 호스트 이름, zh: 主机名, tc: 主機名稱, ja: ホスト名}
     description:
       en: >-
-        Hostname of Memos's route. On a cluster with a domain it is set to team-notes.<domain> and
-        cannot be changed. If it is empty, the cluster has no domain: enter the hostname the cluster
-        administrator assigned to the project team-notes.
-      ko: >-
-        Memos 라우트의 호스트 이름입니다. 클러스터에 도메인이 있으면 team-notes.<도메인>으로 자동 설정되며
-        변경할 수 없습니다. 비어 있으면 클러스터에 도메인이 없으므로, 클러스터 관리자가 team-notes 프로젝트에
-        지정한 호스트 이름을 입력하세요.
-      zh: >-
-        Memos 路由的主机名。集群有域名时，自动设置为 team-notes.<域名>，且不可更改。如果为空，则集群没有域名，
-        请输入集群管理员分配给项目 team-notes 的主机名。
-      tc: >-
-        Memos 路由的主機名稱。叢集有網域時，會自動設定為 team-notes.<網域>，且無法變更。如果為空，表示叢集沒有網域，
-        請輸入叢集管理員指派給專案 team-notes 的主機名稱。
-      ja: >-
-        Memosのルートのホスト名です。クラスターにドメインがある場合は、team-notes.<ドメイン>に自動設定され、
-        変更できません。空の場合はクラスターにドメインがないため、クラスター管理者がプロジェクトteam-notesに
-        割り当てたホスト名を入力してください。
+        Hostname of the route to Memos. If the cluster has a domain, the hostname is set to
+        team-notes.<domain> and cannot be changed. If this field is empty, the cluster has no domain. In
+        that case, enter the hostname that the cluster administrator assigned to the project team-notes.
+      ko: Memos 라우트의 호스트 이름입니다. 클러스터에 도메인이 있으면 team-notes.<도메인>으로 자동 설정되며 변경할 수 없습니다. 비어 있으면 클러스터에 도메인이 없는 것이므로, 클러스터 관리자가 team-notes 프로젝트에 지정한 호스트 이름을 입력하세요.
+      zh: Memos 路由的主机名。集群有域名时，自动设置为 team-notes.<域名>，且不可更改。如果为空，说明集群没有域名，请输入集群管理员分配给项目 team-notes 的主机名。
+      tc: Memos 路由的主機名稱。叢集有網域時，會自動設定為 team-notes.<網域>，且無法變更。如果此欄位為空，表示叢集沒有網域，請輸入叢集管理員指派給專案 team-notes 的主機名稱。
+      ja: Memosのルートのホスト名です。クラスターにドメインがある場合は、team-notes.<ドメイン>に自動設定され、変更できません。空の場合はクラスターにドメインがないため、クラスター管理者がプロジェクトteam-notesに割り当てたホスト名を入力してください。
   - name: scheme
     type: string
     required: true
@@ -498,7 +487,7 @@ spec:
       ko: 'PostgreSQL 볼륨의 용량입니다(예: 10Gi).'
       zh: PostgreSQL 卷的容量，例如 10Gi。
       tc: PostgreSQL 磁碟區的容量，例如 10Gi。
-      ja: 'PostgreSQLのボリュームの容量です（例: 10Gi）。'
+      ja: 'PostgreSQLのボリュームの容量です(例: 10Gi)。'
   tasks:
   - name: db
     helm:

@@ -208,7 +208,7 @@ func (im *Importer) ensureApp(ctx context.Context, chrt *chart.Chart) (*v1alpha1
 		return nil, err
 	}
 	look := look{name: name, icon: chrt.Metadata.Icon, badge: chrt.Metadata.Annotations[constants.BadgeAnnotationKey],
-		description: chrt.Metadata.Description, descriptions: translated}
+		description: im.Descriptions.English(chrt), descriptions: translated, ofChart: chrt.Metadata.Description}
 	apps := &v1alpha1.HelmApplicationList{}
 	if err := im.Client.List(ctx, apps, client.MatchingLabels{BuiltinKey: "true", constants.CatalogChartLabelKey: chrt.Name()}); err != nil {
 		return nil, fmt.Errorf("list the catalog's apps: %w", err)
@@ -269,7 +269,7 @@ func (im *Importer) ensureApp(ctx context.Context, chrt *chart.Chart) (*v1alpha1
 		},
 		Spec: v1alpha1.HelmApplicationSpec{
 			Name:        name,
-			Description: chrt.Metadata.Description,
+			Description: look.description,
 			Icon:        chrt.Metadata.Icon,
 			AppHome:     chrt.Metadata.Home,
 		},
@@ -415,16 +415,18 @@ func (im *Importer) activate(ctx context.Context, ver *v1alpha1.HelmApplicationV
 // look is how the App Store shows an app, not what a version of it installs.
 type look struct {
 	name, icon, badge string
-	// description is the chart's, and descriptions the same in the console's other languages, as
-	// the annotation holds them.
+	// description is in English, and descriptions the same in the console's other languages, as the
+	// annotation holds them.
 	description, descriptions string
+	// ofChart is the chart's own description, which an app has from an import without this one.
+	ofChart string
 }
 
 // restyle gives the app the look, when it has another. A description that someone wrote in the App
 // Store stays, without the translations, which are of the chart's.
 func (im *Importer) restyle(ctx context.Context, app *v1alpha1.HelmApplication, l look, versions []v1alpha1.HelmApplicationVersion) error {
 	was := look{name: app.Spec.Name, icon: app.Spec.Icon, badge: app.Annotations[constants.BadgeAnnotationKey],
-		description: app.Spec.Description, descriptions: app.Annotations[constants.DescriptionsAnnotationKey]}
+		description: app.Spec.Description, descriptions: app.Annotations[constants.DescriptionsAnnotationKey], ofChart: l.ofChart}
 	if !fromTheCatalog(was, l, versions) {
 		l.description, l.descriptions = was.description, ""
 	}
@@ -448,9 +450,9 @@ func (im *Importer) restyle(ctx context.Context, app *v1alpha1.HelmApplication, 
 }
 
 // fromTheCatalog says whether the description an app has came from the catalog: it has translations,
-// which go with an edit, or it is the one of the chart, or of a version imported before.
+// which go with an edit, or it is the catalog's or the chart's, or that of a version imported before.
 func fromTheCatalog(was, l look, versions []v1alpha1.HelmApplicationVersion) bool {
-	if was.descriptions != "" || was.description == "" || was.description == l.description {
+	if was.descriptions != "" || was.description == "" || was.description == l.description || was.description == l.ofChart {
 		return true
 	}
 	for i := range versions {

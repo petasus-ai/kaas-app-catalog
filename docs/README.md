@@ -57,7 +57,8 @@ To keep records and logs outside the cluster for years, and to export them with 
 
 To make your own, or to add to the catalog: [Making apps and stacks](authoring.md), where to begin, the rules and the way to a
 release; [Making a Helm app](authoring-apps.md); [Making a stack template](authoring-stacks.md);
-[Adding a model](authoring-models.md).
+[Adding a model](authoring-models.md);
+[The languages of the catalog](localization/README.md), for every text that users read, with its [glossary](localization/glossary.md).
 
 The values of a model server that the console and other programs set: [The Model Server's Values](model-server-values.md).
 

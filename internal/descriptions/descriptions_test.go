@@ -42,6 +42,33 @@ func TestTheDescriptionsOfAChart(t *testing.T) {
 	}
 }
 
+// A file whose English is better than the released chart's says which words of the chart it is for.
+func TestTheEnglishOfAChart(t *testing.T) {
+	t.Parallel()
+	texts := Texts{
+		"valkey": {"chart": "A cache, it is.", "en": "Valkey is a cache.", "ko": "캐시입니다."},
+		"gitea":  {"en": "Git.", "ko": "Git입니다."},
+	}
+	for name, tc := range map[string]struct {
+		chart, description, want string
+		translated               bool
+	}{
+		"better than the chart's":     {"valkey", "A cache, it is.", "Valkey is a cache.", true},
+		"of another text":             {"valkey", "A cache, and more.", "A cache, and more.", false},
+		"of a chart that took it":     {"valkey", "Valkey is a cache.", "Valkey is a cache.", false},
+		"the chart's own":             {"gitea", "Git.", "Git.", true},
+		"of a chart without any file": {"memos", "Notes.", "Notes.", false},
+	} {
+		chrt := &chart.Chart{Metadata: &chart.Metadata{Name: tc.chart, Description: tc.description}}
+		if got := texts.English(chrt); got != tc.want {
+			t.Errorf("%s: %q, want %q", name, got, tc.want)
+		}
+		if got := len(texts.Of(chrt)) > 0; got != tc.translated {
+			t.Errorf("%s: translated %t, want %t", name, got, tc.translated)
+		}
+	}
+}
+
 func TestLoadRefusesWhatIsNoDescriptions(t *testing.T) {
 	t.Parallel()
 	if _, err := Load(t.TempDir()); err == nil {

@@ -1,6 +1,6 @@
 # gpt-oss-120b
 
-gpt-oss-120b, OpenAI's open language model for work that needs reasoning and tools.
+gpt-oss-120b is an open language model from OpenAI for work that needs reasoning and tools.
 
 | | |
 |---|---|

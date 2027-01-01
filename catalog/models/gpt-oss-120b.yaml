@@ -1,7 +1,7 @@
 # gpt-oss-120b, for work that needs reasoning. A GPU of 80 GB is tight for it.
 name: gpt-oss-120b
 displayName: gpt-oss-120b
-description: gpt-oss-120b, OpenAI's open language model for work that needs reasoning and tools.
+description: gpt-oss-120b is an open language model from OpenAI for work that needs reasoning and tools.
 descriptions:
   ko: 단계별 추론과 도구 호출이 강한 모델.
   zh: 擅长分步推理和工具调用的模型。
@@ -9,7 +9,7 @@ descriptions:
   ja: 段階的な推論とツール呼び出しに強いモデル。
 # Offered before its tests on a GPU, and named so in the App Store. 1.0.0, without offerUntested, comes
 # once every profile here has passed.
-chartVersion: 0.1.4
+chartVersion: 0.1.5
 offerUntested: true
 kind: chat
 use: reasoning

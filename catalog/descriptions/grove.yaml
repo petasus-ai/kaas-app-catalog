@@ -1,5 +1,6 @@
-en: 'Grove, which runs AI models made of several kinds of pods as one unit: it starts, scales and schedules them together. A Kubernetes cluster takes one, for all its projects. NVIDIA Dynamo uses it, and it hands its groups of pods to KAI Scheduler.'
-ko: Grove는 여러 종류의 파드로 구성된 AI 모델을 하나의 단위로 실행합니다. 파드를 함께 시작하고 스케일링하며 스케줄링합니다. Kubernetes 클러스터에 하나만 설치하며, 모든 프로젝트에서 사용합니다. NVIDIA Dynamo가 Grove를 사용하며, Grove는 파드 그룹을 KAI Scheduler에 전달합니다.
-zh: Grove 将由多种容器组构成的 AI 模型作为一个整体运行：统一启动、扩缩和调度。每个 Kubernetes 集群只能安装一个，供所有项目使用。NVIDIA Dynamo 使用它，它会将容器组的分组交给 KAI Scheduler。
-tc: Grove 將由多種容器組構成的 AI 模型作為一個單元執行：一併啟動、擴縮和排程這些容器組。每個 Kubernetes 叢集僅限安裝一個，供所有專案使用。NVIDIA Dynamo 會使用它，而它會將其容器組群組交給 KAI Scheduler。
-ja: Groveは、複数の種類のPodで構成されるAIモデルを1つの単位として実行し、まとめて起動、スケール、スケジュールします。クラスターごとに1つだけインストールし、すべてのプロジェクトで使用します。NVIDIA Dynamoが使用し、PodのグループをKAI Schedulerに渡します。
+chart: 'Grove, which runs AI models made of several kinds of pods as one unit: it starts, scales and schedules them together. A Kubernetes cluster takes one, for all its projects. NVIDIA Dynamo uses it, and it hands its groups of pods to KAI Scheduler.'
+en: 'Grove runs AI models that consist of several kinds of pods as one unit: it starts, scales, and schedules the pods together. It serves all projects, so install only one per Kubernetes cluster. NVIDIA Dynamo uses Grove, and Grove passes its pod groups to KAI Scheduler.'
+ko: Grove는 여러 종류의 파드로 구성된 AI 모델을 하나의 단위로 실행합니다. 파드의 시작, 스케일링 및 스케줄링을 한꺼번에 처리합니다. Kubernetes 클러스터에 하나만 설치하며, 모든 프로젝트에서 사용합니다. NVIDIA Dynamo가 Grove를 사용하며, Grove는 파드 그룹을 KAI Scheduler에 전달합니다.
+zh: Grove 将由多种容器组构成的 AI 模型作为一个整体运行：统一启动、扩缩和调度。每个 Kubernetes 集群只能安装一个，供所有项目使用。NVIDIA Dynamo 使用 Grove，Grove 则将容器组以组为单位交给 KAI Scheduler 调度。
+tc: Grove 將由多種容器組構成的 AI 模型作為一個單元執行：一併啟動、調整規模和排程這些容器組。每個 Kubernetes 叢集僅限安裝一個，供所有專案使用。NVIDIA Dynamo 會使用它，Grove 則將容器組群組交由 KAI Scheduler 排程。
+ja: Groveは、複数の種類のPodで構成されるAIモデルを1つの単位として実行し、まとめて起動、スケール、スケジュールします。クラスターごとに1つだけインストールし、すべてのプロジェクトで使用します。NVIDIA Dynamoが使用し、PodグループをKAI Schedulerに渡します。

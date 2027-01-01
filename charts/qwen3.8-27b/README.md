@@ -1,6 +1,6 @@
 # Qwen3.8-27B
 
-Qwen3.8-27B, a language model for chats, tools and reasoning in many languages.
+Qwen3.8-27B is a language model for chats, tool use, and reasoning in many languages.
 
 | | |
 |---|---|
