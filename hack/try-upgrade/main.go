@@ -44,6 +44,8 @@ type Case struct {
 	First []string `json:"first,omitempty"`
 	// Groups are the API groups of the CustomResourceDefinitions that it leaves in the cluster.
 	Groups []string `json:"groups,omitempty"`
+	// License says why the app's license need not be compared, where its source has no tag of the appVersion.
+	License string `json:"license,omitempty"`
 }
 
 func main() {
@@ -78,11 +80,14 @@ func run(base string, list, keep bool, apps []string) error {
 		fmt.Printf("::warning::%s has a new version, and no try in %s: nothing says whether it can be upgraded\n", app, casesDir)
 		summary("- ➖ `%s`: not tried, `%s` has nothing for it", app, casesDir)
 	}
-	if list || len(tries) == 0 {
+	if list {
 		for _, c := range tries {
 			fmt.Println(c.App)
 		}
 		return nil
+	}
+	if len(tries) == 0 {
+		return verdict(append(person(nil, without, nil, ""), "nothing was tried"))
 	}
 	if os.Getenv("KUBECONFIG") == "" && os.Getenv("KUBERNETES_SERVICE_HOST") == "" {
 		return errors.New("set KUBECONFIG to the file of a cluster that is there for tests")
@@ -130,7 +135,7 @@ func run(base string, list, keep bool, apps []string) error {
 	if len(failed) > 0 {
 		return fmt.Errorf("failed: %s", strings.Join(failed, ", "))
 	}
-	return nil
+	return verdict(person(tries, without, apps, old))
 }
 
 func (c Case) project() string { return "try-" + c.App }

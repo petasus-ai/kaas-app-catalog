@@ -310,7 +310,8 @@ images again. What it cannot do, such as a patch that no longer fits, stands in 
 checks fail until somebody does it on that branch. Renovate leaves a branch alone once somebody else has pushed to it. It makes one
 again only when it conflicts with `main`, or after a tick at rebase/retry in the pull request.
 
-**What a person decides.** No chart and no image merges itself, as the checks see no database that migrates and no GPU. A
+**What a person decides.** No chart and no image merges itself but those that are tried on a cluster, below, as the checks see no
+database that migrates and no GPU. A
 new major version is only a line in the Dependency Dashboard: tick it there, and the next run opens the pull request. Read the
 license again with it. The small programs beside an app, such as `registry.k8s.io`'s, wait there too, as they come with the next version of
 the app's own chart. The Actions, the base images and the Go modules merge by themselves after the checks, as in the other
@@ -330,7 +331,10 @@ image by the way it is written, and `test/catalog` fails for one that it would n
 **What is tried on a cluster.** `try.yml` takes each pull request of an app to a KaaS cluster of its own: it installs the app as `main` has
 it, puts something in, upgrades it, and looks whether the app works and still has it. [test/upgrade](test/upgrade/README.md) says how,
 and has the apps that can be tried so far; of another, the run says that it was not. The result stands in the pull request
-beside the other checks. A person still merges it.
+beside the other checks. An app that can be tried merges itself with a patch, and Grafana with a minor version too, when the try
+passed, every chart of the pull request was tried, and the license files at the top of the app's source are the same as
+before. Where one of these is not so, the status **Who merges** stays pending, and says why. LiteLLM does not merge itself, as its
+image is ours. A merge changes the image `:dev` alone: a cluster gets it with the next release.
 
 By hand: change the version in `hack/vendor/charts/<chart>.yaml`, in `charts/<chart>/values.yaml` or in a template, then
 `make bump`. It compares the files with the last commit.

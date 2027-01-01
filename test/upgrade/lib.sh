@@ -32,3 +32,6 @@ retry() {
 
 # up waits until an address answers: a Service takes a moment to send to a pod that is ready.
 up() { retry probe curl -fsS -o /dev/null --max-time 10 "$1"; }
+
+# in_pod runs a command in a pod of the project, such as the app's own client.
+in_pod() { local pod=$1; shift; kubectl exec -i -n "$NAMESPACE" "$pod" -- "$@"; }

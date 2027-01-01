@@ -22,6 +22,7 @@ concurrency:
 
 permissions:
   contents: read
+  statuses: write
 
 jobs:
   upgrade:
@@ -52,10 +53,29 @@ jobs:
           tar -xzf "$RUNNER_TEMP/helm.tgz" -C "$bin" --strip-components 1 linux-amd64/helm
           chmod +x "$bin/kubectl"
           echo "$bin" >> "$GITHUB_PATH"
-      - name: Upgrade
+      - name: GitHub's command line
         env:
+          GH: 2.108.0
+          GH_SHA256: 09e70fd99387e52be0194131aafbac111d3404970ccc0a936f77654bba5f691e
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/gh.tgz" "https://github.com/cli/cli/releases/download/v$GH/gh_${GH}_linux_amd64.tar.gz"
+          echo "$GH_SHA256  $RUNNER_TEMP/gh.tgz" | sha256sum -c
+          tar -xzf "$RUNNER_TEMP/gh.tgz" -C "$RUNNER_TEMP/bin" --strip-components 2 "gh_${GH}_linux_amd64/bin/gh"
+      - name: Upgrade
+        id: upgrade
+        env:
+          GH_TOKEN: ${{ github.token }}
           APPS: ${{ inputs.apps }}
           BASE: ${{ inputs.base || 'origin/main' }}
         run: |
           read -ra apps <<< "$APPS"
           go run ./hack/try-upgrade -base "$BASE" "${apps[@]}"
+      # Pending keeps Renovate from merging, and is not a failure: what was tried works, and a person looks at the rest.
+      - name: Say who merges
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STATE: ${{ steps.upgrade.outputs.state }}
+          TEXT: ${{ steps.upgrade.outputs.text }}
+        run: gh api --silent "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" -f state="$STATE" -f context="Who merges" -f description="$TEXT"

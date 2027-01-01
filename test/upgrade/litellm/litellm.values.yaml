@@ -1,0 +1,3 @@
+valkey:
+  host: valkey
+  passwordSecret: {name: valkey}
