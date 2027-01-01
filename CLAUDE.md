@@ -47,6 +47,20 @@ When you add or reword one, however small the change, settle the terms first and
 7. **Run `go test ./test/catalog -run 'Language|Glossary|Chinese'`.** It fails where a language is missing, where a text has a form the glossary rules
    out, characters of another language or a space that a line break left. It does not read for meaning: that is yours.
 
+## Work that has an approved mockup is done when it is the same
+
+A mockup that the user approved is the requirement, also for what this repository gives to its screens: apps, stack templates, models, descriptions
+and what the gateway does. Passing tests do not show that the result is what was approved.
+
+1. **Before you write code, sort every item of the mockup:** can be built as drawn, needs a function that is missing, cannot be built. Show the user
+   the last two groups in one table, with what you propose, and ask once. Never leave an item out or replace it on your own and tell it afterwards.
+2. **An item is done when what is behind it works.** No setting without an effect, and no number that nobody measured.
+3. **Report it as done only with the proof:** for a screen, the mockup and the built screen side by side, compared by someone who did not build it, and
+   in every case the list of all that still differs, each with its reason, and what was not tried, such as a real cluster or a GPU. Without these, say
+   that the work is in progress.
+
+The screens are in ks-console, whose `CLAUDE.md` has the whole procedure. The words follow the glossaries, also where a mockup has others.
+
 ## What a change brings with it
 
 CI fails when one of these is forgotten. For a new version of another's chart or image, `make bump` does all of it: write the
