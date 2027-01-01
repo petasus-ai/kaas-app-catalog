@@ -14,6 +14,7 @@
     "gomodTidy"
   ],
   "minimumReleaseAgeBehaviour": "timestamp-optional",
+  "prHourlyLimit": 0,
   "ignorePaths": [
     "charts/*/charts/**"
   ],
