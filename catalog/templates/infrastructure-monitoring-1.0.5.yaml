@@ -17,7 +17,7 @@
 apiVersion: stacks.petasus.io/v1alpha1
 kind: StackTemplate
 metadata:
-  name: infrastructure-monitoring-1.0.4
+  name: infrastructure-monitoring-1.0.5
   annotations:
     # The color of its frame in the App Store, and its drawing, from catalog/icons (make icons).
     catalog.petasus.io/area: platform
@@ -26,7 +26,7 @@ metadata:
     catalog.petasus.io/requires: shared-gateway,crd:clusters.postgresql.cnpg.io
 spec:
   name: infrastructure-monitoring
-  version: 1.0.4
+  version: 1.0.5
   state: Released
   displayName: Infrastructure Monitoring (NetBox, Zabbix)
   description: >-
@@ -209,7 +209,7 @@ spec:
     dependsOn: [monitor]
     helm:
       app: grafana
-      version: 1.0.1
+      version: 1.0.2
       project: infrastructure-monitoring
       releaseName: grafana
       values: |

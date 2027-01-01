@@ -195,7 +195,7 @@ images:
   - quay.io/petasus-ai/catalog/vllm/vllm-openai:v0.36.0
   gpt-oss-safeguard-20b-0.1.7:
   - quay.io/petasus-ai/catalog/vllm/vllm-openai:v0.36.0
-  grafana-1.0.1:
+  grafana-1.0.2:
   - quay.io/petasus-ai/catalog/curlimages/curl:8.24.0
   - quay.io/petasus-ai/catalog/grafana/grafana:13.4.1-distroless
   granite-4.2-8b-0.1.1:
@@ -705,7 +705,7 @@ levels:
   gpt-oss-20b-0.1.1: minimal
   gpt-oss-120b-0.1.8: minimal
   gpt-oss-safeguard-20b-0.1.7: minimal
-  grafana-1.0.1: standard
+  grafana-1.0.2: standard
   granite-4.2-8b-0.1.1: minimal
   grove-1.0.0: standard
   influxdb3-core-1.0.1: standard

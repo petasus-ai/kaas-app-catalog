@@ -2,7 +2,7 @@
 # https://grafana-community.github.io/helm-charts/index.yaml.
 # renovate: registryUrl=https://grafana-community.github.io/helm-charts
 - name: grafana
-  version: 15.7.0
-  url: https://github.com/grafana-community/helm-charts/releases/download/grafana-15.7.0/grafana-15.7.0.tgz
-  sha256: b1bf6c13658b3c56722b1120810e9b4b486f383d80010b14d9182351d634180f
+  version: 15.7.1
+  url: https://github.com/grafana-community/helm-charts/releases/download/grafana-15.7.1/grafana-15.7.1.tgz
+  sha256: 828f6c8c34d18193ebe5af4a5132329463617bd7e1f357e70f65c9b704d6abf9
   remove: [templates/tests]

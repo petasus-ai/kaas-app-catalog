@@ -108,7 +108,7 @@ grafana:
     image:
       registry: quay.io
       repository: kiwigrid/k8s-sidecar
-      tag: 2.20.0
+      tag: 2.20.1
   downloadDashboardsImage:
     registry: quay.io
     repository: petasus-ai/catalog/curlimages/curl

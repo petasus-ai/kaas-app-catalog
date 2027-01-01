@@ -190,7 +190,7 @@ uses an operator needs the operator there first, and the `admin` role in its pro
 
 | App | What it is | Level | Chart | App version | License |
 |---|---|---|---|---|---|
-| `grafana` | Grafana is a web UI for dashboards and for exploring metrics, logs, and traces. | `standard` | 1.0.1 | 13.4.1 | AGPL-3.0-only |
+| `grafana` | Grafana is a web UI for dashboards and for exploring metrics, logs, and traces. | `standard` | 1.0.2 | 13.4.1 | AGPL-3.0-only |
 | `opencost` | OpenCost shows the cost of the projects, workloads, and containers in the cluster, based on the CPU, memory, GPUs, and storage that they request and use. | `full` | 1.0.0 | 1.122.0 | Apache-2.0 |
 | `opentelemetry-collector` | OpenTelemetry Collector receives traces, metrics, and logs over OTLP and forwards them to the destinations that you set, such as the app tempo. | `standard` | 1.0.0 | 0.167.0 | Apache-2.0 |
 | `signoz` | SigNoz Community Edition collects the traces, metrics, and logs that your apps send with OpenTelemetry, and provides dashboards and alerts. | `full` | 1.1.0 | 0.157.2 | SigNoz community edition MIT; SigNoz OpenTelemetry Collector AGPL-3.0; ClickHouse Apache-2.0 |
