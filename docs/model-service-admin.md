@@ -1654,7 +1654,7 @@ the list of what can be saved sets the times at which it rests. Whoever may stop
 - A group goes on with its other models.
 - Somebody who starts the model in a rest has it until the rest would have ended. A model that somebody stopped before a rest stays stopped.
 - No rest begins while the version of the model is being changed, or while a new model waits for its first GPUs.
-- The time does not count as time in which the service was down.
+- The time does not count as time in which the service was down, and the calls refused in it do not count as failures of the model.
 
 In Kubernetes it is `spec.rest` of the `ModelServiceObjective` of the app's name, and `status.rest` has what the model does now.
 

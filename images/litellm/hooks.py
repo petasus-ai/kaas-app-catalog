@@ -226,10 +226,22 @@ def without_key():
 async def limits():
     """Which model answers a key with a smaller model, by what it has used."""
     import litellm
-    from litellm.proxy._types import UserAPIKeyAuth
+    from litellm.integrations.prometheus import PrometheusLogger
+    from litellm.proxy._types import ProxyException, UserAPIKeyAuth
 
     sys.path.insert(0, "/plugin")
     import petasus_hooks as hooks
+
+    # The console tells by the class of the error in LiteLLM's metrics that the model did not fail.
+    entries, names = hooks.entries, []
+    for mark in ({"halted": True}, {"rests": "2027-01-06T07:50:00Z"}):
+        hooks.entries = lambda model: [{"model_info": {"petasus_end": mark}}]
+        try:
+            hooks.not_halted("m")
+        except ProxyException as error:
+            names.append((PrometheusLogger._get_exception_class_name(error), error.code))
+    hooks.entries = entries
+    check("the names of the errors of a model that answers nobody now", names, [("ServiceHalted", "503"), ("ServiceResting", "503")])
 
     may = {"small"}
 
