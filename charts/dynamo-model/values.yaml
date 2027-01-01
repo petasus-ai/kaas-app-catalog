@@ -13,9 +13,14 @@ imagePullSecrets: []
 model:
   # The model, as <owner>/<name> on Hugging Face, and the name the API gives it.
   id: Qwen/Qwen3-8B
+  # Another name for the API to give it. Empty: the id.
+  servedName: ""
 
   # From Hugging Face, unless image is set: each worker has an init container that downloads the model
-  # to the volume, once for all of them, and vLLM itself makes no outside call.
+  # to the volume, once for all of them, and vLLM itself makes no outside call. Off, the model has to be on
+  # the volume already (persistence.existingClaim), at <id>/, as in Qwen/Qwen3-8B/config.json, and nothing
+  # is downloaded.
+  download: true
   # A branch, tag or commit.
   revision: main
   # Files of the repository to leave out: the same weights again in other formats.
@@ -56,6 +61,9 @@ persistence:
   # (ReadWriteMany). It has a volume of its own, <release>-models-<class>: a claim cannot change its
   # class.
   sharedStorageClass: ""
+  # A claim of your own to use instead, such as one that holds the models already. For workers on several
+  # nodes it has to be one that many nodes mount at once. The chart makes no volume then.
+  existingClaim: ""
 
 # The GPUs of each worker, all on one node, by Dynamic Resource Allocation.
 gpu:
@@ -88,10 +96,36 @@ worker:
   replicas: 1
 
 # Not tested by us, for want of the hardware: a model too large for one node. Each worker of aggregated runs over
-# this many nodes, with gpu.count GPUs on each (--pipeline-parallel-size). It needs persistence.sharedStorageClass
-# or model.image. It cannot be changed later either.
+# this many nodes, with gpu.count GPUs on each (--pipeline-parallel-size). It needs persistence.sharedStorageClass,
+# an existingClaim of that kind or model.image. It cannot be changed later either.
 multinode:
   nodeCount: 1
+
+# More workers while requests wait, and fewer again when one less would do, each kind by itself. The least of a
+# kind is its replicas above. It needs metrics.enabled, and the platform's monitoring, which offers metrics to
+# autoscalers: without it the number stays as it is. A worker of several nodes counts as one. Dynamo lets nothing
+# else change the number while it is on, and the upgrade that turns it off leaves the number as it is: the next one
+# sets replicas again. NOT TESTED with a model on GPUs yet.
+autoscaling:
+  enabled: false
+  # The most of each kind: prefill and decode with disaggregated, worker with aggregated.
+  prefill:
+    maxReplicas: 4
+  decode:
+    maxReplicas: 8
+  worker:
+    maxReplicas: 4
+  # How many requests may wait, on average, for each worker of a kind.
+  waitingPerReplica: 5
+  # One more worker when more have waited for afterSeconds, and one less after a quiet afterSeconds.
+  scaleUp: {afterSeconds: 60, pods: 1}
+  scaleDown: {afterSeconds: 600, pods: 1}
+
+# How vLLM reads the weights from the volume at a start.
+weightLoading:
+  # Run:ai Model Streamer reads with several threads at once. NOT TESTED on a GPU yet.
+  streamer: false
+  concurrency: 16
 
 # The nodes that the workers may run on, by name. Empty: any.
 placement:

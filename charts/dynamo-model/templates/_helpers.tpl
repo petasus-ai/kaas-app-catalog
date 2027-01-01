@@ -14,7 +14,11 @@ app.kubernetes.io/managed-by: {{ .Release.Service }}
 class or its access mode. */ -}}
 {{- define "dynamo-model.claimName" -}}
 {{- $shared := .Values.persistence.sharedStorageClass -}}
-{{- printf "%s-models%s" .Release.Name (empty $shared | ternary "" (printf "-%s" $shared)) -}}
+{{- .Values.persistence.existingClaim | default (printf "%s-models%s" .Release.Name (empty $shared | ternary "" (printf "-%s" $shared))) -}}
+{{- end }}
+
+{{- define "dynamo-model.servedName" -}}
+{{- .Values.model.servedName | default .Values.model.id -}}
 {{- end }}
 
 {{- /*
@@ -126,7 +130,12 @@ or decode) and, of the latter two, role, its end of the transfer from one to the
 {{- $nodes := int $values.multinode.nodeCount -}}
 name: {{ .kind }}
 type: {{ .kind }}
-replicas: {{ int (index $values .kind).replicas }}
+replicas: {{ include "dynamo-model.replicas" . }}
+{{- if $values.autoscaling.enabled }}
+# With it, and be it empty, Dynamo makes the DynamoGraphDeploymentScalingAdapter <release>-<kind>, which sets the
+# number of replicas from then on: the autoscaler (autoscaling.yaml) tells it.
+scalingAdapter: {}
+{{- end }}
 sharedMemorySize: {{ $values.shmSize }}
 {{- if gt $nodes 1 }}
 multinode:
@@ -149,10 +158,11 @@ podTemplate:
     resourceClaims:
     - name: gpu
       resourceClaimTemplateName: {{ include "dynamo-model.claimTemplateName" .root }}
-    {{- if or (not $values.model.image) $values.model.check }}
+    {{- $download := and $values.model.download (not $values.model.image) }}
+    {{- if or $download $values.model.check }}
     initContainers:
     {{- end }}
-    {{- if not $values.model.image }}
+    {{- if $download }}
     # The file .downloaded says which model and revision the directory holds, whole: with it the
     # pod starts without Hugging Face. A download cut short goes on where it stopped, and workers that
     # start together share one: hf locks each file.
@@ -220,7 +230,7 @@ podTemplate:
       - |
         {{- .root.Files.Get "files/check-model.py" | nindent 8 }}
       - {{ printf "--model=%s" $dir | quote }}
-      - {{ printf "--served-model-name=%s" $values.model.id | quote }}
+      - {{ printf "--served-model-name=%s" (include "dynamo-model.servedName" .root) | quote }}
       {{- /* Those of Dynamo itself vLLM does not know. */}}
       {{- range $extraArgs }}
       {{- if not (hasPrefix "--dyn" .) }}
@@ -241,7 +251,7 @@ podTemplate:
       command: [python3, -m, dynamo.vllm]
       args:
       - {{ printf "--model=%s" $dir | quote }}
-      - {{ printf "--served-model-name=%s" $values.model.id | quote }}
+      - {{ printf "--served-model-name=%s" (include "dynamo-model.servedName" .root) | quote }}
       {{- if .role }}
       - --disaggregation-mode={{ .kind }}
       - '--kv-transfer-config={"kv_connector":"NixlConnector","kv_role":"{{ .role }}"}'
@@ -253,6 +263,10 @@ podTemplate:
       {{- if and (eq $values.router.mode "kv") (ne .kind "decode") }}
       # Without it the router does not know what the worker has in its cache.
       - '--kv-events-config={"publisher":"zmq","topic":"kv-events","endpoint":"tcp://*:20080","enable_kv_cache_events":true}'
+      {{- end }}
+      {{- if $values.weightLoading.streamer }}
+      - --load-format=runai_streamer
+      - {{ printf "--model-loader-extra-config=%s" (dict "concurrency" (int $values.weightLoading.concurrency) | toJson) | quote }}
       {{- end }}
       {{- range $extraArgs }}
       - {{ . | quote }}
@@ -270,6 +284,51 @@ podTemplate:
         {{- end }}
       volumeMounts:
       {{- include "dynamo-model.modelMount" .root | nindent 6 }}
+{{- end }}
+
+{{- /*
+How many replicas the DynamoGraphDeployment is given of a kind of worker, called with the dict of dynamo-model.worker.
+With a scaling adapter, Dynamo refuses any other number than the one that is there, in the upgrades that turn it on
+and off too.
+*/ -}}
+{{- define "dynamo-model.replicas" -}}
+{{- $root := .root -}}
+{{- $kind := .kind -}}
+{{- $want := int (index $root.Values $kind).replicas -}}
+{{- if $root.Release.IsUpgrade -}}
+{{- range dig "spec" "components" list (lookup "nvidia.com/v1beta1" "DynamoGraphDeployment" $root.Release.Namespace $root.Release.Name | default dict) -}}
+{{- if and (eq .name $kind) (or $root.Values.autoscaling.enabled (hasKey . "scalingAdapter")) -}}
+{{- $want = int (hasKey . "replicas" | ternary .replicas 1) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- $want -}}
+{{- end }}
+
+{{- /*
+How loaded the workers of a kind are, as PromQL, for their autoscaler, in the way of the app vllm: over 1, the
+requests that wait for each worker in parts of waitingPerReplica; 0, when one worker less would do; 1 between them,
+and while a worker is starting. Nothing when no worker has metrics: the autoscaler then leaves the number as it is.
+A worker has vLLM's metrics from when it has loaded the model, and of one over several nodes the first node alone.
+So as long as there are fewer with metrics than the autoscaler wants, one is starting, or its metrics are missing,
+and none is added. One that waits for a GPU may still be taken away.
+Called with a dict of ns, release, kind and waiting.
+*/ -}}
+{{- define "dynamo-model.load" -}}
+{{- $m := printf "{namespace=%q,dynamo_graph=%q,dynamo_component_type=%q}" .ns .release .kind -}}
+{{- $waiting := printf "sum(vllm:num_requests_waiting%s)" $m -}}
+{{- $workers := printf "count(count by (pod) (vllm:num_requests_waiting%s))" $m -}}
+(
+  ({{ $waiting }} / {{ $workers }} / {{ .waiting }}) > 1
+  and {{ $workers }} >= max({__name__=~"kube_horizontalpodautoscaler_status_(current|desired)_replicas",namespace={{ .ns | quote }},horizontalpodautoscaler={{ printf "%s-%s" .release .kind | quote }}})
+  or
+  0 * (
+    {{ $waiting }} == 0
+    and sum(vllm:kv_cache_usage_perc{{ $m }}) <= 0.5 * ({{ $workers }} - 1)
+  )
+  or
+  0 * {{ $waiting }} + 1
+)
 {{- end }}
 
 {{- /* Arguments, given as a list or as one string split at its spaces, as a JSON list. */ -}}

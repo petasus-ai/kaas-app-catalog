@@ -50,17 +50,27 @@ func renderOn(t *testing.T, text string, install bool, objects ...string) ([]cha
 
 func renderChartOn(t *testing.T, ch *chart.Chart, text string, install bool, objects ...string) ([]charts.Object, error) {
 	t.Helper()
+	files, err := renderFilesOn(t, ch, text, install, objects...)
+	if err != nil {
+		return nil, err
+	}
+	return charts.ParseManifest(files[ch.Name()+"/templates/"+ch.Name()+".yaml"], "p")
+}
+
+func renderFilesOn(t *testing.T, ch *chart.Chart, text string, install bool, objects ...string) (map[string]string, error) {
+	t.Helper()
 	var have []runtime.Object
 	for _, o := range objects {
 		have = append(have, &unstructured.Unstructured{Object: parse(t, o)})
 	}
 	client := fake.NewSimpleDynamicClientWithCustomListKinds(runtime.NewScheme(), map[schema.GroupVersionResource]string{
-		{Version: "v1", Resource: "secrets"}:                                        "SecretList",
-		{Version: "v1", Resource: "persistentvolumeclaims"}:                         "PersistentVolumeClaimList",
-		{Group: "apps", Version: "v1", Resource: "deployments"}:                     "DeploymentList",
-		{Group: "autoscaling", Version: "v2", Resource: "horizontalpodautoscalers"}: "HorizontalPodAutoscalerList",
-		{Version: "v1", Resource: "services"}:                                       "ServiceList",
-		{Group: "scheduling.k8s.io", Version: "v1", Resource: "priorityclasses"}:    "PriorityClassList",
+		{Version: "v1", Resource: "secrets"}:                                          "SecretList",
+		{Version: "v1", Resource: "persistentvolumeclaims"}:                           "PersistentVolumeClaimList",
+		{Group: "apps", Version: "v1", Resource: "deployments"}:                       "DeploymentList",
+		{Group: "autoscaling", Version: "v2", Resource: "horizontalpodautoscalers"}:   "HorizontalPodAutoscalerList",
+		{Version: "v1", Resource: "services"}:                                         "ServiceList",
+		{Group: "scheduling.k8s.io", Version: "v1", Resource: "priorityclasses"}:      "PriorityClassList",
+		{Group: "nvidia.com", Version: "v1beta1", Resource: "dynamographdeployments"}: "DynamoGraphDeploymentList",
 	}, have...)
 	caps := chartutil.DefaultCapabilities.Copy()
 	caps.APIVersions = append(append(chartutil.VersionSet{}, caps.APIVersions...),
@@ -70,11 +80,7 @@ func renderChartOn(t *testing.T, ch *chart.Chart, text string, install bool, obj
 	if err != nil {
 		return nil, err
 	}
-	files, err := engine.RenderWithClientProvider(ch, vals, clusterOf{client})
-	if err != nil {
-		return nil, err
-	}
-	return charts.ParseManifest(files[ch.Name()+"/templates/"+ch.Name()+".yaml"], "p")
+	return engine.RenderWithClientProvider(ch, vals, clusterOf{client})
 }
 
 func rendered(t *testing.T, text string, objects ...string) []charts.Object {

@@ -15,7 +15,7 @@
 apiVersion: stacks.petasus.io/v1alpha1
 kind: StackTemplate
 metadata:
-  name: distributed-inference-1.0.14
+  name: distributed-inference-1.0.15
   annotations:
     # The color of its frame in the App Store, and its drawing, from catalog/icons (make icons).
     catalog.petasus.io/area: ai
@@ -24,7 +24,7 @@ metadata:
     catalog.petasus.io/requires: gpu,shared-gateway,crd:clusters.postgresql.cnpg.io
 spec:
   name: distributed-inference
-  version: 1.0.14
+  version: 1.0.15
   state: Released
   displayName: Distributed Inference
   description: >-
@@ -339,7 +339,7 @@ spec:
     timeout: 2h
     helm:
       app: dynamo-model
-      version: 1.3.0
+      version: 1.4.0
       project: distributed-inference
       releaseName: model
       # A queue belongs to the cluster, so it has the project's name.

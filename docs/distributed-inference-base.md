@@ -86,9 +86,12 @@ also need that model's device class.
    | `model.image` | An image with the model's files, for [a cluster without the Internet](distributed-inference.md#a-cluster-without-the-internet) |
    | `persistence.size` | The volume for the model's files, `40Gi` by default |
    | `persistence.sharedStorageClass` | For workers on several nodes, a storage class with ReadWriteMany |
+   | `persistence.existingClaim` | A volume of your own instead. With `model.download` off the model is on it already, at `<model.id>/` |
    | `gpu.count`, `gpu.deviceClass` | GPUs per worker, and which |
    | `placement.nodes` | The only servers that the workers may run on, by name. Without it, any with free GPUs |
    | `topology`, `prefill.replicas`, `decode.replicas`, `worker.replicas` | [How the model is spread](#how-the-model-is-spread) |
+   | `autoscaling.enabled` | [More workers while requests wait](#more-workers-while-requests-wait) |
+   | `weightLoading.streamer` | The weights are read with several threads at once. Not tested on GPUs |
    | `extraArgs` | How the model writes tool calls and its reasoning. The default is for Qwen3. |
 
 3. Leave `queue.name` at `dynamo`, the queue the base makes. It has no limit; the project's quota has.
@@ -167,8 +170,7 @@ With `router.mode` at `kv`, a question goes to the worker that has its beginning
 (`multinode.nodeCount`, with `persistence.sharedStorageClass` or `model.image`).
 
 The number of workers may change at any time, with **Edit Workers** on the page of the model in the console, or in the values. To change
-`topology` or `multinode.nodeCount`, delete the app and install it again under the same name: the model's files stay on their volume. Nothing
-changes the number of workers by itself. An install with values
+`topology` or `multinode.nodeCount`, delete the app and install it again under the same name: the model's files stay on their volume. An install with values
 that do not work together fails, and its message says which.
 
 With `model.check` at `true`, each worker first asks its vLLM whether it can run the model, and says so if not. To turn it on for a
@@ -177,6 +179,28 @@ model that runs restarts its workers.
 Prefill sends its work to decode over the ordinary pod network. For what that means for long prompts, and for RDMA, see
 [When to use it](distributed-inference.md#when-to-use-it) and
 [Run your own deployment](distributed-inference.md#run-your-own-deployment).
+
+### More workers while requests wait
+
+With `autoscaling.enabled`, an autoscaler for each kind of worker adds one while more than `autoscaling.waitingPerReplica` requests wait for
+each, and takes one away when one less would do. **Not tested by us with a model on GPUs.**
+
+| Value | What it is |
+|---|---|
+| `prefill.replicas`, `decode.replicas`, `worker.replicas` | The least of the kind |
+| `autoscaling.prefill.maxReplicas`, `autoscaling.decode.maxReplicas`, `autoscaling.worker.maxReplicas` | The most of the kind |
+| `autoscaling.scaleUp`, `autoscaling.scaleDown` | After how many seconds one is added, or taken away |
+
+- It goes by the metric `hpa_dynamo_load`, which the app makes in the platform's Prometheus. Without the platform's monitoring, or without a
+  value, the number stays as it is.
+- None is added while one is still starting. A worker over several nodes is one.
+- Dynamo's object `DynamoGraphDeploymentScalingAdapter` holds the number, and Dynamo refuses any other change of it. An upgrade keeps the
+  number that is there. So does the one that turns autoscaling off: the next upgrade sets `replicas` again.
+  With Helm 4 by hand, that next upgrade needs `--force-conflicts`. The platform uses Helm 3, which does not.
+
+```sh
+kubectl get hpa,dynamographdeploymentscalingadapter -n <project>
+```
 
 ## Change to the base
 

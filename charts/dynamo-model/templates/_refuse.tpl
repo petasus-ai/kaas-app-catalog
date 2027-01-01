@@ -1,3 +1,8 @@
+{{- /* The kinds of workers of the topology, as a JSON list. */ -}}
+{{- define "dynamo-model.kinds" -}}
+{{- eq .Values.topology "aggregated" | ternary (list "worker") (list "prefill" "decode") | toJson -}}
+{{- end }}
+
 {{- /*
 What does not work together, or works and ends in silence later. The platform says the same before an install.
 */ -}}
@@ -26,8 +31,34 @@ What does not work together, or works and ends in silence later. The platform sa
 {{- if and $split (gt $nodes 1) -}}
 {{- fail "multinode.nodeCount is for topology aggregated: a split model over several nodes is not tested" -}}
 {{- end -}}
-{{- if and (gt $nodes 1) (not $v.persistence.sharedStorageClass) (not $v.model.image) -}}
-{{- fail "with multinode.nodeCount, every node reads the model: set persistence.sharedStorageClass, or model.image" -}}
+{{- if and (gt $nodes 1) (not $v.persistence.sharedStorageClass) (not $v.persistence.existingClaim) (not $v.model.image) -}}
+{{- fail "with multinode.nodeCount, every node reads the model: set persistence.sharedStorageClass, an existingClaim that many nodes mount, or model.image" -}}
+{{- end -}}
+{{- if and $v.persistence.existingClaim $v.model.image -}}
+{{- fail "persistence.existingClaim and model.image are two places for one model: set one of them" -}}
+{{- end -}}
+{{- if and $v.persistence.existingClaim $v.persistence.sharedStorageClass -}}
+{{- fail "persistence.sharedStorageClass is for a volume that the chart makes, and with persistence.existingClaim it makes none: set one of them" -}}
+{{- end -}}
+{{- if $v.autoscaling.enabled -}}
+{{- if not $v.metrics.enabled -}}
+{{- fail "autoscaling.enabled needs metrics.enabled: it goes by the requests that wait" -}}
+{{- end -}}
+{{- if lt (int $v.autoscaling.waitingPerReplica) 1 -}}
+{{- fail "autoscaling.waitingPerReplica is 1 or more" -}}
+{{- end -}}
+{{- range include "dynamo-model.kinds" . | fromJsonArray -}}
+{{- $least := int (index $v .).replicas -}}
+{{- if lt $least 1 -}}
+{{- fail (printf "with autoscaling.enabled, %s.replicas is the least there are, 1 or more" .) -}}
+{{- end -}}
+{{- if le (int (index $v.autoscaling .).maxReplicas) $least -}}
+{{- fail (printf "autoscaling.%s.maxReplicas is over %s.replicas, the least there are" . .) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- if and $v.weightLoading.streamer (lt (int $v.weightLoading.concurrency) 1) -}}
+{{- fail "weightLoading.concurrency is 1 or more" -}}
 {{- end -}}
 {{- if and $v.placement.nodes (lt (len $v.placement.nodes) $nodes) -}}
 {{- fail (printf "placement.nodes has %d nodes, and multinode.nodeCount wants %d" (len $v.placement.nodes) $nodes) -}}
@@ -58,6 +89,9 @@ What does not work together, or works and ends in silence later. The platform sa
 {{- end -}}
 {{- if and (gt (len $arg) 3) (hasPrefix $arg "--trust-remote-code") -}}
 {{- fail (printf "extraArgs has %s: this app does not run code that a model brings. The app vllm does, with model.trustRemoteCode" $given) -}}
+{{- end -}}
+{{- if and $v.weightLoading.streamer (gt (len $arg) 6) (or (hasPrefix $arg "--load-format") (hasPrefix $arg "--model-loader-extra-config")) -}}
+{{- fail (printf "extraArgs has %s: weightLoading.streamer sets how the weights are read" $given) -}}
 {{- end -}}
 {{- if has $arg $short -}}
 {{- fail (printf "extraArgs has %s: the chart sets it itself, from gpu.count and multinode.nodeCount" $given) -}}
