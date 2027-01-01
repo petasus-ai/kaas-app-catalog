@@ -1171,10 +1171,11 @@ over. Give it a prefix of its own. The old months are in the storage as CSV, in 
 
 In **Resource Unit Prices** > **Budgets**, set what a workspace may cost in a month. The workspace sees its budget in **Monthly Cost**.
 
-- **A budget stops nothing.** At 80% the rule `WorkspaceBudgetNear` alerts, and at 100% the rule `WorkspaceBudgetReached`, both in the rule group
-  `workspace-budgets`. The messages go to the channels of the platform, and to
+- **A budget stops nothing.** At 80% the rule `WorkspaceBudgetNear` alerts, and at 100% the rule `WorkspaceBudgetReached`. The rule
+  `WorkspaceBudgetExpected` alerts before that, when the workspace will go over the budget at the rate of its use so far: that of this month, or
+  that of the next month by the last seven days. It is silent in the first seven days of a month. All are in the rule group `workspace-budgets`. The messages go to the channels of the platform, and to
   [the administrators of the workspace who want them](#alerts-to-the-people-they-concern).
-- It counts from the month in which you set it, and each month starts at 0. Past months keep the budget they had.
+- It counts from this month or from the next, as you choose, and each month starts at 0. Past months keep the budget they had.
 - A limit in tokens is another thing: it stops the calls of a key. See [Limits in tokens](#limits-in-tokens).
 
 ## How many replicas a model has
