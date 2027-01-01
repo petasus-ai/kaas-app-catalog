@@ -53,8 +53,7 @@ type API struct {
 func (m *Model) apiRequest() *APIRequest {
 	for i := range m.Profiles {
 		if p := &m.Profiles[i]; p.Unavailable == "" {
-			return &APIRequest{Name: m.Name, Kind: m.Kind,
-				EngineRequest: EngineRequest{ID: m.Source.ID, Revision: m.Source.Revision, Args: m.Args(p)}}
+			return &APIRequest{Name: m.Name, Kind: m.Kind, EngineRequest: m.engineRequest(p)}
 		}
 	}
 	return nil

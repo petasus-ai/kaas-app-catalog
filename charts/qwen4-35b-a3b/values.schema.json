@@ -1,0 +1,46 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "properties": {
+    "vllm": {
+      "properties": {
+        "persistence": {
+          "properties": {
+            "size": {
+              "description": "The model takes 60.2 GB. The volume stays when the app is deleted.",
+              "form": true,
+              "title": "Volume Size",
+              "type": "string"
+            },
+            "storageClass": {
+              "description": "Leave it empty for the cluster's default.",
+              "form": true,
+              "title": "Storage Class",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "profile": {
+          "defaultValue": "standard-h100-80gb",
+          "description": "How the model runs, and on which GPU. One that is not tested yet may not fit on it, or be slow.",
+          "enum": [
+            "standard-h100-80gb"
+          ],
+          "form": true,
+          "options": [
+            {
+              "label": "Standard: 1 × H100 80GB, up to 65,536 tokens (not tested yet)",
+              "value": "standard-h100-80gb"
+            }
+          ],
+          "render": "select",
+          "title": "Profile",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    }
+  },
+  "title": "Qwen4-35B-A3B",
+  "type": "object"
+}

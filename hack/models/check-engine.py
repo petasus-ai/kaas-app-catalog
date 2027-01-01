@@ -53,8 +53,12 @@ def check(request):
         model = snapshot_download(request["id"], revision=request["revision"], ignore_patterns=LEAVE_OUT, local_dir=home + "/model")
         with open(os.path.join(model, "config.json"), encoding="utf-8") as f:
             out["configArchitecture"] = (json.load(f).get("architectures") or [""])[0]
+        args = request["args"]
+        # As charts/vllm has it: before the model's own arguments.
+        if request.get("tokenizer"):
+            args = [f"--tokenizer={model}/{request['tokenizer']}", *args]
         run = subprocess.run(
-            [sys.executable, "-P", CHECK, model, "--served-model-name=m", "--host=0.0.0.0", "--port=8000", *request["args"]],
+            [sys.executable, "-P", CHECK, model, "--served-model-name=m", "--host=0.0.0.0", "--port=8000", *args],
             capture_output=True, text=True, timeout=600,
             # As the chart has it: what the model needs from elsewhere shows here.
             env={**os.environ, "HOME": home, "HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1", "VLLM_NO_USAGE_STATS": "1"},
@@ -62,7 +66,7 @@ def check(request):
         said = [line for line in run.stdout.splitlines() if re.match(r"vLLM \S+ supports this model|Could not", line)]
         print(request["id"], run.returncode, *said, run.stderr[-3000:], sep="\n", file=sys.stderr)
         found = re.search(r"^vLLM \S+ supports this model, as (\w+), and its tokenizer$", run.stdout, re.M)
-        wrong = parsers([model, *request["args"]])
+        wrong = parsers([model, *args])
         if found:
             out["architecture"] = found.group(1)
         out["supported"] = run.returncode == 0 and bool(found) and not wrong
@@ -118,7 +122,7 @@ def main():
     print(f"engine: {asked['engine']}\nversion: {asked['version']}\nchecks:")
     for c in checks:
         # A JSON text is YAML too.
-        for i, key in enumerate(k for k in ("id", "revision", "args", "configArchitecture", "architecture", "supported", "reason") if k in c):
+        for i, key in enumerate(k for k in ("id", "revision", "tokenizer", "args", "configArchitecture", "architecture", "supported", "reason") if k in c):
             print(("- " if i == 0 else "  ") + f"{key}: {json.dumps(c[key])}")
     print("knows:")
     for key, names in knows().items():

@@ -10,7 +10,7 @@ descriptions:
   ja: 企業が定めたルールで質問と回答を判定するガードレールモデル。
 # Offered before its tests on a GPU, and named so in the App Store. 1.0.0, without offerUntested, comes
 # once every profile here has passed.
-chartVersion: 0.1.4
+chartVersion: 0.1.5
 offerUntested: true
 kind: chat
 use: guardrail

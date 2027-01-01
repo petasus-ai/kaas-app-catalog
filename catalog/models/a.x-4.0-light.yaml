@@ -9,7 +9,7 @@ descriptions:
   ja: 韓国語の理解と文書作成に合わせた軽量モデル。
 # Offered before its tests on a GPU, and named so in the App Store. 1.0.0, without offerUntested, comes
 # once every profile here has passed.
-chartVersion: 0.1.5
+chartVersion: 0.1.6
 offerUntested: true
 kind: chat
 use: korean

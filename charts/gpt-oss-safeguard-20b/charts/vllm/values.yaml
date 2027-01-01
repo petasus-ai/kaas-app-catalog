@@ -26,6 +26,9 @@ model:
   # A branch, tag or commit. Of a model from S3, the sum (sha256:...) of the folder's list of files, which the console's
   # import finds: with it a folder that has changed is not downloaded.
   revision: main
+  # The directory of the model's files that has the tokenizer, such as tokenizer-compat, for a model that keeps one of
+  # its own there. Empty: it is beside the config.json.
+  tokenizer: ""
   # Files of the repository to leave out: the same weights again in other formats.
   exclude: ["original/*", "metal/*", "onnx/*", "*.gguf", "*.pth"]
   # A mirror of Hugging Face, such as https://hf.example.com. Empty: https://huggingface.co.

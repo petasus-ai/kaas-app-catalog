@@ -104,6 +104,8 @@ type Source struct {
 	Architecture string `json:"architecture"`
 	// WeightsGB is the size of the weights, in 10^9 bytes.
 	WeightsGB float64 `json:"weightsGB"`
+	// Tokenizer is the directory of the repository with the tokenizer, where that is not beside config.json.
+	Tokenizer string `json:"tokenizer,omitempty"`
 	// TokenRequired says that Hugging Face gives the model to an account that has agreed to its terms alone.
 	TokenRequired bool `json:"tokenRequired,omitempty"`
 }
@@ -338,7 +340,9 @@ var (
 	namePattern   = regexp.MustCompile(`^[a-z0-9]([-a-z0-9.]{0,38}[a-z0-9])?$`)
 	idPattern     = regexp.MustCompile(`^[A-Za-z0-9][-A-Za-z0-9._]*/[A-Za-z0-9][-A-Za-z0-9._]*$`)
 	commitPattern = regexp.MustCompile(`^[0-9a-f]{40}$`)
-	intentPattern = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
+	// directoryPattern has no "..", as no part begins with a dot.
+	directoryPattern = regexp.MustCompile(`^[A-Za-z0-9_-][A-Za-z0-9._-]*(/[A-Za-z0-9_-][A-Za-z0-9._-]*)*$`)
+	intentPattern    = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 	// h100-80gb.gpu.nvidia.com: the GPU's name and its memory.
 	wholeGPU    = regexp.MustCompile(`^([a-z0-9]+(?:-[a-z0-9]+)*-([0-9]+)gb)\.gpu\.nvidia\.com$`)
 	datePattern = regexp.MustCompile(`^20[0-9]{2}-[01][0-9]-[0-3][0-9]$`)
@@ -404,6 +408,12 @@ func (m *Model) check() error {
 	}
 	if !commitPattern.MatchString(m.Source.Revision) {
 		no("source.revision %q is not a commit: a branch or a tag may change under a test", m.Source.Revision)
+	}
+	if t := m.Source.Tokenizer; t != "" && !directoryPattern.MatchString(t) {
+		no("source.tokenizer %q is not a directory of the repository, such as tokenizer-compat", t)
+	}
+	if _, ok := m.Engines[Distributed]; ok && m.Source.Tokenizer != "" {
+		no("engines.%s: the app dynamo-model takes no source.tokenizer", Distributed)
 	}
 	if m.Source.WeightsGB <= 0 {
 		no("source.weightsGB is the weights' size")
@@ -704,7 +714,7 @@ func (m *Model) Args(p *Profile) []string {
 // Digest is of all that decides how the profile runs on the class: a test of one says nothing of another.
 func (m *Model) Digest(p *Profile, c *Class, on On) string {
 	data, err := json.Marshal([]interface{}{
-		m.Kind, m.Source.ID, m.Source.Revision, m.Engines[p.Engine].Settings, p.Engine, p.Values, p.GPU.PodGroups,
+		m.Kind, m.Source.ID, m.Source.Revision, m.Source.Tokenizer, m.Engines[p.Engine].Settings, p.Engine, p.Values, p.GPU.PodGroups,
 		c.DeviceClass, c.Selectors, on.Chart, on.EngineVersion,
 	})
 	if err != nil {
