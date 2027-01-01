@@ -314,7 +314,9 @@ func (s *Syncer) Sync(ctx context.Context, templates []*Template) (*Result, erro
 	return res, nil
 }
 
-// restyle gives a template the catalog made the icon and the area of its file, when it has others.
+// restyle gives a template the catalog made the icon and the area of its file, when it has others, and what the file
+// says of the backups, when it has nothing: a console from before that field has left it out. A released template
+// takes all three.
 func (s *Syncer) restyle(ctx context.Context, t *Template, there *unstructured.Unstructured) error {
 	if there.GetLabels()[LabelBuiltin] != "true" {
 		return nil
@@ -325,17 +327,25 @@ func (s *Syncer) restyle(ctx context.Context, t *Template, there *unstructured.U
 			change[key] = want[key]
 		}
 	}
-	if len(change) == 0 {
+	patch := map[string]interface{}{}
+	if len(change) > 0 {
+		patch["metadata"] = map[string]interface{}{"annotations": change}
+	}
+	backup, says, _ := unstructured.NestedSlice(t.Object.Object, "spec", "backup")
+	if _, has, _ := unstructured.NestedSlice(there.Object, "spec", "backup"); says && !has {
+		patch["spec"] = map[string]interface{}{"backup": backup}
+	}
+	if len(patch) == 0 {
 		return nil
 	}
-	patch, err := json.Marshal(map[string]interface{}{"metadata": map[string]interface{}{"annotations": change}})
+	data, err := json.Marshal(patch)
 	if err != nil {
 		return err
 	}
-	if _, err := s.Dynamic.Resource(StackTemplates).Patch(ctx, t.Name(), types.MergePatchType, patch, metav1.PatchOptions{FieldManager: "kaas-catalog"}); err != nil {
-		return fmt.Errorf("give the stack template %s its icon: %w", t.Name(), err)
+	if _, err := s.Dynamic.Resource(StackTemplates).Patch(ctx, t.Name(), types.MergePatchType, data, metav1.PatchOptions{FieldManager: "kaas-catalog"}); err != nil {
+		return fmt.Errorf("give the stack template %s what its file has: %w", t.Name(), err)
 	}
-	klog.Infof("gave the stack template %s its icon", t.Name())
+	klog.Infof("gave the stack template %s the icon and the words of its file", t.Name())
 	return nil
 }
 

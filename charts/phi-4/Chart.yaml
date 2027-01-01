@@ -1,0 +1,32 @@
+# Made by make models from catalog/models/phi-4.yaml; do not edit it.
+annotations:
+  catalog.petasus.io/license: model MIT; vLLM Apache-2.0; the image holds NVIDIA's
+    CUDA libraries, under NVIDIA's terms
+  catalog.petasus.io/model: chat
+  catalog.petasus.io/requires: gpu
+apiVersion: v2
+appVersion: 0.36.0
+dependencies:
+- name: vllm
+  version: 1.9.0
+description: 'phi-4, Microsoft''s language model for mathematics and logic, in English.
+  Not tested on a GPU yet: what it needs of one is an estimate. The app runs phi-4
+  with vLLM, and offers it to the cluster''s model gateway. The model comes from Hugging
+  Face, once, to a volume that stays when the app is deleted.'
+home: https://huggingface.co/microsoft/phi-4
+keywords:
+- model
+- chat
+- vllm
+- gpu
+kubeVersion: '>=1.34.0-0'
+maintainers:
+- name: Petasus
+  url: https://github.com/petasus-ai/kaas-app-catalog
+name: phi-4
+sources:
+- https://github.com/petasus-ai/kaas-app-catalog
+- https://github.com/vllm-project/vllm
+type: application
+version: 0.1.0
+icon: data:image/svg+xml;base64,PHN2ZyBoZWlnaHQ9IjI0IiB2aWV3Qm94PSIwIDAgMjQgMjQiIHdpZHRoPSIyNCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cGF0aCBkPSJNMTEuNDkgMkgydjkuNDkyaDkuNDkyVjJoLS4wMDJ6IiBmaWxsPSIjRjI1MDIyIj48L3BhdGg+PHBhdGggZD0iTTIyIDJoLTkuNDkydjkuNDkySDIyVjJ6IiBmaWxsPSIjN0ZCQTAwIj48L3BhdGg+PHBhdGggZD0iTTExLjQ5IDEyLjUwOEgyVjIyaDkuNDkydi05LjQ5MmgtLjAwMnoiIGZpbGw9IiMwMEE0RUYiPjwvcGF0aD48cGF0aCBkPSJNMjIgMTIuNTA4aC05LjQ5MlYyMkgyMnYtOS40OTJ6IiBmaWxsPSIjRkZCOTAwIj48L3BhdGg+PC9zdmc+

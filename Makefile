@@ -136,6 +136,9 @@ litellm-image:
 	docker run --rm -i --network none -v "$(CURDIR)/charts/litellm/files:/plugin:ro" --entrypoint python $(LITELLM_IMAGE) - < images/litellm/hooks.py
 	docker run --rm -i --network none -v "$(CURDIR)/charts/litellm/files:/plugin:ro" --entrypoint python $(LITELLM_IMAGE) - < images/litellm/guard_scan.py
 	docker run --rm -i --network none -v "$(CURDIR)/charts/litellm/files:/plugin:ro" --entrypoint python $(LITELLM_IMAGE) - < images/litellm/guard.py
+	docker run -d --rm --name litellm-bodies-db --network none --add-host chat.shop.svc:127.0.0.1 -e POSTGRES_HOST_AUTH_METHOD=trust -e POSTGRES_DB=guardrails docker.io/library/postgres:17-alpine
+	docker run --rm -i --network container:litellm-bodies-db -v "$(CURDIR)/charts/litellm/files:/plugin:ro" --entrypoint python $(LITELLM_IMAGE) - < images/litellm/bodies.py; \
+		status=$$?; docker rm -f litellm-bodies-db; exit $$status
 
 # The charts as the image carries them, into dist/charts.
 package:

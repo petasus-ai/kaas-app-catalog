@@ -9,10 +9,11 @@ descriptions:
   ja: 韓国語の理解と文書作成に合わせた軽量モデル。
 # Offered before its tests on a GPU, and named so in the App Store. 1.0.0, without offerUntested, comes
 # once every profile here has passed.
-chartVersion: 0.1.6
+chartVersion: 0.1.7
 offerUntested: true
 kind: chat
 use: korean
+order: 70
 icon: skt
 level: minimal
 contextLength: 16384
@@ -45,8 +46,28 @@ profiles:
   values: {maxModelLen: 16384}
   gpu:
     podGroups: [{pods: 1, gpusPerPod: 1}]
-    # Estimated: 14.5 GB of weights and 1 GB for one request of 16,384 tokens.
+    # Estimated: 14.5 GB of weights and 1.0 GB for one request of 16,384 tokens.
     minMemoryGB: 20
     classes:
+    - name: mig-1g-23gb
+      deviceClass: mig.nvidia.com
+      selectors: ['device.attributes["gpu.nvidia.com"].profile == "1g.23gb"']
+      memoryGB: 23
+      test: {status: pending}
+    - deviceClass: b200-180gb.gpu.nvidia.com
+      test: {status: pending}
+    - deviceClass: h100-80gb.gpu.nvidia.com
+      test: {status: pending}
+# Several pods of the same, each on a GPU of its own: the install form starts with four.
+- intent: many-users
+  engine: vllm
+  values: {maxModelLen: 16384}
+  gpu:
+    podGroups: [{pods: 1, gpusPerPod: 1}]
+    # Estimated: 14.5 GB of weights and 1.0 GB for one request of 16,384 tokens.
+    minMemoryGB: 20
+    classes:
+    - deviceClass: b200-180gb.gpu.nvidia.com
+      test: {status: pending}
     - deviceClass: h100-80gb.gpu.nvidia.com
       test: {status: pending}

@@ -32,17 +32,20 @@ Steps 1 to 4 can go in alone, and CI then checks that vLLM knows the model. The 
 | `offerUntested` | `true` offers the profiles that wait for their test too, [named as such](#before-the-test) |
 | `descriptions` | The description in the console's other languages: `ko`, `zh`, `tc`, `ja`. The card in the App Store has room for two short lines |
 | `use` | What the model is best at, which is its filter in the App Store: `chat`, `reasoning`, `coding`, `korean`, `guardrail` or `embedding`. A model has one |
+| `order` | The model's place on the App Store's shelf, the smallest first. They go by tens, so that another fits between |
+| `featured` | `true` puts the model over the shelf. Three have it: one for chats, one for code and one for the search of documents |
 | `languages` | `count`, and `atLeast: true` for "over 100". Only what the maker says, and `korean: true` only where the maker names Korean. Without it the App Store says that the maker names none |
 | `reasoning` | What a request may set: `levels`, how many depths of `reasoning_effort` the model's card names, and `switch: true` where reasoning can be turned off |
 | `source.revision` | A commit. A branch may change after the test |
 | `source.architecture` | The first of `architectures` in the `config.json` of that commit |
-| `source.weightsGB` | The size of the weights in 10^9 bytes. The volume's size comes from it |
+| `source.weightsGB` | The size of the weights in 10^9 bytes, without those of `source.exclude`. The volume's size comes from it |
+| `source.exclude` | Files of the repository that vLLM does not read, which are not downloaded. Mistral's have the weights twice: vLLM reads `consolidated*`, so `model-*.safetensors` is here |
 | `source.tokenizer` | The directory of the repository with the tokenizer, where it is not beside `config.json`, such as `tokenizer-compat` of Qwen4. The chart makes `--tokenizer` of it |
 | `engines.vllm.minVersion` | The lowest vLLM known to run the model |
 | `engines.vllm.extraArgs` | The arguments of `vllm serve` for every profile, each as `--name=value`. Other settings of a profile may be here too, such as `startupMinutes`. What is [a value of the chart](model-server-values.md) is not an argument here: `maxNumSeqs`, not `--max-num-seqs` |
-| `engines.vllm.imageInput.offered` | `true` once the model has passed its test with pictures. Users can then turn them on |
+| `engines.vllm.imageInput.offered` | `true` for a model that takes pictures. They are off until a user turns them on, and with `offerUntested` the console says that they are not tested |
 | `engines.dynamo` | For a chat model that may be spread over several workers with the app `dynamo-model`: `minVersion`, the lowest Dynamo known to run it, and `extraArgs`. Dynamo has [names of its own](https://docs.nvidia.com/dynamo/) for the parsers, `--dyn-tool-call-parser` and `--dyn-reasoning-parser`. They go into the app's values under `distributed`, for the console alone |
-| `profiles[].intent` | `standard`, `long-context` or `many-users` |
+| `profiles[].intent` | `standard`, `long-context` for more tokens than that, or `many-users`, for which the install form starts with four pods |
 | `profiles[].unavailable` | Why nobody can have the profile yet, in a sentence for users. It needs no GPU and no test |
 | `profiles[].values.maxModelLen` | The most tokens of a request and its answer together |
 | `profiles[].values.kvOffload.sizeGiB` | The memory of the node for the KV cache. The pod asks for as much more |

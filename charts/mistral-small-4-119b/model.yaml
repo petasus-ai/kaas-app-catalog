@@ -1,0 +1,126 @@
+# Made by make models from catalog/models/mistral-small-4-119b.yaml; do not edit it.
+apis:
+  byEngine: true
+  date: "2027-01-01"
+  engineVersion: 0.36.0
+  gateway: v1.115.1-oss.3
+  paths:
+  - answers: true
+    features:
+      json: true
+      stream: true
+      tools: true
+    limits:
+      month: true
+      requests: true
+      tokens: true
+    path: /v1/chat/completions
+  - answers: true
+    features:
+      followUp: false
+      json: true
+      stream: true
+      tools: true
+    limits:
+      month: true
+      requests: true
+      tokens: true
+    path: /v1/responses
+  - answers: true
+    features:
+      json: true
+      stream: true
+      tools: true
+    limits:
+      month: true
+      requests: true
+      tokens: true
+    path: /v1/messages
+  - answers: true
+    features:
+      stream: true
+    limits:
+      month: true
+      requests: true
+      tokens: true
+    path: /v1/completions
+  - answers: false
+    path: /v1/embeddings
+  - answers: false
+    path: /v1/rerank
+contextLength: 1048576
+descriptions:
+  ja: 会話と推論を兼ねる汎用モデル。
+  ko: 대화와 추론을 함께 하는 범용 모델.
+  tc: 兼顧對話與推理的通用模型。
+  zh: 兼顾对话与推理的通用模型。
+displayName: Mistral-Small-4-119B
+engine:
+  chart: 1.9.0
+  name: vllm
+  version: 0.36.0
+imageInput: true
+kind: chat
+languages:
+  count: 24
+  korean: true
+license:
+  commercialUse: true
+  name: Apache-2.0
+  url: https://huggingface.co/mistralai/Mistral-Small-4-119B-2603
+name: mistral-small-4-119b
+order: 110
+profiles:
+- engine: vllm
+  gpu:
+    deviceClass: b200-180gb.gpu.nvidia.com
+    minMemoryGB: 135
+    podGroups:
+    - gpusPerPod: 1
+      pods: 1
+  intent: standard
+  maxModelLen: 65536
+  name: standard-b200-180gb
+  test:
+    status: pending
+  title: 'Standard: 1 × B200 180GB, up to 65,536 tokens (not tested yet)'
+- engine: vllm
+  gpu:
+    deviceClass: b200-180gb.gpu.nvidia.com
+    minMemoryGB: 137
+    podGroups:
+    - gpusPerPod: 1
+      pods: 1
+  intent: long-context
+  maxModelLen: 131072
+  name: long-context-b200-180gb
+  test:
+    status: pending
+  title: 'Long documents and chats: 1 × B200 180GB, up to 131,072 tokens (not tested
+    yet)'
+- engine: vllm
+  gpu:
+    deviceClass: b200-180gb.gpu.nvidia.com
+    minMemoryGB: 135
+    podGroups:
+    - gpusPerPod: 1
+      pods: 1
+  intent: many-users
+  maxModelLen: 65536
+  name: many-users-b200-180gb
+  test:
+    status: pending
+  title: 'Many users at once: 1 × B200 180GB, up to 65,536 tokens (not tested yet)'
+reasoning:
+  switch: true
+requirements:
+  kubernetes: '>=1.34.0'
+  nvidiaDriver: '>=580'
+source:
+  architecture: Mistral3ForConditionalGeneration
+  exclude:
+  - model-*.safetensors
+  id: mistralai/Mistral-Small-4-119B-2603
+  revision: 7ecb947bde3885a67436a956c76681660eb32456
+  weightsGB: 120.93
+use: chat

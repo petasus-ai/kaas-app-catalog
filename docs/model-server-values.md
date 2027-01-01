@@ -15,7 +15,7 @@ engine. It is a copy that [`make check-engine`](authoring-models.md#the-engines-
 
 ## What an upgrade restarts
 
-The upgrade to 1.5.0 starts every model anew. Those from 1.5.0 to 1.6.0, to 1.7.0 and to 1.8.0 start none.
+The upgrade to 1.5.0 starts every model anew. Those from 1.5.0 up to 1.9.0 start none.
 
 | Changed | Pods |
 |---|---|
@@ -54,8 +54,8 @@ the profile, `overrides`. Maps such as `kvOffload` are put together key by key, 
 ### Pictures
 
 `imageInput.enabled` lets a request bring up to `maxImages` pictures inside it, as `data:` addresses. vLLM refuses every
-`http` address and every file, and videos and sounds. With a profile it needs `imageInput.offered`, which only a model file sets, once the
-model has passed its test with pictures.
+`http` address and every file, and videos and sounds. With a profile it needs `imageInput.offered`, which only a model
+file sets, for a model that takes pictures.
 
 ## Refused arguments
 

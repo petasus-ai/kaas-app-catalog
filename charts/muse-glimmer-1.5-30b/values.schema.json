@@ -1,0 +1,71 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "properties": {
+    "vllm": {
+      "properties": {
+        "persistence": {
+          "properties": {
+            "size": {
+              "description": "The model takes 59.6 GB. The volume stays when the app is deleted.",
+              "form": true,
+              "title": "Volume Size",
+              "type": "string"
+            },
+            "storageClass": {
+              "description": "Leave it empty for the cluster's default.",
+              "form": true,
+              "title": "Storage Class",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "profile": {
+          "defaultValue": "standard-b200-180gb",
+          "description": "How the model runs, and on which GPU. One that is not tested yet may not fit on it, or be slow.",
+          "enum": [
+            "standard-b200-180gb",
+            "standard-h100-80gb",
+            "long-context-b200-180gb",
+            "long-context-h100-80gb",
+            "many-users-b200-180gb",
+            "many-users-h100-80gb"
+          ],
+          "form": true,
+          "options": [
+            {
+              "label": "Standard: 1 × B200 180GB, up to 65,536 tokens (not tested yet)",
+              "value": "standard-b200-180gb"
+            },
+            {
+              "label": "Standard: 1 × H100 80GB, up to 65,536 tokens (not tested yet)",
+              "value": "standard-h100-80gb"
+            },
+            {
+              "label": "Long documents and chats: 1 × B200 180GB, up to 262,144 tokens (not tested yet)",
+              "value": "long-context-b200-180gb"
+            },
+            {
+              "label": "Long documents and chats: 1 × H100 80GB, up to 262,144 tokens (not tested yet)",
+              "value": "long-context-h100-80gb"
+            },
+            {
+              "label": "Many users at once: 1 × B200 180GB, up to 65,536 tokens (not tested yet)",
+              "value": "many-users-b200-180gb"
+            },
+            {
+              "label": "Many users at once: 1 × H100 80GB, up to 65,536 tokens (not tested yet)",
+              "value": "many-users-h100-80gb"
+            }
+          ],
+          "render": "select",
+          "title": "Profile",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    }
+  },
+  "title": "Muse-Glimmer-1.5-30B",
+  "type": "object"
+}

@@ -240,8 +240,8 @@ Copyright The Backstage Authors, Apache License 2.0, without their maps and type
 The Apache License 2.0 is in LICENSE. The full text of a license whose chart holds none is in the
 repository named beside it.
 
-The logos in catalog/icons/apps are trademarks of their owners, shown to name the software each app
-installs. They come from the projects themselves, the CNCF artwork repository, and the icon
+The logos in catalog/icons/apps and catalog/icons/models are trademarks of their owners, shown to name
+the software each app installs and the makers of the models. They come from the projects themselves, the CNCF artwork repository, and the icon
 collections homarr-labs/dashboard-icons (Apache-2.0), gilbarbara/logos (CC0-1.0), Devicon (MIT) and
 LobeHub Icons (MIT), set on a transparent square. Those of web-app and grove, and the drawings in
 catalog/icons/templates, are the catalog's own.

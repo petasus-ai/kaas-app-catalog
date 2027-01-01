@@ -1,6 +1,6 @@
 # Made by make models from catalog/models/gpt-oss-120b.yaml; do not edit it.
 apis:
-  date: "2026-12-31"
+  date: "2027-01-01"
   engineVersion: 0.36.0
   gateway: v1.115.1-oss.3
   paths:
@@ -51,7 +51,7 @@ descriptions:
   zh: 擅长分步推理和工具调用的模型。
 displayName: gpt-oss-120b
 engine:
-  chart: 1.8.0
+  chart: 1.9.0
   name: vllm
   version: 0.36.0
 kind: chat
@@ -63,7 +63,21 @@ license:
   name: Apache-2.0
   url: https://huggingface.co/openai/gpt-oss-120b/blob/b5c939de8f754692c1647ca79fbf85e8c1e70f8a/LICENSE
 name: gpt-oss-120b
+order: 20
 profiles:
+- engine: vllm
+  gpu:
+    deviceClass: b200-180gb.gpu.nvidia.com
+    minMemoryGB: 78
+    podGroups:
+    - gpusPerPod: 1
+      pods: 1
+  intent: standard
+  maxModelLen: 65536
+  name: standard-b200-180gb
+  test:
+    status: pending
+  title: 'Standard: 1 × B200 180GB, up to 65,536 tokens (not tested yet)'
 - engine: vllm
   gpu:
     deviceClass: h100-80gb.gpu.nvidia.com
@@ -80,22 +94,43 @@ profiles:
 - engine: vllm
   gpu:
     deviceClass: b200-180gb.gpu.nvidia.com
+    minMemoryGB: 83
+    podGroups:
+    - gpusPerPod: 1
+      pods: 1
+  intent: long-context
+  maxModelLen: 131072
+  name: long-context-b200-180gb
+  test:
+    status: pending
+  title: 'Long documents and chats: 1 × B200 180GB, up to 131,072 tokens (not tested
+    yet)'
+- engine: vllm
+  gpu:
+    deviceClass: b200-180gb.gpu.nvidia.com
     minMemoryGB: 78
     podGroups:
     - gpusPerPod: 1
       pods: 1
-  intent: standard
+  intent: many-users
   maxModelLen: 65536
-  name: standard-b200-180gb
+  name: many-users-b200-180gb
   test:
     status: pending
-  title: 'Standard: 1 × B200 180GB, up to 65,536 tokens (not tested yet)'
-- engine: dynamo
+  title: 'Many users at once: 1 × B200 180GB, up to 65,536 tokens (not tested yet)'
+- engine: vllm
+  gpu:
+    deviceClass: h100-80gb.gpu.nvidia.com
+    minMemoryGB: 78
+    podGroups:
+    - gpusPerPod: 1
+      pods: 1
   intent: many-users
-  name: many-users
-  title: Many users at once
-  unavailable: It comes with prefill and decode on GPUs of their own, once that is
-    tested over RDMA.
+  maxModelLen: 65536
+  name: many-users-h100-80gb
+  test:
+    status: pending
+  title: 'Many users at once: 1 × H100 80GB, up to 65,536 tokens (not tested yet)'
 reasoning:
   levels: 3
 requirements:

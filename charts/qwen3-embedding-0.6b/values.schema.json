@@ -21,13 +21,18 @@
           "type": "object"
         },
         "profile": {
-          "defaultValue": "standard-mig-1g-10gb",
+          "defaultValue": "standard-mig-1g-23gb",
           "description": "How the model runs, and on which GPU. One that is not tested yet may not fit on it, or be slow.",
           "enum": [
+            "standard-mig-1g-23gb",
             "standard-mig-1g-10gb"
           ],
           "form": true,
           "options": [
+            {
+              "label": "Standard: 1 × MIG 1g.23gb, up to 32,768 tokens (not tested yet)",
+              "value": "standard-mig-1g-23gb"
+            },
             {
               "label": "Standard: 1 × MIG 1g.10gb, up to 32,768 tokens (not tested yet)",
               "value": "standard-mig-1g-10gb"

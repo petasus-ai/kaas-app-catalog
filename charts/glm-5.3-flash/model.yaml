@@ -1,0 +1,95 @@
+# Made by make models from catalog/models/glm-5.3-flash.yaml; do not edit it.
+apis:
+  byEngine: true
+  date: "2027-01-01"
+  engineVersion: 0.36.0
+  gateway: v1.115.1-oss.3
+  paths:
+  - answers: true
+    features:
+      json: true
+      stream: true
+      tools: true
+    limits:
+      month: true
+      requests: true
+      tokens: true
+    path: /v1/chat/completions
+  - answers: true
+    features:
+      followUp: false
+      json: true
+      stream: true
+      tools: true
+    limits:
+      month: true
+      requests: true
+      tokens: true
+    path: /v1/responses
+  - answers: true
+    features:
+      json: true
+      stream: true
+      tools: true
+    limits:
+      month: true
+      requests: true
+      tokens: true
+    path: /v1/messages
+  - answers: true
+    features:
+      stream: true
+    limits:
+      month: true
+      requests: true
+      tokens: true
+    path: /v1/completions
+  - answers: false
+    path: /v1/embeddings
+  - answers: false
+    path: /v1/rerank
+contextLength: 1048576
+descriptions:
+  ja: コーディングとエージェント作業に強い大型モデル。
+  ko: 코딩과 에이전트 작업에 강한 대형 모델.
+  tc: 擅長程式設計與代理程式工作的大型模型。
+  zh: 擅长编程和智能体任务的大型模型。
+displayName: GLM-5.3-Flash
+engine:
+  chart: 1.9.0
+  name: vllm
+  version: 0.36.0
+kind: chat
+languages:
+  count: 2
+license:
+  commercialUse: true
+  name: MIT
+  url: https://huggingface.co/zai-org/GLM-5.3-Flash/blob/46a050bec13002ad29ee795c16e61cf4fa3c4a9c/LICENSE
+name: glm-5.3-flash
+order: 330
+profiles:
+- engine: vllm
+  gpu:
+    deviceClass: b200-180gb.gpu.nvidia.com
+    minMemoryGB: 92
+    podGroups:
+    - gpusPerPod: 4
+      pods: 1
+  intent: standard
+  maxModelLen: 65536
+  name: standard-b200-180gb
+  test:
+    status: pending
+  title: 'Standard: 4 × B200 180GB, up to 65,536 tokens (not tested yet)'
+reasoning:
+  levels: 3
+requirements:
+  kubernetes: '>=1.34.0'
+  nvidiaDriver: '>=580'
+source:
+  architecture: Glm5NextForConditionalGeneration
+  id: zai-org/GLM-5.3-Flash
+  revision: 46a050bec13002ad29ee795c16e61cf4fa3c4a9c
+  weightsGB: 328.34
+use: reasoning

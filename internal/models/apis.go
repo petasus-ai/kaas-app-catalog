@@ -3,9 +3,11 @@ package models
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 
 	"sigs.k8s.io/yaml"
@@ -14,6 +16,9 @@ import (
 // APIsDir holds a file for each version of an engine, <engine>-<version>.yaml: which of the gateway's APIs
 // each model answers to behind it (hack/models/check-apis.sh, make check-apis).
 const APIsDir = "catalog/apis"
+
+// poolingArg runs a model that makes vectors.
+const poolingArg = "--runner=pooling"
 
 // APIChecks is such a file. Gateway is the tag of LiteLLM's image.
 type APIChecks struct {
@@ -122,4 +127,49 @@ func (c *APIChecks) of(m *Model) *APICheck {
 		}
 	}
 	return nil
+}
+
+// byEngine is what the gateway answers for a model of this kind on this engine, as it was found of another: for a model
+// that could not be asked, as it does not run on a processor. Whether it calls tools is its own. nil when none was asked.
+func (c *APIChecks) byEngine(m *Model) []API {
+	want := m.apiRequest()
+	if c == nil || want == nil {
+		return nil
+	}
+	tools := false
+	for _, arg := range want.Args {
+		tools = tools || strings.HasPrefix(arg, "--tool-call-parser=")
+	}
+	pooling := slices.Contains(want.Args, poolingArg)
+	var best []API
+	most := -1
+	for _, check := range c.Checks {
+		if slices.Contains(check.Args, poolingArg) != pooling {
+			continue
+		}
+		// The one of which most was found.
+		found := 0
+		for _, api := range check.APIs {
+			for _, yes := range api.Features {
+				if yes {
+					found++
+				}
+			}
+		}
+		if found > most {
+			most, best = found, check.APIs
+		}
+	}
+	out := make([]API, len(best))
+	for i, api := range best {
+		api.Features = maps.Clone(api.Features)
+		if _, asked := api.Features["tools"]; asked {
+			api.Features["tools"] = tools
+		}
+		out[i] = api
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
 }

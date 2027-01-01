@@ -1,0 +1,82 @@
+# gpt-oss-20b, for work that needs reasoning on a part of a GPU.
+name: gpt-oss-20b
+displayName: gpt-oss-20b
+description: gpt-oss-20b, OpenAI's small open language model for work that needs reasoning and tools.
+descriptions:
+  ko: 추론과 도구 호출에 쓰는 작은 모델.
+  zh: 用于推理和工具调用的小型模型。
+  tc: 用於推理與工具呼叫的小型模型。
+  ja: 推論とツール呼び出しに使う小型モデル。
+# Offered before its tests on a GPU, and named so in the App Store. 1.0.0, without offerUntested, comes
+# once every profile here has passed.
+chartVersion: 0.1.0
+offerUntested: true
+kind: chat
+use: reasoning
+order: 140
+icon: openai
+level: minimal
+contextLength: 131072
+# The languages that OpenAI measured it in (arXiv 2508.10925, table 2).
+languages: {count: 14, korean: true}
+reasoning: {levels: 3}
+source:
+  id: openai/gpt-oss-20b
+  revision: 6cee5e81ee83917806bbde320786a8fb61efebee
+  architecture: GptOssForCausalLM
+  weightsGB: 13.76
+license:
+  name: Apache-2.0
+  url: https://huggingface.co/openai/gpt-oss-20b/blob/6cee5e81ee83917806bbde320786a8fb61efebee/LICENSE
+  commercialUse: true
+requirements: {kubernetes: ">=1.34.0", nvidiaDriver: ">=580"}
+engines:
+  vllm:
+    minVersion: 0.36.0
+    extraArgs:
+    - --enable-auto-tool-choice
+    - --tool-call-parser=openai
+    - --reasoning-parser=openai_gptoss
+profiles:
+- intent: standard
+  engine: vllm
+  values: {maxModelLen: 65536}
+  gpu:
+    podGroups: [{pods: 1, gpusPerPod: 1}]
+    # Estimated: 13.8 GB of weights and 1.6 GB for one request of 65,536 tokens.
+    minMemoryGB: 17
+    classes:
+    - name: mig-1g-23gb
+      deviceClass: mig.nvidia.com
+      selectors: ['device.attributes["gpu.nvidia.com"].profile == "1g.23gb"']
+      memoryGB: 23
+      test: {status: pending}
+    - deviceClass: b200-180gb.gpu.nvidia.com
+      test: {status: pending}
+    - deviceClass: h100-80gb.gpu.nvidia.com
+      test: {status: pending}
+- intent: long-context
+  engine: vllm
+  values: {maxModelLen: 131072}
+  gpu:
+    podGroups: [{pods: 1, gpusPerPod: 1}]
+    # Estimated: 13.8 GB of weights and 3.2 GB for one request of 131,072 tokens.
+    minMemoryGB: 19
+    classes:
+    - deviceClass: b200-180gb.gpu.nvidia.com
+      test: {status: pending}
+    - deviceClass: h100-80gb.gpu.nvidia.com
+      test: {status: pending}
+# Several pods of the same, each on a GPU of its own: the install form starts with four.
+- intent: many-users
+  engine: vllm
+  values: {maxModelLen: 65536}
+  gpu:
+    podGroups: [{pods: 1, gpusPerPod: 1}]
+    # Estimated: 13.8 GB of weights and 1.6 GB for one request of 65,536 tokens.
+    minMemoryGB: 17
+    classes:
+    - deviceClass: b200-180gb.gpu.nvidia.com
+      test: {status: pending}
+    - deviceClass: h100-80gb.gpu.nvidia.com
+      test: {status: pending}

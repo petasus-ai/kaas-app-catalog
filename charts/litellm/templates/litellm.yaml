@@ -1,7 +1,7 @@
 {{- /*
 LiteLLM, one pod or several (autoscaling), its data in the PostgreSQL database. Its keys, in Secrets that stay when the
 release goes (keep, read back by every upgrade), as the database they belong to does; but for the registration
-key and the management key, which go with the release, as new ones take their place:
+key, the management key and the records key, which go with the release, as new ones take their place:
 
   <release>          master-key: the administrator's, for the admin page (/ui, user admin) and the
                      whole API. salt-key: what LiteLLM encrypts keys in its database with; with
@@ -17,6 +17,9 @@ key and the management key, which go with the release, as new ones take their pl
                      again.
   <release>-management-key
                      api-key: of the program that keeps teams and their keys, likewise.
+  <release>-records-key
+                     api-key: of the program that keeps the platform's records. LiteLLM does not know it:
+                     files/petasus_guard.py compares it itself, so that no other key reads what was asked.
 */ -}}
 {{- $name := .Release.Name }}
 {{- $scale := .Values.autoscaling }}
@@ -103,6 +106,22 @@ metadata:
 stringData:
   api-key: {{ include "litellm.keep" (list . (printf "%s-management-key" $name) "api-key" (printf "sk-%s" (randAlphaNum 40))) | quote }}
 {{- end }}
+{{- if .Values.records.enabled }}
+{{- if not .Values.guardrails.enabled }}
+{{- fail "records.enabled needs guardrails.enabled: the questions and answers wait in the database of the guardrails" }}
+{{- end }}
+---
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: {{ $name }}-records-key
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "litellm.labels" . | nindent 4 }}
+stringData:
+  api-key: {{ include "litellm.keep" (list . (printf "%s-records-key" $name) "api-key" (randAlphaNum 48)) | quote }}
+{{- end }}
 ---
 # How to connect, without the key: what a stack's next task reads as outputs (an output cannot
 # read a Secret), the clients' key's Secret by its name.
@@ -125,6 +144,10 @@ data:
   apiPaths: {{ include "litellm.apiPaths" . | quote }}
   # The days the log of calls goes back, 0 for no end. The key may read it.
   requestLogDays: {{ int .Values.requestLog.days | quote }}
+  {{- end }}
+  {{- if .Values.records.enabled }}
+  # That questions and answers can be kept here, and calls be refused, if the platform says so.
+  recordsKeySecret: {{ printf "%s-records-key" $name | quote }}
   {{- end }}
 ---
 apiVersion: v1
@@ -484,7 +507,18 @@ spec:
         - name: config
           mountPath: /etc/litellm
           readOnly: true
+        {{- if .Values.records.enabled }}
+        # A file, and not a variable: a new key is read without a restart.
+        - name: records-key
+          mountPath: /etc/petasus-records
+          readOnly: true
+        {{- end }}
       volumes:
+      {{- if .Values.records.enabled }}
+      - name: records-key
+        secret:
+          secretName: {{ $name }}-records-key
+      {{- end }}
       - name: config
         configMap:
           name: {{ $name }}

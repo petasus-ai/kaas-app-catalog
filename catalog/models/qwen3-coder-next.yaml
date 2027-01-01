@@ -1,0 +1,69 @@
+# Qwen3-Coder-Next, for agents that work on code. It takes a GPU of 180 GB.
+name: qwen3-coder-next
+displayName: Qwen3-Coder-Next
+description: Qwen3-Coder-Next, a language model for writing code and for agents that work on a repository.
+descriptions:
+  ko: 코드 작성과 저장소 작업에 맞춘 코딩 모델.
+  zh: 适合编写代码和处理代码仓库的编程模型。
+  tc: 適合撰寫程式碼與處理程式碼存放庫的程式設計模型。
+  ja: コード作成とリポジトリ作業に合わせたコーディングモデル。
+# Offered before its tests on a GPU, and named so in the App Store. 1.0.0, without offerUntested, comes
+# once every profile here has passed.
+chartVersion: 0.1.0
+offerUntested: true
+kind: chat
+use: coding
+order: 210
+featured: true
+icon: qwen
+level: minimal
+contextLength: 262144
+# No languages: its maker does not say how many it knows.
+source:
+  id: Qwen/Qwen3-Coder-Next-FP8
+  revision: da6e2ed27304dd39abadd9c82ef50e8de67bdd4c
+  architecture: Qwen3NextForCausalLM
+  weightsGB: 80.38
+license:
+  name: Apache-2.0
+  url: https://huggingface.co/Qwen/Qwen3-Coder-Next-FP8
+  commercialUse: true
+requirements: {kubernetes: ">=1.34.0", nvidiaDriver: ">=580"}
+engines:
+  vllm:
+    minVersion: 0.36.0
+    extraArgs:
+    - --enable-auto-tool-choice
+    - --tool-call-parser=qwen3_coder
+profiles:
+- intent: standard
+  engine: vllm
+  values: {maxModelLen: 65536}
+  gpu:
+    podGroups: [{pods: 1, gpusPerPod: 1}]
+    # Estimated: 80.4 GB of weights and 1.6 GB for one request of 65,536 tokens.
+    minMemoryGB: 91
+    classes:
+    - deviceClass: b200-180gb.gpu.nvidia.com
+      test: {status: pending}
+- intent: long-context
+  engine: vllm
+  values: {maxModelLen: 262144}
+  gpu:
+    podGroups: [{pods: 1, gpusPerPod: 1}]
+    # Estimated: 80.4 GB of weights and 6.4 GB for one request of 262,144 tokens.
+    minMemoryGB: 96
+    classes:
+    - deviceClass: b200-180gb.gpu.nvidia.com
+      test: {status: pending}
+# Several pods of the same, each on a GPU of its own: the install form starts with four.
+- intent: many-users
+  engine: vllm
+  values: {maxModelLen: 65536}
+  gpu:
+    podGroups: [{pods: 1, gpusPerPod: 1}]
+    # Estimated: 80.4 GB of weights and 1.6 GB for one request of 65,536 tokens.
+    minMemoryGB: 91
+    classes:
+    - deviceClass: b200-180gb.gpu.nvidia.com
+      test: {status: pending}

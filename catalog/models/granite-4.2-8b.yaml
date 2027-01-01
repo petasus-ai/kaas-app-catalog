@@ -1,0 +1,81 @@
+# Granite 4.2 8B, for documents of a company.
+name: granite-4.2-8b
+displayName: granite-4.2-8b
+description: granite-4.2-8b, IBM's small language model for the documents of a company, tools and reasoning.
+descriptions:
+  ko: 기업 문서 업무에 맞춘 경량 모델.
+  zh: 适合企业文档工作的轻量模型。
+  tc: 適合企業文件工作的輕量模型。
+  ja: 企業の文書業務に合わせた軽量モデル。
+# Offered before its tests on a GPU, and named so in the App Store. 1.0.0, without offerUntested, comes
+# once every profile here has passed.
+chartVersion: 0.1.0
+offerUntested: true
+kind: chat
+use: chat
+order: 190
+icon: ibm
+level: minimal
+contextLength: 131072
+languages: {count: 12, korean: true}
+reasoning: {levels: 2, switch: true}
+source:
+  id: ibm-granite/granite-4.2-8b
+  revision: a7042144125ce5ae64f89610e8289647fc000b9a
+  architecture: GraniteForCausalLM
+  weightsGB: 17.58
+license:
+  name: Apache-2.0
+  url: https://huggingface.co/ibm-granite/granite-4.2-8b
+  commercialUse: true
+requirements: {kubernetes: ">=1.34.0", nvidiaDriver: ">=580"}
+engines:
+  vllm:
+    minVersion: 0.36.0
+    extraArgs:
+    - --enable-auto-tool-choice
+    - --tool-call-parser=qwen3_coder
+    - --reasoning-parser=granite_thinking_parser
+profiles:
+- intent: standard
+  engine: vllm
+  values: {maxModelLen: 65536}
+  gpu:
+    podGroups: [{pods: 1, gpusPerPod: 1}]
+    # Estimated: 17.6 GB of weights and 10.7 GB for one request of 65,536 tokens.
+    minMemoryGB: 32
+    classes:
+    - name: mig-2g-45gb
+      deviceClass: mig.nvidia.com
+      selectors: ['device.attributes["gpu.nvidia.com"].profile == "2g.45gb"']
+      memoryGB: 45
+      test: {status: pending}
+    - deviceClass: b200-180gb.gpu.nvidia.com
+      test: {status: pending}
+    - deviceClass: h100-80gb.gpu.nvidia.com
+      test: {status: pending}
+- intent: long-context
+  engine: vllm
+  values: {maxModelLen: 131072}
+  gpu:
+    podGroups: [{pods: 1, gpusPerPod: 1}]
+    # Estimated: 17.6 GB of weights and 21.5 GB for one request of 131,072 tokens.
+    minMemoryGB: 43
+    classes:
+    - deviceClass: b200-180gb.gpu.nvidia.com
+      test: {status: pending}
+    - deviceClass: h100-80gb.gpu.nvidia.com
+      test: {status: pending}
+# Several pods of the same, each on a GPU of its own: the install form starts with four.
+- intent: many-users
+  engine: vllm
+  values: {maxModelLen: 65536}
+  gpu:
+    podGroups: [{pods: 1, gpusPerPod: 1}]
+    # Estimated: 17.6 GB of weights and 10.7 GB for one request of 65,536 tokens.
+    minMemoryGB: 32
+    classes:
+    - deviceClass: b200-180gb.gpu.nvidia.com
+      test: {status: pending}
+    - deviceClass: h100-80gb.gpu.nvidia.com
+      test: {status: pending}

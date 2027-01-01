@@ -1,0 +1,66 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "properties": {
+    "vllm": {
+      "properties": {
+        "persistence": {
+          "properties": {
+            "size": {
+              "description": "The model takes 23.1 GB. The volume stays when the app is deleted.",
+              "form": true,
+              "title": "Volume Size",
+              "type": "string"
+            },
+            "storageClass": {
+              "description": "Leave it empty for the cluster's default.",
+              "form": true,
+              "title": "Storage Class",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "profile": {
+          "defaultValue": "standard-mig-2g-45gb",
+          "description": "How the model runs, and on which GPU. One that is not tested yet may not fit on it, or be slow.",
+          "enum": [
+            "standard-mig-2g-45gb",
+            "standard-b200-180gb",
+            "standard-h100-80gb",
+            "many-users-b200-180gb",
+            "many-users-h100-80gb"
+          ],
+          "form": true,
+          "options": [
+            {
+              "label": "Standard: 1 × MIG 2g.45gb, up to 32,768 tokens (not tested yet)",
+              "value": "standard-mig-2g-45gb"
+            },
+            {
+              "label": "Standard: 1 × B200 180GB, up to 32,768 tokens (not tested yet)",
+              "value": "standard-b200-180gb"
+            },
+            {
+              "label": "Standard: 1 × H100 80GB, up to 32,768 tokens (not tested yet)",
+              "value": "standard-h100-80gb"
+            },
+            {
+              "label": "Many users at once: 1 × B200 180GB, up to 32,768 tokens (not tested yet)",
+              "value": "many-users-b200-180gb"
+            },
+            {
+              "label": "Many users at once: 1 × H100 80GB, up to 32,768 tokens (not tested yet)",
+              "value": "many-users-h100-80gb"
+            }
+          ],
+          "render": "select",
+          "title": "Profile",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    }
+  },
+  "title": "Midm-2.0-Base",
+  "type": "object"
+}

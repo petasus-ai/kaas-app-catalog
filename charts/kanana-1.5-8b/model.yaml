@@ -1,0 +1,144 @@
+# Made by make models from catalog/models/kanana-1.5-8b.yaml; do not edit it.
+apis:
+  date: "2027-01-01"
+  engineVersion: 0.36.0
+  gateway: v1.115.1-oss.3
+  paths:
+  - answers: true
+    features:
+      json: true
+      stream: true
+      tools: false
+    limits:
+      month: true
+      requests: true
+      tokens: true
+    path: /v1/chat/completions
+  - answers: true
+    features:
+      followUp: false
+      json: true
+      stream: true
+    limits:
+      month: true
+      requests: true
+      tokens: true
+    path: /v1/responses
+  - answers: true
+    features:
+      json: true
+      stream: true
+      tools: false
+    limits:
+      month: true
+      requests: true
+      tokens: true
+    path: /v1/messages
+  - answers: true
+    features:
+      stream: true
+    limits:
+      month: true
+      requests: true
+      tokens: true
+    path: /v1/completions
+  - answers: false
+    path: /v1/embeddings
+  - answers: false
+    path: /v1/rerank
+contextLength: 32768
+descriptions:
+  ja: 韓国語と英語に対応する軽量チャットモデル。
+  ko: 한국어와 영어를 함께 쓰는 경량 대화 모델.
+  tc: 同時支援韓語與英語的輕量對話模型。
+  zh: 同时支持韩语和英语的轻量对话模型。
+displayName: kanana-1.5-8b
+engine:
+  chart: 1.9.0
+  name: vllm
+  version: 0.36.0
+kind: chat
+languages:
+  count: 2
+  korean: true
+license:
+  commercialUse: true
+  name: Apache-2.0
+  url: https://huggingface.co/kakaocorp/kanana-1.5-8b-instruct-2505/blob/c963a5f4f6496c749f94064a20b33028b0db9f19/LICENSE
+name: kanana-1.5-8b
+order: 90
+profiles:
+- engine: vllm
+  gpu:
+    deviceClass: mig.nvidia.com
+    minMemoryGB: 23
+    podGroups:
+    - gpusPerPod: 1
+      pods: 1
+  intent: standard
+  maxModelLen: 32768
+  name: standard-mig-2g-45gb
+  test:
+    status: pending
+  title: 'Standard: 1 × MIG 2g.45gb, up to 32,768 tokens (not tested yet)'
+- engine: vllm
+  gpu:
+    deviceClass: b200-180gb.gpu.nvidia.com
+    minMemoryGB: 23
+    podGroups:
+    - gpusPerPod: 1
+      pods: 1
+  intent: standard
+  maxModelLen: 32768
+  name: standard-b200-180gb
+  test:
+    status: pending
+  title: 'Standard: 1 × B200 180GB, up to 32,768 tokens (not tested yet)'
+- engine: vllm
+  gpu:
+    deviceClass: h100-80gb.gpu.nvidia.com
+    minMemoryGB: 23
+    podGroups:
+    - gpusPerPod: 1
+      pods: 1
+  intent: standard
+  maxModelLen: 32768
+  name: standard-h100-80gb
+  test:
+    status: pending
+  title: 'Standard: 1 × H100 80GB, up to 32,768 tokens (not tested yet)'
+- engine: vllm
+  gpu:
+    deviceClass: b200-180gb.gpu.nvidia.com
+    minMemoryGB: 23
+    podGroups:
+    - gpusPerPod: 1
+      pods: 1
+  intent: many-users
+  maxModelLen: 32768
+  name: many-users-b200-180gb
+  test:
+    status: pending
+  title: 'Many users at once: 1 × B200 180GB, up to 32,768 tokens (not tested yet)'
+- engine: vllm
+  gpu:
+    deviceClass: h100-80gb.gpu.nvidia.com
+    minMemoryGB: 23
+    podGroups:
+    - gpusPerPod: 1
+      pods: 1
+  intent: many-users
+  maxModelLen: 32768
+  name: many-users-h100-80gb
+  test:
+    status: pending
+  title: 'Many users at once: 1 × H100 80GB, up to 32,768 tokens (not tested yet)'
+requirements:
+  kubernetes: '>=1.34.0'
+  nvidiaDriver: '>=580'
+source:
+  architecture: LlamaForCausalLM
+  id: kakaocorp/kanana-1.5-8b-instruct-2505
+  revision: c963a5f4f6496c749f94064a20b33028b0db9f19
+  weightsGB: 16.06
+use: korean

@@ -1,0 +1,151 @@
+# Made by make models from catalog/models/muse-glimmer-1.5-30b.yaml; do not edit it.
+apis:
+  date: "2027-01-01"
+  engineVersion: 0.36.0
+  gateway: v1.115.1-oss.3
+  paths:
+  - answers: true
+    features:
+      stream: true
+    limits:
+      month: true
+      requests: true
+      tokens: true
+    path: /v1/chat/completions
+  - answers: true
+    features:
+      followUp: false
+    limits:
+      month: true
+      requests: true
+      tokens: true
+    path: /v1/responses
+  - answers: true
+    limits:
+      month: true
+      requests: true
+      tokens: true
+    path: /v1/messages
+  - answers: true
+    features:
+      stream: true
+    limits:
+      month: true
+      requests: true
+      tokens: true
+    path: /v1/completions
+  - answers: false
+    path: /v1/embeddings
+  - answers: false
+    path: /v1/rerank
+contextLength: 1048576
+descriptions:
+  ja: 長い文書とエージェント作業に合わせた汎用モデル。
+  ko: 긴 문서와 에이전트 작업에 맞춘 범용 모델.
+  tc: 適合長文件與代理程式工作的通用模型。
+  zh: 适合长文档和智能体任务的通用模型。
+displayName: Muse-Glimmer-1.5-30B
+engine:
+  chart: 1.9.0
+  name: vllm
+  version: 0.36.0
+imageInput: true
+kind: chat
+license:
+  commercialUse: true
+  name: Apache-2.0
+  url: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B/blob/4bc2b4050e6e7ea0d989131dbe55d7eb5b1a72aa/LICENSE
+name: muse-glimmer-1.5-30b
+order: 40
+profiles:
+- engine: vllm
+  gpu:
+    deviceClass: b200-180gb.gpu.nvidia.com
+    minMemoryGB: 67
+    podGroups:
+    - gpusPerPod: 1
+      pods: 1
+  intent: standard
+  maxModelLen: 65536
+  name: standard-b200-180gb
+  test:
+    status: pending
+  title: 'Standard: 1 × B200 180GB, up to 65,536 tokens (not tested yet)'
+- engine: vllm
+  gpu:
+    deviceClass: h100-80gb.gpu.nvidia.com
+    minMemoryGB: 67
+    podGroups:
+    - gpusPerPod: 1
+      pods: 1
+  intent: standard
+  maxModelLen: 65536
+  name: standard-h100-80gb
+  test:
+    status: pending
+  title: 'Standard: 1 × H100 80GB, up to 65,536 tokens (not tested yet)'
+- engine: vllm
+  gpu:
+    deviceClass: b200-180gb.gpu.nvidia.com
+    minMemoryGB: 70
+    podGroups:
+    - gpusPerPod: 1
+      pods: 1
+  intent: long-context
+  maxModelLen: 262144
+  name: long-context-b200-180gb
+  test:
+    status: pending
+  title: 'Long documents and chats: 1 × B200 180GB, up to 262,144 tokens (not tested
+    yet)'
+- engine: vllm
+  gpu:
+    deviceClass: h100-80gb.gpu.nvidia.com
+    minMemoryGB: 70
+    podGroups:
+    - gpusPerPod: 1
+      pods: 1
+  intent: long-context
+  maxModelLen: 262144
+  name: long-context-h100-80gb
+  test:
+    status: pending
+  title: 'Long documents and chats: 1 × H100 80GB, up to 262,144 tokens (not tested
+    yet)'
+- engine: vllm
+  gpu:
+    deviceClass: b200-180gb.gpu.nvidia.com
+    minMemoryGB: 67
+    podGroups:
+    - gpusPerPod: 1
+      pods: 1
+  intent: many-users
+  maxModelLen: 65536
+  name: many-users-b200-180gb
+  test:
+    status: pending
+  title: 'Many users at once: 1 × B200 180GB, up to 65,536 tokens (not tested yet)'
+- engine: vllm
+  gpu:
+    deviceClass: h100-80gb.gpu.nvidia.com
+    minMemoryGB: 67
+    podGroups:
+    - gpusPerPod: 1
+      pods: 1
+  intent: many-users
+  maxModelLen: 65536
+  name: many-users-h100-80gb
+  test:
+    status: pending
+  title: 'Many users at once: 1 × H100 80GB, up to 65,536 tokens (not tested yet)'
+reasoning:
+  levels: 4
+requirements:
+  kubernetes: '>=1.34.0'
+  nvidiaDriver: '>=580'
+source:
+  architecture: MuseGlimmerForConditionalGeneration
+  id: meta-models/Muse-Glimmer-1.5-30B
+  revision: 4bc2b4050e6e7ea0d989131dbe55d7eb5b1a72aa
+  weightsGB: 59.55
+use: chat

@@ -35,6 +35,9 @@ model:
   exclude: ["original/*", "metal/*", "onnx/*", "*.gguf", "*.pth"]
   # A mirror of Hugging Face, such as https://hf.example.com. Empty: https://huggingface.co.
   endpoint: ""
+  # The proxy through which the pod downloads the model, such as http://proxy.example.org:3128, for a cluster that does
+  # not reach huggingface.co itself. Addresses in the cluster are called without it. Empty: none.
+  proxy: ""
   # The Secret with the access token, for a model that asks for one. Empty: no token.
   tokenSecret:
     name: ""

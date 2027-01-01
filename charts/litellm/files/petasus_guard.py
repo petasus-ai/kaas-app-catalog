@@ -19,10 +19,18 @@
 # The database has the policies, the gateways that run, and the log of findings: what was found, by which rule, in
 # a call of which key and model, and, where the platform wants it, some words around it with all findings masked.
 # Neither what was found nor the text is kept, and nothing at all of a text that is tried on the console's page.
+#
+# The platform may have the questions and answers themselves kept for its records, for some services or for all.
+# Nobody does without its word: what is in the database by then, and what a new version finds there, is "no".
+# They are masked before they are written, whatever the policies let through, and one that cannot be masked is not
+# written. They wait in the database until the platform has copied them, and go then.
+# The platform may also have calls refused while its records cannot be stored. That holds for some minutes at a
+# time, and ends by itself where the platform does not say it again.
 import asyncio
 import collections
 import contextvars
 import copy
+import hmac
 import json
 import os
 import re
@@ -41,6 +49,15 @@ POLL, FLUSH, ALIVE = 3, 1, 30
 WAITING = 20_000
 PLACES = ("Question", "Answer", "ToolCall")
 SAFETY, COMPANY = "Safety", "Company"
+# The texts that are kept: how many characters of one question and one answer, how many bytes may wait for the
+# platform in the database, which the gateway itself needs too, how many days at most, and how many calls, and
+# characters of them, may wait here for the database.
+KEPT, ROOM, HOLD, QUEUE, QUEUED = 200_000, 1 << 30, 7, 2_000, 50_000_000
+# The seconds that the platform's word to refuse calls holds.
+STOPPED = 300
+# The key of the platform's program for the records, and of nobody else. Not a key of LiteLLM, whose administrator
+# could make another.
+RECORDS_KEY = "/etc/petasus-records/api-key"
 # What a model that checks reads at once, in characters, and how many such parts one text may have.
 PART, PARTS = 12_000, 16
 
@@ -92,7 +109,7 @@ class Refused(Exception):
         self.message, self.code, self.status, self.kinds, self.policy, self.wait = message, code, status, list(kinds), policy, wait
 
     def error(self):
-        error = {"message": self.message, "type": "guardrail_violation" if self.status == 400 else "guardrail_error", "param": None, "code": self.code}
+        error = {"message": self.message, "type": "records_error" if self.code == "records_unavailable" else "guardrail_violation" if self.status == 400 else "guardrail_error", "param": None, "code": self.code}
         if self.kinds:
             error |= {"kinds": self.kinds, "policy": self.policy}
         return error
@@ -364,10 +381,13 @@ class Call:
 
     def __init__(self, chosen, kind="call"):
         self.set, self.kind, self.rows, self.question, self.changed = chosen, kind, {}, "", False
+        # All the kinds that were found in it, and the checks that go on beside it.
+        self.kinds, self.tasks = set(), []
         self.id = self.team = self.workspace = self.key = self.key_name = self.user = self.model = None
 
     def found(self, place, rule, text="", stage=None):
         key = (place, stage or rule.stage, rule.kind, rule.name, rule.policy, rule.action)
+        self.kinds.add(rule.kind)
         row = self.rows.setdefault(key, [0, ""])
         # A model that checks says it again of each longer part of the same answer.
         row[0] = row[0] + 1 if key[1] == "Pattern" else 1
@@ -537,14 +557,14 @@ class Checkers:
             elif rules and last:
                 later.append((stage, rules))
         if later and call.kind == "call":
-            GUARD.spawn(self.afterwards(call, place, later, text))
+            call.tasks.append(GUARD.spawn(self.afterwards(call, place, later, text)))
         else:
             for stage, rules in later:
                 await self.stage(call, place, stage, rules, text)
 
     async def afterwards(self, call, place, later, text):
         other = Call(call.set)
-        for name in ("id", "team", "workspace", "key", "key_name", "user", "model", "question"):
+        for name in ("id", "team", "workspace", "key", "key_name", "user", "model", "question", "kinds"):
             setattr(other, name, getattr(call, name))
         for stage, rules in later:
             await self.stage(other, place, stage, rules, text)
@@ -925,11 +945,25 @@ class Middleware:
         kind = kind_of(path)
         if kind is None:
             return await self.app(scope, receive, send)
+        if kind != "count" and scope.get("method", "POST") == "POST" and GUARD.bodies.stopped():
+            return await refuse(scope, receive, send, path, Refused("Model calls are stopped, as their records cannot be stored now. Try again later.", "records_unavailable", 503, wait=30))
         bundle = GUARD.bundle
         if bundle is None and not GUARD.known:
             GUARD.ensure()
             refusal = Refused("The gateway has not read its guardrail policies yet. Try again in a few seconds.", "guardrail_unavailable", 503, wait=5)
             return await refuse(scope, receive, send, path, refusal)
+        note = {}
+        if kind == "check" and scope.get("method") == "POST" and GUARD.bodies.keeps and SAID.fullmatch(path):
+            note["body"] = body = Body()
+            send = body.tee(send)
+        self.note.set(note)
+        try:
+            await self.checked(scope, receive, send, path, kind, bundle, note)
+        finally:
+            if note.get("body"):
+                GUARD.bodies.add(note["body"], note.get("call"))
+
+    async def checked(self, scope, receive, send, path, kind, bundle, note):
         if bundle is None or not bundle.policies:
             return await self.app(scope, receive, send)
         if scope["type"] == "websocket" or kind == "unknown":
@@ -937,8 +971,6 @@ class Middleware:
             return await refuse(scope, receive, send, path, refusal)
         if kind == "count":
             return await self.app(scope, await counted(bundle, receive), send)
-        note = {}
-        self.note.set(note)
         await Answer(self.app, note, path).run(scope, receive, send)
 
 
@@ -1110,6 +1142,353 @@ class Answer:
         await send({**m, "body": data})
 
 
+# --- The questions and answers that are kept, and the stop of the calls.
+
+SAID = re.compile(r".*/(?:chat/completions|completions|messages|responses)")
+# What is masked in them even where no policy looks for it, as the common policy does at least.
+ALWAYS = {"ResidentNumber", "CardNumber", "Secret", "PhoneNumber", "Email"}
+# What tells of a person, so that a text with it may not be kept at all. Words are those of the company.
+PERSONAL = {*scan.FORMS, "Custom", "PersonalInformation"}
+ROLES = {"system", "developer", "user", "assistant", "tool", "tool_call"}
+
+
+class Body:
+    """What one call said. Nothing of it is written as it is here."""
+
+    def __init__(self):
+        self.began, self.status, self.service, self.kind = time.time(), 0, "", b""
+        self.question, self.parts, self.data, self.buffer = None, {}, [], b""
+        self.size, self.ended, self.who, self.why = 0, False, {}, None
+
+    def asked(self, who, data):
+        """The question as the policies have left it: who says what, but not the tools that there are."""
+        try:
+            said = [(role, data[key]) for key, role in (("system", "system"), ("instructions", "system")) if data.get(key)]
+            for key in ("messages", "input", "prompt"):
+                value = data.get(key)
+                if isinstance(value, list) and all(isinstance(m, dict) for m in value):
+                    said += [(_role(m), m) for m in value]
+                elif value:
+                    said.append(("user", value))
+            self.question = [(role, text) for role, value in said if (text := _plain(value, "Question"))]
+            self.size += sum(len(text) for _, text in self.question)
+            bucket = data.get("litellm_metadata") if isinstance(data.get("litellm_metadata"), dict) else data.get("metadata")
+            asked = bucket.get("petasus_asked_model") if isinstance(bucket, dict) else None
+            self.who = {"request": data.get("litellm_call_id"), "model": asked or data.get("model"), "team": getattr(who, "team_id", None), "workspace": getattr(who, "team_alias", None),
+                        "key_name": getattr(who, "key_alias", None), "person": getattr(who, "user_id", None)}  # fmt: skip
+        except Exception:
+            self.why = "Unread"
+
+    def tee(self, send):
+        async def out(message):
+            await send(message)
+            try:
+                self.hear(message)
+            except Exception:
+                self.why = "Unread"
+
+        return out
+
+    def hear(self, m):
+        """Reads what has gone out. It is the answer after the policies."""
+        if m["type"] == "http.response.start":
+            self.status = m["status"]
+            headers = {k.lower(): v for k, v in m["headers"]}
+            self.kind = headers.get(b"content-type", b"").lower()
+            self.service = served(headers)
+        elif m["type"] == "http.response.body" and self.status == 200 and not self.why:
+            data, last = m.get("body", b""), not m.get("more_body", False)
+            if b"event-stream" not in self.kind:
+                self.data.append(data)
+                self.ended = last
+                return self.grows(len(data))
+            self.buffer += data
+            while found := re.search(rb"\r?\n\r?\n", self.buffer):
+                event, self.buffer = self.buffer[: found.start()], self.buffer[found.end() :]
+                self.event(event)
+            self.ended = self.ended or last
+
+    def grows(self, size):
+        self.size += size
+        if self.size > 40 * KEPT:
+            self.why, self.data, self.parts = "TooLong", [], {}
+
+    def event(self, raw):
+        data = b"\n".join(line[5:].strip() for line in raw.splitlines() if line.startswith(b"data:"))
+        if not data or data == b"[DONE]":
+            return
+        body = json.loads(data)
+        kind, n = str(body.get("type") or ""), body.get("output_index", body.get("index", 0))
+        if kind == "response.output_item.added":
+            self.say((n, 0, "tool_call"), _named(body.get("item")))
+        elif kind.startswith("response."):
+            if kind.endswith(".delta") and isinstance(body.get("delta"), str) and "audio" not in kind and "reasoning" not in kind:
+                self.say((n, body.get("content_index", 0), "tool_call" if "text" not in kind and "refusal" not in kind else "assistant"), body["delta"])
+        elif kind == "content_block_start":
+            self.say((n, 0, "assistant"), (body.get("content_block") or {}).get("text"))
+            self.say((n, 0, "tool_call"), _named(body.get("content_block")))
+        elif kind == "content_block_delta":
+            delta = body.get("delta") or {}
+            self.say((n, 0, "assistant"), delta.get("text"))
+            self.say((n, 0, "tool_call"), delta.get("partial_json"))
+        for choice in _list(body, "choices"):
+            delta, n = choice.get("delta") or {}, choice.get("index", 0)
+            for text in (choice.get("text"), delta.get("content"), delta.get("refusal")):
+                self.say((n, 0, "assistant"), text)
+            for call in delta.get("tool_calls") or []:
+                self.say((n, call.get("index", 0), "tool_call"), _named(call.get("function")))
+                self.say((n, call.get("index", 0), "tool_call"), (call.get("function") or {}).get("arguments"))
+
+    def say(self, key, text):
+        if isinstance(text, str) and text:
+            self.parts.setdefault(key, []).append(text)
+            self.grows(len(text))
+
+    def answer(self):
+        """Who says what of the answer. What the model has only thought is not a part of it."""
+        if not self.data:
+            return [(key[2], "".join(texts)) for key, texts in self.parts.items()]
+        body, said = json.loads(b"".join(self.data)), []
+        for choice in _list(body, "choices"):
+            m = choice.get("message") or {}
+            said += [("assistant", choice.get("text")), ("assistant", m.get("content")), ("assistant", m.get("refusal"))]
+            said += [("tool_call", _call(c.get("function"))) for c in m.get("tool_calls") or []]
+        for item in _list(body, "output") + _list(body, "content"):
+            kind = str(item.get("type"))
+            if kind not in ("reasoning", "thinking", "redacted_thinking"):
+                said.append(("tool_call", _call(item)) if "call" in kind or "tool" in kind else ("assistant", item))
+        return [(role, text) for role, value in said if (text := _plain(value, "Answer"))]
+
+
+def _role(m):
+    role, kind = str(m.get("role")), str(m.get("type"))
+    return role if role in ROLES else "tool" if role == "function" or kind.endswith("_output") else "tool_call" if "call" in kind else "user"
+
+
+def _named(tool):
+    """A tool's name, before what it is given."""
+    name = tool.get("name") if isinstance(tool, dict) else None
+    return f"{name}\n" if isinstance(name, str) and name else None
+
+
+def _call(tool):
+    """A tool's call with its name first, wherever that is written."""
+    return [_named(tool) or "", {k: v for k, v in tool.items() if k != "name"}] if isinstance(tool, dict) else tool
+
+
+def _plain(value, place):
+    """The texts of a value, one under the other. Those of JSON as they read, so that nothing in them is hidden."""
+    out = []
+    for g in groups([value], place):
+        if g.name:
+            continue
+        text = "".join(g.texts())
+        if g.json and _is_json(text):
+            text = json.dumps(json.loads(text), ensure_ascii=False)
+        out.append(text.strip("\n"))
+    return "\n".join(out)
+
+
+def served(headers):
+    """The service whose server has answered, as <name>.<project>: of a model outside, or where it is not known, none."""
+    from litellm.proxy.proxy_server import llm_router
+
+    base = headers.get(b"x-litellm-model-api-base", b"").decode("latin-1")
+    if not base and llm_router is not None and headers.get(b"x-litellm-model-id"):
+        there = llm_router.registry().deployment(headers[b"x-litellm-model-id"].decode("latin-1"))
+        base = str(getattr(getattr(there, "litellm_params", None), "api_base", None) or "")
+    m = CLUSTER.match(base)
+    return m.group(1) if m else ""
+
+
+class Bodies:
+    """What the platform has said of the records, and the texts on their way into the database."""
+
+    def __init__(self):
+        self.settings, self.until, self.queue, self.queued = {}, 0.0, collections.deque(), 0
+        self.unkept, self.size, self.counted, self.task, self.rules = collections.Counter(), 0, 0.0, None, (None, None)
+
+    @property
+    def keeps(self):
+        return self.settings.get("keep") is True
+
+    def stopped(self):
+        return self.settings.get("stop") is True and time.monotonic() < self.until
+
+    def add(self, body, call):
+        """Takes a call that has ended. One that was refused or has failed has no answer to keep."""
+        if body.status != 200:
+            return
+        services = self.settings.get("services")
+        if not self.keeps or services is not None and body.service not in services:
+            return
+        why = body.why or ("Unread" if body.question is None else None)
+        if not why and self.queue and (len(self.queue) >= QUEUE or self.queued + body.size > QUEUED):
+            why = "Busy"
+        if why:
+            self.unkept[why] += 1
+            return
+        self.queue.append((body, call))
+        self.queued += body.size
+
+    async def write(self, store):
+        """Masks them, and writes them. Beside the rest of the guardrails, as it may take longer."""
+        rows = []
+        while True:
+            try:
+                while self.queue and len(rows) < 20:
+                    row = await self.row(*self.queue[0])
+                    self.queued -= self.queue.popleft()[0].size
+                    if row:
+                        rows.append(row)
+                if rows and not self.keeps:
+                    rows = []
+                if rows and self.size > ROOM:
+                    self.unkept["Full"] += len(rows)
+                    rows = []
+                if rows:
+                    await store.run(
+                        "INSERT INTO bodies (id, began, request, model, service, team, workspace, key_name, person, question, answer, cut, ended, size)"
+                        " VALUES (%s, to_timestamp(%s), %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) ON CONFLICT DO NOTHING",
+                        rows, many=True,
+                    )  # fmt: skip
+                    self.size += sum(r[-1] for r in rows)
+                    rows = []
+                while self.unkept:
+                    why, count = next(iter(self.unkept.items()))
+                    await store.run("INSERT INTO unkept (day, why, count) VALUES (current_date, %s, %s) ON CONFLICT (day, why) DO UPDATE SET count = unkept.count + excluded.count", (why, count))
+                    self.unkept[why] -= count
+                    self.unkept += collections.Counter()
+            except asyncio.CancelledError:
+                raise
+            except Exception as e:
+                # They wait, and those that find no room here are counted.
+                log(f"questions and answers are not written yet: {type(e).__name__}", trace=False)
+                await asyncio.sleep(POLL)
+            await asyncio.sleep(0 if self.queue else FLUSH)
+
+    async def row(self, body, call):
+        """One call as it is written, or None where that is not to be."""
+        try:
+            if call is not None and call.tasks:
+                # The models that check, and look beside the call.
+                if any(isinstance(r, Exception) for r in await asyncio.gather(*call.tasks, return_exceptions=True)):
+                    raise NoVerdict("a check has failed")
+            kinds = set(call.kinds) if call is not None else set()
+            if "PersonalInformation" in kinds:
+                # The model says that there is some, and not where.
+                self.unkept["Personal"] += 1
+                return None
+            if "CheckerFailure" in kinds:
+                raise NoVerdict("a check has failed")
+            question, answer, cut, found = await asyncio.to_thread(self.masked, body)
+        except Exception as e:
+            log(f"a question and its answer are not kept, as they could not be masked: {type(e).__name__}", trace=False)
+            self.unkept["Unmasked"] += 1
+            return None
+        if self.settings.get("personal") != "Mask" and (kinds | found) & PERSONAL:
+            self.unkept["Personal"] += 1
+            return None
+        who, size = body.who, len(question.encode()) + len(answer.encode())
+        return (uuid.uuid4(), body.began, who["request"], who["model"], body.service, who["team"], who["workspace"], who["key_name"], who["person"],
+                question, answer, cut, body.ended, size)  # fmt: skip
+
+    def all_rules(self):
+        """All that any policy looks for, of whatever workspace, to be masked; and the common kinds in any case."""
+        bundle = GUARD.bundle
+        if self.rules[0] is not bundle or self.rules[1] is None:
+            labels = bundle.labels if bundle else {}
+            own = [scan.Rule({"name": ""}, {"kind": kind, "action": scan.MASK, "on": PLACES}, labels) for kind in ALWAYS]
+            # Without the exceptions of the policies, which are for what may go to a model.
+            own += [scan.Rule({"name": p["name"]}, {**r, "action": scan.MASK}, labels) for p in (bundle.policies if bundle else ()) for r in p["rules"] if r.get("stage", "Pattern") == "Pattern"]
+            self.rules = bundle, scan.Rules(own)
+        return self.rules[1]
+
+    def masked(self, body):
+        """The question and the answer as JSON, masked and not too long: of a question its newest texts."""
+        rules, found, cut, out = self.all_rules(), set(), False, []
+
+        def clean(text, room):
+            if len(text) > room:
+                # What may be the beginning of a finding at the end is left out.
+                text, here = scan.Channel(rules).feed(text[:room])
+            else:
+                (text,), here = scan.whole(rules, [text])
+            found.update(f.rule.kind for f in here)
+            # A label may be the word that makes a finding of the number after it.
+            for _ in range(5):
+                (again,), here = scan.whole(rules, [text])
+                if not any(f.rule.kind in ALWAYS for f in here):
+                    return text.replace("\x00", "")
+                text = again
+            raise ValueError("something is left")
+
+        for texts, newest in ((body.question, True), (body.answer(), False)):
+            room, kept = KEPT, []
+            for role, text in reversed(texts) if newest else texts:
+                if room <= 0:
+                    cut = True
+                    break
+                cut = cut or len(text) > room
+                kept.append({"role": role, "text": clean(text, room)})
+                room -= len(text)
+            out.append(json.dumps(kept[::-1] if newest else kept, ensure_ascii=False))
+        # A caller may choose these.
+        for name in ("request", "model"):
+            body.who[name] = clean(str(body.who[name] or ""), KEPT)
+        return *out, cut, found
+
+    # What the platform says, and what it takes.
+
+    async def poll(self, store):
+        row = await store.run("SELECT settings, extract(epoch FROM stopped_until - now())::float AS stop FROM records WHERE id = 1")
+        self.settings = row[0]["settings"] if row else {}
+        self.until = time.monotonic() + min(row[0]["stop"] or 0, STOPPED) if row else 0.0
+        if time.monotonic() - self.counted > 60 or not self.counted:
+            self.counted = time.monotonic()
+            days = min(int(self.settings.get("days") or HOLD), HOLD) if self.keeps else 0
+            # Turned off, they go at once. What was copied is gone already, so that one which is too old was not.
+            gone = (await store.run("WITH gone AS (DELETE FROM bodies WHERE at < now() - make_interval(days => %s) RETURNING 1) SELECT count(*) AS n FROM gone", (days,)))[0]["n"]
+            if self.keeps and gone:
+                self.unkept["Expired"] += gone
+            self.size = (await store.run("SELECT coalesce(sum(size), 0)::bigint AS n FROM bodies"))[0]["n"]
+
+    async def set(self, store, q):
+        """What the platform wants, all of it each time, and how it stands. Without settings, only how it stands."""
+        if q.get("settings") is not None:
+            s = q["settings"]
+            if type(s["keep"]) is not bool or type(s["stop"]) is not bool or s["personal"] not in ("Mask", "Skip") or not 1 <= int(s["days"]) <= 36500:
+                raise ValueError
+            if s["services"] is not None and not (isinstance(s["services"], list) and all(isinstance(x, str) for x in s["services"])):
+                raise ValueError
+            kept = {k: s[k] for k in ("keep", "stop", "personal", "days", "services")}
+            stopped = bool(q.get("stopped")) and kept["stop"]
+            await store.run(
+                "INSERT INTO records (id, settings, stopped_until, at) VALUES (1, %s, CASE WHEN %s THEN now() + make_interval(secs => %s) END, now())"
+                " ON CONFLICT (id) DO UPDATE SET settings = excluded.settings, stopped_until = excluded.stopped_until, at = now()",
+                (json.dumps(kept), stopped, STOPPED),
+            )
+            if q.get("copiedUntil"):
+                await store.run("DELETE FROM bodies WHERE at < %s::timestamptz", (q["copiedUntil"],))
+            if not kept["keep"]:
+                await store.run("DELETE FROM bodies")
+            await self.poll(store)
+        here = (await store.run("SELECT count(*) AS waiting, coalesce(sum(size), 0)::bigint AS bytes, min(at) AS oldest FROM bodies"))[0]
+        here["oldest"] = here["oldest"] and here["oldest"].isoformat()
+        unkept = await store.run("SELECT why, sum(count)::bigint AS count FROM unkept WHERE day >= current_date - 1 GROUP BY why")
+        return {**here, "room": ROOM, "keep": self.keeps, "stopped": self.stopped(), "unkept": {r["why"]: r["count"] for r in unkept}}
+
+    async def read(self, store, q):
+        """Those of a time, in the order in which they were written, some megabytes at once."""
+        after = q.get("after") or {"at": q["from"], "id": str(uuid.UUID(int=0))}
+        rows = await store.run(
+            "SELECT * FROM (SELECT *, sum(size) OVER (ORDER BY at, id) AS so_far FROM (SELECT * FROM bodies WHERE at >= %s::timestamptz AND at < %s::timestamptz AND (at, id) > (%s::timestamptz, %s::uuid)"
+            " ORDER BY at, id LIMIT 500) b) s WHERE so_far - size < 8000000 ORDER BY at, id",
+            (q["from"], q["to"], after["at"], uuid.UUID(after["id"])),
+        )
+        return {"items": [{**{k: v for k, v in r.items() if k not in ("so_far", "size")}, "at": r["at"].isoformat(), "began": r["began"].isoformat(), "id": str(r["id"])} for r in rows]}
+
+
 # --- The database.
 
 TABLES = """
@@ -1121,6 +1500,11 @@ CREATE TABLE IF NOT EXISTS findings (id uuid PRIMARY KEY, at timestamptz NOT NUL
 CREATE INDEX IF NOT EXISTS findings_at ON findings (at DESC, id);
 CREATE INDEX IF NOT EXISTS findings_tries ON findings (key, at) WHERE kind = 'Jailbreak';
 CREATE TABLE IF NOT EXISTS locks (key text PRIMARY KEY, until timestamptz NOT NULL);
+CREATE TABLE IF NOT EXISTS records (id int PRIMARY KEY, settings jsonb NOT NULL, stopped_until timestamptz, at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE IF NOT EXISTS bodies (id uuid PRIMARY KEY, at timestamptz NOT NULL DEFAULT now(), began timestamptz NOT NULL, request text, model text, service text, team text,
+  workspace text, key_name text, person text, question jsonb NOT NULL, answer jsonb NOT NULL, cut boolean NOT NULL, ended boolean NOT NULL, size int NOT NULL);
+CREATE INDEX IF NOT EXISTS bodies_at ON bodies (at, id);
+CREATE TABLE IF NOT EXISTS unkept (day date NOT NULL, why text NOT NULL, count bigint NOT NULL, PRIMARY KEY (day, why));
 """
 COLUMNS = ("id", "at", "request", "place", "stage", "kind", "name", "policy", "action", "count", "model", "workspace", "key", "key_name", "person", "excerpt", "report")
 
@@ -1224,6 +1608,7 @@ class Store:
             " SET revision = excluded.revision, error = excluded.error, took = excluded.took, lost = excluded.lost, seen = now()",
             (self.name, guard.bundle.revision if guard.bundle else "", self.error, json.dumps(guard.times()), self.lost),
         )
+        await guard.bodies.poll(self)
         self.locks = {r["key"]: r["until"].timestamp() for r in await self.run("SELECT key, until FROM locks WHERE until > now()")}
         if time.time() - self.cleaned > 3600:
             self.cleaned = time.time()
@@ -1231,6 +1616,7 @@ class Store:
             await self.run("DELETE FROM findings WHERE at < now() - make_interval(days => %s)", (days,))
             await self.run("DELETE FROM gateways WHERE seen < now() - interval '1 day'")
             await self.run("DELETE FROM locks WHERE until < now() - interval '1 day'")
+            await self.run("DELETE FROM unkept WHERE day < current_date - 30")
 
 
 # --- What the platform calls.
@@ -1257,12 +1643,29 @@ async def _program(request):
         raise HTTPException(403, "not for this key")
 
 
+def _records(request):
+    """Only the platform's program for the records: no key of LiteLLM, and so not its administrator's either."""
+    from fastapi import HTTPException
+
+    try:
+        with open(RECORDS_KEY) as f:
+            key = f.read().strip()
+    except OSError:
+        key = ""
+    asked = (request.headers.get("authorization") or "").removeprefix("Bearer ")
+    if not key or not hmac.compare_digest(key.encode(), asked.encode()):
+        raise HTTPException(403, "not for this key")
+
+
 async def api(request):
     from fastapi import HTTPException
     from fastapi.responses import JSONResponse
 
     guard, what = GUARD, request.path_params["what"]
-    await _program(request)
+    if what in ("records", "bodies"):
+        _records(request)
+    else:
+        await _program(request)
     if guard.off:
         raise HTTPException(404, "the guardrails are turned off (guardrails.enabled)")
     body = json.loads(await request.body() or b"{}")
@@ -1283,6 +1686,10 @@ async def api(request):
             answer = await guard.summary(body)
         elif what == "report":
             answer = await guard.report(body)
+        elif what == "records":
+            answer = await guard.bodies.set(guard.store, body)
+        elif what == "bodies":
+            answer = await guard.bodies.read(guard.store, body)
         else:
             raise HTTPException(404, "no such path")
     except (KeyError, TypeError, ValueError) as e:
@@ -1305,7 +1712,7 @@ class Guard(CustomLogger):
         self.off = not os.environ.get("PETASUS_GUARD_DATABASE")
         self.bundle, self.known, self.task, self.tasks = None, False, None, set()
         self.durations = {k: collections.deque(maxlen=1000) for k in ("Question", "Answer", SAFETY, COMPANY)}
-        self.checkers, self.store, self.note = Checkers(), None, None
+        self.checkers, self.store, self.note, self.bodies = Checkers(), None, None, Bodies()
 
     def install(self):
         """Puts the middleware and the platform's paths into LiteLLM, once."""
@@ -1331,6 +1738,7 @@ class Guard(CustomLogger):
         if self.task is None or self.task.done():
             self.store = self.store or Store(self)
             self.task = loop.create_task(self.keep())
+            self.bodies.task = loop.create_task(self.bodies.write(self.store))
 
     async def keep(self):
         polled = 0
@@ -1352,6 +1760,7 @@ class Guard(CustomLogger):
         task = asyncio.get_running_loop().create_task(work)
         self.tasks.add(task)
         task.add_done_callback(self.tasks.discard)
+        return task
 
     def took(self, what, begins):
         self.durations[what].append(time.perf_counter() - begins)
@@ -1374,6 +1783,8 @@ class Guard(CustomLogger):
             note = {}
         try:
             await self.ask(user_api_key_dict, data, note)
+            if note.get("body"):
+                note["body"].asked(user_api_key_dict, data)
         except Refused as e:
             note["refused"] = e
             self.forget(data, note.get("call"), True)

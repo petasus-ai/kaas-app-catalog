@@ -9,10 +9,11 @@ descriptions:
   ja: 高速で軽量な汎用チャットモデル。
 # Offered before its tests on a GPU, and named so in the App Store. 1.0.0, without offerUntested, comes
 # once every profile here has passed.
-chartVersion: 0.1.6
+chartVersion: 0.1.7
 offerUntested: true
 kind: chat
 use: chat
+order: 60
 icon: qwen
 level: minimal
 contextLength: 262144
@@ -36,8 +37,10 @@ engines:
     - --enable-auto-tool-choice
     - --tool-call-parser=qwen3_coder
     - --reasoning-parser=qwen3
-    # It takes no pictures: vLLM would fetch the address in a request, any inside the cluster too.
+    # No pictures unless a user turns them on, and then inside the request alone: vLLM would fetch an address in it,
+    # any inside the cluster too.
     - --language-model-only
+    imageInput: {offered: true}
   # Of the vLLM in Dynamo's image: the app dynamo-model spreads the model over several workers with these. The names of the
   # parsers are Dynamo's own; vLLM's --reasoning-parser is for answers in a given form.
   dynamo:
@@ -56,8 +59,37 @@ profiles:
     # Estimated: 19.3 GB of weights and 2.1 GB for one request of 65,536 tokens.
     minMemoryGB: 26
     classes:
+    - name: mig-2g-45gb
+      deviceClass: mig.nvidia.com
+      selectors: ['device.attributes["gpu.nvidia.com"].profile == "2g.45gb"']
+      memoryGB: 45
+      test: {status: pending}
+    - deviceClass: b200-180gb.gpu.nvidia.com
+      test: {status: pending}
     - deviceClass: h100-80gb.gpu.nvidia.com
       test: {status: pending}
 - intent: long-context
   engine: vllm
-  unavailable: It keeps more of the KV cache, in the node's memory. That still has to be tested and measured on a GPU.
+  values: {maxModelLen: 131072}
+  gpu:
+    podGroups: [{pods: 1, gpusPerPod: 1}]
+    # Estimated: 19.3 GB of weights and 4.2 GB for one request of 131,072 tokens.
+    minMemoryGB: 28
+    classes:
+    - deviceClass: b200-180gb.gpu.nvidia.com
+      test: {status: pending}
+    - deviceClass: h100-80gb.gpu.nvidia.com
+      test: {status: pending}
+# Several pods of the same, each on a GPU of its own: the install form starts with four.
+- intent: many-users
+  engine: vllm
+  values: {maxModelLen: 65536}
+  gpu:
+    podGroups: [{pods: 1, gpusPerPod: 1}]
+    # Estimated: 19.3 GB of weights and 2.1 GB for one request of 65,536 tokens.
+    minMemoryGB: 26
+    classes:
+    - deviceClass: b200-180gb.gpu.nvidia.com
+      test: {status: pending}
+    - deviceClass: h100-80gb.gpu.nvidia.com
+      test: {status: pending}

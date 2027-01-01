@@ -1,0 +1,33 @@
+# Made by make models from catalog/models/mistral-small-4-119b.yaml; do not edit it.
+annotations:
+  catalog.petasus.io/license: model Apache-2.0; vLLM Apache-2.0; the image holds NVIDIA's
+    CUDA libraries, under NVIDIA's terms
+  catalog.petasus.io/model: chat
+  catalog.petasus.io/requires: gpu
+apiVersion: v2
+appVersion: 0.36.0
+dependencies:
+- name: vllm
+  version: 1.9.0
+description: 'Mistral-Small-4-119B, a language model for chats, tools and reasoning
+  in many languages. Not tested on a GPU yet: what it needs of one is an estimate.
+  The app runs Mistral-Small-4-119B with vLLM, and offers it to the cluster''s model
+  gateway. The model comes from Hugging Face, once, to a volume that stays when the
+  app is deleted.'
+home: https://huggingface.co/mistralai/Mistral-Small-4-119B-2603
+keywords:
+- model
+- chat
+- vllm
+- gpu
+kubeVersion: '>=1.34.0-0'
+maintainers:
+- name: Petasus
+  url: https://github.com/petasus-ai/kaas-app-catalog
+name: mistral-small-4-119b
+sources:
+- https://github.com/petasus-ai/kaas-app-catalog
+- https://github.com/vllm-project/vllm
+type: application
+version: 0.1.0
+icon: data:image/svg+xml;base64,PHN2ZyBoZWlnaHQ9IjI0IiB2aWV3Qm94PSIwIDAgMjQgMjQiIHdpZHRoPSIyNCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cGF0aCBkPSJNMy40MjggMy40aDMuNDI5djMuNDI4SDMuNDI4VjMuNHptMTMuNzE0IDBoMy40M3YzLjQyOGgtMy40M1YzLjR6IiBmaWxsPSJnb2xkIj48L3BhdGg+PHBhdGggZD0iTTMuNDI4IDYuODI4aDYuODU3djMuNDI5SDMuNDI5VjYuODI4em0xMC4yODYgMGg2Ljg1N3YzLjQyOWgtNi44NTdWNi44Mjh6IiBmaWxsPSIjRkZBRjAwIj48L3BhdGg+PHBhdGggZD0iTTMuNDI4IDEwLjI1OGgxNy4xNDR2My40MjhIMy40Mjh2LTMuNDI4eiIgZmlsbD0iI0ZGODIwNSI+PC9wYXRoPjxwYXRoIGQ9Ik0zLjQyOCAxMy42ODZoMy40Mjl2My40MjhIMy40Mjh2LTMuNDI4em02Ljg1OCAwaDMuNDI5djMuNDI4aC0zLjQyOXYtMy40Mjh6bTYuODU2IDBoMy40M3YzLjQyOGgtMy40M3YtMy40Mjh6IiBmaWxsPSIjRkE1MDBGIj48L3BhdGg+PHBhdGggZD0iTTAgMTcuMTE0aDEwLjI4NnYzLjQyOUgwdi0zLjQyOXptMTMuNzE0IDBIMjR2My40MjlIMTMuNzE0di0zLjQyOXoiIGZpbGw9IiNFMTA1MDAiPjwvcGF0aD48L3N2Zz4=

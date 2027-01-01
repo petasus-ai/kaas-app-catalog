@@ -70,6 +70,13 @@ func eachText(t *testing.T, check func(what string, texts map[string]string)) {
 				Description  string            `json:"description"`
 				Descriptions map[string]string `json:"descriptions"`
 			} `json:"outputs"`
+			Backup []struct {
+				Name     string `json:"name"`
+				Contents []struct {
+					Title       map[string]string `json:"title"`
+					Description map[string]string `json:"description"`
+				} `json:"contents"`
+			} `json:"backup"`
 		}{}
 		if err := json.Unmarshal(data, &spec); err != nil {
 			t.Fatal(err)
@@ -81,6 +88,12 @@ func eachText(t *testing.T, check func(what string, texts map[string]string)) {
 		}
 		for _, o := range spec.Outputs {
 			check(tpl.Name()+", the output "+o.Name, with(o.Description, o.Descriptions))
+		}
+		for _, b := range spec.Backup {
+			for _, c := range b.Contents {
+				check(tpl.Name()+", the backup of "+b.Name, c.Title)
+				check(tpl.Name()+", the backup of "+b.Name, c.Description)
+			}
 		}
 	}
 }

@@ -1,0 +1,86 @@
+# Inkling 2 Mini, for reasoning over long texts on a part of a GPU.
+name: inkling-2-mini
+displayName: Inkling-2-Mini
+description: Inkling-2-Mini, a language model for reasoning over long texts that needs little of a GPU.
+descriptions:
+  ko: 적은 GPU로 긴 입력을 다루는 추론 모델.
+  zh: 用较少 GPU 处理长输入的推理模型。
+  tc: 以較少 GPU 處理長輸入的推理模型。
+  ja: 少ないGPUで長い入力を扱う推論モデル。
+# Offered before its tests on a GPU, and named so in the App Store. 1.0.0, without offerUntested, comes
+# once every profile here has passed.
+chartVersion: 0.1.0
+offerUntested: true
+kind: chat
+use: reasoning
+order: 150
+icon: tml
+level: minimal
+contextLength: 1048576
+# No number of languages: the card says "general multilingual support".
+# Its template knows minimal, low, medium, high and xhigh.
+reasoning: {levels: 5}
+source:
+  id: thinkingmachines/Inkling-2-Mini
+  revision: 5703cc202c340ac1bfcaa761345d5fd4cfc1d21c
+  architecture: Inkling2LoopForConditionalGeneration
+  weightsGB: 20.16
+license:
+  name: Apache-2.0
+  url: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+  commercialUse: true
+requirements: {kubernetes: ">=1.34.0", nvidiaDriver: ">=580"}
+engines:
+  vllm:
+    minVersion: 0.36.0
+    extraArgs:
+    - --enable-auto-tool-choice
+    - --tool-call-parser=inkling
+    - --reasoning-parser=inkling
+    # No pictures unless a user turns them on, and then inside the request alone: vLLM would fetch an address in it,
+    # any inside the cluster too.
+    - --language-model-only
+    imageInput: {offered: true}
+profiles:
+- intent: standard
+  engine: vllm
+  values: {maxModelLen: 65536}
+  gpu:
+    podGroups: [{pods: 1, gpusPerPod: 1}]
+    # Estimated: 20.2 GB of weights and 2.3 GB for one request of 65,536 tokens (twelve of its layers run three times).
+    minMemoryGB: 25
+    classes:
+    - name: mig-2g-45gb
+      deviceClass: mig.nvidia.com
+      selectors: ['device.attributes["gpu.nvidia.com"].profile == "2g.45gb"']
+      memoryGB: 45
+      test: {status: pending}
+    - deviceClass: b200-180gb.gpu.nvidia.com
+      test: {status: pending}
+    - deviceClass: h100-80gb.gpu.nvidia.com
+      test: {status: pending}
+- intent: long-context
+  engine: vllm
+  values: {maxModelLen: 262144}
+  gpu:
+    podGroups: [{pods: 1, gpusPerPod: 1}]
+    # Estimated: 20.2 GB of weights and 8.7 GB for one request of 262,144 tokens (twelve of its layers run three times).
+    minMemoryGB: 32
+    classes:
+    - deviceClass: b200-180gb.gpu.nvidia.com
+      test: {status: pending}
+    - deviceClass: h100-80gb.gpu.nvidia.com
+      test: {status: pending}
+# Several pods of the same, each on a GPU of its own: the install form starts with four.
+- intent: many-users
+  engine: vllm
+  values: {maxModelLen: 65536}
+  gpu:
+    podGroups: [{pods: 1, gpusPerPod: 1}]
+    # Estimated: 20.2 GB of weights and 2.3 GB for one request of 65,536 tokens (twelve of its layers run three times).
+    minMemoryGB: 25
+    classes:
+    - deviceClass: b200-180gb.gpu.nvidia.com
+      test: {status: pending}
+    - deviceClass: h100-80gb.gpu.nvidia.com
+      test: {status: pending}

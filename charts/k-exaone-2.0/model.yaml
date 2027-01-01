@@ -1,0 +1,95 @@
+# Made by make models from catalog/models/k-exaone-2.0.yaml; do not edit it.
+apis:
+  date: "2027-01-01"
+  engineVersion: 0.36.0
+  gateway: v1.115.1-oss.3
+  paths:
+  - answers: true
+    features:
+      json: true
+      stream: true
+      tools: true
+    limits:
+      month: true
+      requests: true
+      tokens: true
+    path: /v1/chat/completions
+  - answers: true
+    features:
+      followUp: false
+      json: true
+      stream: true
+      tools: true
+    limits:
+      month: true
+      requests: true
+      tokens: true
+    path: /v1/responses
+  - answers: true
+    features:
+      json: true
+      stream: true
+      tools: true
+    limits:
+      month: true
+      requests: true
+      tokens: true
+    path: /v1/messages
+  - answers: true
+    features:
+      stream: true
+    limits:
+      month: true
+      requests: true
+      tokens: true
+    path: /v1/completions
+  - answers: false
+    path: /v1/embeddings
+  - answers: false
+    path: /v1/rerank
+contextLength: 262144
+descriptions:
+  ja: 韓国語に強い超大型推論モデル。
+  ko: 한국어에 강한 초대형 추론 모델.
+  tc: 擅長韓語的超大型推理模型。
+  zh: 擅长韩语的超大型推理模型。
+displayName: K-EXAONE-2.0
+engine:
+  chart: 1.9.0
+  name: vllm
+  version: 0.36.0
+kind: chat
+languages:
+  count: 10
+  korean: true
+license:
+  commercialUse: true
+  name: Apache-2.0
+  url: https://huggingface.co/LGAI-EXAONE/K-EXAONE-2.0-750B-A37B-FP8/blob/b219707595c1330a95964abf9a06e38dae2f062c/LICENSE
+name: k-exaone-2.0
+order: 410
+profiles:
+- engine: vllm
+  gpu:
+    deviceClass: b200-180gb.gpu.nvidia.com
+    minMemoryGB: 105
+    podGroups:
+    - gpusPerPod: 8
+      pods: 1
+  intent: standard
+  maxModelLen: 65536
+  name: standard-b200-180gb
+  test:
+    status: pending
+  title: 'Standard: 8 × B200 180GB, up to 65,536 tokens (not tested yet)'
+reasoning:
+  switch: true
+requirements:
+  kubernetes: '>=1.34.0'
+  nvidiaDriver: '>=580'
+source:
+  architecture: ExaoneMoeForCausalLM
+  id: LGAI-EXAONE/K-EXAONE-2.0-750B-A37B-FP8
+  revision: b219707595c1330a95964abf9a06e38dae2f062c
+  weightsGB: 752.09
+use: korean

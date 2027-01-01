@@ -102,7 +102,9 @@ def gateway(name, plugin, test, key=KEY):
     models = [entry("a"), entry("small"), entry("broken"), entry("other", "openai"), entry("shared", petasus_shared_cache=True),
               entry("ending", petasus_end={"at": "2099-03-31T15:00:00Z", "replacement": "small", "answer": True, "ended": False}),
               entry("ended", petasus_end={"at": "2026-03-31T15:00:00Z", "replacement": "small", "answer": False, "ended": True}),
-              entry("moved", petasus_end={"at": "2026-03-31T15:00:00Z", "replacement": "small", "answer": True, "ended": True})]
+              entry("moved", petasus_end={"at": "2026-03-31T15:00:00Z", "replacement": "small", "answer": True, "ended": True}),
+              entry("halted", petasus_end={"halted": True}), entry("moved-to-halted", petasus_end={"at": "2026-03-31T15:00:00Z", "replacement": "halted", "answer": True, "ended": True}),
+              entry("half", petasus_end={}), entry("half", petasus_end={"halted": True})]
     models += [entry("short", max_input_tokens=1000), entry("long", max_input_tokens=10000)]
     for name, small, large in (("auto", "short", "long"), ("auto-long", "long", "short"), ("judge-only", "short", "short")):
         models.append({"model_name": name, "litellm_params": {
@@ -175,6 +177,11 @@ def whole():
         status, headers, _ = ask(path, {**APIS[path], "model": "ending"})
         check(f"{path}: a model that will end", (status, [s[2]["model"] for s in sent], headers.get("x-petasus-model"), headers.get("sunset"), headers.get("x-petasus-successor-model")),
               (200, ["ending"], None, "Tue, 31 Mar 2099 15:00:00 GMT", "small"))
+        for name in ("halted", "moved-to-halted", "half"):
+            # An entry without the mark answers too, while the others are written.
+            for _ in range(5 if name == "half" else 1):
+                status, _, answer = ask(path, {**APIS[path], "model": name})
+                check(f"{path}: {name}, whose calls were stopped", (status, len(sent), "was stopped by its workspace for now" in json.dumps(answer)), (503, 0, True))
     # Two models by how hard the question is. A word here is a token, and about six letters. What is too long for the
     # small model cannot be judged either, and the default answers.
     for path, shape in {"/v1/chat/completions": lambda text: {"messages": [{"role": "user", "content": text}]}, "/v1/responses": lambda text: {"input": text},

@@ -1,0 +1,86 @@
+# Gemma 4 12B, for chats on a part of a GPU.
+name: gemma-4-12b-it
+displayName: gemma-4-12B-it
+description: gemma-4-12B-it, a language model for chats, tools and reasoning that needs little of a GPU.
+descriptions:
+  ko: GPU를 적게 쓰는 범용 대화 모델.
+  zh: GPU 占用较少的通用对话模型。
+  tc: GPU 用量較少的通用對話模型。
+  ja: GPUの使用量が少ない汎用チャットモデル。
+# Offered before its tests on a GPU, and named so in the App Store. 1.0.0, without offerUntested, comes
+# once every profile here has passed.
+chartVersion: 0.1.0
+offerUntested: true
+kind: chat
+use: chat
+order: 160
+icon: google
+level: minimal
+contextLength: 262144
+# The card says "35+ languages", and does not list them.
+languages: {count: 35, atLeast: true}
+reasoning: {switch: true}
+source:
+  id: google/gemma-4-12B-it
+  revision: 43c9d014b231474fa7212dbb48a762566c2b255d
+  architecture: Gemma4UnifiedForConditionalGeneration
+  weightsGB: 23.92
+license:
+  name: Apache-2.0
+  url: https://huggingface.co/google/gemma-4-12B-it
+  commercialUse: true
+requirements: {kubernetes: ">=1.34.0", nvidiaDriver: ">=580"}
+engines:
+  vllm:
+    minVersion: 0.36.0
+    extraArgs:
+    - --enable-auto-tool-choice
+    - --tool-call-parser=gemma4
+    - --reasoning-parser=gemma4
+    # No pictures unless a user turns them on, and then inside the request alone: vLLM would fetch an address in it,
+    # any inside the cluster too.
+    - --language-model-only
+    imageInput: {offered: true}
+profiles:
+- intent: standard
+  engine: vllm
+  values: {maxModelLen: 65536}
+  gpu:
+    podGroups: [{pods: 1, gpusPerPod: 1}]
+    # Estimated: 23.9 GB of weights and 1.4 GB for one request of 65,536 tokens.
+    minMemoryGB: 28
+    classes:
+    - name: mig-2g-45gb
+      deviceClass: mig.nvidia.com
+      selectors: ['device.attributes["gpu.nvidia.com"].profile == "2g.45gb"']
+      memoryGB: 45
+      test: {status: pending}
+    - deviceClass: b200-180gb.gpu.nvidia.com
+      test: {status: pending}
+    - deviceClass: h100-80gb.gpu.nvidia.com
+      test: {status: pending}
+- intent: long-context
+  engine: vllm
+  values: {maxModelLen: 131072}
+  gpu:
+    podGroups: [{pods: 1, gpusPerPod: 1}]
+    # Estimated: 23.9 GB of weights and 2.5 GB for one request of 131,072 tokens.
+    minMemoryGB: 30
+    classes:
+    - deviceClass: b200-180gb.gpu.nvidia.com
+      test: {status: pending}
+    - deviceClass: h100-80gb.gpu.nvidia.com
+      test: {status: pending}
+# Several pods of the same, each on a GPU of its own: the install form starts with four.
+- intent: many-users
+  engine: vllm
+  values: {maxModelLen: 65536}
+  gpu:
+    podGroups: [{pods: 1, gpusPerPod: 1}]
+    # Estimated: 23.9 GB of weights and 1.4 GB for one request of 65,536 tokens.
+    minMemoryGB: 28
+    classes:
+    - deviceClass: b200-180gb.gpu.nvidia.com
+      test: {status: pending}
+    - deviceClass: h100-80gb.gpu.nvidia.com
+      test: {status: pending}

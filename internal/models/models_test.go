@@ -23,6 +23,7 @@ descriptions: {ko: 모델., zh: 模型。, tc: 模型。, ja: モデル。}
 chartVersion: 1.0.0
 kind: chat
 use: chat
+order: 10
 icon: qwen
 level: minimal
 contextLength: 65536
@@ -90,6 +91,8 @@ func TestWhatAFileMayNotSay(t *testing.T) {
 		"no Korean description":      {"ko: 모델., ", "", "descriptions.ko is empty"},
 		"a language of no console":   {"{ko:", "{fr: modèle, ko:", "descriptions are in ko"},
 		"languages without a number": {"use: chat", "use: chat\nlanguages: {korean: true}", "languages.count is"},
+		"no place on the shelf":      {"order: 10\n", "", "order is the model's place"},
+		"a file without a name":      {"weightsGB: 30.87", "weightsGB: 30.87, exclude: ['']", "source.exclude has an empty name"},
 		"one depth of reasoning":     {"use: chat", "use: chat\nreasoning: {levels: 1}", "reasoning has levels"},
 		"a branch":                   {"0123456789abcdef0123456789abcdef01234567", "main", "is not a commit"},
 		"a tokenizer elsewhere":      {"weightsGB: 30.87", "weightsGB: 30.87, tokenizer: ../other", "is not a directory of the repository"},
@@ -680,5 +683,94 @@ func TestDistributedValues(t *testing.T) {
 		if _, err := Parse([]byte(text)); err == nil || !strings.Contains(err.Error(), "engines.dynamo has") {
 			t.Errorf("%v", err)
 		}
+	}
+}
+
+// An app's list takes the place of the chart's, so it has both.
+func TestFilesThatAreNotDownloaded(t *testing.T) {
+	t.Parallel()
+	with := on
+	with.Exclude = []string{"*.pth"}
+	m := parse(t, untestedFile)
+	use := m.Options(with)[:1]
+	if values := m.valuesYAML(with, use); strings.Contains(values, "exclude") {
+		t.Fatalf("the chart's own list is enough, and the values are\n%s", values)
+	}
+	m.Source.Exclude = []string{"model-*.safetensors"}
+	values := m.valuesYAML(with, use)
+	var got struct {
+		VLLM struct {
+			Model struct {
+				Exclude []string `json:"exclude"`
+			} `json:"model"`
+		} `json:"vllm"`
+	}
+	if err := yaml.Unmarshal([]byte(values), &got); err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"*.pth", "model-*.safetensors"}; !reflect.DeepEqual(got.VLLM.Model.Exclude, want) {
+		t.Fatalf("got %v, not %v", got.VLLM.Model.Exclude, want)
+	}
+}
+
+func TestTheCardHasThePlaceOnTheShelf(t *testing.T) {
+	t.Parallel()
+	m := parse(t, file)
+	if card := m.card(on, m.Options(on)); !strings.Contains(card, "order: 10") || strings.Contains(card, "featured") {
+		t.Fatalf("the card is\n%s", card)
+	}
+	m.Featured = true
+	if card := m.card(on, m.Options(on)); !strings.Contains(card, "featured: true") {
+		t.Fatalf("the card is\n%s", card)
+	}
+}
+
+func TestTwoModelsHaveNoPlaceTogether(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, "catalog", "models"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for name, text := range map[string]string{"m-1b": file, "m-2b": strings.Replace(file, "name: m-1b", "name: m-2b", 1)} {
+		if err := os.WriteFile(filepath.Join(dir, "catalog", "models", name+".yaml"), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := Load(dir); err == nil || !strings.Contains(err.Error(), "order 10 is that of m-1b too") {
+		t.Fatalf("got %v", err)
+	}
+}
+
+// A model that does not run on a processor has what its engine answers, and only its own parser makes it call tools.
+func TestTheAPIsOfTheEngine(t *testing.T) {
+	t.Parallel()
+	m := parse(t, file)
+	other := func(pooling bool, path string, features map[string]bool) APICheck {
+		c := APICheck{EngineRequest: EngineRequest{ID: "o/another", Args: []string{"--max-model-len=1024"}},
+			APIs: []API{{Path: path, Answers: true, Features: features}}}
+		if pooling {
+			c.Args = append(c.Args, poolingArg)
+		}
+		return c
+	}
+	with := on
+	with.APIs = &APIChecks{Date: "2027-01-01", Version: "0.36.0", Checks: []APICheck{
+		other(true, "/v1/embeddings", map[string]bool{"a": true, "b": true, "c": true, "d": true}),
+		other(false, "/v1/completions", map[string]bool{"stream": true}),
+		other(false, "/v1/chat/completions", map[string]bool{"stream": true, "tools": true}),
+	}}
+	card := m.card(with, m.Options(with))
+	if !strings.Contains(card, "byEngine: true") || !strings.Contains(card, "/v1/chat/completions") || strings.Contains(card, "/v1/embeddings") || !strings.Contains(card, "tools: true") {
+		t.Fatalf("the card is\n%s", card)
+	}
+	engine := m.Engines[Engine]
+	engine.ExtraArgs = nil
+	m.Engines[Engine] = engine
+	if card := m.card(with, m.Options(with)); !strings.Contains(card, "tools: false") {
+		t.Fatalf("a model without a parser of tools calls them in\n%s", card)
+	}
+	with.APIs.Checks = with.APIs.Checks[:1]
+	if card := m.card(with, m.Options(with)); strings.Contains(card, "byEngine") {
+		t.Fatalf("a chat model has the APIs of an embedding model in\n%s", card)
 	}
 }

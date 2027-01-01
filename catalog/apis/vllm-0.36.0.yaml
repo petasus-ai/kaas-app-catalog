@@ -4,7 +4,7 @@
 engine: vllm
 version: 0.36.0
 gateway: v1.115.1-oss.3
-date: "2026-12-31"
+date: "2027-01-01"
 checks:
 - id: "skt/A.X-4.0-Light"
   revision: "ba21c20ea1b31ded1ec3e2fb432335077dc4be98"
@@ -17,6 +17,114 @@ checks:
   - path: /v1/responses
     answers: true
     features: {"stream": true, "tools": true, "json": true, "followUp": false}
+    limits: {"requests": true, "tokens": true, "month": true}
+  - path: /v1/messages
+    answers: true
+    features: {"stream": true, "json": true}
+    limits: {"requests": true, "tokens": true, "month": true}
+  - path: /v1/completions
+    answers: true
+    features: {"stream": true}
+    limits: {"requests": true, "tokens": true, "month": true}
+  - path: /v1/embeddings
+    answers: false
+  - path: /v1/rerank
+    answers: false
+- id: "BAAI/bge-m3"
+  revision: "5617a9f61b028005a4858fdac845db406aefb181"
+  args: ["--max-model-len=8192", "--runner=pooling"]
+  apis:
+  - path: /v1/chat/completions
+    answers: false
+  - path: /v1/responses
+    answers: false
+  - path: /v1/messages
+    answers: false
+  - path: /v1/completions
+    answers: false
+  - path: /v1/embeddings
+    answers: true
+    limits: {"requests": true, "tokens": true, "month": true}
+  - path: /v1/rerank
+    answers: true
+    limits: {"requests": true, "tokens": false, "month": true}
+- id: "mistralai/Devstral-Small-2-24B-Instruct-2512"
+  revision: "d9ff3a2e073c5593f4d4fef4513eb067e862839f"
+  args: ["--max-model-len=65536", "--enable-auto-tool-choice", "--tool-call-parser=mistral", "--language-model-only"]
+  apis:
+  - path: /v1/chat/completions
+    answers: true
+    features: {"stream": true, "tools": true, "json": true}
+    limits: {"requests": true, "tokens": true, "month": true}
+  - path: /v1/responses
+    answers: true
+    features: {"stream": true, "json": true, "followUp": false}
+    limits: {"requests": true, "tokens": true, "month": true}
+  - path: /v1/messages
+    answers: true
+    features: {"stream": true, "tools": true, "json": true}
+    limits: {"requests": true, "tokens": true, "month": true}
+  - path: /v1/completions
+    answers: true
+    features: {"stream": true}
+    limits: {"requests": true, "tokens": true, "month": true}
+  - path: /v1/embeddings
+    answers: false
+  - path: /v1/rerank
+    answers: false
+- id: "google/embeddinggemma-2"
+  revision: "f9972ac22e696a105c482202646979e33e4b5a1e"
+  args: ["--max-model-len=8192", "--runner=pooling", "--language-model-only"]
+  apis:
+  - path: /v1/chat/completions
+    answers: false
+  - path: /v1/responses
+    answers: false
+  - path: /v1/messages
+    answers: false
+  - path: /v1/completions
+    answers: false
+  - path: /v1/embeddings
+    answers: true
+    limits: {"requests": true, "tokens": true, "month": true}
+  - path: /v1/rerank
+    answers: true
+    limits: {"requests": true, "tokens": false, "month": true}
+- id: "google/gemma-4-12B-it"
+  revision: "43c9d014b231474fa7212dbb48a762566c2b255d"
+  args: ["--max-model-len=65536", "--enable-auto-tool-choice", "--tool-call-parser=gemma4", "--reasoning-parser=gemma4", "--language-model-only"]
+  apis:
+  - path: /v1/chat/completions
+    answers: true
+    features: {"stream": true, "json": true}
+    limits: {"requests": true, "tokens": true, "month": true}
+  - path: /v1/responses
+    answers: true
+    features: {"stream": true, "json": true, "followUp": false}
+    limits: {"requests": true, "tokens": true, "month": true}
+  - path: /v1/messages
+    answers: true
+    features: {"stream": true, "json": true}
+    limits: {"requests": true, "tokens": true, "month": true}
+  - path: /v1/completions
+    answers: true
+    features: {"stream": true}
+    limits: {"requests": true, "tokens": true, "month": true}
+  - path: /v1/embeddings
+    answers: false
+  - path: /v1/rerank
+    answers: false
+- id: "google/gemma-4-31B-it"
+  revision: "842da3794eaa0b77d5f08bae87a17459d91ff475"
+  args: ["--max-model-len=65536", "--enable-auto-tool-choice", "--tool-call-parser=gemma4", "--reasoning-parser=gemma4", "--language-model-only"]
+  apis:
+  - path: /v1/chat/completions
+    answers: true
+    features: {"stream": true, "json": true}
+    limits: {"requests": true, "tokens": true, "month": true}
+  - path: /v1/responses
+    answers: true
+    features: {"stream": true, "json": true, "followUp": false}
     limits: {"requests": true, "tokens": true, "month": true}
   - path: /v1/messages
     answers: true
@@ -54,6 +162,221 @@ checks:
     answers: false
   - path: /v1/rerank
     answers: false
+- id: "openai/gpt-oss-20b"
+  revision: "6cee5e81ee83917806bbde320786a8fb61efebee"
+  args: ["--max-model-len=65536", "--enable-auto-tool-choice", "--tool-call-parser=openai", "--reasoning-parser=openai_gptoss"]
+  apis:
+  - path: /v1/chat/completions
+    answers: true
+    features: {"stream": true, "tools": true}
+    limits: {"requests": true, "tokens": true, "month": true}
+  - path: /v1/responses
+    answers: true
+    features: {"stream": true, "tools": true, "followUp": false}
+    limits: {"requests": true, "tokens": true, "month": true}
+  - path: /v1/messages
+    answers: true
+    features: {"stream": true}
+    limits: {"requests": true, "tokens": true, "month": true}
+  - path: /v1/completions
+    answers: true
+    features: {"stream": true}
+    limits: {"requests": true, "tokens": true, "month": true}
+  - path: /v1/embeddings
+    answers: false
+  - path: /v1/rerank
+    answers: false
+- id: "openai/gpt-oss-safeguard-20b"
+  revision: "8a11e17b25c973a24099d4016bf2e17dd7ec1574"
+  args: ["--max-model-len=32768", "--reasoning-parser=openai_gptoss"]
+  apis:
+  - path: /v1/chat/completions
+    answers: true
+    features: {"stream": true}
+    limits: {"requests": true, "tokens": true, "month": true}
+  - path: /v1/responses
+    answers: true
+    features: {"stream": true, "followUp": false}
+    limits: {"requests": true, "tokens": true, "month": true}
+  - path: /v1/messages
+    answers: true
+    features: {"stream": true}
+    limits: {"requests": true, "tokens": true, "month": true}
+  - path: /v1/completions
+    answers: true
+    features: {"stream": true}
+    limits: {"requests": true, "tokens": true, "month": true}
+  - path: /v1/embeddings
+    answers: false
+  - path: /v1/rerank
+    answers: false
+- id: "ibm-granite/granite-4.2-8b"
+  revision: "a7042144125ce5ae64f89610e8289647fc000b9a"
+  args: ["--max-model-len=65536", "--enable-auto-tool-choice", "--tool-call-parser=qwen3_coder", "--reasoning-parser=granite_thinking_parser"]
+  apis:
+  - path: /v1/chat/completions
+    answers: true
+    features: {"stream": true, "tools": true, "json": true}
+    limits: {"requests": true, "tokens": true, "month": true}
+  - path: /v1/responses
+    answers: true
+    features: {"stream": true, "tools": true, "json": true, "followUp": false}
+    limits: {"requests": true, "tokens": true, "month": true}
+  - path: /v1/messages
+    answers: true
+    features: {"stream": true, "tools": true, "json": true}
+    limits: {"requests": true, "tokens": true, "month": true}
+  - path: /v1/completions
+    answers: true
+    features: {"stream": true}
+    limits: {"requests": true, "tokens": true, "month": true}
+  - path: /v1/embeddings
+    answers: false
+  - path: /v1/rerank
+    answers: false
+- id: "LGAI-EXAONE/K-EXAONE-2.0-750B-A37B-FP8"
+  revision: "b219707595c1330a95964abf9a06e38dae2f062c"
+  args: ["--max-model-len=65536", "--enable-auto-tool-choice", "--tool-call-parser=qwen3_xml", "--reasoning-parser=qwen3"]
+  apis:
+  - path: /v1/chat/completions
+    answers: true
+    features: {"stream": true, "tools": true, "json": true}
+    limits: {"requests": true, "tokens": true, "month": true}
+  - path: /v1/responses
+    answers: true
+    features: {"stream": true, "tools": true, "json": true, "followUp": false}
+    limits: {"requests": true, "tokens": true, "month": true}
+  - path: /v1/messages
+    answers: true
+    features: {"stream": true, "tools": true, "json": true}
+    limits: {"requests": true, "tokens": true, "month": true}
+  - path: /v1/completions
+    answers: true
+    features: {"stream": true}
+    limits: {"requests": true, "tokens": true, "month": true}
+  - path: /v1/embeddings
+    answers: false
+  - path: /v1/rerank
+    answers: false
+- id: "kakaocorp/kanana-1.5-8b-instruct-2505"
+  revision: "c963a5f4f6496c749f94064a20b33028b0db9f19"
+  args: ["--max-model-len=32768"]
+  apis:
+  - path: /v1/chat/completions
+    answers: true
+    features: {"stream": true, "tools": false, "json": true}
+    limits: {"requests": true, "tokens": true, "month": true}
+  - path: /v1/responses
+    answers: true
+    features: {"stream": true, "json": true, "followUp": false}
+    limits: {"requests": true, "tokens": true, "month": true}
+  - path: /v1/messages
+    answers: true
+    features: {"stream": true, "tools": false, "json": true}
+    limits: {"requests": true, "tokens": true, "month": true}
+  - path: /v1/completions
+    answers: true
+    features: {"stream": true}
+    limits: {"requests": true, "tokens": true, "month": true}
+  - path: /v1/embeddings
+    answers: false
+  - path: /v1/rerank
+    answers: false
+- id: "K-intelligence/Midm-2.0-Base-Instruct"
+  revision: "35479c5fc9a18a5db7cc6dbadcf1db68db7beab0"
+  args: ["--max-model-len=32768"]
+  apis:
+  - path: /v1/chat/completions
+    answers: true
+    features: {"stream": true, "tools": false, "json": true}
+    limits: {"requests": true, "tokens": true, "month": true}
+  - path: /v1/responses
+    answers: true
+    features: {"stream": true, "json": true, "followUp": false}
+    limits: {"requests": true, "tokens": true, "month": true}
+  - path: /v1/messages
+    answers: true
+    features: {"stream": true, "tools": false, "json": true}
+    limits: {"requests": true, "tokens": true, "month": true}
+  - path: /v1/completions
+    answers: true
+    features: {"stream": true}
+    limits: {"requests": true, "tokens": true, "month": true}
+  - path: /v1/embeddings
+    answers: false
+  - path: /v1/rerank
+    answers: false
+- id: "openbmb/MiniCPM5-15B-A2.5B"
+  revision: "060a32668a2363f99451509bac436c103e7c5268"
+  args: ["--max-model-len=65536", "--enable-auto-tool-choice", "--tool-call-parser=minicpm5", "--reasoning-parser=qwen3"]
+  apis:
+  - path: /v1/chat/completions
+    answers: true
+    features: {"stream": true, "tools": true, "json": true}
+    limits: {"requests": true, "tokens": true, "month": true}
+  - path: /v1/responses
+    answers: true
+    features: {"stream": true, "tools": true, "json": true, "followUp": false}
+    limits: {"requests": true, "tokens": true, "month": true}
+  - path: /v1/messages
+    answers: true
+    features: {"stream": true, "tools": true, "json": true}
+    limits: {"requests": true, "tokens": true, "month": true}
+  - path: /v1/completions
+    answers: true
+    features: {"stream": true}
+    limits: {"requests": true, "tokens": true, "month": true}
+  - path: /v1/embeddings
+    answers: false
+  - path: /v1/rerank
+    answers: false
+- id: "meta-models/Muse-Glimmer-1.5-30B"
+  revision: "4bc2b4050e6e7ea0d989131dbe55d7eb5b1a72aa"
+  args: ["--max-model-len=65536", "--enable-auto-tool-choice", "--tool-call-parser=muse_glimmer", "--reasoning-parser=muse_glimmer", "--language-model-only"]
+  apis:
+  - path: /v1/chat/completions
+    answers: true
+    features: {"stream": true}
+    limits: {"requests": true, "tokens": true, "month": true}
+  - path: /v1/responses
+    answers: true
+    features: {"followUp": false}
+    limits: {"requests": true, "tokens": true, "month": true}
+  - path: /v1/messages
+    answers: true
+    limits: {"requests": true, "tokens": true, "month": true}
+  - path: /v1/completions
+    answers: true
+    features: {"stream": true}
+    limits: {"requests": true, "tokens": true, "month": true}
+  - path: /v1/embeddings
+    answers: false
+  - path: /v1/rerank
+    answers: false
+- id: "microsoft/phi-4"
+  revision: "2db69c1c3e91a05d2c64a3185acfbaf36f744e25"
+  args: ["--max-model-len=16384"]
+  apis:
+  - path: /v1/chat/completions
+    answers: true
+    features: {"stream": true, "tools": false, "json": true}
+    limits: {"requests": true, "tokens": true, "month": true}
+  - path: /v1/responses
+    answers: true
+    features: {"stream": true, "json": true, "followUp": false}
+    limits: {"requests": true, "tokens": true, "month": true}
+  - path: /v1/messages
+    answers: true
+    features: {"stream": true, "tools": false, "json": true}
+    limits: {"requests": true, "tokens": true, "month": true}
+  - path: /v1/completions
+    answers: true
+    features: {"stream": true}
+    limits: {"requests": true, "tokens": true, "month": true}
+  - path: /v1/embeddings
+    answers: false
+  - path: /v1/rerank
+    answers: false
 - id: "Qwen/Qwen3-Embedding-0.6B"
   revision: "97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3"
   args: ["--max-model-len=32768", "--runner=pooling"]
@@ -72,3 +395,45 @@ checks:
   - path: /v1/rerank
     answers: true
     limits: {"requests": true, "tokens": false, "month": true}
+- id: "Qwen/Qwen3-Embedding-8B"
+  revision: "1d8ad4ca9b3dd8059ad90a75d4983776a23d44af"
+  args: ["--max-model-len=32768", "--runner=pooling"]
+  apis:
+  - path: /v1/chat/completions
+    answers: false
+  - path: /v1/responses
+    answers: false
+  - path: /v1/messages
+    answers: false
+  - path: /v1/completions
+    answers: false
+  - path: /v1/embeddings
+    answers: true
+    limits: {"requests": true, "tokens": true, "month": true}
+  - path: /v1/rerank
+    answers: true
+    limits: {"requests": true, "tokens": false, "month": true}
+- id: "Qwen/Qwen3Guard-Gen-4B"
+  revision: "6ec42827da0c1ff11e7a49dc269d2e810d27e108"
+  args: ["--max-model-len=32768"]
+  apis:
+  - path: /v1/chat/completions
+    answers: true
+    features: {"stream": true, "tools": false, "json": true}
+    limits: {"requests": true, "tokens": true, "month": true}
+  - path: /v1/responses
+    answers: true
+    features: {"stream": true, "json": true, "followUp": false}
+    limits: {"requests": true, "tokens": true, "month": true}
+  - path: /v1/messages
+    answers: true
+    features: {"stream": true, "tools": false, "json": true}
+    limits: {"requests": true, "tokens": true, "month": true}
+  - path: /v1/completions
+    answers: true
+    features: {"stream": true}
+    limits: {"requests": true, "tokens": true, "month": true}
+  - path: /v1/embeddings
+    answers: false
+  - path: /v1/rerank
+    answers: false

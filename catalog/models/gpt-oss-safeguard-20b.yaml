@@ -10,10 +10,11 @@ descriptions:
   ja: 企業が定めたルールで質問と回答を判定するガードレールモデル。
 # Offered before its tests on a GPU, and named so in the App Store. 1.0.0, without offerUntested, comes
 # once every profile here has passed.
-chartVersion: 0.1.5
+chartVersion: 0.1.6
 offerUntested: true
 kind: chat
 use: guardrail
+order: 910
 icon: openai
 level: minimal
 contextLength: 131072
@@ -44,6 +45,11 @@ profiles:
     # Estimated: 13.8 GB of weights and 1.6 GB for one request of 32,768 tokens.
     minMemoryGB: 18
     classes:
+    - name: mig-1g-23gb
+      deviceClass: mig.nvidia.com
+      selectors: ['device.attributes["gpu.nvidia.com"].profile == "1g.23gb"']
+      memoryGB: 23
+      test: {status: pending}
     - name: mig-3g-40gb
       deviceClass: mig.nvidia.com
       selectors: ['device.attributes["gpu.nvidia.com"].profile == "3g.40gb"']

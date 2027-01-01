@@ -1,0 +1,51 @@
+# GLM-5.3-Flash, for code and agents. It takes four GPUs of 180 GB in one server.
+name: glm-5.3-flash
+displayName: GLM-5.3-Flash
+description: GLM-5.3-Flash, a large language model for code, tools and agents.
+descriptions:
+  ko: 코딩과 에이전트 작업에 강한 대형 모델.
+  zh: 擅长编程和智能体任务的大型模型。
+  tc: 擅長程式設計與代理程式工作的大型模型。
+  ja: コーディングとエージェント作業に強い大型モデル。
+# Offered before its tests on a GPU, and named so in the App Store. 1.0.0, without offerUntested, comes
+# once every profile here has passed.
+chartVersion: 0.1.0
+offerUntested: true
+kind: chat
+use: reasoning
+order: 330
+icon: zai
+level: minimal
+contextLength: 1048576
+languages: {count: 2}
+reasoning: {levels: 3}
+source:
+  id: zai-org/GLM-5.3-Flash
+  revision: 46a050bec13002ad29ee795c16e61cf4fa3c4a9c
+  architecture: Glm5NextForConditionalGeneration
+  weightsGB: 328.34
+license:
+  name: MIT
+  url: https://huggingface.co/zai-org/GLM-5.3-Flash/blob/46a050bec13002ad29ee795c16e61cf4fa3c4a9c/LICENSE
+  commercialUse: true
+requirements: {kubernetes: ">=1.34.0", nvidiaDriver: ">=580"}
+engines:
+  vllm:
+    minVersion: 0.36.0
+    extraArgs:
+    - --enable-auto-tool-choice
+    - --tool-call-parser=glm47
+    - --reasoning-parser=glm47
+    # No pictures: vLLM 0.36.0 takes those of this model with its frontend in Rust alone, which the chart does not run.
+    - --language-model-only
+profiles:
+- intent: standard
+  engine: vllm
+  values: {maxModelLen: 65536}
+  gpu:
+    podGroups: [{pods: 1, gpusPerPod: 4}]
+    # Estimated: 328.3 GB of weights and 3.8 GB for one request of 65,536 tokens, on 4 GPUs.
+    minMemoryGB: 92
+    classes:
+    - deviceClass: b200-180gb.gpu.nvidia.com
+      test: {status: pending}

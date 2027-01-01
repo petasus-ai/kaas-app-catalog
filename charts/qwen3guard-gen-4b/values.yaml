@@ -3,9 +3,10 @@
 vllm:
   # The way to run the model, and the GPU. One that is not tested yet has settings that are worked out, not
   # measured: it may not fit on the GPU, or be slow.
+  #   standard-mig-1g-23gb: Standard: 1 × MIG 1g.23gb, up to 32,768 tokens (not tested yet)
   #   standard-mig-2g-20gb: Standard: 1 × MIG 2g.20gb, up to 32,768 tokens (not tested yet)
   #   standard-h100-80gb: Standard: 1 × H100 80GB, up to 32,768 tokens (not tested yet)
-  profile: standard-mig-2g-20gb
+  profile: standard-mig-1g-23gb
   # Your own changes to the profile, such as maxModelLen: 32768. What you change is not what is tested.
   overrides: {}
 
@@ -46,6 +47,12 @@ vllm:
     standard-h100-80gb:
       gpu:
         deviceClass: h100-80gb.gpu.nvidia.com
+      maxModelLen: 32768
+    standard-mig-1g-23gb:
+      gpu:
+        deviceClass: mig.nvidia.com
+        selectors:
+        - device.attributes["gpu.nvidia.com"].profile == "1g.23gb"
       maxModelLen: 32768
     standard-mig-2g-20gb:
       gpu:

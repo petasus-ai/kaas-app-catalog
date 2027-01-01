@@ -1,0 +1,427 @@
+# The private LLM chat example: a model on the cluster's own GPUs (vLLM), a gateway in front of it
+# (LiteLLM), the chat page (Open WebUI) and their databases, then a route on the cluster's shared
+# Gateway. sync-templates (internal/templates) makes it once the cluster has the Gateway and the
+# catalog's GPU switch is on, the placeholders filled from the Gateway (${ROUTE_DOMAIN},
+# ${ROUTE_SCHEME}), released and labelled built-in. A released version never changes: a fix is a
+# new file, the next version.
+#
+# The display name is in English. The description, the outputs' descriptions and the parameters'
+# labels and descriptions are in the console's five languages, in the terms of ks-console's
+# glossaries (docs/localization/glossary-*.md).
+apiVersion: stacks.petasus.io/v1alpha1
+kind: StackTemplate
+metadata:
+  name: llm-chat-1.0.19
+  annotations:
+    # The color of its frame in the App Store, and its drawing, from catalog/icons (make icons).
+    catalog.petasus.io/area: ai
+    catalog.petasus.io/icon: data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMDAwIiBzdHJva2Utd2lkdGg9IjEuOSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJNNS41IDRoMTNBMi41IDIuNSAwIDAgMSAyMSA2LjV2OGEyLjUgMi41IDAgMCAxLTIuNSAyLjVIMTJsLTQuNSA0di00aC0yQTIuNSAyLjUgMCAwIDEgMyAxNC41di04QTIuNSAyLjUgMCAwIDEgNS41IDR6Ii8+PHBhdGggZD0iTTEyIDYuMWwxLjIzIDMuMTcgMy4xNyAxLjIzLTMuMTcgMS4yMy0xLjIzIDMuMTctMS4yMy0zLjE3LTMuMTctMS4yMyAzLjE3LTEuMjN6IiBmaWxsPSIjMDAwIiBzdHJva2U9Im5vbmUiLz48L3N2Zz4K
+    # vLLM needs a GPU, and a route anywhere but on the shared Gateway is refused.
+    catalog.petasus.io/requires: gpu,shared-gateway
+spec:
+  name: llm-chat
+  version: 1.0.19
+  state: Released
+  displayName: Private LLM Chat
+  description: >-
+    Deploys a language model on the cluster's own GPUs with vLLM, together with a chat page for
+    people (Open WebUI) and an OpenAI-compatible API for programs (LiteLLM). The chat page is
+    available through the cluster's shared gateway. The API is available only inside the cluster.
+    Prompts and answers stay in the cluster. The model is downloaded from Hugging Face or taken from
+    an image. The default is Qwen3-8B. Only one can be installed per cluster, in the project
+    llm-chat. When you delete the stack, the model, databases, files, and passwords are kept in the
+    project. If you reinstall the stack, it uses them again.
+  descriptions:
+    ko: vLLM으로 클러스터의 GPU에서 언어 모델을 실행하고, 사용자에게는 채팅 화면(Open WebUI)을, 프로그램에는 OpenAI 호환 API(LiteLLM)를 제공합니다. 채팅 화면은 클러스터의 공유 게이트웨이를 통해 접속할 수 있으며, API는 클러스터 내부에서만 사용할 수 있습니다. 입력한 내용과 답변은 클러스터 밖으로 나가지 않습니다. 모델은 Hugging Face에서 다운로드하거나 이미지에서 가져오며, 다른 모델을 선택하지 않으면 Qwen3-8B를 사용합니다. 클러스터에 하나만, llm-chat 프로젝트에 설치합니다. 스택을 삭제해도 모델, 데이터베이스, 파일 및 비밀번호는 프로젝트에 남으며, 스택을 다시 설치하면 그대로 이어서 사용할 수 있습니다.
+    zh: 使用 vLLM 在集群自身的 GPU 上运行语言模型，为用户提供聊天页面（Open WebUI），为程序提供兼容 OpenAI 的 API（LiteLLM）。聊天页面通过集群的共享网关访问，API 只能在集群内部访问。提问和回答都不会离开集群。模型默认为 Qwen3-8B，也可选择其他模型；模型从 Hugging Face 下载或从镜像中获取。每个集群只能安装一个，安装在项目 llm-chat 中。删除堆栈后，模型、数据库、文件和密码会保留在项目中，重新安装即可继续使用。
+    tc: 使用 vLLM 在叢集自有的 GPU 上執行語言模型，為使用者提供聊天頁面（Open WebUI），並為程式提供與 OpenAI 相容的 API（LiteLLM）。聊天頁面透過叢集的共用閘道提供，API 則只能在叢集內使用。提示和回答都會留在叢集中。模型預設為 Qwen3-8B（也可以使用其他模型），從 Hugging Face 下載或取自映像檔。每個叢集僅限安裝一個，位於專案 llm-chat 中。刪除堆疊後，模型、資料庫、檔案和密碼會保留在專案中，重新安裝時會沿用這些資料。
+    ja: クラスターのGPUでvLLMを使用して言語モデルを実行し、ユーザーにはチャットページ(Open WebUI)を、プログラムにはOpenAI互換API(LiteLLM)を提供します。チャットページはクラスターの共有ゲートウェイで公開され、APIはクラスター内でのみ使用できます。入力した内容と回答はクラスターの外に出ません。モデルは、別のモデルを選ばない限りQwen3-8Bで、Hugging Faceからダウンロードするか、イメージから取得します。クラスターごとに1つだけ、プロジェクトllm-chatにインストールします。スタックを削除しても、モデル、データベース、ファイル、パスワードはプロジェクトに残り、再度インストールすると、そのまま引き継がれます。
+  parameters:
+  - name: host
+    type: string
+    required: true
+    # On a cluster with a domain, the one name the project may use that HTTPS serves too: the
+    # enum locks it. Without a domain, the default and the enum go, and the user gives a name.
+    default: llm-chat.${ROUTE_DOMAIN}
+    enum: ["llm-chat.${ROUTE_DOMAIN}"]
+    pattern: '^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$'
+    label: {en: Hostname, ko: 호스트 이름, zh: 主机名, tc: 主機名稱, ja: ホスト名}
+    description:
+      en: >-
+        Hostname of the route to the chat page. If the cluster has a domain, the hostname is set to
+        llm-chat.<domain> and cannot be changed. If this field is empty, the cluster has no domain.
+        In that case, enter the hostname that the cluster administrator assigned to the project
+        llm-chat.
+      ko: 채팅 화면 라우트의 호스트 이름입니다. 클러스터에 도메인이 있으면 llm-chat.<도메인>으로 자동 설정되며 변경할 수 없습니다. 비어 있으면 클러스터에 도메인이 없는 것이므로, 클러스터 관리자가 llm-chat 프로젝트에 지정한 호스트 이름을 입력하세요.
+      zh: 聊天页面路由的主机名。集群有域名时，自动设置为 llm-chat.<域名>，且不可更改。如果为空，说明集群没有域名，请输入集群管理员分配给项目 llm-chat 的主机名。
+      tc: 聊天頁面路由的主機名稱。叢集有網域時，會自動設定為 llm-chat.<網域>，且無法變更。如果此欄位為空，表示叢集沒有網域，請輸入叢集管理員指派給專案 llm-chat 的主機名稱。
+      ja: チャットページのルートのホスト名です。クラスターにドメインがある場合は、llm-chat.<ドメイン>に自動設定され、変更できません。空の場合はクラスターにドメインがないため、クラスター管理者がプロジェクトllm-chatに割り当てたホスト名を入力してください。
+  - name: scheme
+    type: string
+    required: true
+    default: ${ROUTE_SCHEME}
+    enum: [http, https]
+    label: {en: Protocol, ko: 프로토콜, zh: 协议, tc: 通訊協定, ja: プロトコル}
+    description:
+      en: Protocol of the chat page's URL. The default is https when the shared gateway serves HTTPS.
+      ko: 채팅 화면 URL의 프로토콜입니다. 공유 게이트웨이가 HTTPS를 제공하면 기본값은 https입니다.
+      zh: 聊天页面 URL 的协议。共享网关提供 HTTPS 时，默认值为 https。
+      tc: 聊天頁面 URL 的通訊協定。共用閘道提供 HTTPS 時，預設值為 https。
+      ja: チャットページのURLのプロトコルです。共有ゲートウェイがHTTPSを提供する場合、デフォルト値はhttpsです。
+  - name: model
+    type: string
+    required: true
+    default: Qwen/Qwen3-8B
+    pattern: '^[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*$'
+    label: {en: Model, ko: 모델, zh: 模型, tc: 模型, ja: モデル}
+    description:
+      en: >-
+        Name of the model on Hugging Face (<owner>/<name>). The default, Qwen/Qwen3-8B, needs a GPU
+        with at least 24 GB of memory. If you use a model from another family, also change the vLLM
+        arguments.
+      ko: 사용할 모델의 Hugging Face 이름(<소유자>/<이름>)입니다. 기본값인 Qwen/Qwen3-8B를 사용하려면 메모리가 24GB 이상인 GPU가 필요합니다. 다른 계열의 모델을 사용하려면 vLLM 인수도 변경하세요.
+      zh: 模型在 Hugging Face 上的名称（<所有者>/<名称>）。默认值 Qwen/Qwen3-8B 需要显存不低于 24 GB 的 GPU。使用其他系列的模型时，请同时更改 vLLM 的参数。
+      tc: 模型在 Hugging Face 上的名稱（<擁有者>/<名稱>）。預設值 Qwen/Qwen3-8B 需要一個記憶體 24 GB 以上的 GPU。使用其他系列的模型時，請一併變更 vLLM 的引數。
+      ja: Hugging Faceでのモデルの名前(<オーナー>/<名前>)です。デフォルトのQwen/Qwen3-8Bには、メモリが24GB以上のGPUが必要です。別の系列のモデルを使用する場合は、vLLMの引数も変更してください。
+  - name: gpuCount
+    type: integer
+    default: 1
+    minimum: 1
+    maximum: 16
+    label: {en: GPUs, ko: GPU 수, zh: GPU 数量, tc: GPU 數, ja: GPU数}
+    description:
+      en: >-
+        Number of GPUs across which the model is split. All of these GPUs must be on one node. Most
+        models support 1, 2, 4, or 8 GPUs.
+      ko: 모델을 나누어 실행할 GPU의 수입니다. GPU는 모두 한 노드에 있어야 합니다. 대부분의 모델은 1, 2, 4 또는 8개를 지원합니다.
+      zh: 运行模型所用的 GPU 数量，模型会拆分到这些 GPU 上运行。这些 GPU 须位于同一节点上。大多数模型支持 1、2、4 或 8 个。
+      tc: 用來分割模型的 GPU 數量，這些 GPU 必須全部位於同一個節點。大多數模型可使用 1、2、4 或 8 個。
+      ja: モデルを分割して実行するGPUの数です。すべて同じノードにある必要があります。ほとんどのモデルは1、2、4、または8個に対応します。
+  - name: deviceClass
+    type: string
+    required: true
+    default: gpu.nvidia.com
+    pattern: '^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$'
+    label: {en: Device class, ko: 디바이스클래스, zh: DeviceClass, tc: 裝置類別, ja: デバイスクラス}
+    description:
+      en: >-
+        Device class of the GPUs. gpu.nvidia.com stands for a whole GPU of any model. If the
+        project's quota limits GPUs by model, enter the device class of the model, such as
+        b200-180gb.gpu.nvidia.com.
+      ko: 'GPU의 디바이스클래스입니다. gpu.nvidia.com은 GPU 모델과 관계없이 전체 GPU를 의미합니다. 프로젝트 할당량이 GPU를 모델별로 제한하면 해당 모델의 클래스를 입력하세요(예: b200-180gb.gpu.nvidia.com).'
+      zh: >-
+        GPU 的 DeviceClass。gpu.nvidia.com 表示任意型号的整个 GPU。如果项目配额按型号限制 GPU，请输入该型号的
+        DeviceClass，例如 b200-180gb.gpu.nvidia.com。
+      tc: GPU 的裝置類別。gpu.nvidia.com 表示任何型號的整張 GPU。如果專案配額依型號限制 GPU，請輸入該型號的類別，例如 b200-180gb.gpu.nvidia.com。
+      ja: 'GPUのデバイスクラスです。gpu.nvidia.comは、GPUモデルを問わず、GPU全体を表します。プロジェクトのクォータでGPUモデル別に上限が設定されている場合は、そのGPUモデルのクラスを入力してください(例: b200-180gb.gpu.nvidia.com)。'
+  - name: modelStorage
+    type: string
+    default: 40Gi
+    pattern: '^[1-9][0-9]*Gi$'
+    label: {en: Model volume capacity, ko: 모델 볼륨 용량, zh: 模型卷容量, tc: 模型磁碟區容量, ja: モデルのボリューム容量}
+    description:
+      en: >-
+        Capacity of the volume to which the model is downloaded, such as 40Gi. Qwen3-8B uses 16 GB.
+        If you switch to another model, the previous one stays on the volume.
+      ko: '모델을 다운로드하는 볼륨의 용량입니다(예: 40Gi). Qwen3-8B는 16GB를 사용합니다. 이전에 사용하던 모델도 볼륨에 남습니다.'
+      zh: 下载模型所用卷的容量，例如 40Gi。Qwen3-8B 占用 16 GB。以前使用过的模型会保留在卷中。
+      tc: 存放所下載模型的磁碟區容量，例如 40Gi。Qwen3-8B 會佔用其中 16 GB。先前使用過的模型會保留在磁碟區中。
+      ja: 'モデルをダウンロードするボリュームの容量です(例: 40Gi)。Qwen3-8Bは16GBを使用します。以前に使用したモデルはボリュームに残ります。'
+  - name: hfTokenSecret
+    type: string
+    default: ""
+    picker: {kind: Secret, project: llm-chat}
+    label: {en: Hugging Face token Secret, ko: Hugging Face 토큰 시크릿, zh: Hugging Face 令牌保密字典, tc: Hugging Face 權杖祕密, ja: Hugging Faceトークン用シークレット}
+    description:
+      en: >-
+        For a model that requires an access token, select a Secret in the project llm-chat that
+        contains the token under the key token. Qwen3-8B does not require a token.
+      ko: >-
+        액세스 토큰이 필요한 모델에만 사용합니다. llm-chat 프로젝트에서 token 키에 토큰이 들어 있는 시크릿을
+        선택하세요. Qwen3-8B에는 필요하지 않습니다.
+      zh: 模型需要访问令牌时填写：项目 llm-chat 中存放该令牌的保密字典，键为 token。Qwen3-8B 不需要令牌。
+      tc: 僅用於需要存取權杖的模型：專案 llm-chat 中存放權杖的祕密，鍵為 token。Qwen3-8B 不需要。
+      ja: アクセストークンが必要なモデルにのみ使用します。プロジェクトllm-chatにある、トークンをキーtokenに保存したシークレットを選択してください。Qwen3-8Bには不要です。
+  - name: modelImage
+    type: string
+    default: ""
+    pattern: '^\S*$'
+    label: {en: Model image, ko: 모델 이미지, zh: 模型镜像, tc: 模型映像檔, ja: モデルのイメージ}
+    description:
+      en: >-
+        For a cluster without Internet access, enter a container image that contains the model files
+        in /models, such as harbor.example.com/models/qwen3-8b:1. If you enter an image, nothing is
+        downloaded. This option requires Kubernetes 1.35 or later.
+      ko: >-
+        인터넷에 연결되지 않은 클러스터에 사용합니다. /models에 모델 파일이 들어 있는 컨테이너 이미지를
+        입력하세요(예: harbor.example.com/models/qwen3-8b:1). 입력하면 아무것도 다운로드하지 않습니다.
+        Kubernetes 1.35 이상이 필요합니다.
+      zh: 用于无法访问互联网的集群：请输入 /models 目录中包含模型文件的容器镜像，例如 harbor.example.com/models/qwen3-8b:1。填写后不会下载任何内容。需要 Kubernetes 1.35 或更高版本。
+      tc: 用於沒有網際網路連線的叢集：在 /models 中包含模型檔案的容器映像檔，例如 harbor.example.com/models/qwen3-8b:1。指定後不會下載任何內容。需要 Kubernetes 1.35 或更新版本。
+      ja: 'インターネットに接続できないクラスター向けです。/modelsにモデルのファイルを含むコンテナイメージを入力してください(例: harbor.example.com/models/qwen3-8b:1)。入力すると、何もダウンロードされません。Kubernetes 1.35以降が必要です。'
+  - name: vllmArgs
+    type: string
+    default: --enable-auto-tool-choice --tool-call-parser hermes --reasoning-parser qwen3
+    label: {en: vLLM arguments, ko: vLLM 인수, zh: vLLM 参数, tc: vLLM 引數, ja: vLLMの引数}
+    description:
+      en: >-
+        Additional arguments for vllm serve, separated by spaces. The default is for Qwen3 and sets
+        the format of its tool calls and its reasoning. Models from other families need their own
+        arguments.
+      ko: vllm serve에 추가할 인수이며, 공백으로 구분합니다. 기본값은 Qwen3용으로, 도구 호출과 추론 내용의 출력 형식을 지정합니다. 다른 계열의 모델에는 그에 맞는 인수가 필요합니다.
+      zh: vllm serve 的附加参数，以空格分隔。默认值适用于 Qwen3，用于指定其工具调用和推理内容的格式。其他系列的模型需要各自的参数。
+      tc: vllm serve 的其他引數，以空格分隔。預設值適用於 Qwen3，指定其工具呼叫和推理過程的格式。其他系列的模型需要各自的引數。
+      ja: vllm serveに追加する引数で、スペースで区切ります。デフォルト値はQwen3用で、ツール呼び出しと推論内容の書式を指定します。別の系列のモデルには、それに合った引数が必要です。
+  tasks:
+  # Each has a database of its own: LiteLLM's migrations take a schema for themselves.
+  - name: gatewaydb
+    helm:
+      app: postgresql
+      version: 1.1.0
+      project: llm-chat
+      releaseName: litellm-db
+      values: |
+        auth: {database: litellm, username: litellm}
+    outputs:
+    - {name: host, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: llm-chat, name: litellm-db-connection, jsonPath: .data.host}}
+    - {name: port, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: llm-chat, name: litellm-db-connection, jsonPath: .data.port}}
+    - {name: database, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: llm-chat, name: litellm-db-connection, jsonPath: .data.database}}
+    - {name: username, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: llm-chat, name: litellm-db-connection, jsonPath: .data.username}}
+    - {name: passwordSecret, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: llm-chat, name: litellm-db-connection, jsonPath: .data.passwordSecret}}
+  - name: chatdb
+    helm:
+      app: postgresql
+      version: 1.1.0
+      project: llm-chat
+      releaseName: open-webui-db
+      values: |
+        auth: {database: openwebui, username: openwebui}
+    outputs:
+    - {name: host, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: llm-chat, name: open-webui-db-connection, jsonPath: .data.host}}
+    - {name: port, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: llm-chat, name: open-webui-db-connection, jsonPath: .data.port}}
+    - {name: database, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: llm-chat, name: open-webui-db-connection, jsonPath: .data.database}}
+    - {name: username, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: llm-chat, name: open-webui-db-connection, jsonPath: .data.username}}
+    - {name: passwordSecret, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: llm-chat, name: open-webui-db-connection, jsonPath: .data.passwordSecret}}
+  - name: valkey
+    helm:
+      app: valkey
+      version: 1.1.0
+      project: llm-chat
+      releaseName: valkey
+      # Counters and messages, which nobody misses after a restart; none may be thrown out early.
+      values: |
+        persistence: {enabled: false}
+        maxmemoryPolicy: noeviction
+    outputs:
+    - {name: host, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: llm-chat, name: valkey-connection, jsonPath: .data.host}}
+    - {name: port, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: llm-chat, name: valkey-connection, jsonPath: .data.port}}
+    - {name: passwordSecret, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: llm-chat, name: valkey-connection, jsonPath: .data.passwordSecret}}
+  - name: vllm
+    # It pulls an image of 10 GB, downloads the model and loads it.
+    timeout: 2h
+    helm:
+      app: vllm
+      version: 1.9.0
+      project: llm-chat
+      releaseName: vllm
+      values: |
+        model:
+          id: "{{ .Values.model }}"
+          tokenSecret: {name: "{{ .Values.hfTokenSecret }}"}
+          image: "{{ .Values.modelImage }}"
+        persistence: {size: "{{ .Values.modelStorage }}"}
+        gpu:
+          count: "{{ .Values.gpuCount }}"
+          deviceClass: "{{ .Values.deviceClass }}"
+        extraArgs: "{{ .Values.vllmArgs }}"
+    outputs:
+    - {name: baseURL, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: llm-chat, name: vllm-connection, jsonPath: .data.baseURL}}
+    - {name: model, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: llm-chat, name: vllm-connection, jsonPath: .data.model}}
+    - {name: apiKeySecret, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: llm-chat, name: vllm-connection, jsonPath: .data.apiKeySecret}}
+  - name: litellm
+    dependsOn: [gatewaydb, valkey, vllm]
+    helm:
+      app: litellm
+      version: 1.4.4
+      project: llm-chat
+      releaseName: litellm
+      values: |
+        models:
+        - name: "{{ .Outputs.vllm.model }}"
+          baseURL: "{{ .Outputs.vllm.baseURL }}"
+          apiKeySecret: {name: "{{ .Outputs.vllm.apiKeySecret }}"}
+        database:
+          host: "{{ .Outputs.gatewaydb.host }}"
+          port: "{{ .Outputs.gatewaydb.port }}"
+          name: "{{ .Outputs.gatewaydb.database }}"
+          user: "{{ .Outputs.gatewaydb.username }}"
+          passwordSecret: {name: "{{ .Outputs.gatewaydb.passwordSecret }}"}
+        valkey:
+          host: "{{ .Outputs.valkey.host }}"
+          port: "{{ .Outputs.valkey.port }}"
+          passwordSecret: {name: "{{ .Outputs.valkey.passwordSecret }}"}
+    outputs:
+    - {name: baseURL, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: llm-chat, name: litellm-connection, jsonPath: .data.baseURL}}
+    - {name: apiKeySecret, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: llm-chat, name: litellm-connection, jsonPath: .data.apiKeySecret}}
+  - name: chat
+    dependsOn: [chatdb, valkey, litellm]
+    helm:
+      app: open-webui
+      version: 1.0.0
+      project: llm-chat
+      releaseName: open-webui
+      values: |
+        url: "{{ .Values.scheme }}://{{ .Values.host }}"
+        openai:
+          baseURL: "{{ .Outputs.litellm.baseURL }}"
+          apiKeySecret: {name: "{{ .Outputs.litellm.apiKeySecret }}"}
+        database:
+          host: "{{ .Outputs.chatdb.host }}"
+          port: "{{ .Outputs.chatdb.port }}"
+          name: "{{ .Outputs.chatdb.database }}"
+          user: "{{ .Outputs.chatdb.username }}"
+          passwordSecret: {name: "{{ .Outputs.chatdb.passwordSecret }}"}
+        valkey:
+          host: "{{ .Outputs.valkey.host }}"
+          port: "{{ .Outputs.valkey.port }}"
+          passwordSecret: {name: "{{ .Outputs.valkey.passwordSecret }}"}
+  - name: route
+    dependsOn: [chat]
+    manifest:
+      project: llm-chat
+      # Only the chat page: the API stays inside the cluster. An answer may take minutes, longer
+      # than a gateway waits by itself, so the route has no time limit.
+      manifest: |
+        apiVersion: gateway.networking.k8s.io/v1
+        kind: HTTPRoute
+        metadata: {name: open-webui}
+        spec:
+          parentRefs: [{name: kubelb, namespace: kubelb}]
+          hostnames: ["{{ .Values.host }}"]
+          rules:
+          - backendRefs: [{name: open-webui, port: 8080}]
+            timeouts: {request: 0s}
+  # What the data of each task is, for the page of the stack's backups. It describes, and backs up nothing: that is the
+  # policies' of the cluster. resources are the objects in the stack's project.
+  backup:
+  - name: gatewaydb
+    contents:
+    - title: {en: Keys and limits, ko: 키와 한도, zh: 密钥和上限, tc: 金鑰和上限, ja: キーと上限}
+      description:
+        en: 'API keys, groups, usage limits'
+        ko: 'API 키, 그룹, 사용 한도'
+        zh: API 密钥、用户组、用量上限
+        tc: API 金鑰、群組、使用量上限
+        ja: APIキー、グループ、使用量上限
+    - title: {en: Request records, ko: 요청 기록, zh: 请求记录, tc: 請求記錄, ja: リクエストの記録}
+      description:
+        en: 'Time, key, model, tokens'
+        ko: '시각, 키, 모델, 토큰'
+        zh: 时间、密钥、模型、token 数
+        tc: 時間、金鑰、模型、詞元
+        ja: 日時、キー、モデル、トークン数
+  - name: chatdb
+    contents:
+    - title: {en: Accounts and chats, ko: 계정과 대화, zh: 账户和对话, tc: 帳戶和對話, ja: アカウントとチャット}
+      description:
+        en: 'Users, settings, and chats of Open WebUI'
+        ko: 'Open WebUI의 사용자, 설정, 대화'
+        zh: Open WebUI 的用户、设置和对话
+        tc: Open WebUI 的使用者、設定和對話
+        ja: Open WebUIのユーザー、設定、チャット
+  - name: resources
+    contents:
+    - title: {en: Gateway settings, ko: 게이트웨이 설정, zh: 网关设置, tc: 閘道設定, ja: ゲートウェイの設定}
+      description:
+        en: Settings and addresses of the apps
+        ko: 앱의 설정과 주소
+        zh: 应用的设置和地址
+        tc: 應用程式的設定和位址
+        ja: アプリの設定とアドレス
+    - title: {en: Secrets, ko: 시크릿, zh: 保密字典, tc: 祕密, ja: シークレット}
+      description:
+        en: 'Administrator keys, passwords'
+        ko: '관리 키, 비밀번호'
+        zh: 管理员密钥、密码
+        tc: 管理員金鑰、密碼
+        ja: 管理用のキー、パスワード
+  - name: chat
+    contents:
+    - title: {en: Files of the chats, ko: 대화의 파일, zh: 对话中的文件, tc: 對話中的檔案, ja: チャットのファイル}
+      description:
+        en: Files that people upload to Open WebUI
+        ko: Open WebUI에 업로드한 파일
+        zh: 上传到 Open WebUI 的文件
+        tc: 上傳到 Open WebUI 的檔案
+        ja: Open WebUIにアップロードしたファイル
+  - name: valkey
+    excluded: Recomputed
+    contents:
+    - title: {en: Usage counters in Valkey, ko: Valkey의 사용량 집계, zh: Valkey 中的用量计数, tc: Valkey 中的使用量計數器, ja: Valkeyの使用量の集計}
+      description:
+        en: Counted again from the database after a restart.
+        ko: 다시 시작하면 데이터베이스에서 다시 계산합니다.
+        zh: 重启后根据数据库重新计算。
+        tc: 重新啟動後，會根據資料庫重新計算。
+        ja: 再起動後に、データベースから再計算されます。
+  - name: vllm
+    excluded: DownloadedAgain
+    contents:
+    - title: {en: Model files, ko: 모델 파일, zh: 模型文件, tc: 模型檔案, ja: モデルのファイル}
+      description:
+        en: Downloaded again from where they came from.
+        ko: 원본 저장소에서 다시 다운로드합니다.
+        zh: 从原始来源重新下载。
+        tc: 從原始存放庫重新下載。
+        ja: 元のリポジトリから再度ダウンロードされます。
+  - name: kv-cache
+    excluded: Recreated
+    contents:
+    - title: {en: KV cache, ko: KV 캐시, zh: KV 缓存, tc: KV 快取, ja: KVキャッシュ}
+      description:
+        en: Filled again as requests are answered.
+        ko: 요청을 처리하면서 다시 채워집니다.
+        zh: 处理请求时会重新填充。
+        tc: 處理請求時會重新填入。
+        ja: リクエストの処理に伴って、再度蓄積されます。
+  outputs:
+  - name: url
+    description: The chat page's address.
+    descriptions:
+      ko: 채팅 화면의 주소입니다.
+      zh: 聊天页面的地址。
+      tc: 聊天頁面的位址。
+      ja: チャットページのアドレスです。
+    value: "{{ .Values.scheme }}://{{ .Values.host }}/"
+  - name: adminSecret
+    description: The Secret that holds the email address and password of the chat page's administrator.
+    descriptions:
+      ko: 채팅 화면 관리자의 이메일과 비밀번호가 들어 있는 시크릿입니다.
+      zh: 存放聊天页面管理员邮箱和密码的保密字典。
+      tc: 存放聊天頁面管理員電子郵件地址和密碼的祕密。
+      ja: チャットページの管理者のメールアドレスとパスワードを保存したシークレットです。
+    value: llm-chat/open-webui-admin
+  - name: apiURL
+    description: The address of the OpenAI-compatible API inside the cluster.
+    descriptions:
+      ko: OpenAI 호환 API의 클러스터 내부 주소입니다.
+      zh: 兼容 OpenAI 的 API 的集群内地址。
+      tc: 與 OpenAI 相容的 API 在叢集內的位址。
+      ja: OpenAI互換APIのクラスター内アドレスです。
+    value: "{{ .Outputs.litellm.baseURL }}"
+  - name: apiKeySecret
+    description: The Secret that holds an API key for the OpenAI-compatible API, under the key api-key.
+    descriptions:
+      ko: 'API 키가 들어 있는 시크릿입니다(키 이름: api-key).'
+      zh: 存放兼容 OpenAI 的 API 所用密钥的保密字典，键为 api-key。
+      tc: 存放 API 金鑰的祕密，鍵為 api-key。
+      ja: APIキーをキーapi-keyに保存したシークレットです。
+    value: "llm-chat/{{ .Outputs.litellm.apiKeySecret }}"
+  - name: model
+    description: The name of the model in the API.
+    descriptions:
+      ko: API에서 사용하는 모델의 이름입니다.
+      zh: 模型在 API 中的名称。
+      tc: 模型在 API 中的名稱。
+      ja: APIでのモデルの名前です。
+    value: "{{ .Outputs.vllm.model }}"

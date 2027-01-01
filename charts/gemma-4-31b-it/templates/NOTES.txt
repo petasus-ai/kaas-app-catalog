@@ -1,0 +1,3 @@
+The model is downloaded and loaded first, which takes some minutes, or an hour for a large one.
+The ConfigMap {{ .Release.Name }}-connection holds its name and address. The cluster's model gateway
+offers it once it answers, if an administrator has approved the project.

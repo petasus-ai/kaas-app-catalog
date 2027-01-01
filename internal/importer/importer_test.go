@@ -606,3 +606,56 @@ func TestImportTellsAModelFromTheOtherApps(t *testing.T) {
 		}
 	}
 }
+
+// The App Store says on an app's card what the app requires, a GPU say: as its chart has it, on a new app, on one that
+// is there, and on its store copy.
+func TestImportSaysWhatAnAppRequires(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	dir := t.TempDir()
+	needs := func(c client.Client, name string) string {
+		app := &v1alpha1.HelmApplication{}
+		if err := c.Get(ctx, client.ObjectKey{Name: name}, app); err != nil {
+			t.Fatal(err)
+		}
+		return app.Annotations[requires.Annotation]
+	}
+	gpu := map[string]string{requires.Annotation: "gpu"}
+	app := &v1alpha1.HelmApplication{
+		ObjectMeta: metav1.ObjectMeta{Name: "app-1", Labels: map[string]string{BuiltinKey: "true", constants.CatalogChartLabelKey: "vllm"}},
+		Spec:       v1alpha1.HelmApplicationSpec{Name: "vllm"},
+	}
+	copied := app.DeepCopy()
+	copied.Name = "app-1-store"
+	c := newClient(t, app, copied)
+	im := &Importer{Client: c, Store: &memStore{}, Config: testConfig, Switches: requires.Parse("gpu")}
+	writeChart(t, dir, "vllm", "1.0.0", gpu)
+	if err := im.ImportDir(ctx, dir); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"app-1", "app-1-store"} {
+		if got := needs(c, name); got != "gpu" {
+			t.Errorf("%s requires %q", name, got)
+		}
+	}
+	// What the chart no longer requires goes.
+	writeChart(t, dir, "vllm", "1.0.0", nil)
+	if err := im.ImportDir(ctx, dir); err != nil {
+		t.Fatal(err)
+	}
+	if got := needs(c, "app-1-store"); got != "" {
+		t.Errorf("it still requires %q", got)
+	}
+	im.Client = newClient(t)
+	writeChart(t, dir, "vllm", "1.0.0", gpu)
+	if err := im.ImportDir(ctx, dir); err != nil {
+		t.Fatal(err)
+	}
+	apps := &v1alpha1.HelmApplicationList{}
+	if err := im.Client.List(ctx, apps); err != nil {
+		t.Fatal(err)
+	}
+	if len(apps.Items) != 1 || apps.Items[0].Annotations[requires.Annotation] != "gpu" {
+		t.Fatalf("apps %+v", apps.Items)
+	}
+}

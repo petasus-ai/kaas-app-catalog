@@ -1,0 +1,65 @@
+# Kanana 1.5 8B, for Korean and English. It takes 32,768 tokens at most, so there is no profile for long documents.
+name: kanana-1.5-8b
+displayName: kanana-1.5-8b
+description: kanana-1.5-8b, Kakao's small language model for Korean and English.
+descriptions:
+  ko: 한국어와 영어를 함께 쓰는 경량 대화 모델.
+  zh: 同时支持韩语和英语的轻量对话模型。
+  tc: 同時支援韓語與英語的輕量對話模型。
+  ja: 韓国語と英語に対応する軽量チャットモデル。
+# Offered before its tests on a GPU, and named so in the App Store. 1.0.0, without offerUntested, comes
+# once every profile here has passed.
+chartVersion: 0.1.0
+offerUntested: true
+kind: chat
+use: korean
+order: 90
+icon: kakao
+level: minimal
+contextLength: 32768
+languages: {count: 2, korean: true}
+source:
+  id: kakaocorp/kanana-1.5-8b-instruct-2505
+  revision: c963a5f4f6496c749f94064a20b33028b0db9f19
+  architecture: LlamaForCausalLM
+  weightsGB: 16.06
+license:
+  name: Apache-2.0
+  url: https://huggingface.co/kakaocorp/kanana-1.5-8b-instruct-2505/blob/c963a5f4f6496c749f94064a20b33028b0db9f19/LICENSE
+  commercialUse: true
+requirements: {kubernetes: ">=1.34.0", nvidiaDriver: ">=580"}
+engines:
+  vllm:
+    # No tool calls: it writes them as <function=name>{...}</function>, which no parser of vLLM reads.
+    minVersion: 0.36.0
+profiles:
+- intent: standard
+  engine: vllm
+  values: {maxModelLen: 32768}
+  gpu:
+    podGroups: [{pods: 1, gpusPerPod: 1}]
+    # Estimated: 16.1 GB of weights and 4.3 GB for one request of 32,768 tokens.
+    minMemoryGB: 23
+    classes:
+    - name: mig-2g-45gb
+      deviceClass: mig.nvidia.com
+      selectors: ['device.attributes["gpu.nvidia.com"].profile == "2g.45gb"']
+      memoryGB: 45
+      test: {status: pending}
+    - deviceClass: b200-180gb.gpu.nvidia.com
+      test: {status: pending}
+    - deviceClass: h100-80gb.gpu.nvidia.com
+      test: {status: pending}
+# Several pods of the same, each on a GPU of its own: the install form starts with four.
+- intent: many-users
+  engine: vllm
+  values: {maxModelLen: 32768}
+  gpu:
+    podGroups: [{pods: 1, gpusPerPod: 1}]
+    # Estimated: 16.1 GB of weights and 4.3 GB for one request of 32,768 tokens.
+    minMemoryGB: 23
+    classes:
+    - deviceClass: b200-180gb.gpu.nvidia.com
+      test: {status: pending}
+    - deviceClass: h100-80gb.gpu.nvidia.com
+      test: {status: pending}

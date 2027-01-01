@@ -47,6 +47,10 @@ type Model struct {
 	Descriptions map[string]string `json:"descriptions"`
 	// Use is what the model is best at, by which the App Store sorts the models.
 	Use string `json:"use"`
+	// Order is the model's place on the App Store's shelf, the smallest first, and Featured puts it over the shelf. They
+	// go by what the model is good for, not by its test.
+	Order    int  `json:"order"`
+	Featured bool `json:"featured,omitempty"`
 	// Languages are those the maker says the model knows, nil where the maker does not say it.
 	Languages *Languages `json:"languages,omitempty"`
 	// Reasoning is how a request tells the model to reason, nil for a model that does not, or that nobody can tell.
@@ -104,6 +108,9 @@ type Source struct {
 	Architecture string `json:"architecture"`
 	// WeightsGB is the size of the weights, in 10^9 bytes.
 	WeightsGB float64 `json:"weightsGB"`
+	// Exclude are the files that the engine does not read, such as weights that are there twice. They are not
+	// downloaded, and weightsGB does not count them.
+	Exclude []string `json:"exclude,omitempty"`
 	// Tokenizer is the directory of the repository with the tokenizer, where that is not beside config.json.
 	Tokenizer string `json:"tokenizer,omitempty"`
 	// TokenRequired says that Hugging Face gives the model to an account that has agreed to its terms alone.
@@ -143,7 +150,7 @@ type Settings struct {
 	SpeculativeConfig map[string]interface{} `json:"speculativeConfig,omitempty"`
 	KVOffload         *KVOffload             `json:"kvOffload,omitempty"`
 	WeightLoading     *WeightLoading         `json:"weightLoading,omitempty"`
-	// ImageInput is an engine's alone: whether the model has passed its test with pictures.
+	// ImageInput is an engine's alone: whether users may turn pictures on.
 	ImageInput     *ImageInput              `json:"imageInput,omitempty"`
 	ExtraArgs      []string                 `json:"extraArgs,omitempty"`
 	ExtraEnv       []map[string]interface{} `json:"extraEnv,omitempty"`
@@ -321,6 +328,11 @@ func Load(root string) ([]*Model, error) {
 			bad = append(bad, fmt.Errorf("%s: %w", file, err))
 			continue
 		}
+		for _, other := range out {
+			if other.Order == m.Order {
+				bad = append(bad, fmt.Errorf("%s: order %d is that of %s too", file, m.Order, other.Name))
+			}
+		}
 		out = append(out, m)
 	}
 	return out, errors.Join(bad...)
@@ -389,6 +401,9 @@ func (m *Model) check() error {
 	if !slices.Contains(uses[m.Kind], m.Use) {
 		no("use of a model of the kind %s is one of %s, not %q", m.Kind, strings.Join(uses[m.Kind], ", "), m.Use)
 	}
+	if m.Order < 1 {
+		no("order is the model's place on the App Store's shelf, over 0")
+	}
 	for _, language := range descriptions.Languages {
 		if strings.TrimSpace(m.Descriptions[language]) == "" {
 			no("descriptions.%s is empty", language)
@@ -408,6 +423,11 @@ func (m *Model) check() error {
 	}
 	if !commitPattern.MatchString(m.Source.Revision) {
 		no("source.revision %q is not a commit: a branch or a tag may change under a test", m.Source.Revision)
+	}
+	for _, file := range m.Source.Exclude {
+		if strings.TrimSpace(file) == "" {
+			no("source.exclude has an empty name, which would leave out nothing")
+		}
 	}
 	if t := m.Source.Tokenizer; t != "" && !directoryPattern.MatchString(t) {
 		no("source.tokenizer %q is not a directory of the repository, such as tokenizer-compat", t)
@@ -728,6 +748,8 @@ func (m *Model) Digest(p *Profile, c *Class, on On) string {
 type On struct {
 	Chart, EngineVersion string
 	Image                Image
+	// Exclude are the files that charts/vllm never downloads.
+	Exclude []string
 	// APIs are what the models answer to behind the gateway, nil when they were not asked.
 	APIs *APIChecks
 }

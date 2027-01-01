@@ -1,4 +1,53 @@
 # Made by make models from catalog/models/qwen3.5-9b.yaml; do not edit it.
+apis:
+  byEngine: true
+  date: "2027-01-01"
+  engineVersion: 0.36.0
+  gateway: v1.115.1-oss.3
+  paths:
+  - answers: true
+    features:
+      json: true
+      stream: true
+      tools: true
+    limits:
+      month: true
+      requests: true
+      tokens: true
+    path: /v1/chat/completions
+  - answers: true
+    features:
+      followUp: false
+      json: true
+      stream: true
+      tools: true
+    limits:
+      month: true
+      requests: true
+      tokens: true
+    path: /v1/responses
+  - answers: true
+    features:
+      json: true
+      stream: true
+      tools: true
+    limits:
+      month: true
+      requests: true
+      tokens: true
+    path: /v1/messages
+  - answers: true
+    features:
+      stream: true
+    limits:
+      month: true
+      requests: true
+      tokens: true
+    path: /v1/completions
+  - answers: false
+    path: /v1/embeddings
+  - answers: false
+    path: /v1/rerank
 contextLength: 262144
 descriptions:
   ja: 高速で軽量な汎用チャットモデル。
@@ -7,9 +56,10 @@ descriptions:
   zh: 快速轻量的通用对话模型。
 displayName: Qwen3.5-9B
 engine:
-  chart: 1.8.0
+  chart: 1.9.0
   name: vllm
   version: 0.36.0
+imageInput: true
 kind: chat
 languages:
   count: 201
@@ -18,7 +68,34 @@ license:
   name: Apache-2.0
   url: https://huggingface.co/Qwen/Qwen3.5-9B/blob/c202236235762e1c871ad0ccb60c8ee5ba337b9a/LICENSE
 name: qwen3.5-9b
+order: 60
 profiles:
+- engine: vllm
+  gpu:
+    deviceClass: mig.nvidia.com
+    minMemoryGB: 26
+    podGroups:
+    - gpusPerPod: 1
+      pods: 1
+  intent: standard
+  maxModelLen: 65536
+  name: standard-mig-2g-45gb
+  test:
+    status: pending
+  title: 'Standard: 1 × MIG 2g.45gb, up to 65,536 tokens (not tested yet)'
+- engine: vllm
+  gpu:
+    deviceClass: b200-180gb.gpu.nvidia.com
+    minMemoryGB: 26
+    podGroups:
+    - gpusPerPod: 1
+      pods: 1
+  intent: standard
+  maxModelLen: 65536
+  name: standard-b200-180gb
+  test:
+    status: pending
+  title: 'Standard: 1 × B200 180GB, up to 65,536 tokens (not tested yet)'
 - engine: vllm
   gpu:
     deviceClass: h100-80gb.gpu.nvidia.com
@@ -33,11 +110,59 @@ profiles:
     status: pending
   title: 'Standard: 1 × H100 80GB, up to 65,536 tokens (not tested yet)'
 - engine: vllm
+  gpu:
+    deviceClass: b200-180gb.gpu.nvidia.com
+    minMemoryGB: 28
+    podGroups:
+    - gpusPerPod: 1
+      pods: 1
   intent: long-context
-  name: long-context
-  title: Long documents and chats
-  unavailable: It keeps more of the KV cache, in the node's memory. That still has
-    to be tested and measured on a GPU.
+  maxModelLen: 131072
+  name: long-context-b200-180gb
+  test:
+    status: pending
+  title: 'Long documents and chats: 1 × B200 180GB, up to 131,072 tokens (not tested
+    yet)'
+- engine: vllm
+  gpu:
+    deviceClass: h100-80gb.gpu.nvidia.com
+    minMemoryGB: 28
+    podGroups:
+    - gpusPerPod: 1
+      pods: 1
+  intent: long-context
+  maxModelLen: 131072
+  name: long-context-h100-80gb
+  test:
+    status: pending
+  title: 'Long documents and chats: 1 × H100 80GB, up to 131,072 tokens (not tested
+    yet)'
+- engine: vllm
+  gpu:
+    deviceClass: b200-180gb.gpu.nvidia.com
+    minMemoryGB: 26
+    podGroups:
+    - gpusPerPod: 1
+      pods: 1
+  intent: many-users
+  maxModelLen: 65536
+  name: many-users-b200-180gb
+  test:
+    status: pending
+  title: 'Many users at once: 1 × B200 180GB, up to 65,536 tokens (not tested yet)'
+- engine: vllm
+  gpu:
+    deviceClass: h100-80gb.gpu.nvidia.com
+    minMemoryGB: 26
+    podGroups:
+    - gpusPerPod: 1
+      pods: 1
+  intent: many-users
+  maxModelLen: 65536
+  name: many-users-h100-80gb
+  test:
+    status: pending
+  title: 'Many users at once: 1 × H100 80GB, up to 65,536 tokens (not tested yet)'
 reasoning:
   switch: true
 requirements:

@@ -579,11 +579,15 @@ func TestSyncMakesATemplateOnceItsOperatorIsThere(t *testing.T) {
 	}
 }
 
-// A template the catalog made before gets the icon and the area of its file; a user's of the name
-// is left alone.
+// A template the catalog made before gets the icon and the area of its file, and what it says of the backups; a user's
+// of the name is left alone.
 func TestSyncGivesATemplateItsIcon(t *testing.T) {
 	ctx := context.Background()
 	list := writeTemplates(t, streaming)
+	says := []interface{}{map[string]interface{}{"name": "resources"}}
+	if err := unstructured.SetNestedSlice(list[0].Object.Object, says, "spec", "backup"); err != nil {
+		t.Fatal(err)
+	}
 	for _, builtin := range []bool{true, false} {
 		d := dynamicClient()
 		there := &unstructured.Unstructured{Object: map[string]interface{}{
@@ -607,6 +611,9 @@ func TestSyncGivesATemplateItsIcon(t *testing.T) {
 		}
 		if has := a[constants.IconAnnotationKey] != "" && a[constants.AreaAnnotationKey] == "data"; has != builtin {
 			t.Errorf("built-in %v: annotations %v", builtin, a)
+		}
+		if backup, _, _ := unstructured.NestedSlice(got.Object, "spec", "backup"); (len(backup) == 1) != builtin {
+			t.Errorf("built-in %v: the backups %v", builtin, backup)
 		}
 	}
 }

@@ -17,7 +17,11 @@ measured. It may not fit, or be slow. From version 1.0.0 on, every profile of th
 
 | Profile | GPU | Tokens | Memory used | First start | Tested |
 |---|---|---|---|---|---|
+| `standard-mig-1g-23gb` | MIG 1g.23gb | 16,384 | about 20 GB | - | not yet |
+| `standard-b200-180gb` | B200 180GB | 16,384 | about 20 GB | - | not yet |
 | `standard-h100-80gb` | H100 80GB | 16,384 | about 20 GB | - | not yet |
+| `many-users-b200-180gb` | B200 180GB | 16,384 | about 20 GB | - | not yet |
+| `many-users-h100-80gb` | H100 80GB | 16,384 | about 20 GB | - | not yet |
 
 ## Use it
 

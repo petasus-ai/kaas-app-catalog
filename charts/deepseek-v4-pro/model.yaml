@@ -1,0 +1,94 @@
+# Made by make models from catalog/models/deepseek-v4-pro.yaml; do not edit it.
+apis:
+  byEngine: true
+  date: "2027-01-01"
+  engineVersion: 0.36.0
+  gateway: v1.115.1-oss.3
+  paths:
+  - answers: true
+    features:
+      json: true
+      stream: true
+      tools: true
+    limits:
+      month: true
+      requests: true
+      tokens: true
+    path: /v1/chat/completions
+  - answers: true
+    features:
+      followUp: false
+      json: true
+      stream: true
+      tools: true
+    limits:
+      month: true
+      requests: true
+      tokens: true
+    path: /v1/responses
+  - answers: true
+    features:
+      json: true
+      stream: true
+      tools: true
+    limits:
+      month: true
+      requests: true
+      tokens: true
+    path: /v1/messages
+  - answers: true
+    features:
+      stream: true
+    limits:
+      month: true
+      requests: true
+      tokens: true
+    path: /v1/completions
+  - answers: false
+    path: /v1/embeddings
+  - answers: false
+    path: /v1/rerank
+contextLength: 1048576
+descriptions:
+  ja: 最も難しい推論問題に使う超大型モデル。
+  ko: 가장 어려운 추론 문제에 쓰는 초대형 모델.
+  tc: 用於最困難推理問題的超大型模型。
+  zh: 用于最难推理问题的超大型模型。
+displayName: DeepSeek-V4-Pro
+engine:
+  chart: 1.9.0
+  name: vllm
+  version: 0.36.0
+kind: chat
+license:
+  commercialUse: true
+  name: MIT
+  url: https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro/blob/b5968e9190ef611bbf34a7229255be88a0e937c1/LICENSE
+name: deepseek-v4-pro
+order: 370
+profiles:
+- engine: vllm
+  gpu:
+    deviceClass: b200-180gb.gpu.nvidia.com
+    minMemoryGB: 121
+    podGroups:
+    - gpusPerPod: 8
+      pods: 1
+  intent: standard
+  maxModelLen: 65536
+  name: standard-b200-180gb
+  test:
+    status: pending
+  title: 'Standard: 8 × B200 180GB, up to 65,536 tokens (not tested yet)'
+reasoning:
+  levels: 2
+  switch: true
+requirements:
+  kubernetes: '>=1.34.0'
+  nvidiaDriver: '>=580'
+source:
+  architecture: DeepseekV4ForCausalLM
+  id: deepseek-ai/DeepSeek-V4-Pro
+  revision: b5968e9190ef611bbf34a7229255be88a0e937c1
+  weightsGB: 864.72
+use: reasoning

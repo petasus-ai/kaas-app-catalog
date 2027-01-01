@@ -1,0 +1,32 @@
+# Made by make models from catalog/models/bge-m3.yaml; do not edit it.
+annotations:
+  catalog.petasus.io/license: model MIT; vLLM Apache-2.0; the image holds NVIDIA's
+    CUDA libraries, under NVIDIA's terms
+  catalog.petasus.io/model: embedding
+  catalog.petasus.io/requires: gpu
+apiVersion: v2
+appVersion: 0.36.0
+dependencies:
+- name: vllm
+  version: 1.9.0
+description: 'bge-m3, a model that makes vectors of texts, for the search of documents
+  in many languages. Not tested on a GPU yet: what it needs of one is an estimate.
+  The app runs bge-m3 with vLLM, and offers it to the cluster''s model gateway. The
+  model comes from Hugging Face, once, to a volume that stays when the app is deleted.'
+home: https://huggingface.co/BAAI/bge-m3
+keywords:
+- model
+- embedding
+- vllm
+- gpu
+kubeVersion: '>=1.34.0-0'
+maintainers:
+- name: Petasus
+  url: https://github.com/petasus-ai/kaas-app-catalog
+name: bge-m3
+sources:
+- https://github.com/petasus-ai/kaas-app-catalog
+- https://github.com/vllm-project/vllm
+type: application
+version: 0.1.0
+icon: data:image/svg+xml;base64,PHN2ZyBmaWxsPSIjMDAwIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGhlaWdodD0iMjQiIHZpZXdCb3g9IjAgMCAyNCAyNCIgd2lkdGg9IjI0IiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciPjxwYXRoIGNsaXAtcnVsZT0iZXZlbm9kZCIgZD0iTTAgNC42OEw4LjYxIDBsMy41ODMgMi4wMDQgMy4xLTEuNzM1TDI0IDUuMTR2OC43MDFsLTMuNTgyIDIuMDA0djMuNDY5TDEyLjAzOCAyNGwtOC40ODItNC41MnYtMy44NDdMMCAxMy45VjQuNjh6bTEuMjg0IDEuNDcydjIuOTM0bDcuOTM2IDQuMDk4LS4wMzIgMS40MTktNy45MDQtNC4wOHYyLjY1OGwxMC4wNDMgNS4zMDNWMTEuNzdMMS4yODQgNi4xNTJ6bTEwLjc0MSA0LjUzMmw5Ljc5MS01LjMzLTIuNjMtMS40Ny03LjM5OCA0LjEzNy0xLjI1MS0uNzM2IDcuMzY2LTQuMTItMi42MS0xLjQ2LTkuODA2IDUuMzQgNi41MzggMy42NHpNNC4yIDYuMzI4bDYuNzA5LTMuNjA2TDguNjEgMS40MzZsLTYuNzE0IDMuNjFMNC4yIDYuMzI3em0xMS4wNCAxNC40NDRsLTIuNjE4IDEuNDY1VjExLjk0bDYuNTEyLTMuNjQydjEwLjI5OGwtMi42MSAxLjQ2di04LjI0MWwtMS4yODMuNjgydjguMjc3em0tMTAuNC00LjQybDYuNDg3IDMuNTY4djIuMjNMNC44NCAxOC43NjN2LTIuNDF6bTE3Ljg3Ni0zLjIzdi02LjgzTDIwLjQxOCA3LjU4djYuODI5bDIuMjk4LTEuMjg2eiI+PC9wYXRoPjwvc3ZnPg==

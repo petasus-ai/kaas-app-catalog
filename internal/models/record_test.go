@@ -14,6 +14,7 @@ descriptions: {ko: 모델., zh: 模型。, tc: 模型。, ja: モデル。}
 chartVersion: 1.0.0
 kind: chat
 use: chat
+order: 10
 icon: qwen
 level: minimal
 contextLength: 65536

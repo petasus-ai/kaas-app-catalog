@@ -7,6 +7,8 @@
 #   429, retry-after   a limit by the minute, of the key or its team. LiteLLM's own, unchanged.
 #   503, retry-after   the model takes no calls for now: its server is busy, restarts or is not there, or
 #                      LiteLLM pauses it after failures.
+#   503, error.code    service_halted: the workspace has stopped the calls of the model or the group for now
+#                      (petasus_hooks). It is open again when somebody opens it, so the caller waits a minute.
 #   422, error.limit   a limit of the month is used up: key, member (the person in the workspace), or workspace. So is
 #                      a call that is too long for the smaller model that answers after a key's limit.
 #   400                the call is too long for each model that may answer it. LiteLLM's words are left out, as they
@@ -87,7 +89,7 @@ def server_says(error):
 
 
 def verdict(error, replaced=None):
-    """What to change in the answer: status, wait, text and limit, each only where it is to change, and words in the
+    """What to change in the answer: status, code, wait, text and limit, each only where it is to change, and words in the
     place of LiteLLM's. replaced is why
     petasus_hooks let another model answer than the one that was asked for."""
     import litellm
@@ -104,6 +106,8 @@ def verdict(error, replaced=None):
         return {"status": 422, "limit": "key", "text": text, "words": server_says(error)}
     if isinstance(error, litellm.ContextWindowExceededError):
         return {"text": "The request is too long for the model. Shorten it, or ask for a shorter answer.", "words": server_says(error)}
+    if isinstance(error, ProxyException) and error.type == "service_halted":
+        return {"code": error.type, "wait": MINUTE}
     if isinstance(error, (HTTPException, ProxyException)):
         # LiteLLM's own answer, of its limits by the minute too.
         return {}
@@ -136,6 +140,8 @@ def changed(body, note, status):
                 error["type"] = "service_unavailable_error" if status == 503 else "invalid_request_error"
         elif body.get("type") == "error":
             error["type"] = "overloaded_error" if status == 503 else "invalid_request_error"  # Anthropic's API
+    if note.get("code"):
+        error["code"] = note["code"]
     if note.get("number"):
         error["litellm_call_id"] = note["number"]
     return body

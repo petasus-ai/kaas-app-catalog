@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"path"
+	"slices"
 	"sort"
 	"strings"
 
@@ -203,6 +204,20 @@ func (s Settings) toMap() map[string]interface{} {
 	return out
 }
 
+// exclude is model.exclude of the app, for a model with files that the engine does not read: a list in values replaces
+// that of charts/vllm, so it has those too.
+func (m *Model) exclude(on On) string {
+	if len(m.Source.Exclude) == 0 {
+		return ""
+	}
+	var b strings.Builder
+	b.WriteString("    # Files of the repository that are not downloaded: vLLM does not read them.\n    exclude:\n")
+	for _, file := range append(slices.Clone(on.Exclude), m.Source.Exclude...) {
+		fmt.Fprintf(&b, "    - %q\n", file)
+	}
+	return b.String()
+}
+
 func (m *Model) valuesYAML(on On, use []Option) string {
 	profiles := map[string]interface{}{}
 	var list strings.Builder
@@ -239,7 +254,7 @@ vllm:
     id: %[5]s
     revision: %[6]s
 %[18]s    kind: %[7]s
-%[8]s
+%[19]s%[8]s
   # The model's volume, which stays when the app is deleted. The weights have %[9]s GB.
   persistence:
     size: %[10]s
@@ -267,7 +282,7 @@ vllm:
   # What the profiles have in common, and the profiles. Change neither: use overrides.
 `, m.DisplayName, list.String(), use[0].Name, token, m.Source.ID, m.Source.Revision, m.Kind, secret,
 		strings.TrimSuffix(gb(m.Source.WeightsGB), ".0"), m.volumeSize(), KeySecret,
-		on.Image.Registry, on.Image.Repository, on.Image.Tag, way, commit, change, tokenizer) +
+		on.Image.Registry, on.Image.Repository, on.Image.Tag, way, commit, change, tokenizer, m.exclude(on)) +
 		indent(marshal(map[string]interface{}{
 			"modelDefaults": m.Engines[Engine].Settings.toMap(),
 			"profiles":      profiles,
@@ -434,7 +449,10 @@ func (m *Model) card(on On, options []Option) string {
 		"name": m.Name, "displayName": m.DisplayName, "kind": m.Kind, "contextLength": m.ContextLength, "source": m.Source,
 		"license": m.License, "requirements": m.Requirements,
 		"engine": object{"name": Engine, "version": on.EngineVersion, "chart": on.Chart}, "profiles": profiles,
-		"use": m.Use, "descriptions": m.Descriptions,
+		"use": m.Use, "descriptions": m.Descriptions, "order": m.Order,
+	}
+	if m.Featured {
+		card["featured"] = true
 	}
 	if m.Languages != nil {
 		card["languages"] = m.Languages
@@ -447,6 +465,8 @@ func (m *Model) card(on On, options []Option) string {
 	}
 	if c := on.APIs.of(m); c != nil {
 		card["apis"] = object{"date": on.APIs.Date, "gateway": on.APIs.Gateway, "engineVersion": on.APIs.Version, "paths": c.APIs}
+	} else if paths := on.APIs.byEngine(m); paths != nil {
+		card["apis"] = object{"date": on.APIs.Date, "gateway": on.APIs.Gateway, "engineVersion": on.APIs.Version, "byEngine": true, "paths": paths}
 	}
 	return fmt.Sprintf(generated, m.Name) + marshal(card)
 }

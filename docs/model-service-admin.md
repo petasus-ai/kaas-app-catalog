@@ -1611,6 +1611,21 @@ volume can move there:
 kubectl get pods -A -o wide --field-selector spec.nodeName=<node> -l app.kubernetes.io/name=vllm
 ```
 
+### Stop its calls in an emergency
+
+If a model answers what it must not, stop its calls at once: open it in **Model Services** > **Services** of its workspace and click **More** >
+**Emergency Stop**. Whoever may stop the model's workload can do that, and can open it again.
+
+- The gateway refuses each call of the model, and of its [adapters](#lora-adapters), within about 15 seconds: with the status `503` and the code
+  `service_halted`. Answers that have begun go on to their end.
+- The model keeps its GPUs and its settings. To give the GPUs back, stop the model itself.
+- A model group goes on with its other models. If all of them are stopped, it refuses its calls in the same way. A group can be stopped by itself too:
+  its models then go on under their own names.
+- The page says who stopped the calls, and when. **Reopen** has the gateway take them within a minute. The audit log has both.
+- The stop holds when the gateway or the console restarts. It goes when the app is deleted.
+
+In Kubernetes it is `spec.halted` of the `ModelServiceObjective` of the app's name, or of the `ModelRoute`, which only the console writes.
+
 ## When a GPU breaks
 
 **Nodes** > **GPU Nodes** of the cluster finds broken GPUs, whatever runs on them, and tells the channels of the platform. It needs the GPU
@@ -1704,6 +1719,7 @@ The workspace `platform-services` stays: it cannot be deleted.
 | A program gets `403` with `Virtual key is not allowed to call this route` | It uses the key of `litellm-api-key` for another path | See [What a client can call](#what-a-client-can-call). |
 | A program gets an error that names the model | The name is not `<project>/<app>`, or the key may not use the model | Ask `/v1/models` with the same key: it lists what the key may use. |
 | A program gets `422` with `budget_exceeded` | The limit of the key, the member or the workspace is used up. `error.limit` says which. | Wait for the 1st, or raise it. See [Limits in tokens](#limits-in-tokens). |
+| A program gets `503` with the code `service_halted` | Somebody stopped the calls of the model or the group | The page of the model says who. See [Stop its calls in an emergency](#stop-its-calls-in-an-emergency). |
 | A program gets `410` with `model_ended` | The model was retired | Call the model that the message names. See [Retire a model](#retire-a-model). |
 | A program gets `500` with `The gateway cannot keep the cache of the workspaces apart` | The call has no salt: its path does not take one, or the Secret `litellm` has no `cache-salt-key` | See [What each workspace is kept from](#what-each-workspace-is-kept-from). After an upgrade of the stack the key is there. |
 | Another model answers than the one that was called | The limit of the key is used up, the model was retired, or the request was too long for the model of a group that was to answer by difficulty | The header `x-petasus-replaced` says which: `limit`, `ended` or `length`. |

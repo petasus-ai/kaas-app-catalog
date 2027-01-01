@@ -1,0 +1,54 @@
+# Inkling 2 Small, for the analysis of expert work. It takes four GPUs of 180 GB in one server.
+name: inkling-2-small
+displayName: Inkling-2-Small
+description: Inkling-2-Small, a large language model for reasoning over expert work and long texts.
+descriptions:
+  ko: 전문 업무 분석에 쓰는 대형 추론 모델.
+  zh: 用于专业工作分析的大型推理模型。
+  tc: 用於專業工作分析的大型推理模型。
+  ja: 専門業務の分析に使う大型推論モデル。
+# Offered before its tests on a GPU, and named so in the App Store. 1.0.0, without offerUntested, comes
+# once every profile here has passed.
+chartVersion: 0.1.0
+offerUntested: true
+kind: chat
+use: reasoning
+order: 350
+icon: tml
+level: minimal
+contextLength: 1048576
+# No number of languages: the card says "general multilingual capabilities".
+# Its template knows minimal, low, medium, high and xhigh.
+reasoning: {levels: 5}
+source:
+  id: thinkingmachines/Inkling-2-Small
+  revision: 885d78bfca61a7e9a498e33cfa7ad35850533b8c
+  architecture: Inkling2ForConditionalGeneration
+  weightsGB: 393.48
+license:
+  name: Apache-2.0
+  url: https://huggingface.co/thinkingmachines/Inkling-2-Small
+  commercialUse: true
+requirements: {kubernetes: ">=1.34.0", nvidiaDriver: ">=580"}
+engines:
+  vllm:
+    minVersion: 0.36.0
+    extraArgs:
+    - --enable-auto-tool-choice
+    - --tool-call-parser=inkling
+    - --reasoning-parser=inkling
+    # No pictures unless a user turns them on, and then inside the request alone: vLLM would fetch an address in it,
+    # any inside the cluster too.
+    - --language-model-only
+    imageInput: {offered: true}
+profiles:
+- intent: standard
+  engine: vllm
+  values: {maxModelLen: 65536}
+  gpu:
+    podGroups: [{pods: 1, gpusPerPod: 4}]
+    # Estimated: 393.5 GB of weights and 2.3 GB for one request of 65,536 tokens, on 4 GPUs.
+    minMemoryGB: 109
+    classes:
+    - deviceClass: b200-180gb.gpu.nvidia.com
+      test: {status: pending}

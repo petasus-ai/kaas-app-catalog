@@ -9,10 +9,11 @@ descriptions:
   ja: 文書検索とRAGに使う埋め込みモデル。
 # Offered before its tests on a GPU, and named so in the App Store. 1.0.0, without offerUntested, comes
 # once every profile here has passed.
-chartVersion: 0.1.6
+chartVersion: 0.1.7
 offerUntested: true
 kind: embedding
 use: embedding
+order: 240
 icon: qwen
 level: minimal
 contextLength: 32768
@@ -41,6 +42,11 @@ profiles:
     # Estimated: 1.2 GB of weights and 3.8 GB for one text of 32,768 tokens.
     minMemoryGB: 8
     classes:
+    - name: mig-1g-23gb
+      deviceClass: mig.nvidia.com
+      selectors: ['device.attributes["gpu.nvidia.com"].profile == "1g.23gb"']
+      memoryGB: 23
+      test: {status: pending}
     - name: mig-1g-10gb
       deviceClass: mig.nvidia.com
       selectors: ['device.attributes["gpu.nvidia.com"].profile == "1g.10gb"']
