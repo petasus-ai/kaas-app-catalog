@@ -329,11 +329,13 @@ image by the way it is written, and `test/catalog` fails for one that it would n
 By hand: change the version in `hack/vendor/charts/<chart>.yaml`, in `charts/<chart>/values.yaml` or in a template, then
 `make bump`. It compares the files with the last commit.
 
-**To set it up**, once: the secret `RENOVATE_TOKEN`, a fine-grained token for this repository alone, with read and write access to
-Commit statuses, Contents, Issues, Pull requests and Workflows, and read access to Dependabot alerts. Renew it before it ends, or `renovate.yml` fails. Issues have to be on in the
-repository's settings. Do not give this repository to the Renovate app of Mend that runs for the others: it may not
-run `hack/bump`, and the two would work on the same branches. To hear of it all, watch the repository on GitHub, or
-subscribe a Slack channel to it with GitHub's app for Slack.
+**To set it up**, once: the secret `RENOVATE_TOKEN`, a fine-grained token for this repository alone, with read and write
+access to Commit statuses, Contents, Issues, Pull requests and Workflows, and read access to Dependabot alerts. Such a
+token cannot read checks, so `renovate.yml` writes how CI and Image ended as a commit status, which Renovate reads
+before it merges. Renew it before it ends, or `renovate.yml` fails. Issues have to be on in the repository's settings.
+Do not give this repository to the Renovate app of Mend that runs for the others: it may not run `hack/bump`, and the
+two would work on the same branches. To hear of it all, watch the repository on GitHub, or subscribe a Slack channel to
+it with GitHub's app for Slack.
 
 ## Development
 

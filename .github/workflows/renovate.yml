@@ -24,7 +24,9 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
+  actions: read
   contents: read
+  statuses: write
 
 jobs:
   renovate:
@@ -40,6 +42,27 @@ jobs:
             echo "::error::The secret RENOVATE_TOKEN is missing: README, \"New versions of others\", says how to make it."
             exit 1
           fi
+      # A fine-grained token cannot read the checks of a commit, only its statuses, and Renovate merges nothing whose checks it
+      # does not see. So this says in a status of each branch how its CI and Image ended.
+      - name: Tell Renovate which branches passed
+        if: ${{ !inputs.dryRun }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh api --paginate "repos/$REPO/git/matching-refs/heads/renovate/" --jq '.[] | "\(.ref) \(.object.sha)"' |
+          while read -r ref sha; do
+            state=$(gh api "repos/$REPO/actions/runs?head_sha=$sha&event=push&per_page=100" --jq '
+              [.workflow_runs[] | select(.name == "CI" or .name == "Image")] as $runs
+              | if any($runs[]; .status == "completed" and .conclusion != "success") then "failure"
+                elif ($runs | map(select(.conclusion == "success") | .name) | unique) == ["CI", "Image"]
+                  and all($runs[]; .status == "completed") then "success"
+                else "pending" end')
+            echo "$ref $sha $state"
+            gh api --silent "repos/$REPO/statuses/$sha" -f state="$state" -f context="CI and Image" \
+              -f description="What Renovate reads before it merges"
+          done
       # It reads the repository from GitHub itself, and installs the Go and the Helm that hack/bump needs (installTools in
       # renovate.json). The image -full has them, and is of 10 GB: the runner's disk was full before hack/bump was built.
       - name: Run Renovate
