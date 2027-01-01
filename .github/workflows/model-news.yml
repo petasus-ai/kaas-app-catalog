@@ -1,0 +1,46 @@
+name: Model news
+
+# Opens an issue when a maker of the catalog's models has a new one on Hugging Face, or has changed the files of one
+# that the catalog has (hack/model-news). It changes nothing in the catalog: whether a model belongs there, a person
+# decides, by its license, its size and its tests (docs/authoring-models.md). What an issue has named, open or
+# closed, is not named again.
+on:
+  schedule:
+    # 08:41 in Korea.
+    - cron: "41 23 * * *"
+  workflow_dispatch: {}
+
+concurrency:
+  group: model-news
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  news:
+    name: Look for new models
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      LABEL: model-news
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Read what was named before
+        run: |
+          gh label create "$LABEL" --force --color 1D76DB --description "New models and changed models on Hugging Face"
+          gh issue list --label "$LABEL" --state all --limit 1000 --json body > /tmp/before.json
+      - name: Ask Hugging Face
+        run: go run ./hack/model-news -before /tmp/before.json -out /tmp/news.md
+      # Also when one model could not be asked about: the job fails all the same.
+      - name: Open an issue
+        if: ${{ !cancelled() }}
+        run: |
+          if [ ! -s /tmp/news.md ]; then echo "Nothing new."; exit 0; fi
+          gh issue create --label "$LABEL" --title "Model news of $(TZ=Asia/Seoul date +%F)" --body-file /tmp/news.md
