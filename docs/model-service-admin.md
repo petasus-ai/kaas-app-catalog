@@ -1013,8 +1013,8 @@ In **Usage and Cost**, someone who manages the model services of the workspace c
 **Cost tags** divide the costs in your own way, such as by cost center. Add a tag with its values in the tab **API**, and set the tags of each key
 there. A key needs none.
 
-**The API** takes a usage key, which begins with `ksuk_`, is shown once and ends after a year at the latest. It reads the usage of its workspace, or of
-one tag's value, and opens nothing else: no model and no other page.
+**The API** takes a usage key, which begins with `ksuk_` and is shown once. Who creates it chooses when it ends: after up to 3,650 days, or never. It
+reads the usage of its workspace, or of one tag's value, and opens nothing else: no model and no other page.
 
 ```sh
 curl "https://<console>/kapis/usage.petasus.io/v1/costs?from=2026-12-01&to=2026-12-31&groupBy=service,key" \
@@ -1026,16 +1026,21 @@ curl "https://<console>/kapis/usage.petasus.io/v1/costs?from=2026-12-01&to=2026-
 | `from`, `to` | Days in Korean time, both included, at most 92. By default from the 1st of the month until today. |
 | `groupBy` | One to four of `service`, `key`, `department` and `tag:<name>`. By default `service,key`. |
 | `daily` | `true` for lines of each day |
+| `hourly` | `true` for lines of each hour of the last 7 days. Only `tokens` has it, as costs are known by the day. |
 | `format` | `json` or `csv` |
 
-`/kapis/usage.petasus.io/v1/tokens` takes the same and leaves out the costs. A key may ask 60 times a minute. **Replace Key** makes a new
-one and ends the old one at once.
+`/kapis/usage.petasus.io/v1/tokens` takes the same and leaves out the costs. `cached_input_tokens` are the input tokens that came from the KV cache.
+They are counted from this version on, and of a key only where the model's server tells them. A key may ask 60 times a minute. **Replace Key** makes a
+new one and ends the old one at once.
 
 **Exports** send the same lines as files to an S3 storage, each day at 02:00 or on the 1st of the
 month at 03:00.
 
 - A platform administrator opens an object storage for it first, with the use for usage exports. The workspace sees its name, and neither the address
   nor the key.
+- A workspace can also name a bucket of its own, with its own access key. It works only at the addresses that a platform administrator allows, in
+  **Usage Export Addresses** in **Settings** of the cluster's model services. None are allowed at first. **Test Connection** in the dialog writes
+  a small file and deletes it. Each file is then sent by the platform, and its address is checked again each time.
 - The file of a day or a month has one name. Sending it again replaces it, so nothing is counted twice.
 - A file waits up to a day for hours without records. It then goes without them and says so, and goes again when they come within a week.
 - A file that cannot be sent is tried again every half hour, and the rule `UsageExportFailed` in the rule group `usage-exports` alerts. The tab
