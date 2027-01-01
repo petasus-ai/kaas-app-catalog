@@ -621,6 +621,18 @@ itself. Of the limits by the minute, only the one in requests holds for a rerank
 - **Usage** shows days in UTC, and new calls after about two minutes. The figures on **Status** are of the model servers instead: the
   controller's test calls are among them.
 
+### Classes of keys
+
+When more calls wait than a model can answer, the class of a key says whose come first: **Realtime**, then **Normal**, then **Batch**. Only
+whoever manages the keys can give **Realtime**. **This has not been tested on a GPU yet, and is off.** To turn it on:
+
+1. Set `priorityScheduling: true` in the values of each model app, under `overrides` where the app has profiles. The pods start again. See
+   [The class of an API key](model-server-values.md#the-class-of-an-api-key).
+2. Set `keyClasses: true` in the `spec` of the ModelGateway `default`. The keys then show their class, and the calls have it within two minutes.
+
+A model without step 1 answers as before, in the order in which the calls came. So do the models of outside providers, and those of Dynamo. Calls for
+embeddings have no class.
+
 ### A smaller model after the limit
 
 By default the calls of a key are refused when its tokens of the month are used up. Whoever manages the keys of the workspace can have another model

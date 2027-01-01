@@ -358,10 +358,11 @@ func TestVLLMEngineSettings(t *testing.T) {
 	t.Parallel()
 	const settings = `maxNumSeqs: 128
 maxNumBatchedTokens: 1048576
+priorityScheduling: true
 gpuMemoryUtilization: 0.85
 speculativeConfig: {method: ngram, num_speculative_tokens: 4, prompt_lookup_max: 4}
 weightLoading: {streamer: true, concurrency: 8}`
-	want := []string{"--max-num-seqs=128", "--max-num-batched-tokens=1048576", "--gpu-memory-utilization=0.85",
+	want := []string{"--max-num-seqs=128", "--max-num-batched-tokens=1048576", "--scheduling-policy=priority", "--gpu-memory-utilization=0.85",
 		`--speculative-config={"method":"ngram","num_speculative_tokens":4,"prompt_lookup_max":4}`,
 		"--load-format=runai_streamer", `--model-loader-extra-config={"concurrency":8}`}
 	for name, text := range map[string]string{
@@ -379,13 +380,13 @@ weightLoading: {streamer: true, concurrency: 8}`
 	off := argsOf(t, rendered(t, "profiles: {a: {maxNumSeqs: 8, speculativeConfig: {method: ngram, num_speculative_tokens: 4}, kvOffload: {sizeGiB: 9}}}\n"+
 		"profile: a\noverrides: {maxNumSeqs: 0, speculativeConfig: {}, kvOffload: {sizeGiB: 0}}"), "m")
 	for _, a := range off {
-		if strings.HasPrefix(a, "--max-num-seqs") || strings.HasPrefix(a, "--spec") || strings.HasPrefix(a, "--kv") {
+		if strings.HasPrefix(a, "--max-num-seqs") || strings.HasPrefix(a, "--spec") || strings.HasPrefix(a, "--scheduling") || strings.HasPrefix(a, "--kv") {
 			t.Errorf("vLLM still gets %s", a)
 		}
 	}
 	for _, values := range []string{"speculativeConfig: {method: suffix, num_speculative_tokens: 4}", "speculativeConfig: {method: ngram}",
 		"speculativeConfig: {method: ngram, num_speculative_tokens: 4, model: a/b}", "gpuMemoryUtilization: 1.5", "maxNumSeqs: -1",
-		"overrides: {maxNumSeqs: many}", "replicas: 0"} {
+		"overrides: {maxNumSeqs: many}", "priorityScheduling: urgent", "replicas: 0"} {
 		if _, err := renderVLLM(t, values); err == nil {
 			t.Errorf("%s is taken", values)
 		}

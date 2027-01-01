@@ -99,7 +99,7 @@ def gateway(name, plugin, test, key=KEY):
     def entry(name, provider="hosted_vllm", **info):
         return {"model_name": name, "litellm_params": {"model": f"{provider}/{name}", "api_key": "sk-model", "api_base": base, "num_retries": 0}, "model_info": info}
 
-    models = [entry("a"), entry("small"), entry("broken"), entry("other", "openai"), entry("shared", petasus_shared_cache=True),
+    models = [entry("a"), entry("small"), entry("broken"), entry("other", "openai"), entry("shared", petasus_shared_cache=True), entry("ordered", petasus_priority=True),
               entry("ending", petasus_end={"at": "2099-03-31T15:00:00Z", "replacement": "small", "answer": True, "ended": False}),
               entry("ended", petasus_end={"at": "2026-03-31T15:00:00Z", "replacement": "small", "answer": False, "ended": True}),
               entry("moved", petasus_end={"at": "2026-03-31T15:00:00Z", "replacement": "small", "answer": True, "ended": True}),
@@ -146,7 +146,7 @@ def gateway(name, plugin, test, key=KEY):
         run.wait()
 
 
-MINE = {"cache_salt": "mine", "kv_transfer_params": {"lmcache.tag.a": "mine"}, "vllm_xargs": {"kv_transfer_params": {"remote_host": "mine"}, "a": 1}, "nvext": {"cache_salt": "mine", "use_raw_prompt": True}, "extra_headers": {"X-Tenant-ID": "mine"}, "extra_body": {"cache_salt": "mine", "kv_transfer_params": {"remote_host": "mine"}}}
+MINE = {"cache_salt": "mine", "priority": -99, "kv_transfer_params": {"lmcache.tag.a": "mine"}, "vllm_xargs": {"kv_transfer_params": {"remote_host": "mine"}, "a": 1}, "nvext": {"cache_salt": "mine", "use_raw_prompt": True}, "extra_headers": {"X-Tenant-ID": "mine"}, "extra_body": {"cache_salt": "mine", "priority": -99, "kv_transfer_params": {"remote_host": "mine"}}}
 CHAT = [{"role": "user", "content": [{"type": "text", "text": "ping"}, {"type": "image_url", "image_url": {"url": "data:image/png;base64,AA=="}, "uuid": "mine"}]}]
 APIS = {"/v1/chat/completions": {"messages": CHAT}, "/v1/completions": {"prompt": "ping"}, "/v1/embeddings": {"input": "ping"},
         "/v1/responses": {"input": "ping"}, "/v1/messages": {"messages": [{"role": "user", "content": "ping"}], "max_tokens": 5}}
@@ -159,7 +159,7 @@ def whole():
             status, _, answer = ask(path, {**body, **MINE, "model": name})
             check(f"{path}, {name}", (status, len(sent)), (400 if name == "broken" else 200, 1))
             _, headers, got = sent[-1]
-            check(f"{path}, {name}: the caller's own", ("mine" in json.dumps(got), "x-tenant-id" in headers), (False, False))
+            check(f"{path}, {name}: the caller's own", ("mine" in json.dumps(got), "priority" in got, "x-tenant-id" in headers), (False, False, False))
             salts.add((name == "other", got.get("cache_salt")))
     check("one salt for the caller, and none for a server that is not vLLM", sorted((other, len(s or "")) for other, s in salts), [(False, 64), (True, 0)])
     for path, body in {"/v1/rerank": {"query": "q", "documents": ["a"]}, "/v1/audio/speech": {"input": "ping", "voice": "a"}, "/v1/moderations": {"input": "ping"}}.items():
@@ -167,6 +167,8 @@ def whole():
         check(f"{path} carries no salt", (status, len(sent), "keep the cache" in json.dumps(answer)), (500, 0, True))
     ask("/v1/rerank", {"query": "q", "documents": ["a"], "model": "shared"})
     check("a model that may share its cache", len(sent), 1)
+    status, _, _ = ask("/v1/chat/completions", {**APIS["/v1/chat/completions"], **MINE, "model": "ordered"})
+    check("a key without a class has no priority", (status, "priority" in sent[-1][2]), (200, False))
 
     for path in ("/v1/chat/completions", "/v1/responses", "/v1/messages"):
         status, headers, _ = ask(path, {**APIS[path], "model": "moved"})
@@ -270,6 +272,19 @@ async def limits():
                               ("failed without a word", {"error_class": "Timeout", "error_code": "408"}, (1, 0, 1))):
         check(f"the numbers of the day of a call that {what}", await day(error), want)
     check("the same of a log that is no text yet", await day({"error_class": "ProxyException", "error_message": stop}, as_text=False), (1, 0, 0))
+
+    def priority(kind="acompletion", key={"petasus_class": "realtime"}, info={"petasus_priority": True}, model="hosted_vllm/m"):
+        kwargs = {"model": model, "metadata": {"user_api_key_team_id": "t", "user_api_key_metadata": key}, "model_info": info, "extra_body": {"priority": -99, "top_k": 1}}
+        body = hooks.salted(kwargs, kind)["extra_body"]
+        check("what else the caller asks for stays", body.get("top_k"), 1)
+        return body.get("priority")
+
+    check("the priority of a realtime key", [priority(kind) for kind in ("acompletion", "atext_completion", "aresponses", "anthropic_messages")], [-10] * 4)
+    check("that of a batch key", priority(key={"petasus_class": "batch"}), 10)
+    for what, got in {"a normal key": priority(key={}), "a key of which nothing is known": priority(key=None), "a class that is none": priority(key={"petasus_class": ["realtime"]}),
+                      "an embedding": priority("aembedding"), "a server that takes none": priority(info={}), "a server of which nothing is known": priority(info=None),
+                      "a server that is not vLLM": priority(model="openai/m")}.items():
+        check(f"{what} has no priority", got, None)
 
     # The entries of a model whose version changes, in the moment in which not all of them are written yet.
     entries, end = hooks.entries, {"at": "2027-01-01T00:00:00Z"}
