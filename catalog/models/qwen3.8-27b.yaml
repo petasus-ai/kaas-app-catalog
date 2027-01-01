@@ -1,7 +1,7 @@
 # Qwen3.8 27B, the model to begin with: chats, tools and reasoning, on one GPU of 80 GB.
 name: qwen3.8-27b
 displayName: Qwen3.8-27B
-description: Qwen3.8-27B, a language model for chats, tools and reasoning in many languages.
+description: Qwen3.8-27B is a language model for chats, tool use, and reasoning in many languages.
 descriptions:
   ko: 사내 비서와 문서 업무에 두루 쓰는 표준 모델.
   zh: 适合企业内部助手和文档工作的标准模型。
@@ -9,7 +9,7 @@ descriptions:
   ja: 社内アシスタントや文書業務に幅広く使える標準モデル。
 # Offered before its tests on a GPU, and named so in the App Store. 1.0.0, without offerUntested, comes
 # once every profile here has passed.
-chartVersion: 0.1.4
+chartVersion: 0.1.5
 offerUntested: true
 kind: chat
 use: chat

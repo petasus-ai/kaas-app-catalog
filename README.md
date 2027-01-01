@@ -266,10 +266,10 @@ How to make an app or a stack template, step by step and with an example to copy
   version before goes, as its app versions leave `charts/`. Clusters keep the versions they
   have. Write the display name in English, and the description, the outputs' descriptions and
   each parameter's label and description in the five languages of the console, in the terms of
-  ks-console's glossaries. A new template gets a guide in `docs/`, listed in `docs/README.md`.
+  the glossaries ([The languages of the catalog](docs/localization/README.md)). A new template gets a guide in `docs/`, listed in `docs/README.md`.
 - **A chart's description** is in English in its `Chart.yaml`, and in the console's five languages in
-  `catalog/descriptions/<chart>.yaml`. A better translation needs no new version: the next import gives
-  it to the apps that a cluster has.
+  `catalog/descriptions/<chart>.yaml`. A better text in any of them needs no new version: the next import
+  gives it to the apps that a cluster has.
 - **A level** is one line of `catalog/levels.yaml` for each chart and template, by name: a new one
   needs its line, and moving one needs no new version. A template is never below a chart it
   installs.

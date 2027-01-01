@@ -1,6 +1,6 @@
 # Qwen3Guard-Gen-4B
 
-Qwen3Guard-Gen-4B, the safety model of the guardrails. It tells harmful content and jailbreak attempts in questions and answers.
+Qwen3Guard-Gen-4B is a guardrail safety model that detects harmful content and jailbreak attempts in questions and answers.
 
 | | |
 |---|---|

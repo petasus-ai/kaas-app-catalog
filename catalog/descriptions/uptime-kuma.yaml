@@ -1,5 +1,6 @@
-en: Uptime Kuma, a monitor that checks websites, ports and other services, tells when one is down, and shows status pages. It has one replica and an SQLite database on its volume. The administrator's password is in the Secret named after the release, and it and the data stay when the app is deleted.
-ko: Uptime Kuma는 웹사이트, 포트 및 기타 서비스를 확인하여 중단되면 알리고, 상태 페이지를 보여 주는 모니터링 앱입니다. 복제본 1개로 실행되며, 볼륨에 SQLite 데이터베이스를 둡니다. 관리자의 비밀번호는 릴리스와 이름이 같은 시크릿에 있습니다. 앱을 삭제해도 비밀번호와 데이터는 남습니다.
-zh: Uptime Kuma 是检查网站、端口和其他服务的监控工具，在服务中断时发出通知，并可显示状态页面。它单副本运行，在其卷中使用 SQLite 数据库。管理员的密码存放在与应用同名的保密字典中，删除应用后，该密码和数据会保留。
-tc: Uptime Kuma 是檢查網站、連接埠和其他服務的監控工具，會在其中之一停止運作時通知，並顯示狀態頁面。它有一個複本，並在磁碟區中使用 SQLite 資料庫。管理員的密碼存放在與發行版本同名的祕密中，刪除應用程式後，該密碼和資料都會保留。
-ja: Uptime Kumaは、ウェブサイト、ポート、その他のサービスを確認する監視ツールで、停止を通知し、ステータスページを表示します。レプリカは1つで、ボリューム上のSQLiteデータベースを使用します。管理者のパスワードは、リリースと同じ名前のシークレットにあります。アプリを削除してもパスワードとデータは残ります。
+chart: Uptime Kuma, a monitor that checks websites, ports and other services, tells when one is down, and shows status pages. It has one replica and an SQLite database on its volume. The administrator's password is in the Secret named after the release, and it and the data stay when the app is deleted.
+en: Uptime Kuma monitors websites, ports, and other services, sends a notification when one is down, and provides status pages. It runs as one replica with an SQLite database on its volume. The administrator's password is in the Secret <release>. The password and the data are kept when the app is deleted.
+ko: Uptime Kuma는 웹사이트, 포트 및 기타 서비스를 확인하여 중단되면 알리고, 상태 페이지를 보여 주는 모니터링 앱입니다. 복제본 1개로 실행되며, 데이터는 볼륨의 SQLite 데이터베이스에 저장합니다. 관리자의 비밀번호는 릴리스와 이름이 같은 시크릿에 있습니다. 앱을 삭제해도 비밀번호와 데이터는 남습니다.
+zh: Uptime Kuma 是检查网站、端口和其他服务的监控工具，在服务中断时发出通知，并可显示状态页面。单副本运行，使用卷上的 SQLite 数据库。管理员的密码存放在与应用同名的保密字典中，删除应用后，该密码和数据会保留。
+tc: Uptime Kuma 是檢查網站、連接埠和其他服務的監控工具，會在服務停止運作時發出通知，並顯示狀態頁面。它以單一複本執行，並在磁碟區中使用 SQLite 資料庫。管理員的密碼存放在與發行版本同名的祕密中，刪除應用程式後，該密碼和資料都會保留。
+ja: Uptime Kumaは、ウェブサイト、ポート、その他のサービスを確認する監視ツールで、停止を検出すると通知し、ステータスページを表示します。レプリカは1個で、ボリューム上のSQLiteデータベースを使用します。管理者のパスワードは、リリースと同じ名前のシークレットにあります。アプリを削除しても、パスワードとデータは残ります。

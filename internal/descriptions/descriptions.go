@@ -15,8 +15,15 @@ import (
 	"sigs.k8s.io/yaml"
 )
 
-// English is the language of a chart's own description.
-const English = "en"
+const (
+	// English is the language that the others are translated from, and the one the App Store shows
+	// where it has no other.
+	English = "en"
+	// ofChart is, beside the languages, the description in the Chart.yaml, word for word, where
+	// English says it better: a version that is out keeps its words, and its next one takes those
+	// of English.
+	ofChart = "chart"
+)
 
 // Languages are the console's others, by its names of them: zh is Simplified Chinese and tc
 // Traditional Chinese.
@@ -25,8 +32,9 @@ var Languages = []string{"ko", "zh", "tc", "ja"}
 // modelFile is, in the chart of a model, its record, which has the description in Languages.
 const modelFile = "model.yaml"
 
-// Texts are the descriptions of each chart, by the chart's name and the language. The English is
-// the chart's own, by which a check finds the translations of another text.
+// Texts are the descriptions of each chart, by the chart's name and the language. They are for the
+// chart whose own description they have, as ofChart or else as English, by which a check finds
+// those of another text.
 type Texts map[string]map[string]string
 
 // Load reads the files of dir, <chart>.yaml.
@@ -53,11 +61,30 @@ func Load(dir string) (Texts, error) {
 	return out, nil
 }
 
+// Describe says whether the texts are of the description the chart has.
+func (t Texts) Describe(chrt *chart.Chart) bool {
+	texts := t[chrt.Name()]
+	own := texts[ofChart]
+	if own == "" {
+		own = texts[English]
+	}
+	return own != "" && own == chrt.Metadata.Description
+}
+
+// English is how the App Store describes the chart in English: as its file does, and without one as
+// the chart does.
+func (t Texts) English(chrt *chart.Chart) string {
+	if text := strings.TrimSpace(t[chrt.Name()][English]); text != "" && t.Describe(chrt) {
+		return text
+	}
+	return chrt.Metadata.Description
+}
+
 // Of are the chart's descriptions in Languages, nil where it has none: those of its file, when
 // they are of the description the chart has, and a model's those of its record.
 func (t Texts) Of(chrt *chart.Chart) map[string]string {
 	texts := t[chrt.Name()]
-	if texts[English] != chrt.Metadata.Description {
+	if !t.Describe(chrt) {
 		texts = nil
 	}
 	if texts == nil {

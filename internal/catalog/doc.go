@@ -8,12 +8,13 @@ import (
 	"helm.sh/helm/v3/pkg/chart"
 
 	"github.com/petasus-ai/kaas-app-catalog/internal/constants"
+	"github.com/petasus-ai/kaas-app-catalog/internal/descriptions"
 	"github.com/petasus-ai/kaas-app-catalog/internal/requires"
 )
 
 // AppsDoc is docs/apps.md: every chart of the catalog by category, with its level, versions,
-// what it needs and the licenses of what it installs.
-func (c *Catalog) AppsDoc() (string, error) {
+// what it needs and the licenses of what it installs. What it is comes from texts.
+func (c *Catalog) AppsDoc(texts descriptions.Texts) (string, error) {
 	byCategory := map[string][]*chart.Chart{}
 	for _, ch := range c.Charts {
 		cat := c.Config.Category(ch)
@@ -44,7 +45,7 @@ func (c *Catalog) AppsDoc() (string, error) {
 			if license == "" {
 				return "", fmt.Errorf("the chart %s has no annotation %s", ch.Name(), constants.LicenseAnnotationKey)
 			}
-			what := firstSentence(md.Description)
+			what := firstSentence(texts.English(ch))
 			if requires.Parse(md.Annotations[requires.Annotation]).Has(requires.GPU) {
 				what += " Needs a GPU."
 			}

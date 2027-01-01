@@ -234,7 +234,9 @@ compares the image list. The messages you are most likely to see:
 | `the package holds Bitnami's` | Take the subchart out with `drop` in the vendor list. |
 | `has N custom resource definitions, and no annotation` | Add `catalog.petasus.io/single-instance: "true"`. |
 | `over a Secret's 1024` | Helm keeps a release in one Secret of 1 MiB. Take files out with `remove`, or descriptions with `trim`. |
-| `the English of its description is not the chart's` | `catalog/descriptions/<chart>.yaml` still has the description before. Copy the one of `Chart.yaml` to `en`, and translate what changed. |
+| `neither its chart nor its en is the description of the chart` | The `description` of `Chart.yaml` has changed. Put it in `en` of `catalog/descriptions/<chart>.yaml`, take the line `chart` out, and translate what changed. |
+| `is not in <language>` | A text that users read lacks a language: see [The languages of the catalog](localization/README.md). |
+| `the glossary has ...` | The text has a form that [the glossary](localization/glossary.md#never) rules out. |
 | `has no level`, `has no category` | Add the line to `catalog/levels.yaml` or `catalog/import-config.yaml`. |
 | `does not have its icon`, `docs/apps.md is not the charts'`, `is not the charts' images`, `has no digest` | Run `make icons`, `make apps` or `make images`. |
 | `the task makes no ConfigMap ...` | An output names an object the task's chart does not make under that release name. |

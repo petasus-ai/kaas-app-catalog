@@ -4,7 +4,7 @@ The stack template `distributed-inference` serves one language model on two GPUs
 Dynamo, and gives programs an API with keys for it:
 
 - **Dynamo** splits the work: *prefill* workers read the prompts, *decode* workers write the
-  answers, and each kind grows by itself. Every worker is vLLM with the whole model. A *frontend*
+  answers, and you set the number of each. Every worker is vLLM with the whole model. A *frontend*
   takes the requests and passes them on.
 - **Grove** runs the frontend and the workers as one unit.
 - **KAI Scheduler** gives them their GPUs together: until there are GPUs for one worker of each kind,

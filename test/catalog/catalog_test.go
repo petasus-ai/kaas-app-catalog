@@ -803,7 +803,11 @@ func TestTheChartsFitInARelease(t *testing.T) {
 
 func TestTheAppListIsUpToDate(t *testing.T) {
 	t.Parallel()
-	want, err := load(t).AppsDoc()
+	texts, err := descriptions.Load(filepath.Join(root, "catalog", "descriptions"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := load(t).AppsDoc(texts)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -842,8 +846,10 @@ func TestDescriptionsAreInTheConsolesLanguages(t *testing.T) {
 			if texts[name] != nil {
 				t.Errorf("catalog/descriptions/%s.yaml: a model's descriptions are in its model file", name)
 			}
-		} else if en := texts[name][descriptions.English]; en != ch.Metadata.Description {
-			t.Errorf("catalog/descriptions/%s.yaml: the English of its description is not the chart's: %q", name, en)
+		} else if !texts.Describe(ch) {
+			t.Errorf("catalog/descriptions/%s.yaml: neither its chart nor its en is the description of the chart", name)
+		} else if n := utf8.RuneCountInString(texts.English(ch)); n > 1024 {
+			t.Errorf("catalog/descriptions/%s.yaml: the English has %d characters, over 1024", name, n)
 		}
 		check("the app "+name, texts.Of(ch))
 	}

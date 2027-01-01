@@ -1,5 +1,6 @@
-en: Label Studio, where people label images, text, audio, video and model answers for training and evaluation. It comes with its own PostgreSQL, or takes one given as values. Its volumes and its administrator's password stay when the app is deleted, so installing it again with the same name in the same project picks them up.
-ko: Label Studio는 학습과 평가를 위해 이미지, 텍스트, 오디오, 동영상 및 모델 답변에 레이블을 지정하는 앱입니다. 함께 설치되는 PostgreSQL이나 값으로 지정한 PostgreSQL을 사용합니다. 앱을 삭제해도 볼륨과 관리자의 비밀번호는 남으므로, 같은 프로젝트에 같은 이름으로 다시 설치하면 그대로 이어서 사용합니다.
-zh: Label Studio 供用户标注图像、文本、音频、视频和模型回答，用于训练和评估。它自带 PostgreSQL，也可以使用通过应用设置指定的 PostgreSQL。删除应用后，卷和管理员的密码会保留，在同一项目中以相同名称重新安装即可继续使用。
-tc: Label Studio 是供人員標註影像、文字、音訊、影片和模型回答的工具，用於訓練和評估。它內含專用的 PostgreSQL，也可以使用以值指定的 PostgreSQL。刪除應用程式後，其磁碟區和管理員的密碼會保留，因此在同一專案中以相同名稱重新安裝時會沿用。
-ja: Label Studioは、学習や評価に使用する画像、テキスト、音声、動画、モデルの回答にラベルを付けるツールです。専用のPostgreSQLが含まれ、valuesで指定したものも使用できます。アプリを削除してもボリュームと管理者のパスワードは残るため、同じプロジェクトに同じ名前で再度インストールすると引き継がれます。
+chart: Label Studio, where people label images, text, audio, video and model answers for training and evaluation. It comes with its own PostgreSQL, or takes one given as values. Its volumes and its administrator's password stay when the app is deleted, so installing it again with the same name in the same project picks them up.
+en: Label Studio is a tool with which people label images, text, audio, video, and model answers for training and evaluation. It includes its own PostgreSQL database, or uses one that you set in the app's values. The volumes and the administrator's password are kept when the app is deleted. To use them again, reinstall the app with the same name in the same project.
+ko: Label Studio는 학습과 평가를 위해 이미지, 텍스트, 오디오, 동영상 및 모델 답변에 레이블을 지정하는 앱입니다. 함께 설치되는 PostgreSQL이나 값으로 지정한 PostgreSQL을 사용합니다. 앱을 삭제해도 볼륨과 관리자의 비밀번호는 남으므로, 같은 프로젝트에 같은 이름으로 다시 설치하면 그대로 이어서 사용할 수 있습니다.
+zh: Label Studio 供用户标注图像、文本、音频、视频和模型回答，用于训练和评估。自带 PostgreSQL，也可以在应用设置中指定其他 PostgreSQL。删除应用后，卷和管理员的密码会保留，在同一项目中以相同名称重新安装即可继续使用。
+tc: Label Studio 是用來標註圖片、文字、音訊、影片和模型回答的工具，標註結果可用於訓練和評估。它內含專用的 PostgreSQL，也可以使用 values 中指定的 PostgreSQL。刪除應用程式後，其磁碟區和管理員的密碼會保留，因此在同一專案中以相同名稱重新安裝時，會沿用這些資料。
+ja: Label Studioは、学習や評価に使用する画像、テキスト、音声、動画、モデルの回答にラベルを付けるツールです。専用のPostgreSQLが含まれ、valuesで指定したものも使用できます。アプリを削除しても、ボリュームと管理者のパスワードは残り、同じプロジェクトに同じ名前で再度インストールすると、そのまま引き継がれます。

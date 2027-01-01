@@ -1,5 +1,6 @@
-en: Percona's operator for MongoDB, which runs MongoDB clusters, the app mongodb-cluster, in every project. One for each cluster. Delete the MongoDB clusters before it; its custom resource definitions stay, and so do the clusters.
-ko: Percona의 MongoDB용 오퍼레이터로, 모든 프로젝트에서 MongoDB 클러스터(mongodb-cluster 앱)를 운영합니다. Kubernetes 클러스터에 하나만 설치합니다. 이 앱보다 MongoDB 클러스터를 먼저 삭제하세요. 앱을 삭제해도 커스텀 리소스 정의와 클러스터는 남습니다.
-zh: Percona 的 MongoDB Operator，在所有项目中运行 MongoDB 集群（应用 mongodb-cluster）。每个 Kubernetes 集群只能安装一个。请先删除 MongoDB 集群，再删除此应用；其定制资源定义和 MongoDB 集群会保留。
-tc: Percona 的 MongoDB Operator，在所有專案中執行 MongoDB 叢集，也就是應用程式 mongodb-cluster。每個叢集僅限安裝一個。請先刪除 MongoDB 叢集，再刪除此應用程式；其自訂資源定義會保留，叢集也會保留。
-ja: PerconaのMongoDB用オペレーターで、すべてのプロジェクトでMongoDBクラスター（アプリmongodb-cluster）を実行します。クラスターごとに1つだけインストールします。MongoDBクラスターは、このアプリより先に削除してください。アプリを削除してもカスタムリソース定義とクラスターは残ります。
+chart: Percona's operator for MongoDB, which runs MongoDB clusters, the app mongodb-cluster, in every project. One for each cluster. Delete the MongoDB clusters before it; its custom resource definitions stay, and so do the clusters.
+en: Percona Operator for MongoDB runs MongoDB clusters, such as those that the app mongodb-cluster creates, in all projects. Install only one per Kubernetes cluster. Before you delete this app, delete the MongoDB clusters that you no longer need. The CRDs and any remaining MongoDB clusters are kept when the app is deleted.
+ko: Percona의 MongoDB용 오퍼레이터로, 모든 프로젝트에서 MongoDB 클러스터(mongodb-cluster 앱)를 운영합니다. Kubernetes 클러스터에 하나만 설치합니다. 더 이상 필요하지 않은 MongoDB 클러스터는 이 앱보다 먼저 삭제하세요. 앱을 삭제해도 커스텀 리소스 정의와 삭제하지 않은 MongoDB 클러스터는 남습니다.
+zh: Percona 的 MongoDB Operator，在所有项目中运行 MongoDB 集群（应用 mongodb-cluster）。每个 Kubernetes 集群只能安装一个。删除此应用之前，请先删除不再需要的 MongoDB 集群。删除应用后，其定制资源定义和剩余的 MongoDB 集群会保留。
+tc: Percona 的 MongoDB Operator，在所有專案中執行 MongoDB 叢集（應用程式 mongodb-cluster）。每個叢集僅限安裝一個。請先刪除不再需要的 MongoDB 叢集，再刪除此應用程式；刪除此應用程式時，其自訂資源定義和其餘的 MongoDB 叢集都會保留。
+ja: PerconaのMongoDB用オペレーターで、すべてのプロジェクトでMongoDBクラスター(アプリmongodb-cluster)を実行します。クラスターごとに1つだけインストールします。不要になったMongoDBクラスターは、このアプリより先に削除してください。アプリを削除しても、カスタムリソース定義と、削除しなかったMongoDBクラスターは残ります。

@@ -1,5 +1,6 @@
-en: Valkey, a key-value store that speaks the Redis protocol, with one replica, from the official image. Its data and password stay when the app is deleted, so installing it again with the same name in the same project picks them up. The ConfigMap <release>-connection holds how to connect, for the next task of a stack.
-ko: Valkey는 Redis 프로토콜을 지원하는 키-값 저장소입니다. 공식 이미지를 사용하며 복제본 1개로 실행됩니다. 앱을 삭제해도 데이터와 비밀번호는 남으므로, 같은 프로젝트에 같은 이름으로 다시 설치하면 그대로 이어서 사용합니다. 스택의 다음 작업에서 사용할 연결 정보는 <release>-connection 컨피그맵에 있습니다.
+chart: Valkey, a key-value store that speaks the Redis protocol, with one replica, from the official image. Its data and password stay when the app is deleted, so installing it again with the same name in the same project picks them up. The ConfigMap <release>-connection holds how to connect, for the next task of a stack.
+en: Valkey is a key-value store that is compatible with the Redis protocol. It runs as one replica from the official image. The data and the password are kept when the app is deleted. To use them again, reinstall the app with the same name in the same project. The ConfigMap <release>-connection provides the connection details for the next task of a stack.
+ko: Valkey는 Redis 프로토콜을 지원하는 키-값 저장소입니다. 공식 이미지를 사용하며 복제본 1개로 실행됩니다. 앱을 삭제해도 데이터와 비밀번호는 남으므로, 같은 프로젝트에 같은 이름으로 다시 설치하면 그대로 이어서 사용할 수 있습니다. 스택의 다음 작업에서 사용할 연결 정보는 <release>-connection 컨피그맵에 있습니다.
 zh: Valkey 是使用 Redis 协议的键值存储，单副本运行，使用官方镜像。删除应用后，数据和密码会保留，在同一项目中以相同名称重新安装即可继续使用。配置字典 <release>-connection 中存放连接信息，供堆栈的下一个任务使用。
-tc: Valkey 是支援 Redis 通訊協定的鍵值存放區，有一個複本，使用官方映像檔。刪除應用程式後，其資料和密碼會保留，因此在同一專案中以相同名稱重新安裝時會沿用。設定字典 <release>-connection 存放連線資訊，供堆疊的下一個任務使用。
-ja: Valkeyは、Redisプロトコルに対応するキーバリューストアです。レプリカは1つで、公式イメージを使用します。アプリを削除してもデータとパスワードは残るため、同じプロジェクトに同じ名前で再度インストールすると引き継がれます。スタックの次のタスクで使用する接続情報は、ConfigMap <release>-connectionにあります。
+tc: Valkey 是支援 Redis 通訊協定的鍵值存放區，以單一複本執行，使用官方映像檔。刪除應用程式後，其資料和密碼會保留，因此在同一專案中以相同名稱重新安裝時，會沿用這些資料。設定字典 <release>-connection 存放連線資訊，供堆疊的下一個任務使用。
+ja: Valkeyは、Redisプロトコルに対応するキーバリューストアです。レプリカは1個で、公式イメージを使用します。アプリを削除しても、データとパスワードは残り、同じプロジェクトに同じ名前で再度インストールすると、そのまま引き継がれます。スタックの次のタスクで使用する接続情報は、ConfigMap <release>-connectionにあります。

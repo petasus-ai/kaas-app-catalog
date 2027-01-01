@@ -1,6 +1,6 @@
 # gpt-oss-safeguard-20b
 
-gpt-oss-safeguard-20b, the model of the guardrails that judges questions and answers by rules that a company writes.
+gpt-oss-safeguard-20b is a guardrail model that checks questions and answers against rules that a company writes.
 
 | | |
 |---|---|

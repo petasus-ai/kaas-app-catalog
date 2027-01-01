@@ -475,7 +475,7 @@ func TestImportGivesAnAppItsIconAndBadge(t *testing.T) {
 	}
 }
 
-// An app that is there gets its chart's description and the translations of it, and so does its
+// An app that is there gets the catalog's description of its chart and the translations of it, and so does its
 // store copy, whatever version's description it had. One that someone wrote in the App Store
 // stays, without translations.
 func TestImportGivesAnAppItsDescriptions(t *testing.T) {
@@ -483,8 +483,8 @@ func TestImportGivesAnAppItsDescriptions(t *testing.T) {
 	ctx := context.Background()
 	dir := t.TempDir()
 	writeChart(t, dir, "gitea", "1.1.0", nil)
-	const english, korean = "gitea for tests", `{"ko":"테스트용 Gitea입니다."}`
-	texts := descriptions.Texts{"gitea": {"en": english, "ko": "테스트용 Gitea입니다."}}
+	const english, korean = "Gitea is a Git server.", `{"ko":"Git 서버입니다."}`
+	texts := descriptions.Texts{"gitea": {"chart": "gitea for tests", "en": english, "ko": "Git 서버입니다."}}
 	labels := map[string]string{BuiltinKey: "true", constants.CatalogChartLabelKey: "gitea"}
 	before := &v1alpha1.HelmApplicationVersion{
 		ObjectMeta: metav1.ObjectMeta{Name: "appv-1", Labels: map[string]string{constants.ChartApplicationIdLabelKey: "app-1"}},
@@ -494,7 +494,8 @@ func TestImportGivesAnAppItsDescriptions(t *testing.T) {
 		has, translated      string
 		wantText, wantOthers string
 	}{
-		"the chart's":                     {english, "", english, korean},
+		"the chart's":                     {"gitea for tests", "", english, korean},
+		"the catalog's":                   {english, korean, english, korean},
 		"a version's before":              {"gitea as it was", "", english, korean},
 		"none":                            {"", "", english, korean},
 		"a deleted version's, translated": {"gitea long ago", `{"ko":"옛 설명"}`, english, korean},
@@ -536,7 +537,7 @@ func TestImportGivesAnAppItsDescriptions(t *testing.T) {
 	}
 	apps := &v1alpha1.HelmApplicationList{}
 	_ = c.List(ctx, apps)
-	if len(apps.Items) != 1 || apps.Items[0].Annotations[constants.DescriptionsAnnotationKey] != korean {
+	if len(apps.Items) != 1 || apps.Items[0].Spec.Description != english || apps.Items[0].Annotations[constants.DescriptionsAnnotationKey] != korean {
 		t.Fatalf("apps %+v", apps.Items)
 	}
 }

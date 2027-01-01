@@ -456,17 +456,18 @@ The category is a line of `catalog/import-config.yaml`: `AI/ML`, `Big Data`, `CI
 `catalog/descriptions/<chart>.yaml` has the description of `Chart.yaml` in the languages of the console, each on one line:
 
 ```yaml
-en: Memos, a web app for short notes in Markdown, for one person or a team. ...
+en: Memos is a web app for short notes in Markdown, for one person or a team. ...
 ko: ...
 zh: ...
 tc: ...
 ja: ...
 ```
 
-- `en` is the chart's own, word for word, and not used: it shows that the others are of the description the chart has. A test
-  fails when they differ. So when you change `description`, change all of them.
-- Each says what the English says, all of it, in the terms of the console's glossaries: see
-  [Parameters](authoring-stacks.md#parameters) for the languages and some of the terms. Names of products, Secrets and values stay.
+- `en` is what the App Store shows in English. It is the `description` of the chart's `Chart.yaml`, word for word. To word it better without a new version of
+  the chart, change `en` and keep the chart's own text in a line `chart:` above it. The next version of the chart takes the text of `en`, and the
+  line goes. A test fails when neither is the chart's: the translations are then of another text.
+- Each says what the English says, all of it, in the terms of the glossaries: see [The languages of the catalog](localization/README.md). Names of
+  products, Secrets and values stay.
 - It is no part of the chart, so a better translation needs no new version. The apps that a cluster has get it with the next
   import, but for an app whose description someone changed in the App Store.
 - A model has no such file: its descriptions are in its [model file](authoring-models.md).
@@ -481,11 +482,11 @@ Memos, a web app with one volume, that keeps its data in SQLite or in a PostgreS
 apiVersion: v2
 name: memos
 description: >-
-  Memos, a web app for short notes in Markdown, for one person or a team. It works alone, with SQLite
-  on its volume, or with a PostgreSQL given as values. The first visitor makes the administrator's
-  account. Its data stays when the app is deleted, so installing it again with the same name in the
-  same project picks it up. The ConfigMap <release>-connection holds how to connect, for the next task
-  of a stack.
+  Memos is a web app for short notes in Markdown, for one person or a team. It stores its data in SQLite
+  on its volume, or in a PostgreSQL database that you set in the values. The first visitor creates the
+  administrator account. The data is kept when the app is deleted. To use it again, reinstall the app
+  with the same name in the same project. The ConfigMap <release>-connection provides the connection
+  details for the next task of a stack.
 type: application
 # The catalog's own version of the chart; Memos's is appVersion. A change, of the chart or the image, is
 # a new version: a released stack template names this one for good.
