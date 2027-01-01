@@ -186,6 +186,31 @@ func TestVLLMSeveralPods(t *testing.T) {
 }
 
 // Helm has Kubernetes put 1 where it takes the field away, so the chart writes the number that is there.
+func TestVLLMTokenizerInADirectoryOfItsOwn(t *testing.T) {
+	t.Parallel()
+	for text, want := range map[string]string{
+		"model: {tokenizer: compat}":                                                  "/models/Qwen/Qwen3-8B/compat",
+		"model: {tokenizer: a/b-1}\npersistence: {sharedStorageClass: fast}":          "/models/Qwen/Qwen3-8B@main/a/b-1",
+		"model: {tokenizer: compat, image: 'r/m:1'}":                                  "/image/models/compat",
+		"model: {tokenizer: compat, trustRemoteCode: true, revision: " + commit + "}": "/approved/Qwen/Qwen3-8B/compat",
+	} {
+		objs := rendered(t, text)
+		if args := argsOf(t, objs, "m"); !slices.Contains(args, "--tokenizer="+want) {
+			t.Errorf("%s: vLLM gets %v", text, args)
+		}
+		// The check before the start is of the same tokenizer.
+		checks := at(t, named(objs, "Deployment", "m"), "spec", "template", "spec", "initContainers").([]interface{})
+		if last := fmt.Sprint(checks[len(checks)-1]); !strings.Contains(last, "--tokenizer="+want) {
+			t.Errorf("%s: the check has no such tokenizer", text)
+		}
+	}
+	for _, bad := range []string{"../other", "/etc", "a/../../b", "a b", "$(HOME)"} {
+		if _, err := renderOn(t, fmt.Sprintf("model: {tokenizer: %q}", bad), false); err == nil || !strings.Contains(err.Error(), "model.tokenizer is a directory") {
+			t.Errorf("%s: %v", bad, err)
+		}
+	}
+}
+
 func TestVLLMKeepsTheNumberOfPods(t *testing.T) {
 	t.Parallel()
 	live := func(name string, n int) string {

@@ -71,6 +71,12 @@ under the same name, and any app of the project may write there: only the weight
 {{- if $trust }}
 {{- $serveArgs = append $serveArgs "--trust-remote-code" }}
 {{- end }}
+{{- with .Values.model.tokenizer }}
+{{- if not (regexMatch "^[A-Za-z0-9_-][A-Za-z0-9._-]*(/[A-Za-z0-9_-][A-Za-z0-9._-]*)*$" (toString .)) }}
+{{- fail (printf "model.tokenizer is a directory of the model's files, such as tokenizer-compat, not %v" .) }}
+{{- end }}
+{{- $serveArgs = append $serveArgs (printf "--tokenizer=%s/%s" $dir .) }}
+{{- end }}
 {{- $serveArgs = concat $serveArgs (include "vllm.argList" .Values.extraArgs | fromJsonArray) (include "vllm.pictureArgs" . | fromJsonArray) }}
 {{- /* The checks before vLLM starts have no server of AI storage, and do not ask for one. */ -}}
 {{- $checkArgs := list }}

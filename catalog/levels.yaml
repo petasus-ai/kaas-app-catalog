@@ -155,6 +155,7 @@ charts:
   qwen3.5-9b: minimal
   qwen3.8-27b: minimal
   qwen3guard-gen-4b: minimal
+  qwen4-35b-a3b: minimal
   # The end of the model apps.
 
 templates:

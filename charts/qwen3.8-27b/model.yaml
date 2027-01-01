@@ -7,7 +7,7 @@ descriptions:
   zh: 适合企业内部助手和文档工作的标准模型。
 displayName: Qwen3.8-27B
 engine:
-  chart: 1.7.0
+  chart: 1.8.0
   name: vllm
   version: 0.36.0
 kind: chat

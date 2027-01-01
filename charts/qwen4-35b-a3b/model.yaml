@@ -1,0 +1,57 @@
+# Made by make models from catalog/models/qwen4-35b-a3b.yaml; do not edit it.
+contextLength: 1048576
+descriptions:
+  ja: ツールを使って複数ステップの業務を進めるエージェントに適したモデル。
+  ko: 도구를 사용해 여러 단계의 업무를 처리하는 에이전트에 적합한 모델.
+  tc: 適合代理程式的模型，可呼叫工具完成多步驟的工作。
+  zh: 适合智能体的模型，可调用工具完成多步骤任务。
+displayName: Qwen4-35B-A3B
+engine:
+  chart: 1.8.0
+  name: vllm
+  version: 0.36.0
+kind: chat
+license:
+  commercialUse: true
+  name: Apache-2.0
+  url: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8/blob/96ea0a8503cae69ab63ba4710bce595e50d2998e/LICENSE
+name: qwen4-35b-a3b
+profiles:
+- engine: vllm
+  gpu:
+    deviceClass: h100-80gb.gpu.nvidia.com
+    minMemoryGB: 46
+    podGroups:
+    - gpusPerPod: 1
+      pods: 1
+  intent: standard
+  maxModelLen: 65536
+  name: standard-h100-80gb
+  test:
+    status: pending
+  title: 'Standard: 1 × H100 80GB, up to 65,536 tokens (not tested yet)'
+- engine: vllm
+  intent: long-context
+  name: long-context
+  title: Long documents and chats
+  unavailable: It keeps more of the KV cache, in the node's memory. That still has
+    to be tested and measured on a GPU.
+- engine: dynamo
+  intent: many-users
+  name: many-users
+  title: Many users at once
+  unavailable: It comes with prefill and decode on GPUs of their own, once that is
+    tested over RDMA.
+reasoning:
+  levels: 3
+  switch: true
+requirements:
+  kubernetes: '>=1.34.0'
+  nvidiaDriver: '>=580'
+source:
+  architecture: Qwen4MoeForConditionalGeneration
+  id: Qwen/Qwen4-35B-A3B-FP8
+  revision: 96ea0a8503cae69ab63ba4710bce595e50d2998e
+  tokenizer: tokenizer-compat
+  weightsGB: 60.17
+use: chat

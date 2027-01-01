@@ -92,6 +92,7 @@ func TestWhatAFileMayNotSay(t *testing.T) {
 		"languages without a number": {"use: chat", "use: chat\nlanguages: {korean: true}", "languages.count is"},
 		"one depth of reasoning":     {"use: chat", "use: chat\nreasoning: {levels: 1}", "reasoning has levels"},
 		"a branch":                   {"0123456789abcdef0123456789abcdef01234567", "main", "is not a commit"},
+		"a tokenizer elsewhere":      {"weightsGB: 30.87", "weightsGB: 30.87, tokenizer: ../other", "is not a directory of the repository"},
 		"no commercial use":          {"commercialUse: true", "commercialUse: false", "commercialUse is false"},
 		"a tested app below 1.0.0":   {"chartVersion: 1.0.0", "chartVersion: 0.1.0", "below 1.0.0 with offerUntested"},
 		"an untested app as 1.0.0":   {"chartVersion: 1.0.0", "chartVersion: 1.0.0\nofferUntested: true", "below 1.0.0 with offerUntested"},
@@ -400,6 +401,40 @@ func TestTheChart(t *testing.T) {
 	// A profile that waits for its test is the catalog's matter. One that is unavailable is shown.
 	if card := files["model.yaml"]; strings.Contains(card, "h100") || !strings.Contains(card, "unavailable: Later.") {
 		t.Errorf("model.yaml is\n%s", card)
+	}
+}
+
+func TestATokenizerInADirectoryOfItsOwn(t *testing.T) {
+	t.Parallel()
+	m := parse(t, strings.Replace(file, "weightsGB: 30.87", "weightsGB: 30.87, tokenizer: compat", 1))
+	pass(m, 0, 0)
+	files, err := m.Files(on, m.Options(on), "data:image/svg+xml;base64,AA==")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var values struct {
+		VLLM struct {
+			Model struct{ Tokenizer string } `json:"model"`
+		} `json:"vllm"`
+	}
+	if err := yaml.Unmarshal([]byte(files["values.yaml"]), &values); err != nil || values.VLLM.Model.Tokenizer != "compat" {
+		t.Errorf("the app has the tokenizer %q: %v", values.VLLM.Model.Tokenizer, err)
+	}
+	// The engine was asked of the model with this tokenizer, and not with the one beside config.json.
+	request := EngineRequests([]*Model{m})[0]
+	if request.Tokenizer != "compat" {
+		t.Errorf("the engine is asked %v", request)
+	}
+	other := EngineCheck{EngineRequest: request, ConfigArchitecture: "A", Supported: true}
+	other.Tokenizer = ""
+	err = (&EngineChecks{Engine: "vllm", Version: "0.36.0", Checks: []EngineCheck{other}}).Refuses(m)
+	if err == nil || !strings.Contains(err.Error(), "was not asked about") {
+		t.Errorf("got %v", err)
+	}
+	text := strings.Replace(file, "weightsGB: 30.87", "weightsGB: 30.87, tokenizer: compat", 1)
+	_, err = Parse([]byte(strings.Replace(text, "engines:\n", "engines:\n  dynamo: {minVersion: 1.8.0}\n", 1)))
+	if err == nil || !strings.Contains(err.Error(), "takes no source.tokenizer") {
+		t.Errorf("with Dynamo: %v", err)
 	}
 }
 

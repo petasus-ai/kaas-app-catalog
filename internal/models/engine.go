@@ -42,9 +42,12 @@ const EngineFile = "files/engine.yaml"
 
 // EngineRequest is a model with the arguments of a profile, to ask the engine of.
 type EngineRequest struct {
-	ID       string   `json:"id"`
-	Revision string   `json:"revision"`
-	Args     []string `json:"args"`
+	ID       string `json:"id"`
+	Revision string `json:"revision"`
+	// Tokenizer is the directory of the model's files with the tokenizer, "" for the first. It is no argument here, as
+	// the path before it is another in each place.
+	Tokenizer string   `json:"tokenizer,omitempty"`
+	Args      []string `json:"args"`
 }
 
 // EngineCheck is a request with its answer. The engine has read the model's configuration, tokenizer
@@ -58,6 +61,10 @@ type EngineCheck struct {
 	Reason             string `json:"reason,omitempty"`
 }
 
+func (m *Model) engineRequest(p *Profile) EngineRequest {
+	return EngineRequest{ID: m.Source.ID, Revision: m.Source.Revision, Tokenizer: m.Source.Tokenizer, Args: m.Args(p)}
+}
+
 // EngineRequests are what the engine has to be asked for the models: each profile that is not
 // unavailable, those with the same arguments once.
 func EngineRequests(all []*Model) []EngineRequest {
@@ -68,7 +75,7 @@ func EngineRequests(all []*Model) []EngineRequest {
 			if p.Unavailable != "" {
 				continue
 			}
-			r := EngineRequest{ID: m.Source.ID, Revision: m.Source.Revision, Args: m.Args(p)}
+			r := m.engineRequest(p)
 			known := false
 			for _, o := range out {
 				known = known || reflect.DeepEqual(o, r)
@@ -137,7 +144,7 @@ func (c *EngineChecks) Refuses(m *Model) error {
 			bad = append(bad, fmt.Errorf("%s: it needs %s %s, and the chart has %s", where, p.Engine, m.Engines[p.Engine].MinVersion, c.Version))
 			continue
 		}
-		want := EngineRequest{ID: m.Source.ID, Revision: m.Source.Revision, Args: m.Args(p)}
+		want := m.engineRequest(p)
 		var got *EngineCheck
 		for j := range c.Checks {
 			if reflect.DeepEqual(c.Checks[j].EngineRequest, want) {

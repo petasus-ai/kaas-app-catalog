@@ -70,6 +70,8 @@ def serve():
     with open(path, "w", encoding="utf-8") as f:
         json.dump(config, f)
     args = [a for a in request["args"] if not a.startswith("--max-model-len=")]
+    if request.get("tokenizer"):
+        args.insert(0, f"--tokenizer={model}/{request['tokenizer']}")
     # Random weights never end a thought, and what was asked for comes after it.
     if any(a.startswith("--reasoning-parser=") for a in args):
         args.append('--default-chat-template-kwargs={"enable_thinking": false}')

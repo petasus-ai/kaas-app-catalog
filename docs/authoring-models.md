@@ -37,6 +37,7 @@ Steps 1 to 4 can go in alone, and CI then checks that vLLM knows the model. The 
 | `source.revision` | A commit. A branch may change after the test |
 | `source.architecture` | The first of `architectures` in the `config.json` of that commit |
 | `source.weightsGB` | The size of the weights in 10^9 bytes. The volume's size comes from it |
+| `source.tokenizer` | The directory of the repository with the tokenizer, where it is not beside `config.json`, such as `tokenizer-compat` of Qwen4. The chart makes `--tokenizer` of it |
 | `engines.vllm.minVersion` | The lowest vLLM known to run the model |
 | `engines.vllm.extraArgs` | The arguments of `vllm serve` for every profile, each as `--name=value`. Other settings of a profile may be here too, such as `startupMinutes`. What is [a value of the chart](model-server-values.md) is not an argument here: `maxNumSeqs`, not `--max-num-seqs` |
 | `engines.vllm.imageInput.offered` | `true` once the model has passed its test with pictures. Users can then turn them on |
@@ -52,7 +53,12 @@ Steps 1 to 4 can go in alone, and CI then checks that vLLM knows the model. The 
 key could have it call addresses inside the cluster. With `imageInput.offered` a user may turn pictures on, and the chart lets
 them come inside the request alone.
 
-**A model that brings its own code** (`--trust-remote-code`) is not taken.
+**A model that brings its own code** (`--trust-remote-code`) is not taken. Some makers give a second tokenizer that needs no code. Qwen4 has
+one in `tokenizer-compat`: with that as `source.tokenizer` and with `--tokenizer-mode=hf`, vLLM runs the model without the code. See what the maker says of
+the difference, and write it into the file.
+
+**A model that keeps a part of its weights in the node's memory**, as the n-gram table of Qwen4, needs `resources` with that much more
+under `engines.vllm`. The pod is killed otherwise, while it loads.
 
 ## The engine's check
 
@@ -78,6 +84,7 @@ A feature is "no" only when the call is refused. What random weights cannot show
 
 Models with linear attention, as Qwen3.5 and Qwen3.8, need a processor with bfloat16: `avx512_bf16` or `bf16` in `/proc/cpuinfo`. Elsewhere they are
 left out, and so have no table. Run it for all models on such a machine: it writes the whole file.
+Qwen4 has no table at all: vLLM 0.36.0 has its code for GPUs alone.
 
 It is due with a new model, commit or argument, another vLLM and another LiteLLM. Without it a model's card has no such table, and `make models` says so.
 

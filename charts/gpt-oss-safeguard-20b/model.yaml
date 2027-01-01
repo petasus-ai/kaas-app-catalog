@@ -7,7 +7,7 @@ descriptions:
   zh: 按企业制定的规则判断提问和回答的护栏模型。
 displayName: gpt-oss-safeguard-20b
 engine:
-  chart: 1.7.0
+  chart: 1.8.0
   name: vllm
   version: 0.36.0
 kind: chat

@@ -223,6 +223,10 @@ func (m *Model) valuesYAML(on On, use []Option) string {
 		way, commit, change = "The way to run the model, and the GPU. One that is not tested yet has settings that are worked out, not\n"+
 			"  # measured: it may not fit on the GPU, or be slow.", "at a fixed commit", "What you change is not what is tested."
 	}
+	tokenizer := ""
+	if m.Source.Tokenizer != "" {
+		tokenizer = "    tokenizer: " + m.Source.Tokenizer + "\n"
+	}
 	return fmt.Sprintf(generated, m.Name) + fmt.Sprintf(`# %[1]s, with vLLM. The values are those of the app vllm, under vllm.
 vllm:
   # %[15]s
@@ -234,7 +238,7 @@ vllm:
 %[4]s  model:
     id: %[5]s
     revision: %[6]s
-    kind: %[7]s
+%[18]s    kind: %[7]s
 %[8]s
   # The model's volume, which stays when the app is deleted. The weights have %[9]s GB.
   persistence:
@@ -263,7 +267,7 @@ vllm:
   # What the profiles have in common, and the profiles. Change neither: use overrides.
 `, m.DisplayName, list.String(), use[0].Name, token, m.Source.ID, m.Source.Revision, m.Kind, secret,
 		strings.TrimSuffix(gb(m.Source.WeightsGB), ".0"), m.volumeSize(), KeySecret,
-		on.Image.Registry, on.Image.Repository, on.Image.Tag, way, commit, change) +
+		on.Image.Registry, on.Image.Repository, on.Image.Tag, way, commit, change, tokenizer) +
 		indent(marshal(map[string]interface{}{
 			"modelDefaults": m.Engines[Engine].Settings.toMap(),
 			"profiles":      profiles,

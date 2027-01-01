@@ -3,7 +3,7 @@
 # go test checks it. levels has the level of each (catalog/levels.yaml). What a site mirrors
 # of them is in deploy/petasus-kaas-catalog/images.yaml.
 images:
-  a.x-4.0-light-0.1.5:
+  a.x-4.0-light-0.1.6:
   - quay.io/petasus-ai/catalog/vllm/vllm-openai:v0.36.0
   airflow-1.1.0:
   - docker.io/apache/airflow:3.4.1
@@ -173,9 +173,9 @@ images:
   - quay.io/petasus-ai/catalog/library/alpine:3.25.1
   - registry.gitlab.com/gitlab-org/gitlab-runner/gitlab-runner-helper:v19.7.0
   - registry.gitlab.com/gitlab-org/gitlab-runner:alpine-v19.7.0
-  gpt-oss-120b-0.1.5:
+  gpt-oss-120b-0.1.6:
   - quay.io/petasus-ai/catalog/vllm/vllm-openai:v0.36.0
-  gpt-oss-safeguard-20b-0.1.4:
+  gpt-oss-safeguard-20b-0.1.5:
   - quay.io/petasus-ai/catalog/vllm/vllm-openai:v0.36.0
   grafana-1.0.1:
   - quay.io/petasus-ai/catalog/curlimages/curl:8.24.0
@@ -459,13 +459,15 @@ images:
   - quay.io/petasus-ai/catalog/qdrant/qdrant:v1.21.0-unprivileged
   questdb-1.0.0:
   - quay.io/petasus-ai/catalog/questdb/questdb:10.4.0
-  qwen3-embedding-0.6b-0.1.5:
+  qwen3-embedding-0.6b-0.1.6:
   - quay.io/petasus-ai/catalog/vllm/vllm-openai:v0.36.0
-  qwen3.5-9b-0.1.5:
+  qwen3.5-9b-0.1.6:
   - quay.io/petasus-ai/catalog/vllm/vllm-openai:v0.36.0
-  qwen3.8-27b-0.1.5:
+  qwen3.8-27b-0.1.6:
   - quay.io/petasus-ai/catalog/vllm/vllm-openai:v0.36.0
-  qwen3guard-gen-4b-0.1.4:
+  qwen3guard-gen-4b-0.1.5:
+  - quay.io/petasus-ai/catalog/vllm/vllm-openai:v0.36.0
+  qwen4-35b-a3b-0.1.0:
   - quay.io/petasus-ai/catalog/vllm/vllm-openai:v0.36.0
   rabbitmq-cluster-1.0.0:
   - quay.io/petasus-ai/catalog/library/rabbitmq:4.4.2-management
@@ -573,7 +575,7 @@ images:
   velero-1.0.0:
   - quay.io/petasus-ai/catalog/velero/velero-plugin-for-aws:v1.14.5
   - quay.io/petasus-ai/catalog/velero/velero:v1.18.2
-  vllm-1.7.0:
+  vllm-1.8.0:
   - quay.io/petasus-ai/catalog/vllm/vllm-openai:v0.36.0
   volcano-1.1.0:
   - quay.io/petasus-ai/catalog/volcanosh/vc-controller-manager:v1.16.1
@@ -610,7 +612,7 @@ images:
   - quay.io/petasus-ai/catalog/valkey/valkey:9.2.2-alpine
   - quay.io/prometheuscommunity/postgres-exporter:v0.21.1
 levels:
-  a.x-4.0-light-0.1.5: minimal
+  a.x-4.0-light-0.1.6: minimal
   airflow-1.1.0: standard
   argo-events-1.0.1: standard
   argo-rollouts-1.0.0: full
@@ -650,8 +652,8 @@ levels:
   gitea-actions-1.0.0: standard
   gitlab-1.1.0: full
   gitlab-runner-1.0.0: full
-  gpt-oss-120b-0.1.5: minimal
-  gpt-oss-safeguard-20b-0.1.4: minimal
+  gpt-oss-120b-0.1.6: minimal
+  gpt-oss-safeguard-20b-0.1.5: minimal
   grafana-1.0.1: standard
   grove-1.0.0: standard
   influxdb3-core-1.0.1: standard
@@ -719,10 +721,11 @@ levels:
   pulsar-1.0.0: full
   qdrant-1.0.1: standard
   questdb-1.0.0: full
-  qwen3-embedding-0.6b-0.1.5: minimal
-  qwen3.5-9b-0.1.5: minimal
-  qwen3.8-27b-0.1.5: minimal
-  qwen3guard-gen-4b-0.1.4: minimal
+  qwen3-embedding-0.6b-0.1.6: minimal
+  qwen3.5-9b-0.1.6: minimal
+  qwen3.8-27b-0.1.6: minimal
+  qwen3guard-gen-4b-0.1.5: minimal
+  qwen4-35b-a3b-0.1.0: minimal
   rabbitmq-cluster-1.0.0: standard
   rabbitmq-operator-1.0.1: standard
   ragflow-1.1.0: standard
@@ -751,7 +754,7 @@ levels:
   valkey-1.1.0: minimal
   valkey-cluster-1.0.1: standard
   velero-1.0.0: minimal
-  vllm-1.7.0: minimal
+  vllm-1.8.0: minimal
   volcano-1.1.0: full
   weaviate-1.0.0: full
   web-app-1.0.2: minimal
