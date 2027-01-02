@@ -94,7 +94,7 @@ uses an operator needs the operator there first, and the `admin` role in its pro
 | `datahub` | DataHub is a catalog of an organization's data. | `full` | 1.1.1 | 1.10.0 | DataHub, OpenSearch and Kafka Apache-2.0; PostgreSQL PostgreSQL License; postgres_exporter Apache-2.0 |
 | `debezium-operator` | Debezium Operator runs Debezium Server instances, which capture every change in a database and send it to another system. | `full` | 1.0.1 | 3.8.0 | Apache-2.0 |
 | `flink-operator` | The Apache Flink Kubernetes Operator runs Flink stream processing jobs and clusters as Kubernetes resources. | `standard` | 1.0.1 | 1.16.1 | Apache-2.0 |
-| `kestra` | Kestra runs workflows that are written in YAML, on a schedule or when an event occurs. | `full` | 1.1.1 | 2.1.2 | Kestra Apache-2.0; PostgreSQL PostgreSQL License; postgres_exporter Apache-2.0 |
+| `kestra` | Kestra runs workflows that are written in YAML, on a schedule or when an event occurs. | `full` | 1.1.2 | 2.1.3 | Kestra Apache-2.0; PostgreSQL PostgreSQL License; postgres_exporter Apache-2.0 |
 | `metabase` | Metabase is a web page on which people query databases and share the results as charts and dashboards. | `standard` | 1.1.1 | 0.66.3 | Metabase AGPL-3.0; PostgreSQL PostgreSQL License; postgres_exporter Apache-2.0 |
 | `polaris` | Apache Polaris is a catalog for Apache Iceberg tables, with users and roles, that engines such as Trino and Spark can share. | `standard` | 1.1.1 | 1.10.0 | Apache-2.0; PostgreSQL PostgreSQL License; postgres_exporter Apache-2.0 |
 | `prefect-server` | Prefect Server schedules and monitors workflows that are written in Python, and includes a web page. | `full` | 1.1.1 | 3.9.9 | Prefect Apache-2.0; PostgreSQL PostgreSQL License; postgres_exporter Apache-2.0 |

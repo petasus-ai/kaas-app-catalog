@@ -6,7 +6,7 @@
 image:
   registry: quay.io
   repository: petasus-ai/catalog/kestra/kestra
-  tag: v2.1.2-no-plugins
+  tag: v2.1.3-no-plugins
   pullPolicy: IfNotPresent
 imagePullSecrets: []
 
@@ -28,7 +28,7 @@ plugins:
   # the drivers in them, are their own.
   #
   # Off, it has the plugins of its image. On a cluster without the Internet, turn it off, mirror the image
-  # docker.io/kestra/kestra:v2.1.2, which has all of them, and name that under image.
+  # docker.io/kestra/kestra:v2.1.3, which has all of them, and name that under image.
   autoInstall: true
   # Maven Central, or a mirror of it.
   repository: https://repo.maven.apache.org/maven2/
