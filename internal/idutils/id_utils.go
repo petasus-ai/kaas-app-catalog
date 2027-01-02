@@ -24,7 +24,7 @@ import (
 	"net"
 
 	"github.com/sony/sonyflake"
-	"github.com/speps/go-hashids"
+	"github.com/speps/go-hashids/v2"
 )
 
 var sf *sonyflake.Sonyflake
