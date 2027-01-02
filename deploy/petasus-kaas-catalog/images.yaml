@@ -25,8 +25,8 @@ images:
 - digest: sha256:af484cbe1f778ea1ca91f4eb1d1e15ac7429b433fe6c33cf4e014cff892f4d82
   image: cr.flyte.org/flyteorg/flyte-binary-v2:v2.0.60
   level: full
-- digest: sha256:414ba5b2b1163480e9ed4213a989cd798579cfa88582a2359303273009b2b852
-  image: docker.gitea.com/gitea:1.27.0-rootless
+- digest: sha256:1c17ecaead42eb3b5391553d8708103a4beb0e86edf5b9ebc1eb269c318845f2
+  image: docker.gitea.com/gitea:1.27.3-rootless
   level: minimal
 - digest: sha256:ad8c3a6b640493fd725c3f6b86818be8c9770939a2592011702cd0bc00cac61a
   image: docker.gitea.com/runner-images:ubuntu-24.04-v26.12.28

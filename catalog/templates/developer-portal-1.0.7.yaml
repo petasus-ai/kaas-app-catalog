@@ -18,7 +18,7 @@
 apiVersion: stacks.petasus.io/v1alpha1
 kind: StackTemplate
 metadata:
-  name: developer-portal-1.0.6
+  name: developer-portal-1.0.7
   annotations:
     # The color of its frame in the App Store, and its drawing, from catalog/icons (make icons).
     catalog.petasus.io/area: devops
@@ -36,7 +36,7 @@ metadata:
     catalog.petasus.io/requires: shared-gateway,crd:clusters.postgresql.cnpg.io
 spec:
   name: developer-portal
-  version: 1.0.6
+  version: 1.0.7
   state: Released
   displayName: Developer Portal (Backstage, Gitea)
   description: >-
@@ -195,7 +195,7 @@ spec:
     dependsOn: [gitdb]
     helm:
       app: gitea
-      version: 1.0.1
+      version: 1.0.2
       project: developer-portal
       releaseName: gitea
       values: |

@@ -164,8 +164,8 @@ images:
   - ghcr.io/actions/actions-runner:2.339.1
   gha-runner-scale-set-controller-1.0.1:
   - ghcr.io/actions/gha-runner-scale-set-controller:0.15.1
-  gitea-1.0.1:
-  - docker.gitea.com/gitea:1.27.0-rootless
+  gitea-1.0.2:
+  - docker.gitea.com/gitea:1.27.3-rootless
   gitea-actions-1.0.1:
   - docker.gitea.com/runner-images:ubuntu-24.04-v26.12.28
   - docker.gitea.com/runner:6.2.1
@@ -705,7 +705,7 @@ levels:
   gemma-4-e2b-it-1.0.2: minimal
   gha-runner-scale-set-1.0.1: full
   gha-runner-scale-set-controller-1.0.1: full
-  gitea-1.0.1: minimal
+  gitea-1.0.2: minimal
   gitea-actions-1.0.1: standard
   gitlab-1.1.1: full
   gitlab-runner-1.0.1: full

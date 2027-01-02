@@ -9,7 +9,7 @@ images:
   container-registry.oracle.com/mysql/community-server:9.7.4.1: sha256:315396ae6c53022484a91d0633478fc1c99a4c5a513b2a79bb606462f8e0aec2
   container-registry.oracle.com/mysql/community-server:26.10.0: sha256:e9e627a7fdb39267b1aff19d44c94e3cca58aee69b2813154b6a70ab6923a636
   cr.flyte.org/flyteorg/flyte-binary-v2:v2.0.60: sha256:af484cbe1f778ea1ca91f4eb1d1e15ac7429b433fe6c33cf4e014cff892f4d82
-  docker.gitea.com/gitea:1.27.0-rootless: sha256:414ba5b2b1163480e9ed4213a989cd798579cfa88582a2359303273009b2b852
+  docker.gitea.com/gitea:1.27.3-rootless: sha256:1c17ecaead42eb3b5391553d8708103a4beb0e86edf5b9ebc1eb269c318845f2
   docker.gitea.com/runner-images:ubuntu-24.04-v26.12.28: sha256:ad8c3a6b640493fd725c3f6b86818be8c9770939a2592011702cd0bc00cac61a
   docker.gitea.com/runner:6.2.1: sha256:cb9bf40fc1909f1443920a6970ebfa084a1285f2df0cbef884018a373ef0bbf0
   docker.io/apache/airflow:3.4.1: sha256:027275fd9c9e4a646b4a91e1b2a0cf4cf3bf04b3c6a7f22e7894f1d04ede55f7

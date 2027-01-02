@@ -9,7 +9,7 @@
 apiVersion: stacks.petasus.io/v1alpha1
 kind: StackTemplate
 metadata:
-  name: git-server-1.0.5
+  name: git-server-1.0.6
   annotations:
     # The color of its frame in the App Store, and its drawing, from catalog/icons (make icons).
     catalog.petasus.io/area: devops
@@ -27,7 +27,7 @@ metadata:
     catalog.petasus.io/requires: shared-gateway
 spec:
   name: git-server
-  version: 1.0.5
+  version: 1.0.6
   state: Released
   displayName: Git Server (Gitea)
   description: >-
@@ -142,7 +142,7 @@ spec:
     dependsOn: [db]
     helm:
       app: gitea
-      version: 1.0.1
+      version: 1.0.2
       project: git-server
       releaseName: gitea
       values: |
