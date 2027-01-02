@@ -308,8 +308,8 @@ images:
 - digest: sha256:487c7566e5341f00d17e5c2fd079b76a49869dd6d51081371c396f32dbbf5c6a
   image: ghcr.io/rabbitmq/cluster-operator:2.23.3
   level: standard
-- digest: sha256:63a27da44f8eee81778444d02259734937aa2123b858f4f3edf4482516112d9f
-  image: ghcr.io/rabbitmq/default-user-credential-updater:1.0.14
+- digest: sha256:c025a0f2cf741e011c25750214b364da72afba4ce3a3dc16ee84984e6e7721bb
+  image: ghcr.io/rabbitmq/default-user-credential-updater:1.0.20
   level: standard
 - digest: sha256:6932e9cb0fb56efb8cbcfa108ff4fb624eff4affaf245073ca26dabb0a85b1a7
   image: ghcr.io/requarks/wiki:3.13.0

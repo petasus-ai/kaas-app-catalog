@@ -41,7 +41,7 @@ clusterImages:
   userUpdater:
     registry: ghcr.io
     repository: rabbitmq/default-user-credential-updater
-    tag: 1.0.14
+    tag: 1.0.20
 
 resources:
   requests:
