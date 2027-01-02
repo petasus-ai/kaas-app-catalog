@@ -5,9 +5,12 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/petasus-ai/kaas-app-catalog/internal/models"
 )
 
 func hub(t *testing.T, answers map[string]string) Hub {
@@ -76,7 +79,7 @@ func TestChangedModels(t *testing.T) {
 		"/api/models/o/moved/tree/a": "[" + file("w", "1") + "," + file("old", "1") + "]",
 		"/api/models/o/moved/tree/b": "[" + file("w", "2") + "," + file("new", "1") + "]",
 	})
-	known := []Known{{"o/same", "a"}, {"o/card", "a"}, {"o/moved", "a"}}
+	known := []Known{{ID: "o/same", Revision: "a"}, {ID: "o/card", Revision: "a"}, {ID: "o/moved", Revision: "a"}}
 	changed, err := h.ChangedModels(context.Background(), known, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -90,5 +93,47 @@ func TestChangedModels(t *testing.T) {
 	}
 	if Write(nil, nil, "", nil) != "" {
 		t.Error("no news has a text")
+	}
+}
+
+// Without an author Hugging Face gives the models of everybody, and they were all in an issue once.
+func TestAModelWithoutAMakerAsksForNobodysModels(t *testing.T) {
+	t.Parallel()
+	h := hub(t, map[string]string{"/api/models": `[{"id":"x/any","createdAt":"2027-01-01T00:00:00.000Z"}]`, "/api/models/x/any": `{}`})
+	news, err := h.NewModels(context.Background(), []Known{{}}, time.Time{}, nil)
+	if err == nil || len(news) != 0 {
+		t.Errorf("got %+v and the error %v", news, err)
+	}
+}
+
+func TestEveryModelOfTheCatalogIsAskedAbout(t *testing.T) {
+	t.Parallel()
+	all, err := models.Load("../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	makers, files := KnownOf(all)
+	if len(makers) != len(all) || len(files) < len(all) {
+		t.Errorf("%d models have %d makers and %d repositories", len(all), len(makers), len(files))
+	}
+	for _, k := range slices.Concat(makers, files) {
+		if maker, name, _ := strings.Cut(k.ID, "/"); maker == "" || name == "" || k.Revision == "" {
+			t.Errorf("%+v is no repository at a commit", k)
+		}
+	}
+}
+
+func TestOnlyTheFileForProcessorsCounts(t *testing.T) {
+	t.Parallel()
+	h := hub(t, map[string]string{
+		"/api/models/o/m":        `{"sha":"b"}`,
+		"/api/models/o/m/tree/a": `[{"type":"file","oid":"1","path":"q4.gguf"},{"type":"file","oid":"1","path":"q8.gguf"}]`,
+		"/api/models/o/m/tree/b": `[{"type":"file","oid":"1","path":"q4.gguf"},{"type":"file","oid":"2","path":"q8.gguf"}]`,
+	})
+	for file, want := range map[string]int{"q4.gguf": 0, "q8.gguf": 1, "": 1} {
+		changed, err := h.ChangedModels(context.Background(), []Known{{ID: "o/m", Revision: "a", File: file}}, nil)
+		if err != nil || len(changed) != want {
+			t.Errorf("%q gave %+v and the error %v", file, changed, err)
+		}
 	}
 }

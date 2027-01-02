@@ -54,10 +54,7 @@ func run(ctx context.Context, before, out string) error {
 	if err != nil {
 		return err
 	}
-	var known []modelnews.Known
-	for _, m := range all {
-		known = append(known, modelnews.Known{ID: m.Source.ID, Revision: m.Source.Revision})
-	}
+	makers, files := modelnews.KnownOf(all)
 	on, err := models.EngineChart(".")
 	if err != nil {
 		return err
@@ -70,8 +67,8 @@ func run(ctx context.Context, before, out string) error {
 
 	hub := modelnews.Hub{API: "https://huggingface.co", Client: &http.Client{Timeout: time.Minute}}
 	named := modelnews.Named(texts)
-	news, newErr := hub.NewModels(ctx, known, time.Now().Add(-modelnews.Window), named)
-	changed, changedErr := hub.ChangedModels(ctx, known, named)
+	news, newErr := hub.NewModels(ctx, makers, time.Now().Add(-modelnews.Window), named)
+	changed, changedErr := hub.ChangedModels(ctx, files, named)
 	text := modelnews.Write(news, changed, "vLLM "+on.EngineVersion, runs)
 	if out == "" {
 		fmt.Print(text)

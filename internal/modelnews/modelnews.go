@@ -15,6 +15,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/petasus-ai/kaas-app-catalog/internal/models"
 )
 
 // Window is how far back a new model is looked for. What was named before is not named again, so it only has to be
@@ -22,7 +24,31 @@ import (
 const Window = 90 * 24 * time.Hour
 
 // Known is a model of the catalog.
-type Known struct{ ID, Revision string }
+type Known struct {
+	ID, Revision string
+	// File is the one file that the catalog takes of it, for a model on processors. Empty: all.
+	File string
+}
+
+// KnownOf are the repositories to ask about: those whose makers may have new models, and those whose files may
+// change. A file for processors is often packed by another than the maker, whose models are no news: it is among the
+// makers' only where the catalog has the model in no other form.
+func KnownOf(all []*models.Model) (makers, files []Known) {
+	for _, m := range all {
+		if m.Source.ID != "" {
+			k := Known{ID: m.Source.ID, Revision: m.Source.Revision}
+			makers, files = append(makers, k), append(files, k)
+		}
+		if m.CPU != nil {
+			k := Known{ID: m.CPU.Source.ID, Revision: m.CPU.Source.Revision, File: m.CPU.Source.File}
+			files = append(files, k)
+			if m.Source.ID == "" {
+				makers = append(makers, k)
+			}
+		}
+	}
+	return makers, files
+}
 
 // Hub is Hugging Face.
 type Hub struct {
@@ -88,12 +114,17 @@ func (l listed) another() bool {
 // NewModels are those the makers of the known models have published since, the newest first, without what was named.
 func (h Hub) NewModels(ctx context.Context, known []Known, since time.Time, named map[string]bool) ([]New, error) {
 	makers, have := map[string]bool{}, map[string]bool{}
-	for _, k := range known {
-		maker, _, _ := strings.Cut(k.ID, "/")
-		makers[maker], have[k.ID] = true, true
-	}
 	var out []New
 	var errs []error
+	for _, k := range known {
+		maker, _, ok := strings.Cut(k.ID, "/")
+		if !ok || maker == "" {
+			// Without an author Hugging Face gives the models of everybody.
+			errs = append(errs, fmt.Errorf("the model %q names no maker", k.ID))
+			continue
+		}
+		makers[maker], have[k.ID] = true, true
+	}
 	for maker := range makers {
 		var list []listed
 		q := url.Values{"author": {maker}, "sort": {"createdAt"}, "direction": {"-1"}, "limit": {"100"}}
@@ -194,6 +225,9 @@ func (h Hub) compare(ctx context.Context, k Known) (Changed, error) {
 		if _, ok := now[name]; !ok && !slices.Contains(unused, name) {
 			c.Files = append(c.Files, name+" (gone)")
 		}
+	}
+	if k.File != "" {
+		c.Files = slices.DeleteFunc(c.Files, func(name string) bool { return strings.TrimSuffix(name, " (gone)") != k.File })
 	}
 	sort.Strings(c.Files)
 	return c, nil
