@@ -271,7 +271,7 @@ func TestSyncWithoutAGatewayGivesTheSchemeItsDefault(t *testing.T) {
 func TestSyncWaitsForTheStoreCopies(t *testing.T) {
 	ctx := context.Background()
 	list := writeTemplates(t, gitServer)
-	apps := appsClient(t, storeApp("app-pg", "postgresql", "1.0.0", v1alpha1.StateActive)...)
+	apps := appsClient(t, append(storeApp("app-pg", "postgresql", "1.0.0", v1alpha1.StateActive), catalogApp("app-gitea", "gitea", "1.0.0")...)...)
 	d := dynamicClient(gateway("c1.example.org", false))
 	s := &Syncer{Apps: apps, Dynamic: d}
 
@@ -288,9 +288,7 @@ func TestSyncWaitsForTheStoreCopies(t *testing.T) {
 	s.Wait, s.Poll = 5*time.Second, 10*time.Millisecond
 	go func() {
 		time.Sleep(50 * time.Millisecond)
-		for _, o := range storeApp("app-gitea", "gitea", "1.0.0", v1alpha1.StateActive) {
-			_ = apps.Create(ctx, o)
-		}
+		_ = apps.Create(ctx, storeApp("app-gitea", "gitea", "1.0.0", v1alpha1.StateActive)[0])
 	}()
 	res, err = s.Sync(ctx, list)
 	if err != nil {

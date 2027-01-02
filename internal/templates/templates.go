@@ -206,8 +206,9 @@ type Syncer struct {
 	ImageRegistry string
 	// CatalogVersion is the version label of the templates it makes.
 	CatalogVersion string
-	// Wait is how long to wait for the App Store to have the apps the templates install,
-	// before the templates that still lack one are skipped; 0 does not wait.
+	// Wait is how long to wait for the App Store to copy the apps the templates install into the
+	// store, before the templates that still lack one are skipped; 0 does not wait. An app that
+	// is not in the App Store at all is not waited for.
 	Wait time.Duration
 	// Poll is how often it looks while it waits; 0 is 5s.
 	Poll time.Duration
@@ -232,8 +233,11 @@ type There struct {
 	versions map[string][]record.Version
 }
 
-// page is how many templates are read at a time. Each has its manifests.
-const page = 50
+// page is how many templates are read at a time. Each has its manifests. versionsPage is the same of the apps' versions.
+const (
+	page         = 50
+	versionsPage = 200
+)
 
 // Look reads what is there.
 func (s *Syncer) Look(ctx context.Context) (*There, error) {
@@ -364,15 +368,17 @@ func (s *Syncer) Sync(ctx context.Context, templates []*Template) (*Result, erro
 	if err != nil {
 		return nil, err
 	}
-	if len(missing) > 0 && s.Wait > 0 {
-		klog.Infof("waiting up to %s for the App Store to have %s", s.Wait, strings.Join(sortedKeys(missing), ", "))
+	if expected := coming(missing); len(expected) > 0 && s.Wait > 0 {
+		klog.Infof("waiting up to %s for the App Store to have %s", s.Wait, strings.Join(expected, ", "))
 		poll := s.Poll
 		if poll == 0 {
 			poll = 5 * time.Second
 		}
-		err := wait.PollUntilContextTimeout(ctx, poll, s.Wait, false, func(ctx context.Context) (bool, error) {
+		err := wait.PollUntilContextTimeout(ctx, poll, s.Wait, false, func(context.Context) (bool, error) {
+			// Not with the context of the wait: near its end the client refuses to ask, with an error that does not tell that
+			// it is the end, and the templates that lack nothing would not be made either.
 			missing, err = s.missingApps(ctx, pending)
-			return len(missing) == 0, err
+			return len(coming(missing)) == 0, err
 		})
 		if err != nil && !wait.Interrupted(err) {
 			return nil, err
@@ -537,10 +543,23 @@ func (r *Result) skip(t *Template, why string) {
 func (t *Template) lacking(missing map[string]bool) []string {
 	var out []string
 	for _, a := range t.Apps {
-		if missing[a.String()] {
+		if _, ok := missing[a.String()]; ok {
 			out = append(out, a.String())
 		}
 	}
+	return out
+}
+
+// coming are the missing apps that the App Store is about to copy into the store. Any other may never come, as one that an
+// administrator suspended or deleted, and nobody waits for it.
+func coming(missing map[string]bool) []string {
+	var out []string
+	for a, copying := range missing {
+		if copying {
+			out = append(out, a)
+		}
+	}
+	sort.Strings(out)
 	return out
 }
 
@@ -549,6 +568,8 @@ func (t *Template) lacking(missing map[string]bool) []string {
 // store copy (<app ID>-store) of the app's name, and its version of the chart version, active.
 // Only the catalog's own app counts (constants.CatalogChartLabelKey): a user's app of the same
 // name and version is another chart, and the catalog's template must not install it.
+//
+// A missing one is true when the store copy is on its way: the catalog's app itself has the version, active.
 func (s *Syncer) missingApps(ctx context.Context, templates []*Template) (map[string]bool, error) {
 	wanted := map[AppVersion]bool{}
 	for _, t := range templates {
@@ -563,13 +584,35 @@ func (s *Syncer) missingApps(ctx context.Context, templates []*Template) (map[st
 	if err := s.Apps.List(ctx, apps); err != nil {
 		return nil, fmt.Errorf("list the apps: %w", err)
 	}
-	named, copies := map[string][]string{}, map[string][]string{}
+	named, copies, own := map[string][]string{}, map[string][]string{}, map[string][]string{}
 	for _, app := range apps.Items {
 		if strings.HasSuffix(app.Name, v1alpha1.HelmApplicationAppStoreSuffix) && app.DeletionTimestamp.IsZero() {
 			named[app.Spec.Name] = append(named[app.Spec.Name], app.GetHelmApplicationId())
 			if app.Labels[constants.CatalogChartLabelKey] != "" {
 				copies[app.Spec.Name] = append(copies[app.Spec.Name], app.GetHelmApplicationId())
 			}
+		} else if app.Labels[constants.CatalogChartLabelKey] != "" && app.DeletionTimestamp.IsZero() {
+			own[app.Spec.Name] = append(own[app.Spec.Name], app.GetHelmApplicationId())
+		}
+	}
+	// All versions in one look, in parts: a look for each app takes the client half a minute.
+	active := map[string]map[string]bool{}
+	versions := &v1alpha1.HelmApplicationVersionList{}
+	for next := ""; ; next = versions.Continue {
+		if err := s.Apps.List(ctx, versions, client.HasLabels{constants.ChartApplicationIdLabelKey}, client.Limit(versionsPage), client.Continue(next)); err != nil {
+			return nil, fmt.Errorf("list the versions of the apps: %w", err)
+		}
+		for _, v := range versions.Items {
+			if v.Spec.Metadata != nil && v.State() == v1alpha1.StateActive && v.DeletionTimestamp.IsZero() {
+				id := v.Labels[constants.ChartApplicationIdLabelKey]
+				if active[id] == nil {
+					active[id] = map[string]bool{}
+				}
+				active[id][v.GetChartVersion()] = true
+			}
+		}
+		if versions.Continue == "" {
+			break
 		}
 	}
 	missing := map[string]bool{}
@@ -578,20 +621,9 @@ func (s *Syncer) missingApps(ctx context.Context, templates []*Template) (map[st
 			klog.Warningf("the App Store has %d apps named %s (%s): a stack's task that installs it stops until one is renamed",
 				len(ids), a.App, strings.Join(ids, ", "))
 		}
-		found := false
-		for _, id := range copies[a.App] {
-			versions := &v1alpha1.HelmApplicationVersionList{}
-			if err := s.Apps.List(ctx, versions, client.MatchingLabels{constants.ChartApplicationIdLabelKey: id}); err != nil {
-				return nil, fmt.Errorf("list the versions of %s: %w", id, err)
-			}
-			for _, v := range versions.Items {
-				if v.Spec.Metadata != nil && v.GetChartVersion() == a.Version && v.State() == v1alpha1.StateActive && v.DeletionTimestamp.IsZero() {
-					found = true
-				}
-			}
-		}
-		if !found {
-			missing[a.String()] = true
+		has := func(id string) bool { return active[id][a.Version] }
+		if !slices.ContainsFunc(copies[a.App], has) {
+			missing[a.String()] = slices.ContainsFunc(own[a.App], has)
 		}
 	}
 	return missing, nil
@@ -636,13 +668,4 @@ func contains(list []string, s string) bool {
 		}
 	}
 	return false
-}
-
-func sortedKeys(m map[string]bool) []string {
-	out := make([]string, 0, len(m))
-	for k := range m {
-		out = append(out, k)
-	}
-	sort.Strings(out)
-	return out
 }

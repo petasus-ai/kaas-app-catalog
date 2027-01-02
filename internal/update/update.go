@@ -388,10 +388,6 @@ func (r *run) putTemplates(ctx context.Context) error {
 	}
 	s := *r.Syncer
 	s.Switches, s.Published, s.CatalogVersion = r.Importer.Switches, true, fmt.Sprintf("%.12s", r.list.Commit)
-	if len(r.added) == 0 {
-		// No chart came, so there is no copy to wait for.
-		s.Wait = 0
-	}
 	res, err := s.Sync(ctx, list)
 	if err != nil {
 		return err
