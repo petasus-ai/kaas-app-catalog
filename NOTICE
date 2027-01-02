@@ -1,7 +1,10 @@
 kaas-catalog
 The App Catalog of Petasus KaaS clusters.
+Copyright 2026-2027 The Petasus Authors
 
-This repository is licensed under the Apache License, Version 2.0 (LICENSE).
+This repository is licensed under the Apache License, Version 2.0 (LICENSE), but for what this file or a file
+itself names with another license. That license does not cover the software that the charts install, nor the
+names and logos of others and of Petasus.
 
 It includes code from openpitrix-jobs (https://github.com/kubesphere/openpitrix-jobs, as kept at
 https://github.com/petasus-ai/openpitrix-jobs, commit ad585b8), Copyright 2020 The KubeSphere
@@ -76,15 +79,15 @@ The catalog redistributes these charts, each under its own license:
   License (charts/gitlab/charts/gitlab/LICENSE.md, and LICENSE and NOTICE of the other), the first
   without the charts of others that it bundles, and both changed as hack/vendor/charts/gitlab.patch
   and gitlab-runner.patch say.
-- charts/grafana/charts/grafana: the community's Helm chart of Grafana 15.7.0
+- charts/grafana/charts/grafana: the community's Helm chart of Grafana 15.7.1
   (https://github.com/grafana-community/helm-charts), by the Grafana community's chart authors,
   Apache License 2.0, without its tests.
 - charts/grove/charts/grove-charts: Grove's official Helm chart v0.2.1-beta1
   (https://github.com/ai-dynamo/grove), Copyright 2024 The Grove Authors, Apache License 2.0, without
   its CustomResourceDefinitions.
 - charts/influxdb3-core/charts/influxdb3-core: InfluxData's Helm chart of InfluxDB 3 Core 0.2.0
-  (https://github.com/influxdata/helm-charts), Copyright (c) 2020 InfluxData, MIT License, changed as
-  hack/vendor/charts/influxdb3-core.patch says.
+  (https://github.com/influxdata/helm-charts), Copyright (c) 2020 InfluxData, MIT License
+  (charts/influxdb3-core/LICENSE.influxdb3-core), changed as hack/vendor/charts/influxdb3-core.patch says.
 - charts/jenkins/charts/jenkins: Jenkins's official Helm chart 5.16.3
   (https://github.com/jenkinsci/helm-charts), Copyright The Helm Authors, Apache License 2.0, without
   its tests and changelogs.
@@ -106,7 +109,7 @@ The catalog redistributes these charts, each under its own license:
 - charts/kafka-ui/charts/kafka-ui: Kafbat's official Helm chart 1.6.6
   (https://github.com/kafbat/helm-charts), by Kafbat, Apache License 2.0.
 - charts/kagent/charts/kagent and charts/kagent-crds/charts/kagent-crds: kagent's official Helm charts
-  0.10.7 (https://github.com/kagent-dev/kagent), by the kagent authors, Apache License 2.0, without the
+  0.10.8 (https://github.com/kagent-dev/kagent), by the kagent authors, Apache License 2.0, without the
   charts of Substrate, Grafana's MCP server and oauth2-proxy, and changed as
   hack/vendor/charts/kagent.patch and kagent-crds.patch say.
 - charts/kai-scheduler/charts/kai-scheduler: KAI Scheduler's official Helm chart v0.22.0
@@ -150,7 +153,7 @@ The catalog redistributes these charts, each under its own license:
   changed as hack/vendor/charts/mariadb-operator-keep-crds.patch says.
 - charts/meilisearch/charts/meilisearch: Meilisearch's official Helm chart 0.42.0
   (https://github.com/meilisearch/meilisearch-kubernetes), Copyright (c) 2020-2025 Meili SAS, MIT
-  License.
+  License (charts/meilisearch/LICENSE.meilisearch).
 - charts/milvus-operator/charts/milvus-operator: the Milvus Operator's Helm chart 1.3.15
   (https://github.com/zilliztech/milvus-operator), by Zilliz, Apache License 2.0, changed as
   hack/vendor/charts/milvus-operator.patch says.
@@ -237,11 +240,40 @@ Copyright The Backstage Authors, Apache License 2.0, without their maps and type
 - charts/backstage/files/gitea/catalog: @backstage/plugin-catalog-backend-module-gitea 0.1.16.
 - charts/backstage/files/gitea/scaffolder: @backstage/plugin-scaffolder-backend-module-gitea 0.2.25.
 
-The Apache License 2.0 is in LICENSE. The full text of a license whose chart holds none is in the
-repository named beside it.
+These files are adapted from those of the software that the chart installs, and changed for a user that is not
+root and for what the chart needs:
+
+- charts/nextcloud/files/nginx.conf: the sample "NGINX configuration" (nginx-root.conf.sample) of the Nextcloud
+  documentation (https://github.com/nextcloud/documentation), by its contributors, Creative Commons
+  Attribution 3.0 Unported (https://creativecommons.org/licenses/by/3.0/).
+- charts/onyx/files/supervisord.conf and nginx.conf.template: backend/supervisord.conf and
+  deployment/data/nginx/app.conf.template of Onyx (https://github.com/onyx-dot-app/onyx), Copyright (c)
+  2023-present DanswerAI, Inc., MIT License (below). None of it is from Onyx's directories ee.
+- charts/ragflow/files/nginx.conf: docker/nginx of RAGFlow (https://github.com/infiniflow/ragflow), by the
+  InfiniFlow authors, Apache License 2.0.
+- charts/signoz/files/collector.yaml: the collector's configuration of SigNoz (https://github.com/SigNoz/signoz),
+  Copyright (c) 2020-present SigNoz Inc., MIT License (below). None of it is from SigNoz's directories ee.
+
+The Apache License 2.0 is in LICENSE. The Mozilla Public License 2.0 is at https://mozilla.org/MPL/2.0/; the source
+of what is under it is the files here themselves. A chart under another license has its text beside it, in a file
+LICENSE. The MIT License of the files and the icons that this file names is:
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+  documentation files (the "Software"), to deal in the Software without restriction, including without limitation
+  the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and
+  to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all copies or substantial portions of
+  the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO
+  THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
+  TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
 
 The logos in catalog/icons/apps and catalog/icons/models are trademarks of their owners, shown to name
 the software each app installs and the makers of the models. They come from the projects themselves, the CNCF artwork repository, and the icon
-collections homarr-labs/dashboard-icons (Apache-2.0), gilbarbara/logos (CC0-1.0), Devicon (MIT) and
-LobeHub Icons (MIT), set on a transparent square. Those of web-app and grove, and the drawings in
+collections homarr-labs/dashboard-icons (Apache-2.0), gilbarbara/logos (CC0-1.0), Devicon (MIT,
+Copyright (c) 2015 konpa) and LobeHub Icons (MIT, Copyright (c) 2023 LobeHub), set on a transparent square. Those of web-app and grove, and the drawings in
 catalog/icons/templates, are the catalog's own.

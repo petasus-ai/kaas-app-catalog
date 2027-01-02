@@ -11,7 +11,7 @@ description: >-
 type: application
 # The catalog's own version of the chart; InfluxDB's is appVersion. A change, of the chart or an
 # image, is a new version: a released stack template names this one for good.
-version: 1.0.2
+version: 1.0.3
 appVersion: "3.12.4"
 kubeVersion: ">=1.30.0-0"
 home: https://www.influxdata.com/products/influxdb-3-core/

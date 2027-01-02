@@ -4,7 +4,8 @@
 //
 // It compares the files with the last commit, and then
 //
-//   - sets url and sha256 of a chart of others, vendors it, and moves the images that the catalog names as it does;
+//   - sets url and sha256 of a chart of others, vendors it, writes its version in NOTICE, and moves the images that the
+//     catalog names as it does;
 //   - gives each chart that changed its appVersion and its next version, and those too that have a copy of it;
 //   - gives each stack template that changed, or that installs such a chart, its next version, file and all, and
 //     the table of templates, the guides and the tests its new name;
@@ -196,6 +197,10 @@ func (b *bumper) fetch(chart string) error {
 	if err != nil {
 		return err
 	}
+	notice, err := read("NOTICE")
+	if err != nil {
+		return err
+	}
 	for _, name := range sorted(moved) {
 		now, err := look(name)
 		if err != nil {
@@ -219,6 +224,10 @@ func (b *bumper) fetch(chart string) error {
 			b.said[chart] = append(b.said[chart], bump.Change{From: old[name].app, To: now.app})
 		}
 		b.said[chart] = append(b.said[chart], moved[name])
+		notice = bump.Notice(notice, chart, moved[name])
+	}
+	if err := write("NOTICE", notice); err != nil {
+		return err
 	}
 	if err := write("charts/"+chart+"/values.yaml", values); err != nil {
 		return err

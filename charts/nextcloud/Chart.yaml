@@ -10,7 +10,7 @@ description: >-
 type: application
 # The catalog's own version of the chart; Nextcloud's is appVersion. A change, of the chart or an
 # image, is a new version: a released stack template names this one for good.
-version: 1.1.1
+version: 1.1.2
 appVersion: "35.0.4"
 kubeVersion: ">=1.30.0-0"
 home: https://nextcloud.com

@@ -33,6 +33,27 @@ func TestAppVersionFollowsTheTag(t *testing.T) {
 	}
 }
 
+func TestNoticeChangesTheChartsOwnEntry(t *testing.T) {
+	t.Parallel()
+	const text = `- charts/grove/charts/grove-charts: Grove's official Helm chart v0.2.1-beta1
+  (https://github.com/ai-dynamo/grove), without 0.2.1-beta10.
+- charts/cloudnative-pg/charts/cloudnative-pg and plugin-barman-cloud: official Helm
+  charts 0.30.0 and 0.9.0 (https://example.org).
+- charts/kagent/charts/kagent and charts/kagent-crds/charts/kagent-crds: kagent's charts
+  0.10.7 (https://example.org), not 10.10.7.
+
+It also has 0.9.0.
+`
+	got := Notice(text, "grove", Change{"v0.2.1-beta1", "v0.2.2"})
+	got = Notice(got, "cloudnative-pg", Change{"0.9.0", "0.10.0"})
+	got = Notice(got, "kagent-crds", Change{"0.10.7", "0.10.8"})
+	got = Notice(got, "kagent", Change{"0.10.7", "0.10.8"})
+	want := strings.NewReplacer("chart v0.2.1-beta1\n", "chart v0.2.2\n", "and 0.9.0 (", "and 0.10.0 (", "  0.10.7 (", "  0.10.8 (").Replace(text)
+	if got != want {
+		t.Errorf("got\n%s\nwant\n%s", got, want)
+	}
+}
+
 func TestRaise(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {

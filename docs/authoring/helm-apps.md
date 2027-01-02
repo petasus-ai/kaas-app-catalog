@@ -362,7 +362,8 @@ build. The list `hack/vendor/charts/<chart>.yaml` says where it comes from:
    contexts, telemetry off, and what the rules ask for;
 3. `templates/`, with what the published chart lacks: the Secret that keeps its password, and the ConfigMap
    `<release>-connection`;
-4. an entry in `NOTICE`.
+4. an entry in `NOTICE`, and the text of the license in `LICENSE.<subchart>` where the published chart has none and its license
+   asks for it, as MIT does.
 
 What to look for in the published chart, by reading what `helm template` prints:
 

@@ -181,7 +181,8 @@ For each **app** `<chart>`:
 | `catalog/descriptions/<chart>.yaml` | Its summary and its description in the console's five languages |
 | `catalog/icons/apps/<chart>.webp` | Its logo |
 | `release/docker-hub-images.yaml` | One entry for each image of Docker Hub, with its license |
-| `NOTICE` | One entry for a chart of others: name, version, address, copyright, license, what was changed |
+| `NOTICE` | One entry for a chart of others: name, version, address, copyright, license, what was changed. One too for a file adapted from the software's own |
+| `charts/<chart>/LICENSE.<subchart>` | The text of the license of a chart of others that has none in it, where the license asks for it, as MIT does |
 
 For each **template**:
 

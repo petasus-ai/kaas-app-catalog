@@ -25,10 +25,21 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
 RUN go run ./hack/package-charts charts /out/catalog/charts \
  && cp catalog/import-config.yaml catalog/levels.yaml /out/catalog/ \
  && cp -r catalog/templates catalog/descriptions /out/catalog/
+# The licenses of what the program is built with, which ask to go with it.
+RUN go list -deps -f '{{with .Module}}{{if not .Main}}{{.Path}} {{.Dir}}{{end}}{{end}}' ./cmd/kaas-catalog | sort -u | \
+    while read -r module dir; do \
+      mkdir -p "/out/licenses/go/$module" && \
+      find "$dir" -maxdepth 1 -type f \( -iname 'licen[sc]e*' -o -iname 'copying*' -o -iname 'notice*' \) \
+        -exec cp {} "/out/licenses/go/$module/" \; && \
+      [ -n "$(ls "/out/licenses/go/$module")" ] || { echo "$module has no license file"; exit 1; }; \
+    done \
+ && cp "$(go env GOROOT)/LICENSE" /out/licenses/go/LICENSE
+COPY LICENSE NOTICE /out/licenses/
 
 # The user nonroot (65532), which the chart's pods run as, with a read-only root.
 FROM gcr.io/distroless/static-debian12:nonroot
 COPY --from=build /out/kaas-catalog /usr/local/bin/kaas-catalog
 COPY --from=build /out/catalog /catalog
+COPY --from=build /out/licenses /licenses
 USER 65532:65532
 ENTRYPOINT ["/usr/local/bin/kaas-catalog"]

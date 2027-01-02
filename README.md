@@ -75,9 +75,9 @@ The rules for a change are in [CLAUDE.md](CLAUDE.md), for people and AI alike.
 
 ## Licenses
 
-This repository is Apache-2.0 ([LICENSE](LICENSE)), with code from openpitrix-jobs ([NOTICE](NOTICE)). The apps have
-licenses of their own: [the list of apps](docs/apps.md) names each, and `NOTICE` the charts of others
-that the catalog holds. The logos in `catalog/icons/apps` are their owners' trademarks, there to
+This repository is Apache-2.0 ([LICENSE](LICENSE)), unless a file or [NOTICE](NOTICE) says otherwise. `NOTICE` names the code and the
+charts of others that it holds, each under its own license. The apps that the charts install have licenses of their own too, and
+some ask more of who uses them: [the list of apps](docs/apps.md) names each. The logos in `catalog/icons/apps` are their owners' trademarks, there to
 tell the apps apart. llama.cpp's is from [ggml-org/llama-brand](https://github.com/ggml-org/llama-brand), under its
 `BRAND-USAGE.md`, which asks to be named.
 

@@ -14,7 +14,7 @@
 apiVersion: stacks.petasus.io/v1alpha1
 kind: StackTemplate
 metadata:
-  name: file-sharing-1.0.8
+  name: file-sharing-1.0.9
   annotations:
     # The color of its frame in the App Store, and its drawing, from catalog/icons (make icons).
     catalog.petasus.io/area: web
@@ -32,7 +32,7 @@ metadata:
     catalog.petasus.io/requires: shared-gateway,crd:clusters.postgresql.cnpg.io
 spec:
   name: file-sharing
-  version: 1.0.8
+  version: 1.0.9
   state: Released
   displayName: File Sharing and Office
   description: >-
@@ -239,7 +239,7 @@ spec:
     dependsOn: [db, cache, s3, collabora]
     helm:
       app: nextcloud
-      version: 1.1.1
+      version: 1.1.2
       project: file-sharing
       releaseName: nextcloud
       # The files are in the bucket from the start: Nextcloud cannot move them there later. Its volume

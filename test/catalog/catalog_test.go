@@ -681,6 +681,53 @@ func TestTheVendoredChartsAreTheListsVersions(t *testing.T) {
 	}
 }
 
+// NOTICE names each chart of others that the catalog holds, with its version. One under a license that asks for its text in
+// every copy, as the MIT License does, has the text beside it.
+func TestTheNoticeNamesTheChartsOfOthers(t *testing.T) {
+	t.Parallel()
+	lists, err := vendored.Load(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(filepath.Join(root, "NOTICE"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	entries := regexp.MustCompile(`(?m)^- .*(?:\n  .*)*`).FindAllString(string(data), -1)
+	for chart, list := range lists {
+		for _, s := range list {
+			if s.URL == "" {
+				continue
+			}
+			version := regexp.MustCompile(`(^|[^0-9A-Za-z.])v?` + regexp.QuoteMeta(strings.TrimPrefix(s.Version, "v")) + `([^0-9A-Za-z.]|\.?\s|\.?$)`)
+			named := false
+			for _, entry := range entries {
+				if !strings.Contains(entry, "charts/"+chart+"/charts/") || !version.MatchString(entry) {
+					continue
+				}
+				named = true
+				if !regexp.MustCompile(`MIT\s+License|BSD 3-Clause|Universal\s+Permissive`).MatchString(entry) {
+					continue
+				}
+				var texts []string
+				for _, dir := range []string{"charts/" + chart, "charts/" + chart + "/charts/" + s.Is()} {
+					found, err := filepath.Glob(filepath.Join(root, dir, "LICENSE*"))
+					if err != nil {
+						t.Fatal(err)
+					}
+					texts = append(texts, found...)
+				}
+				if len(texts) == 0 {
+					t.Errorf("charts/%s has no file LICENSE for the chart %s, whose license asks for its text in every copy", chart, s.Is())
+				}
+			}
+			if !named {
+				t.Errorf("NOTICE does not name %s %s of charts/%s", s.Is(), s.Version, chart)
+			}
+		}
+	}
+}
+
 // differ says how the files of two directories differ, "" when they do not.
 func differ(t *testing.T, a, b string) string {
 	t.Helper()
