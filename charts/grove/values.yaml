@@ -8,14 +8,14 @@ grove-charts:
   # catalog puts the chart in the App Store.
   image:
     repository: ghcr.io/ai-dynamo/grove/grove-operator
-    tag: v0.2.1-beta1
+    tag: v0.2.2-beta1
 
   # Puts in the CustomResourceDefinitions of this version at every start; the chart has none.
   crdInstaller:
     upgradeCRDs: true
     image:
       repository: ghcr.io/ai-dynamo/grove/grove-install-crds
-      tag: v0.2.1-beta1
+      tag: v0.2.2-beta1
 
   deployment:
     env:

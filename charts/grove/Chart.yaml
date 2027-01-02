@@ -7,8 +7,8 @@ description: >-
 type: application
 # The catalog's own version of the chart; Grove's is appVersion. A change, of the chart below or
 # an image, is a new version.
-version: 1.0.1
-appVersion: "0.2.1-beta1"
+version: 1.0.2
+appVersion: "0.2.2-beta1"
 kubeVersion: ">=1.30.0-0"
 home: https://github.com/ai-dynamo/grove
 sources:
@@ -39,4 +39,4 @@ icon: data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9z
 # (hack/vendor/charts/grove.yaml).
 dependencies:
 - name: grove-charts
-  version: v0.2.1-beta1
+  version: v0.2.2-beta1

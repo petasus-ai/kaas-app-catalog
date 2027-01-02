@@ -16,7 +16,7 @@
 apiVersion: stacks.petasus.io/v1alpha1
 kind: StackTemplate
 metadata:
-  name: distributed-inference-base-1.0.3
+  name: distributed-inference-base-1.0.4
   annotations:
     # The color of its frame in the App Store, and its drawing, from catalog/icons (make icons).
     catalog.petasus.io/area: ai
@@ -34,7 +34,7 @@ metadata:
     catalog.petasus.io/requires: gpu
 spec:
   name: distributed-inference-base
-  version: 1.0.3
+  version: 1.0.4
   state: Released
   displayName: Distributed Inference Base
   description: >-
@@ -85,7 +85,7 @@ spec:
     dependsOn: [kai]
     helm:
       app: grove
-      version: 1.0.1
+      version: 1.0.2
       project: distributed-inference-base
       releaseName: grove
   - name: dynamo

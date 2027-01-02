@@ -1,8 +1,8 @@
 # Grove's official chart, at the version that NVIDIA Dynamo 1.8.0 names. Its name is grove-charts.
 - name: grove-charts
-  version: v0.2.1-beta1
+  version: v0.2.2-beta1
   url: oci://ghcr.io/ai-dynamo/grove/grove-charts
-  sha256: de052231a3190f942b147426d9dfa7c7032ad5a5d1289b29f679bd554e1788f2
+  sha256: 393d88156c6052fc5f0fb04f702d074031efe324b8e34a81a961b1bb257ba22b
   # The operator's init container puts in the CustomResourceDefinitions at every start. From the chart
   # too, they stopped a second installation in another project: the two disagree on where the operator is.
   remove: [crds]
