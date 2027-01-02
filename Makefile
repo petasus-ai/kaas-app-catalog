@@ -5,7 +5,7 @@ ENVTEST_VERSION ?= v0.25.3
 CONTROLLER_GEN_VERSION ?= v0.20.1
 IMAGE ?= quay.io/edgestack/kaas-catalog:dev
 
-.PHONY: all build fmt vet generate vendor models check-engine check-engine-dynamo check-lmcache check-adapters check-apis check-apis-cpu icons apps test test-integration images check-images mirror litellm-image litellm-image-name package image check-image verify-digests check-format check-generated check-chart check-signoff check-published check bump model-news
+.PHONY: all build fmt vet generate vendor models check-engine check-engine-dynamo check-lmcache check-adapters check-apis check-apis-cpu icons apps test coverage test-integration images check-images mirror litellm-image litellm-image-name package image check-image verify-digests check-format check-generated check-chart check-signoff check-published check bump model-news
 
 all: check
 
@@ -35,6 +35,12 @@ check-generated: generate
 # Unit tests and the catalog's checks (test/catalog): charts, templates, the image list.
 test:
 	go test ./...
+
+# The same tests, and how much of cmd and internal they run, into coverage.out. test/catalog runs much of it too, so it
+# counts. CI does this in place of test.
+coverage:
+	go test -coverpkg=./cmd/...,./internal/... -coverprofile=coverage.out ./...
+	@go tool cover -func=coverage.out | tail -1
 
 # The hook job's and the CronJob's commands against a real API server, with the console's CRDs
 # and the chart's RBAC (test/integration).

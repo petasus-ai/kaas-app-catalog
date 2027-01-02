@@ -55,7 +55,14 @@ jobs:
           make generate
           git diff --exit-code
       - run: make vet
-      - run: make test
+      # make test, which also measures the coverage.
+      - run: make coverage
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        with:
+          name: coverage
+          path: coverage.out
+          retention-days: 7
       - run: make test-integration
       - run: make check-images
       - run: make check-published
@@ -65,3 +72,28 @@ jobs:
           linux-amd64/helm lint --strict deploy/petasus-kaas-catalog
           linux-amd64/helm template kaas-catalog deploy/petasus-kaas-catalog -n petasus-system >/dev/null
           linux-amd64/helm template kaas-catalog deploy/petasus-kaas-catalog -n petasus-system --set gpu.enabled=true,level=full,image.tag=dev >/dev/null
+
+  # The coverage of main goes to Codecov, for the badge in README.md. It is a job of its own, so that only this one may ask for
+  # an identity token, which Codecov takes in place of a secret. It fails nothing: Publish waits for CI.
+  coverage:
+    needs: check
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    continue-on-error: true
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: coverage
+      - uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7
+        with:
+          use_oidc: true
+          files: coverage.out
+          disable_search: true
+          fail_ci_if_error: true

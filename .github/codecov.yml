@@ -1,0 +1,6 @@
+# Codecov only measures main (.github/workflows/ci.yml): it marks no commit as failed and writes no comments.
+coverage:
+  status:
+    project: false
+    patch: false
+comment: false
