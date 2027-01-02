@@ -1,5 +1,8 @@
 # kaas-catalog
 
+[![CI](https://github.com/petasus-ai/kaas-catalog/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/petasus-ai/kaas-catalog/actions/workflows/ci.yml?query=branch%3Amain)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-green)](LICENSE)
+
 The App Catalog of Petasus Kubernetes: what the App Store of a cluster has from the start.
 
 It gives a cluster ready-made Helm apps, and stack templates that install several of them in order and connect them. Writing a
