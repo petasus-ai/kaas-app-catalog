@@ -50,7 +50,7 @@ cpu:
     - answers: false
       path: /v1/rerank
   engine:
-    chart: 1.0.0
+    chart: 1.0.1
     name: llama-cpp
     version: b13880
   featured: true
@@ -150,7 +150,7 @@ descriptions:
   zh: 无需 GPU、在 CPU 上运行的小型聊天模型，适合简短对话、摘要和文字润色。
 displayName: gemma-4-E2B-it
 engine:
-  chart: 1.0.0
+  chart: 1.0.1
   name: llama-cpp
   version: b13880
 kind: chat

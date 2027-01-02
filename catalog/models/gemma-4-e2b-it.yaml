@@ -7,7 +7,7 @@ descriptions:
   zh: 无需 GPU、在 CPU 上运行的小型聊天模型，适合简短对话、摘要和文字润色。
   tc: 無需 GPU、在 CPU 上執行的小型聊天模型，適合簡短對話、摘要和文字潤飾。
   ja: GPUなしでCPUで動く小さなチャットモデルです。短い会話、要約、文章の手直しに向いています。
-chartVersion: 1.0.1
+chartVersion: 1.0.2
 kind: chat
 use: chat
 order: 270

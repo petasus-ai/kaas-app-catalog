@@ -22,15 +22,15 @@ import (
 	"k8s.io/klog/v2"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	"github.com/petasus-ai/kaas-app-catalog/internal/apis/application/v1alpha1"
-	"github.com/petasus-ai/kaas-app-catalog/internal/config"
-	"github.com/petasus-ai/kaas-app-catalog/internal/contract"
-	"github.com/petasus-ai/kaas-app-catalog/internal/descriptions"
-	"github.com/petasus-ai/kaas-app-catalog/internal/importer"
-	"github.com/petasus-ai/kaas-app-catalog/internal/level"
-	"github.com/petasus-ai/kaas-app-catalog/internal/registry"
-	"github.com/petasus-ai/kaas-app-catalog/internal/requires"
-	"github.com/petasus-ai/kaas-app-catalog/internal/templates"
+	"github.com/petasus-ai/kaas-catalog/internal/apis/application/v1alpha1"
+	"github.com/petasus-ai/kaas-catalog/internal/config"
+	"github.com/petasus-ai/kaas-catalog/internal/contract"
+	"github.com/petasus-ai/kaas-catalog/internal/descriptions"
+	"github.com/petasus-ai/kaas-catalog/internal/importer"
+	"github.com/petasus-ai/kaas-catalog/internal/level"
+	"github.com/petasus-ai/kaas-catalog/internal/registry"
+	"github.com/petasus-ai/kaas-catalog/internal/requires"
+	"github.com/petasus-ai/kaas-catalog/internal/templates"
 )
 
 // version is set at build time (-ldflags -X main.version=...).

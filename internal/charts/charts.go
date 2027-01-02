@@ -288,7 +288,7 @@ func ours(c *chart.Chart) bool {
 }
 
 // Repository is the source each chart of the catalog names first.
-const Repository = "https://github.com/petasus-ai/kaas-app-catalog"
+const Repository = "https://github.com/petasus-ai/kaas-catalog"
 
 // Bitnami lists what of Bitnami's the chart holds, at any depth: a subchart of one of the names
 // published charts take from Bitnami, unless it is the catalog's own, a dependency from

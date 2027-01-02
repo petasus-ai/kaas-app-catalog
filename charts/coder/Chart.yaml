@@ -9,12 +9,12 @@ description: >-
 type: application
 # The catalog's own version of the chart; Coder's is appVersion. A change, of the chart or an
 # image, is a new version: a released stack template names this one for good.
-version: 1.1.0
+version: 1.1.1
 appVersion: "2.40.4"
 kubeVersion: ">=1.30.0-0"
 home: https://coder.com
 sources:
-- https://github.com/petasus-ai/kaas-app-catalog
+- https://github.com/petasus-ai/kaas-catalog
 - https://github.com/coder/coder
 keywords:
 - coder
@@ -26,12 +26,12 @@ annotations:
   catalog.petasus.io/license: "AGPL-3.0, but for the image's enterprise directory, under the Coder Enterprise License, and Terraform, under the Business Source License 1.1; PostgreSQL License; postgres_exporter Apache-2.0"
 maintainers:
 - name: Petasus
-  url: https://github.com/petasus-ai/kaas-app-catalog
+  url: https://github.com/petasus-ai/kaas-catalog
 # Coder's logo, from catalog/icons (make icons).
 icon: data:image/webp;base64,UklGRpIEAABXRUJQVlA4WAoAAAAQAAAArwAArwAAQUxQSAwEAAABoAAAjCFJSs+s8Wu79962bdvW2bZ9N733tm2ebdu2tR53XvOTVKfPiIgJgJP+P+n/w9nOjAI9/MLchAOUpGvr1m01aXsQww3uX/V+3bpP1XEeYGR1+X7YWuSsmf7TJ5crcpPr34bhCm0YrtCG4QptGK7QhuEKbRiPqqBf3HRfuR/5zaq9w245I5KvbcDi77I5r2m3MIgKb+zzOFs7tPh7XBf8vA5V3zv0XvtKvvFPtOaM2zPt6fIvKtGq7p91+9HiXBvQysvaRdnNo+PQ6m/m20pkwyq0/p832EhWnxoUMLj2Ttu4fCgKWXWLTZw/15QCV11vC+ftMFFMc4puA6fPQlHflS/jYx/f+q533/Lfd/bey+ZtJl5b5A2sGnMZhPv5fC8LzjpNuJuQd32HyzQIv7RxNQsOiRUtdxzLvjfOcgDtFZ/7OcpLJYt7DTnnnAOMnfcx4OuSnbWDwZx8JrA2382wpViwiUgf/DMDeKPr7qbz95frqmo638h8YG9Jhz8kifWZSTe3BPijhtDtulmqmzcheVUOqHjFajJ8TChHc6TvB2qWBcn6RMqUOoJu9umK1NlKtjJRJh3J3S1B1T/JMEWmR+iW5ihzs82MphsByup02TKtpUtRp6iC7DSREjYIkPxzWFs3zh/3+wdvDs4U6YLtZMPj1NHS9XDz87LSUxLiYjSR2rnJGjvUUVSO95D8UTjEZT5yoBU85GUecOGjh4p6+che0Q5QLtpBNjROoYfmzJkxeeKoEW+92bpZs7vvOEcPmSNS3HoyTFFHa4LUX4oEa+ny1EmfQPaSTD/RDVVHN8nOlelGuqU5ytyP5Hky6XTulspMpUuRKfFTMhyZr8i528m2nSKTVjdIhm+pEf81kn8TIxOcPZfOc5oK2iPldC9oQkFfPxkuPEOB8/xIvulakCqnnA6nFvB9hfSfRooFfRjMCVlMSWUeutpWIJe+kA5xzqVOjtIyZFyrCeZs52fAZY0Y7p2GnE1AMIj+ggM9Y26PpdEH1CDnijzRIGc3ByKWPZ8a3nktFyKr+1mQDRoyYcW0H6/T/o9218ilAeQdkymdo14lz3/Wzvuo9SsPvNBzWhXyr80E6QDaKKCy91WwgXiXTw5//1g7gJSOVWJ0iwBbAGgrxbtAKlN0o92mAO6+8fYBcMtI6wW6OsBOoOAdt8XWNIkEe4Ho5KVuC1UPTXSC3QDktN5omYUN44FeMoBLOm63RuuzgFM2ADCmlitWNbtfMvCKBynPDqlVyP/Vy3nALR9A7AV3Td3nMfl85RsbXZIC/G0DFn9Hhf989rPfF3g4tgz9rlUGqHnjIIs/ogxA3LnP1m3y8xZPWO49UxvXrXtrIhyYOpLzi/VwiwszNDjp/5P+PwISVlA4IGAAAACQCQCdASqwALAAPj0ejkWiIaEQJAAgA8S0t3C7AI2gCe16KuEGQQ1VJrttFwgyCGqpNdtouEGQQ1VJrttFwgyCGqpNdtouEGQQ1VJrttFwgyCGqo/AAP7/43eAAAAAAAA=
 
 # The catalog's own postgresql, copied to charts/ (hack/vendor/charts/coder.yaml).
 dependencies:
 - name: postgresql
-  version: 1.1.0
+  version: 1.1.1
   condition: postgresql.enabled

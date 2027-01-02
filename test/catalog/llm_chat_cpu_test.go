@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/petasus-ai/kaas-app-catalog/internal/catalog"
-	"github.com/petasus-ai/kaas-app-catalog/internal/charts"
-	"github.com/petasus-ai/kaas-app-catalog/internal/models"
+	"github.com/petasus-ai/kaas-catalog/internal/catalog"
+	"github.com/petasus-ai/kaas-catalog/internal/charts"
+	"github.com/petasus-ai/kaas-catalog/internal/models"
 )
 
 const chatCPU = "llm-chat-cpu"

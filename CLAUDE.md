@@ -1,4 +1,4 @@
-# kaas-app-catalog
+# kaas-catalog
 
 Instructions for working in this repository, for anyone changing it, person or AI. [README.md](README.md) says how the catalog is made.
 

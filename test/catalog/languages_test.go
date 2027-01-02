@@ -15,8 +15,8 @@ import (
 	"golang.org/x/text/encoding/simplifiedchinese"
 	"golang.org/x/text/encoding/traditionalchinese"
 
-	"github.com/petasus-ai/kaas-app-catalog/internal/constants"
-	"github.com/petasus-ai/kaas-app-catalog/internal/descriptions"
+	"github.com/petasus-ai/kaas-catalog/internal/constants"
+	"github.com/petasus-ai/kaas-catalog/internal/descriptions"
 )
 
 // gb2312 is the part of GBK that is GB2312, the characters of mainland China: GBK has the

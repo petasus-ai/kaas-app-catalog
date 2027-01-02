@@ -14,7 +14,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/petasus-ai/kaas-app-catalog/internal/constants"
+	"github.com/petasus-ai/kaas-catalog/internal/constants"
 )
 
 // Dir is where the files are: apps/<chart>.webp, .png or .svg, templates/<spec.name>.svg, and

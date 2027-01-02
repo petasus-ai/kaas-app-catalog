@@ -54,7 +54,7 @@ descriptions:
   zh: 适合数学和逻辑问题的英语模型。
 displayName: phi-4
 engine:
-  chart: 1.9.2
+  chart: 1.9.3
   name: vllm
   version: 0.36.0
 kind: chat

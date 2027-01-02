@@ -24,7 +24,7 @@ class NoTokenElsewhere(urllib.request.HTTPRedirectHandler):
 
 def fetch(url, part):
     have = part.stat().st_size if part.exists() else 0
-    req = urllib.request.Request(url, headers={"User-Agent": "kaas-app-catalog"})
+    req = urllib.request.Request(url, headers={"User-Agent": "kaas-catalog"})
     if TOKEN and urllib.parse.urlsplit(url)[:2] == ("https", "huggingface.co"):
         req.add_header("Authorization", "Bearer " + TOKEN)
     if have:

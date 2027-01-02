@@ -6,7 +6,7 @@ type: application
 # Published by this repository's pipeline (.github/workflows/chart.yml) with the catalog's
 # own version, not the console's: chart X.Y.Z and appVersion vX.Y.Z from the tag vX.Y.Z on
 # release-X.Y, 0.0.0-dev and appVersion dev from main. appVersion is the tag of the image
-# quay.io/edgestack/kaas-app-catalog, which holds the catalog: its charts, its stack templates
+# quay.io/edgestack/kaas-catalog, which holds the catalog: its charts, its stack templates
 # and the tool that puts them in.
 #
 # petasus-resource-manager installs it with a HelmChartProxy, as the release "kaas-catalog" in

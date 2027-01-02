@@ -11,7 +11,7 @@ import (
 	"github.com/johannesboyne/gofakes3"
 	"github.com/johannesboyne/gofakes3/backend/s3mem"
 
-	"github.com/petasus-ai/kaas-app-catalog/internal/config"
+	"github.com/petasus-ai/kaas-catalog/internal/config"
 )
 
 // fakeStore is an S3 server in memory with the bucket app-store, as the KaaS store has it.

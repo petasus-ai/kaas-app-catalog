@@ -8,7 +8,7 @@ apiVersion: v2
 appVersion: 0.36.0
 dependencies:
 - name: vllm
-  version: 1.9.2
+  version: 1.9.3
 description: 'Qwen3Guard-Gen-4B is a guardrail safety model that detects harmful content
   and jailbreak attempts in questions and answers. Not tested on a GPU yet: what it
   needs of one is an estimate. The app runs Qwen3Guard-Gen-4B with vLLM, and offers
@@ -23,11 +23,11 @@ keywords:
 kubeVersion: '>=1.34.0-0'
 maintainers:
 - name: Petasus
-  url: https://github.com/petasus-ai/kaas-app-catalog
+  url: https://github.com/petasus-ai/kaas-catalog
 name: qwen3guard-gen-4b
 sources:
-- https://github.com/petasus-ai/kaas-app-catalog
+- https://github.com/petasus-ai/kaas-catalog
 - https://github.com/vllm-project/vllm
 type: application
-version: 0.1.8
+version: 0.1.9
 icon: data:image/svg+xml;base64,PHN2ZyBoZWlnaHQ9IjI0IiB2aWV3Qm94PSIwIDAgMjQgMjQiIHdpZHRoPSIyNCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48dGl0bGU+UXdlbjwvdGl0bGU+PHBhdGggZD0iTTE5LjcxMyAyLjgyNWgtNS45MDdjMC0uMjUxLS4wNjYtLjUwMy0uMTk2LS43MjhMMTIuODE5LjcyOEExLjQ2IDEuNDYgMCAwIDAgMTEuNTU5IDBoLTEuNThjLS41MiAwLTEgLjI3NS0xLjI2LjcyOGwtMi40MiA0LjE5YTEuNDUgMS40NSAwIDAgMCAwIDEuNDUzbC43OTEgMS4zN2MuMjYuNDQ4Ljc0LjcyNyAxLjI2LjcyN2gxMS4zNmMuNTIgMCAxLS4yNzUgMS4yNi0uNzI4bC43OS0xLjM3YTEuNDUgMS40NSAwIDAgMCAwLTEuNDUxbC0uNzktMS4zN2ExLjQ2IDEuNDYgMCAwIDAtMS4yNi0uNzI4ek0uMTk1IDkuOTA1bDIuOTUxIDUuMTE1YTEuNDYgMS40NiAwIDAgMC0uNTMxLjUzMWwtLjc5MSAxLjM3YTEuNDUgMS40NSAwIDAgMCAwIDEuNDUybC43OSAxLjM3Yy4yNi40NDguNzQuNzI3IDEuMjYuNzI3aDQuODRjLjUyIDAgMS0uMjc1IDEuMjYtLjcyOGwuNzktMS4zN2ExLjQ1IDEuNDUgMCAwIDAgMC0xLjQ1MUw1LjA4NiA3LjA4M2ExLjQ2IDEuNDYgMCAwIDAtMS4yNi0uNzI4aC0xLjU4Yy0uNTIgMC0xIC4yNzYtMS4yNi43MjhsLS43OSAxLjM3YTEuNDUgMS40NSAwIDAgMCAwIDEuNDUybTE1Ljg4OCAxMy4zNjcgMi45NTEtNS4xMTVjLjIxNy4xMjUuNDY5LjE5Ni43MjguMTk2aDEuNTgyYy41MiAwIDEtLjI3NSAxLjI2LS43MjhsLjc5LTEuMzdhMS40NSAxLjQ1IDAgMCAwIDAtMS40NTFsLTIuNDItNC4xOTFhMS40NiAxLjQ2IDAgMCAwLTEuMjU5LS43MjhoLTEuNTgyYy0uNTIgMC0xIC4yNzYtMS4yNTkuNzI4bC01LjY3OCA5LjgzOGExLjQ1IDEuNDUgMCAwIDAgMCAxLjQ1MmwuNzkgMS4zN2MuMjYuNDQ4Ljc0LjcyNyAxLjI2LjcyN2gxLjU4MmMuNTIgMCAxLS4yNzUgMS4yNi0uNzI4eiIgZmlsbD0iIzA4MmRmZiI+PC9wYXRoPjwvc3ZnPg==

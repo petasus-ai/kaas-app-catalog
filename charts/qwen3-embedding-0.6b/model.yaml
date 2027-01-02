@@ -77,7 +77,7 @@ cpu:
     - answers: false
       path: /v1/rerank
   engine:
-    chart: 1.0.0
+    chart: 1.0.1
     name: llama-cpp
     version: b13880
   sizes:
@@ -206,7 +206,7 @@ descriptions:
   zh: 用于文档检索和 RAG 的嵌入模型。
 displayName: Qwen3-Embedding-0.6B
 engine:
-  chart: 1.9.2
+  chart: 1.9.3
   name: vllm
   version: 0.36.0
 kind: embedding

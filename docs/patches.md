@@ -39,7 +39,7 @@ tag of the new release:
 git show v1.2.0:deploy/petasus-kaas-catalog/images.yaml > site.yaml      # v1.2.0 is at the site
 go run ./hack/patch-bundle make -n -before site.yaml -level standard     # what would be in it
 go run ./hack/patch-bundle make -before site.yaml -level standard -out bundle \
-  -image quay.io/edgestack/kaas-app-catalog:v1.3.0@sha256:<digest>       # the catalog itself
+  -image quay.io/edgestack/kaas-catalog:v1.3.0@sha256:<digest>       # the catalog itself
 go build -o bundle/patch-bundle ./hack/patch-bundle                      # for the machine at the site
 ```
 

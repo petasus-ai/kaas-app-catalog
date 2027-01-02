@@ -10,12 +10,12 @@ description: >-
 type: application
 # The catalog's own version of the chart; llama.cpp's is appVersion. A change, of the chart or the
 # image, is a new version: a released stack template names this one for good.
-version: 1.0.0
+version: 1.0.1
 appVersion: "b13880"
 kubeVersion: ">=1.30.0-0"
 home: https://llama.app
 sources:
-- https://github.com/petasus-ai/kaas-app-catalog
+- https://github.com/petasus-ai/kaas-catalog
 - https://github.com/ggml-org/llama.cpp
 keywords:
 - llama.cpp
@@ -31,6 +31,6 @@ annotations:
   catalog.petasus.io/license: MIT
 maintainers:
 - name: Petasus
-  url: https://github.com/petasus-ai/kaas-app-catalog
+  url: https://github.com/petasus-ai/kaas-catalog
 # llama.cpp's logo, from catalog/icons (make icons).
 icon: data:image/webp;base64,UklGRoYEAABXRUJQVlA4THkEAAAvr8ArEJfFqI0kR57wPP40D0Ls48CobSNBbjvP5U/zIByjto0Eue08lz/Ng3CMI8lWwn6O35AjoZB/JATgLm/Utm3DwGsK/QaUOd5LlQDQVgJAXYkBzABguv5f3RoyhAyHCIcKQoSDECBkCBkJJSIqCBFCRkZVSQH+gQEA8MPyEsCfEvwAV4rwAIAPwHDDAIDhCgF+gBlg+3DYAcD6tIs5zJiyQSUjZqwwLAArZgCwYfpgWADA9jExA6wASyUdAoQIVTIAbKASsFXiK9lmo1v2jvP7egiybds2JMm2bdu2bdu2GZFlo23bil/sp669b0T1U0T/IbltJElSQOi98zaLOrMfoACNvtvsYEtJxrZ0TROqkI2+50COdK2T+pmLX3Nl0nXPJNcz5ouka5+SX0xYNUsA483kQgqC4Xo8GIxKCLO7waNRvwTBENF1EDPMeAiWMAjg0QfESiMaPiRhID/meVIDyGWHQsMDEOM+0OCcA8Ioz+UoiPvONHyMBeE+z2UHiLUGNDyWQZbwoNGwAuSyW6HBH8REVxrMMkC44rkcAjH/Ow3ruyAs0qgXDmK9Pg1eIG6/4YkcJSCcKTRMgpjymYbPKSBM8lyeg1jyi4Y3OhC8eRpdPYgnejQsgrizTuPXAkmwIekKxEwzGlyTQPDnuewWbUhakQUbkvRrRBuS7oMYa6FxQ1KOM0+1jRdtSOoE8VC4IWmF5wOoSpUOSS40mAs3JA2LNiRt7NyMQtJbjRuSUj/xhKRUECZ4Ls9UOiR58SxRB2KEcEPSBo3fVTokZWjekGRMg4dOtDuDDtV5Z9CeBQ1b+yodkrZosIgTbEjSgwlJhjQ8kTHQeWiWkBQAYpKG2RmkcUOScgxinZ5gQ5LOWrQh6VyzhKRPaSghSbPsDHq7jRKSRLszKFy7hKR8jRuSXBJRjnpplp1BHqLdGWQIE5J4lrh/MzrqFcMTkj7GadyjXk8k4YYkjXvUyzRTnUNSwdf/C0e9dG9oNClW6Z1Bn4l2Bmndo17boj3q1aDOR712eULS1/9TIan8pwHN2GPMxyKJZqIVjJnmUV4CObWQzUMryOUlj7vPMHi2x8MlyGUrj1lOGCzJPExjaBzNY7UhBneJlniH4bd0Hk4VDAZ4jLfDwHaHh3GQ/4maeMx9hcEjiQdfDH8U8RBpgEEgj7o1DF8m8dCrYNDHY/ILDJ7KPASBnFqI5LHwBwa+Eg8PMXyVx0OjHgbjPG7bgnwbeQIPIQoGpzymf8Hgt8zDHZAlqng8MMFgRuJhCUOnrBtjSBoB+ZC7jSgkmWOwLPMwBfIhdymPVUYY3CEKSe9BQlIaD13CDUlWGLhv8zAGskQTjznCDUl+IKcWing4Em5IWsXwRTIPPcINSZuiDUm3QaJ4FFFI+q7OISlXs4SkPRvRhqQg0YakZkMM/sg0FH0DObVQTWP2a8HuDIpxB9Exi4ViS0WsIandCcXnuyR/XAXoK4pAQ5IuzEGBmWWJgJ2uv791VJAhSS6/Za8gzV0Jmoyoi3v/9IeRAgA=

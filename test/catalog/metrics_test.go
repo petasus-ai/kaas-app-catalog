@@ -11,7 +11,7 @@ import (
 	"helm.sh/helm/v3/pkg/chartutil"
 	"helm.sh/helm/v3/pkg/engine"
 
-	"github.com/petasus-ai/kaas-app-catalog/internal/charts"
+	"github.com/petasus-ai/kaas-catalog/internal/charts"
 )
 
 var monitorKinds = []string{"ServiceMonitor", "PodMonitor"}

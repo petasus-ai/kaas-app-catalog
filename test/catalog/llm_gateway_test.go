@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/petasus-ai/kaas-app-catalog/internal/catalog"
-	"github.com/petasus-ai/kaas-app-catalog/internal/charts"
-	"github.com/petasus-ai/kaas-app-catalog/internal/templates"
+	"github.com/petasus-ai/kaas-catalog/internal/catalog"
+	"github.com/petasus-ai/kaas-catalog/internal/charts"
+	"github.com/petasus-ai/kaas-catalog/internal/templates"
 )
 
 // routed is the paths of an HTTPRoute, each as <type> <path>.

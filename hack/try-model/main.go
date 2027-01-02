@@ -38,8 +38,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/petasus-ai/kaas-app-catalog/internal/icons"
-	"github.com/petasus-ai/kaas-app-catalog/internal/models"
+	"github.com/petasus-ai/kaas-catalog/internal/icons"
+	"github.com/petasus-ai/kaas-catalog/internal/models"
 )
 
 const release = "model"

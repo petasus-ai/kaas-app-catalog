@@ -32,7 +32,7 @@ descriptions:
   zh: 面向高准确度文档检索的大型嵌入模型。
 displayName: Qwen3-Embedding-8B
 engine:
-  chart: 1.9.2
+  chart: 1.9.3
   name: vllm
   version: 0.36.0
 kind: embedding

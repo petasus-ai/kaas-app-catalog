@@ -11,9 +11,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/petasus-ai/kaas-app-catalog/internal/catalog"
-	"github.com/petasus-ai/kaas-app-catalog/internal/charts"
-	"github.com/petasus-ai/kaas-app-catalog/internal/templates"
+	"github.com/petasus-ai/kaas-catalog/internal/catalog"
+	"github.com/petasus-ai/kaas-catalog/internal/charts"
+	"github.com/petasus-ai/kaas-catalog/internal/templates"
 )
 
 const outside = "seaweedfs: {enabled: false}\ns3: {endpoint: 'https://s3.example.com/', region: eu-west-1, bucket: traces, secret: keys}\n"

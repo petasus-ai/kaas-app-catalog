@@ -14,7 +14,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/credentials"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 
-	"github.com/petasus-ai/kaas-app-catalog/internal/config"
+	"github.com/petasus-ai/kaas-catalog/internal/config"
 )
 
 // Uploader puts an object in the store.

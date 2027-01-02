@@ -78,7 +78,7 @@ spec:
           fi
           exec ./run.sh
         env:
-        - {name: URL, value: "https://github.com/petasus-ai/kaas-app-catalog"}
+        - {name: URL, value: "https://github.com/petasus-ai/kaas-catalog"}
         - {name: RUNNER_TOOL_CACHE, value: /runner/_tool}
         - {name: GOMODCACHE, value: /runner/_go/mod}
         - {name: GOCACHE, value: /runner/_go/build}

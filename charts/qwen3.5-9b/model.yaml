@@ -56,7 +56,7 @@ descriptions:
   zh: 快速轻量的通用聊天模型。
 displayName: Qwen3.5-9B
 engine:
-  chart: 1.9.2
+  chart: 1.9.3
   name: vllm
   version: 0.36.0
 imageInput: true

@@ -14,7 +14,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
-// Changed for kaas-app-catalog (2026): taken from petasus-ai/openpitrix-jobs
+// Changed for kaas-catalog (2026): taken from petasus-ai/openpitrix-jobs
 // (pkg/apis/application/v1alpha1, ad585b8) with only the three kinds the import writes,
 // HelmApplication, HelmApplicationVersion and HelmCategory; zz_generated.deepcopy.go is
 // generated again for them (make generate).

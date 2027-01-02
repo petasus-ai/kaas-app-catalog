@@ -11,7 +11,7 @@
 // can be pulled without a login, as a cluster does. -n only lists what is missing.
 //
 // -has and -open are for an image that the catalog makes itself and another tool pushes
-// (.github/workflows/litellm.yml): -has prints whether it can be pulled without a login, true or false,
+// (.github/workflows/litellm.yml and image.yml): -has prints whether it can be pulled without a login, true or false,
 // and -open makes its repository public in the same way.
 package main
 
@@ -27,8 +27,8 @@ import (
 	"github.com/google/go-containerregistry/pkg/authn"
 	"github.com/google/go-containerregistry/pkg/v1/remote"
 
-	"github.com/petasus-ai/kaas-app-catalog/internal/catalog"
-	"github.com/petasus-ai/kaas-app-catalog/internal/dockerhub"
+	"github.com/petasus-ai/kaas-catalog/internal/catalog"
+	"github.com/petasus-ai/kaas-catalog/internal/dockerhub"
 )
 
 func main() {

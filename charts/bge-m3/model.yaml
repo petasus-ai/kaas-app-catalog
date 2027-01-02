@@ -48,7 +48,7 @@ cpu:
     - answers: false
       path: /v1/rerank
   engine:
-    chart: 1.0.0
+    chart: 1.0.1
     name: llama-cpp
     version: b13880
   featured: true
@@ -178,7 +178,7 @@ descriptions:
   zh: 用于多语言文档检索的嵌入模型。
 displayName: bge-m3
 engine:
-  chart: 1.9.2
+  chart: 1.9.3
   name: vllm
   version: 0.36.0
 featured: true

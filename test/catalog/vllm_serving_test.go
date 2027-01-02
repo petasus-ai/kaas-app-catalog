@@ -22,7 +22,7 @@ import (
 	"k8s.io/client-go/dynamic"
 	"k8s.io/client-go/dynamic/fake"
 
-	"github.com/petasus-ai/kaas-app-catalog/internal/charts"
+	"github.com/petasus-ai/kaas-catalog/internal/charts"
 )
 
 // These are the values of vllm 1.5.0: several pods, engine settings, adapters, two versions

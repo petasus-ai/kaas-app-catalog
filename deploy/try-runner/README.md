@@ -14,7 +14,7 @@ To set it up, in a new KaaS cluster with Cilium (3 nodes of 8 vCPUs and 16 GB or
 export KUBECONFIG=<the cluster's file>
 kubectl annotate namespace kube-system catalog.petasus.io/try-upgrade=true
 kubectl create namespace try-runner
-gh api -X POST repos/petasus-ai/kaas-app-catalog/actions/runners/registration-token -q .token |
+gh api -X POST repos/petasus-ai/kaas-catalog/actions/runners/registration-token -q .token |
   tr -d '\n' | kubectl create secret generic registration -n try-runner --from-file=token=/dev/stdin
 kubectl apply -f deploy/try-runner/runner.yaml
 kubectl rollout status deployment/runner -n try-runner

@@ -58,5 +58,5 @@ USER 65532:65532
 ENTRYPOINT ["/app/docker-entrypoint.sh"]
 LABEL org.opencontainers.image.title="LiteLLM without its enterprise code and pass-throughs, which follows no redirects of models" \
       org.opencontainers.image.description="The official image of LiteLLM (MIT) without litellm/enterprise and litellm_enterprise, changed to follow no redirect of a model's server and to have no pass-throughs, all else unchanged" \
-      org.opencontainers.image.source="https://github.com/petasus-ai/kaas-app-catalog" \
+      org.opencontainers.image.source="https://github.com/petasus-ai/kaas-catalog" \
       org.opencontainers.image.base.name="ghcr.io/berriai/litellm:v1.115.1"

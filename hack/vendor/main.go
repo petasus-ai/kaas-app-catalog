@@ -29,7 +29,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/petasus-ai/kaas-app-catalog/internal/vendored"
+	"github.com/petasus-ai/kaas-catalog/internal/vendored"
 )
 
 func main() {

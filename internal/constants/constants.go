@@ -14,7 +14,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
-// Taken from petasus-ai/openpitrix-jobs (pkg/constants, ad585b8). Changed for kaas-app-catalog
+// Taken from petasus-ai/openpitrix-jobs (pkg/constants, ad585b8). Changed for kaas-catalog
 // (2026): the label of the catalog's own apps.
 
 package constants

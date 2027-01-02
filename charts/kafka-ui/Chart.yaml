@@ -8,12 +8,12 @@ type: application
 # The catalog's own version of the chart; Kafbat UI's is appVersion, and the official chart's the
 # dependency's. A change of either is a new version: a released stack template names this one
 # for good.
-version: 1.1.0
+version: 1.1.1
 appVersion: "1.5.1"
 kubeVersion: ">=1.30.0-0"
 home: https://ui.docs.kafbat.io
 sources:
-- https://github.com/petasus-ai/kaas-app-catalog
+- https://github.com/petasus-ai/kaas-catalog
 - https://github.com/kafbat/helm-charts
 - https://github.com/kafbat/kafka-ui
 keywords:
@@ -25,7 +25,7 @@ annotations:
   catalog.petasus.io/license: "Apache-2.0"
 maintainers:
 - name: Petasus
-  url: https://github.com/petasus-ai/kaas-app-catalog
+  url: https://github.com/petasus-ai/kaas-catalog
 # Kafbat UI's logo, from catalog/icons (make icons).
 icon: data:image/webp;base64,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
 

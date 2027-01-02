@@ -52,7 +52,7 @@ descriptions:
   zh: GPU 占用较少的通用聊天模型。
 displayName: gemma-4-12B-it
 engine:
-  chart: 1.9.2
+  chart: 1.9.3
   name: vllm
   version: 0.36.0
 imageInput: true

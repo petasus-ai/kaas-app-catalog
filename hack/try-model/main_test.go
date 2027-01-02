@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/petasus-ai/kaas-app-catalog/internal/models"
+	"github.com/petasus-ai/kaas-catalog/internal/models"
 )
 
 // server is a vLLM that answers well but where broken says not. A word is a token.

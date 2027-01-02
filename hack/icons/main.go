@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/petasus-ai/kaas-app-catalog/internal/icons"
+	"github.com/petasus-ai/kaas-catalog/internal/icons"
 )
 
 func main() {

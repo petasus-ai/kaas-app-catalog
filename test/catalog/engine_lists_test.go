@@ -9,7 +9,7 @@ import (
 
 	"sigs.k8s.io/yaml"
 
-	"github.com/petasus-ai/kaas-app-catalog/internal/models"
+	"github.com/petasus-ai/kaas-catalog/internal/models"
 )
 
 // The platform reads in an app's package what its vLLM has (docs/model-server-values.md).

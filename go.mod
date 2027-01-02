@@ -1,4 +1,4 @@
-module github.com/petasus-ai/kaas-app-catalog
+module github.com/petasus-ai/kaas-catalog
 
 go 1.27.0
 

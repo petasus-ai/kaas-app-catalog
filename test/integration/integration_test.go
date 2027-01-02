@@ -46,23 +46,23 @@ import (
 	"helm.sh/helm/v3/pkg/chart"
 	"helm.sh/helm/v3/pkg/chart/loader"
 
-	"github.com/petasus-ai/kaas-app-catalog/internal/apis/application/v1alpha1"
-	"github.com/petasus-ai/kaas-app-catalog/internal/charts"
-	"github.com/petasus-ai/kaas-app-catalog/internal/config"
-	"github.com/petasus-ai/kaas-app-catalog/internal/constants"
-	"github.com/petasus-ai/kaas-app-catalog/internal/contract"
-	"github.com/petasus-ai/kaas-app-catalog/internal/descriptions"
-	"github.com/petasus-ai/kaas-app-catalog/internal/importer"
-	"github.com/petasus-ai/kaas-app-catalog/internal/level"
-	"github.com/petasus-ai/kaas-app-catalog/internal/registry"
-	"github.com/petasus-ai/kaas-app-catalog/internal/requires"
-	"github.com/petasus-ai/kaas-app-catalog/internal/templates"
+	"github.com/petasus-ai/kaas-catalog/internal/apis/application/v1alpha1"
+	"github.com/petasus-ai/kaas-catalog/internal/charts"
+	"github.com/petasus-ai/kaas-catalog/internal/config"
+	"github.com/petasus-ai/kaas-catalog/internal/constants"
+	"github.com/petasus-ai/kaas-catalog/internal/contract"
+	"github.com/petasus-ai/kaas-catalog/internal/descriptions"
+	"github.com/petasus-ai/kaas-catalog/internal/importer"
+	"github.com/petasus-ai/kaas-catalog/internal/level"
+	"github.com/petasus-ai/kaas-catalog/internal/registry"
+	"github.com/petasus-ai/kaas-catalog/internal/requires"
+	"github.com/petasus-ai/kaas-catalog/internal/templates"
 )
 
 const (
 	root      = "../.."
 	namespace = "petasus-system"
-	template  = "git-server-1.0.4"
+	template  = "git-server-1.0.5"
 	// mirror is the site's prefix of the catalog's images, the chart value imageRegistry.
 	mirror = "harbor.example:32443/kaas-catalog/"
 )

@@ -13,7 +13,7 @@ import (
 
 	"sigs.k8s.io/yaml"
 
-	"github.com/petasus-ai/kaas-app-catalog/internal/charts"
+	"github.com/petasus-ai/kaas-catalog/internal/charts"
 )
 
 // renderLiteLLM renders the chart as the release gw in the project p.

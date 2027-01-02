@@ -13,7 +13,7 @@ import (
 
 	"sigs.k8s.io/yaml"
 
-	"github.com/petasus-ai/kaas-app-catalog/internal/descriptions"
+	"github.com/petasus-ai/kaas-catalog/internal/descriptions"
 )
 
 // CPUEngine is the engine that runs a model on processors alone, the chart charts/llama-cpp. Where a model runs decides its

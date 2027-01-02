@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/petasus-ai/kaas-app-catalog/internal/vendored"
+	"github.com/petasus-ai/kaas-catalog/internal/vendored"
 )
 
 type renovate struct {

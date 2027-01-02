@@ -6,7 +6,7 @@
 # the release it was published with (dev on the dev channel). Empty pullPolicy: Always for the
 # moving tag dev, IfNotPresent for a release.
 image:
-  repository: quay.io/edgestack/kaas-app-catalog
+  repository: quay.io/edgestack/kaas-catalog
   tag: ""
   pullPolicy: ""
 imagePullSecrets: []

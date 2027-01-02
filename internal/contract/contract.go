@@ -19,10 +19,10 @@ import (
 	"k8s.io/klog/v2"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	"github.com/petasus-ai/kaas-app-catalog/internal/apis/application/v1alpha1"
-	"github.com/petasus-ai/kaas-app-catalog/internal/config"
-	"github.com/petasus-ai/kaas-app-catalog/internal/constants"
-	"github.com/petasus-ai/kaas-app-catalog/internal/s3"
+	"github.com/petasus-ai/kaas-catalog/internal/apis/application/v1alpha1"
+	"github.com/petasus-ai/kaas-catalog/internal/config"
+	"github.com/petasus-ai/kaas-catalog/internal/constants"
+	"github.com/petasus-ai/kaas-catalog/internal/s3"
 )
 
 // Workspaces is the console's workspace API.

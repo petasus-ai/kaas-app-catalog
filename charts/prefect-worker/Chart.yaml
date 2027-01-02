@@ -8,12 +8,12 @@ description: >-
 type: application
 # The catalog's own version of the chart; Prefect's is appVersion. A change, of the chart or an image,
 # is a new version: a released stack template names this one for good.
-version: 1.0.0
+version: 1.0.1
 appVersion: "3.9.9"
 kubeVersion: ">=1.30.0-0"
 home: https://www.prefect.io
 sources:
-- https://github.com/petasus-ai/kaas-app-catalog
+- https://github.com/petasus-ai/kaas-catalog
 - https://github.com/PrefectHQ/prefect
 keywords:
 - prefect
@@ -27,6 +27,6 @@ annotations:
   catalog.petasus.io/badge: W
 maintainers:
 - name: Petasus
-  url: https://github.com/petasus-ai/kaas-app-catalog
+  url: https://github.com/petasus-ai/kaas-catalog
 # Prefect's logo, from catalog/icons (make icons).
 icon: data:image/webp;base64,UklGRmIGAABXRUJQVlA4WAoAAAAQAAAArwAArwAAQUxQSIoAAAABcBrbtuqcuc+GoQcsgNNbYpmhhfjv0wB2gY7xoz/2RsQEAJBMa/N06H3t+wVBMNS8OSQ/2zEAoeXfodm24pDG3yHaHpjM1aH6X2w7ZI/WbB2fbKn/1f/qf/W/+l/9rwZ+0bVn69Jna1Z4cvWvS8emam4Qs2yiVmkA8f6PJXuRRlBKowNDl2nNAABWUDggsgUAABAlAJ0BKrAAsAA+kUSeSaWkIyEnNVpgsBIJaW7hcIDXV90ST+qfj53xf2L8g/ZX8A+ZfKJnIfwb91/pHEnvCf4V/U/x781/YFAA/L/6L+rPIhpHcUXqrf0vi++mPYD/WL/hden0bS/t2hy5hYIUDC7tCe3FE7N4lJy4o+pcdheHib5k2pMpwNTu3syf2SEvzg7Ov2kz7QSj9yFeh58OCsgOwPsu8R+S0ShqyQJ46BH2mbArvijeDnYQ+PiL+Uj7TsIbqf/S4nBC4+GqHA/+ckcbtRPMsH395p/JuuNVTwNVKihrGHBABVrl+sBf/1Fg7YRacuye6y8PkgP3Sqmt7+40Sbwn3iTfKLpcF86gnHVjAcQuOYk2ScGxJHFZPPtasiQzoxHeGF3aR4+1t2bVGvGAAP7+342SPlNIFbvdnZq3Cq0QOVSQf5WKJTYzqgqmjAhMpoj1iBQLmVLiDXK+KPq0MUKi/em6RLH/jaKaqYoZRnz6oOqGXvn4Up21d2aOfllPGsxnsKzU6JzAoFkadQUxpaD9zrJKOP7+D4Ew1mQqLGTZXbA1MBi016BEj1RNHggzKZ8bSbQnU2wmyFSLW4fvrkVssdQObWBZvunD4hwno3tIAjEnZTrWvZOrwgmKEWu6ZS7FeFoskVlHiSTiHvOZh76A+7SQF2zSeK6HJQYYznMBvfG5xKq5CIetI1+SG5iP0MwFf37HBYCNxEYTjrIqQRaDBoejPxz3lgvnDGdHOETIIMZUeebcpy88HuCyCQgLAmN7s6srkXvLYU+i2iB7rgEs3m93OdLK3iX4g2oTX4eBugtnMalOps4XbNUncBuLMYOXR7h2ZeBMqG4geUpKkgq3lfVYaDEvD6oKZBLpkVUjOipzAA3wKV+GzMt6CBOdahvDfKgmyVRHlhJPj0zYRaXQDMxYhWVAWCDM0ob46ls4QZ44xzZn/1kPCWeBM8ZgWasKL/Gncq5whvTDEMy6JkrlkWXqxUtO9yVxYhVLWRraQT48XzGqR078b6qNE6wzpVRsipCtupmTvZWSpK/BrnIW+XxjG1Rq6TKt3lPxOQ/RbRwjlnBRFvltD03UPj5EFtNUSWhyDghypHx6QYYxb7IZtJJeH6BwD2Hc/CH4ZXBLR3g1oyIQuwkIjn7yrr+xuLKx3LP6Z519NWRevnO2RxHDGOByInyK7ZqM24S2flbC5CmIaE1vrfs6tOw19gV0d9EQs7qJtUyTOi+IPiyjqKmP3odhlLrukSyRv/NvtUB5W7Vq6sAaMvP9WDk+yklSFbcd0UDbwlI+KnC+Flal0UKOIhjf6p2D3XAJZvLKPv/WS9LFmaWm2P45ctA4a1g/5eyTHlHYJrlUvFn7XefJHAtkUXQpwCxAO5QwNxh3ri17eFL+CjoaIN2wmZPdaaQnGZGaVmifXnylTMrWzH9TUBxct6WBdheuoM34ahDKqxgwLGj0vKqMMrt9gxUoOeXxeRF9VFIeWPi0T77VnKl4HwvFhxsd5YhV7cVY+NpvK99+Gx8V3V4+ezhgczKSChtmGb7jGr5dpaa4VVt4siplFjImUzRJxunFqh8vQDMTL+ORWQRSYMmR36KlEuw0Yc5Eu5BZU+tL2gT9PCtrAtXCJO2OnKuI7LSFpusYfw6MwYq4pChaLuSi+30aFbrvoX2eGYf9c+vpt9XcOW5jnPn/mjfFGAAbDlsZP7Yh+xR5+0G8BE3oF8bvROTxB2rJl9OxwGhN2AfamY1vHSYxRvWw23lqLT/3f+E0lf7FzdYrxSI6D8PZfuyBJwOilN/dFrULJW5ts3lt4w6ajSHenVp1mM/x4CjdqaiZmld6rlPXWIWnYDtptQ/SU+8udltZlRokAK14eovTggNnKcBeOgeGB7jv8w4HV0Gb6UpBCVzUvFsRhcMTuykZp0LfwdRRIOAKJfasyjyGkWEewqW64AAAAA==

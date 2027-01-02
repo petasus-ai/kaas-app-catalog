@@ -24,8 +24,8 @@ import (
 	"github.com/google/go-containerregistry/pkg/v1/remote"
 	"sigs.k8s.io/yaml"
 
-	"github.com/petasus-ai/kaas-app-catalog/internal/charts"
-	"github.com/petasus-ai/kaas-app-catalog/internal/level"
+	"github.com/petasus-ai/kaas-catalog/internal/charts"
+	"github.com/petasus-ai/kaas-catalog/internal/level"
 )
 
 const (

@@ -11,7 +11,7 @@ import (
 
 	"helm.sh/helm/v3/pkg/chart"
 
-	"github.com/petasus-ai/kaas-app-catalog/internal/charts"
+	"github.com/petasus-ai/kaas-catalog/internal/charts"
 )
 
 func llamaCpp(t *testing.T) *chart.Chart {

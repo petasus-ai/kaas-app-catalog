@@ -39,7 +39,7 @@ The chart passes `helm lint` without a warning.
 | `appVersion` | The software's version, in quotes |
 | `kubeVersion` | `">=1.30.0-0"`, or later if it needs that. With `-0`, or a provider's version such as `1.32.1-gke.1` is refused. |
 | `home` | The software's own page |
-| `sources` | `https://github.com/petasus-ai/kaas-app-catalog` first, which marks a chart as ours, then the software's source |
+| `sources` | `https://github.com/petasus-ai/kaas-catalog` first, which marks a chart as ours, then the software's source |
 | `keywords`, `maintainers` | For the search; as in the example |
 | `icon` | One line, `icon: ""`. `make icons` fills it in. |
 | `dependencies` | The subcharts, by name and version. No `repository`: they come from `charts/`. |
@@ -506,7 +506,7 @@ appVersion: "26.11.3"
 kubeVersion: ">=1.30.0-0"
 home: https://usememos.com
 sources:
-- https://github.com/petasus-ai/kaas-app-catalog
+- https://github.com/petasus-ai/kaas-catalog
 - https://github.com/usememos/memos
 keywords:
 - memos
@@ -516,7 +516,7 @@ annotations:
   catalog.petasus.io/license: "MIT"
 maintainers:
 - name: Petasus
-  url: https://github.com/petasus-ai/kaas-app-catalog
+  url: https://github.com/petasus-ai/kaas-catalog
 # Memos's logo, from catalog/icons (make icons).
 icon: ""
 ```

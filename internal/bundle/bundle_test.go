@@ -17,7 +17,7 @@ import (
 	"github.com/google/go-containerregistry/pkg/v1/random"
 	"github.com/google/go-containerregistry/pkg/v1/remote"
 
-	"github.com/petasus-ai/kaas-app-catalog/internal/charts"
+	"github.com/petasus-ai/kaas-catalog/internal/charts"
 )
 
 func mirrored(image, digest, level string, gpu bool) charts.MirrorImage {
@@ -140,7 +140,7 @@ func TestABundleGoesOver(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	app, own := outside+"/team/app:1.2.3", outside+"/edgestack/kaas-app-catalog:v9.9.9"
+	app, own := outside+"/team/app:1.2.3", outside+"/edgestack/kaas-catalog:v9.9.9"
 	appRef, _ := name.NewTag(app)
 	ownRef, _ := name.NewTag(own)
 	if err := remote.WriteIndex(appRef, index, through); err != nil {
@@ -172,7 +172,7 @@ func TestABundleGoesOver(t *testing.T) {
 	if err := Load(ctx, dir, to, silent, through); err != nil {
 		t.Fatal(err)
 	}
-	for ref, want := range map[string]string{site + "/kaas-catalog/" + app: appDigest.String(), site + "/library/kaas-app-catalog:v9.9.9": ownDigest.String()} {
+	for ref, want := range map[string]string{site + "/kaas-catalog/" + app: appDigest.String(), site + "/library/kaas-catalog:v9.9.9": ownDigest.String()} {
 		tag, err := name.NewTag(ref)
 		if err != nil {
 			t.Fatal(err)
@@ -195,7 +195,7 @@ func TestABundleGoesOver(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "damaged") {
 		t.Errorf("a damaged bundle: %v", err)
 	}
-	if tag, _ := name.NewTag(empty + "/library/kaas-app-catalog:v9.9.9"); tag.Name() != "" {
+	if tag, _ := name.NewTag(empty + "/library/kaas-catalog:v9.9.9"); tag.Name() != "" {
 		if _, err := remote.Head(tag, through); err == nil {
 			t.Error("half a bundle was pushed")
 		}

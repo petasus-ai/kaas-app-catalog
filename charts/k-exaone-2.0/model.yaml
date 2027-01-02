@@ -55,7 +55,7 @@ descriptions:
   zh: 擅长韩语的超大型推理模型。
 displayName: K-EXAONE-2.0
 engine:
-  chart: 1.9.2
+  chart: 1.9.3
   name: vllm
   version: 0.36.0
 kind: chat

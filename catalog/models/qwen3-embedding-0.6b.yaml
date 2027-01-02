@@ -9,7 +9,7 @@ descriptions:
   ja: 文書検索とRAGに使う埋め込みモデルです。
 # Offered before its tests on a GPU, and named so in the App Store. 1.0.0, without offerUntested, comes
 # once every profile here has passed.
-chartVersion: 0.1.10
+chartVersion: 0.1.11
 offerUntested: true
 kind: embedding
 use: embedding

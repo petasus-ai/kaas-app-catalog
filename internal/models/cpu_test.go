@@ -7,7 +7,7 @@ import (
 
 	"sigs.k8s.io/yaml"
 
-	"github.com/petasus-ai/kaas-app-catalog/internal/requires"
+	"github.com/petasus-ai/kaas-catalog/internal/requires"
 )
 
 // cpuPart is how a chat model runs on processors. The digests are those of the sizes.

@@ -10,12 +10,12 @@ description: >-
 type: application
 # The catalog's own version of the chart; NATS's is appVersion. A change, of the chart or an
 # image, is a new version: a released stack template names this one for good.
-version: 1.0.1
+version: 1.0.2
 appVersion: "2.15.4"
 kubeVersion: ">=1.30.0-0"
 home: https://nats.io
 sources:
-- https://github.com/petasus-ai/kaas-app-catalog
+- https://github.com/petasus-ai/kaas-catalog
 - https://github.com/nats-io/k8s
 - https://github.com/nats-io/nats-server
 keywords:
@@ -28,7 +28,7 @@ annotations:
   catalog.petasus.io/license: "Apache-2.0"
 maintainers:
 - name: Petasus
-  url: https://github.com/petasus-ai/kaas-app-catalog
+  url: https://github.com/petasus-ai/kaas-catalog
 # NATS's logo, from catalog/icons (make icons).
 icon: data:image/webp;base64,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
 

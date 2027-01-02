@@ -6,8 +6,8 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/petasus-ai/kaas-app-catalog/internal/catalog"
-	"github.com/petasus-ai/kaas-app-catalog/internal/descriptions"
+	"github.com/petasus-ai/kaas-catalog/internal/catalog"
+	"github.com/petasus-ai/kaas-catalog/internal/descriptions"
 )
 
 func main() {

@@ -7,12 +7,12 @@ description: >-
 type: application
 # The catalog's own version of the chart; Grove's is appVersion. A change, of the chart below or
 # an image, is a new version.
-version: 1.0.0
+version: 1.0.1
 appVersion: "0.2.1-beta1"
 kubeVersion: ">=1.30.0-0"
 home: https://github.com/ai-dynamo/grove
 sources:
-- https://github.com/petasus-ai/kaas-app-catalog
+- https://github.com/petasus-ai/kaas-catalog
 - https://github.com/ai-dynamo/grove
 keywords:
 - gpu
@@ -32,7 +32,7 @@ annotations:
     grove-charts/deployment/env/0/value
 maintainers:
 - name: Petasus
-  url: https://github.com/petasus-ai/kaas-app-catalog
+  url: https://github.com/petasus-ai/kaas-catalog
 # Grove's logo, from catalog/icons (make icons).
 icon: data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM0Y2QjEyIiBzdHJva2Utd2lkdGg9IjEuOCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJNOC41IDE1LjVhNCA0IDAgMCAxLTEuMi03LjggNC44IDQuOCAwIDAgMSA5LjQgMCA0IDQgMCAwIDEtMS4yIDcuOHpNMTIgMjEuNVYxMU0xMiAxNmwzLTIuNU0xMiAxMy41bC0yLjUtMiIvPjwvc3ZnPgo=
 # Grove's official chart (Apache-2.0), vendored unpacked in charts/grove-charts

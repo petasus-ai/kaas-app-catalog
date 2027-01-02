@@ -12,12 +12,12 @@ description: >-
 type: application
 # The catalog's own version of the chart; Onyx's is appVersion. A change, of the chart or an image, is a
 # new version: a released stack template names this one for good.
-version: 1.1.0
+version: 1.1.1
 appVersion: "6.0.3"
 kubeVersion: ">=1.30.0-0"
 home: https://www.onyx.app
 sources:
-- https://github.com/petasus-ai/kaas-app-catalog
+- https://github.com/petasus-ai/kaas-catalog
 - https://github.com/onyx-dot-app/onyx
 - https://github.com/opensearch-project/OpenSearch
 - https://github.com/nginx/docker-nginx
@@ -34,16 +34,16 @@ annotations:
   catalog.petasus.io/license: "Onyx MIT, and the Onyx Enterprise License for its directories ee, which are off but for a few helpers of its pages; OpenSearch Apache-2.0; nginx BSD-2-Clause; PostgreSQL License; Valkey BSD-3-Clause; SeaweedFS Apache-2.0; postgres_exporter Apache-2.0; redis_exporter MIT"
 maintainers:
 - name: Petasus
-  url: https://github.com/petasus-ai/kaas-app-catalog
+  url: https://github.com/petasus-ai/kaas-catalog
 # Onyx's logo, from catalog/icons (make icons).
 icon: data:image/webp;base64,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
 dependencies:
 - name: postgresql
-  version: 1.1.0
+  version: 1.1.1
   condition: postgresql.enabled
 - name: valkey
-  version: 1.1.0
+  version: 1.1.1
   condition: valkey.enabled
 - name: seaweedfs
-  version: 1.1.0
+  version: 1.1.1
   condition: seaweedfs.enabled

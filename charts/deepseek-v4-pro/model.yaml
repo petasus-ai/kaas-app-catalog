@@ -56,7 +56,7 @@ descriptions:
   zh: 面向高难度推理和编程任务的超大型模型。
 displayName: DeepSeek-V4-Pro
 engine:
-  chart: 1.9.2
+  chart: 1.9.3
   name: vllm
   version: 0.36.0
 kind: chat

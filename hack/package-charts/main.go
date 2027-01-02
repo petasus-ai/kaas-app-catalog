@@ -7,7 +7,7 @@ import (
 	"os"
 	"sort"
 
-	"github.com/petasus-ai/kaas-app-catalog/internal/charts"
+	"github.com/petasus-ai/kaas-catalog/internal/charts"
 )
 
 func main() {

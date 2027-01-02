@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/petasus-ai/kaas-app-catalog/internal/models"
+	"github.com/petasus-ai/kaas-catalog/internal/models"
 )
 
 func hub(t *testing.T, answers map[string]string) Hub {

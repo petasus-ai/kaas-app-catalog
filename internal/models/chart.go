@@ -9,9 +9,9 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/petasus-ai/kaas-app-catalog/internal/constants"
-	"github.com/petasus-ai/kaas-app-catalog/internal/descriptions"
-	"github.com/petasus-ai/kaas-app-catalog/internal/requires"
+	"github.com/petasus-ai/kaas-catalog/internal/constants"
+	"github.com/petasus-ai/kaas-catalog/internal/descriptions"
+	"github.com/petasus-ai/kaas-catalog/internal/requires"
 )
 
 // KeySecret is the Secret with the key of a project's models: its model apps share one, which the
@@ -156,7 +156,7 @@ offers it once it answers, if an administrator has approved the project.
 
 func (m *Model) chartYAML(on On, use []Option, icon string) string {
 	runs, version, license := descriptions.ModelRunsTested, on.EngineVersion, "model "+m.License.Name
-	keywords, sources := []string{"model", m.Kind}, []string{"https://github.com/petasus-ai/kaas-app-catalog"}
+	keywords, sources := []string{"model", m.Kind}, []string{"https://github.com/petasus-ai/kaas-catalog"}
 	var dependencies []map[string]string
 	annotations := map[string]string{constants.ModelAnnotationKey: m.Kind}
 	if untested(use) {
@@ -196,7 +196,7 @@ func (m *Model) chartYAML(on On, use []Option, icon string) string {
 		"keywords":     keywords,
 		"dependencies": dependencies,
 		"annotations":  annotations,
-		"maintainers":  []map[string]string{{"name": "Petasus", "url": "https://github.com/petasus-ai/kaas-app-catalog"}},
+		"maintainers":  []map[string]string{{"name": "Petasus", "url": "https://github.com/petasus-ai/kaas-catalog"}},
 	}
 	return fmt.Sprintf(generated, m.Name) + marshal(head) + "icon: " + icon + "\n"
 }

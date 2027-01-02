@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/petasus-ai/kaas-app-catalog/internal/charts"
+	"github.com/petasus-ai/kaas-catalog/internal/charts"
 )
 
 // renderValkey renders the chart valkey or valkey-cluster as the release v in the project p.

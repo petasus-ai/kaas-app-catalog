@@ -16,7 +16,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/petasus-ai/kaas-app-catalog/internal/models"
+	"github.com/petasus-ai/kaas-catalog/internal/models"
 )
 
 // Window is how far back a new model is looked for. What was named before is not named again, so it only has to be

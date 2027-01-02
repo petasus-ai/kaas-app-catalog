@@ -7,12 +7,12 @@ description: >-
 type: application
 # The catalog's own version of the chart; Open WebUI's is appVersion. A change, of the chart or
 # the image, is a new version: a released stack template names this one for good.
-version: 1.0.0
+version: 1.0.1
 appVersion: "0.14.3"
 kubeVersion: ">=1.30.0-0"
 home: https://openwebui.com
 sources:
-- https://github.com/petasus-ai/kaas-app-catalog
+- https://github.com/petasus-ai/kaas-catalog
 - https://github.com/open-webui/open-webui
 keywords:
 - open-webui
@@ -23,6 +23,6 @@ annotations:
   catalog.petasus.io/license: "Open WebUI License: its name and logo may not be changed where more than 50 people use it in 30 days"
 maintainers:
 - name: Petasus
-  url: https://github.com/petasus-ai/kaas-app-catalog
+  url: https://github.com/petasus-ai/kaas-catalog
 # Open WebUI's logo, from catalog/icons (make icons).
 icon: data:image/webp;base64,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

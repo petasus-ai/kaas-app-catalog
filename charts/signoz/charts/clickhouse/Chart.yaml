@@ -8,12 +8,12 @@ description: >-
 type: application
 # The catalog's own version of the chart; ClickHouse's is appVersion. A change, of the chart or the
 # image, is a new version: a released stack template names this one for good.
-version: 1.1.0
+version: 1.1.1
 appVersion: "26.8.79.8"
 kubeVersion: ">=1.30.0-0"
 home: https://clickhouse.com
 sources:
-- https://github.com/petasus-ai/kaas-app-catalog
+- https://github.com/petasus-ai/kaas-catalog
 - https://github.com/ClickHouse/ClickHouse
 keywords:
 - clickhouse
@@ -25,6 +25,6 @@ annotations:
   catalog.petasus.io/license: "Apache-2.0"
 maintainers:
 - name: Petasus
-  url: https://github.com/petasus-ai/kaas-app-catalog
+  url: https://github.com/petasus-ai/kaas-catalog
 # ClickHouse's logo, from catalog/icons (make icons).
 icon: data:image/webp;base64,UklGRpABAABXRUJQVlA4WAoAAAAQAAAArwAArwAAQUxQSAkBAAABgFtt25rlw93dZQN3d2qvOFR0HLqcL1K+wZ1KV2AFVvDOvWKDP8Tz4A6JiAlg/w4Pa1bIrpJdboiCkgfJWSUiEoqgoLRhclWJaCQZKxTIXSXqTXl5xTr40A7NB3TvuzFIzI4Obkch0bu6d2311dGxNR08L0eSdDgJKT8H9LU357rlubXe+P7z/fcDLjY332te7PsnZ/P23uvdesK7p11Hi33//T6Ss3J07HV/Ou7dw6Kzsr1mRrL3z/P3/ef77wfIeflzKz9/7bQ2aF4DdmOQiC1kKwKJ3gUC8y8vrGZcFEWR20VxrCQKSi4VHbldHMpncGyPIDpy+0AsgwtGORcdOee8Nfnl/b8bAFZQOCBgAAAAkAkAnQEqsACwAD49Ho5FoiGhECQAIAPEtLdwuwCNoAnteirhBkENVSa7bRcIMghqqTXbaLhBkENVSa7bRcIMghqqTXbaLhBkENVSa7bRcIMghqqPwAD+/+N3gAAAAAAA

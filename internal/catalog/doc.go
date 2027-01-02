@@ -7,9 +7,9 @@ import (
 
 	"helm.sh/helm/v3/pkg/chart"
 
-	"github.com/petasus-ai/kaas-app-catalog/internal/constants"
-	"github.com/petasus-ai/kaas-app-catalog/internal/descriptions"
-	"github.com/petasus-ai/kaas-app-catalog/internal/requires"
+	"github.com/petasus-ai/kaas-catalog/internal/constants"
+	"github.com/petasus-ai/kaas-catalog/internal/descriptions"
+	"github.com/petasus-ai/kaas-catalog/internal/requires"
 )
 
 // AppsDoc is docs/apps.md: every chart of the catalog by category, with its level, versions,

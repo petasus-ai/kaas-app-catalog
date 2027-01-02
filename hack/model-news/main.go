@@ -19,8 +19,8 @@ import (
 	"slices"
 	"time"
 
-	"github.com/petasus-ai/kaas-app-catalog/internal/modelnews"
-	"github.com/petasus-ai/kaas-app-catalog/internal/models"
+	"github.com/petasus-ai/kaas-catalog/internal/modelnews"
+	"github.com/petasus-ai/kaas-catalog/internal/models"
 )
 
 func main() {

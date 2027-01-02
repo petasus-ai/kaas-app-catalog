@@ -1,0 +1,935 @@
+# The LLM gateway example: one address for every language model (LiteLLM), and a record of what is
+# sent through it (Langfuse), with the databases of both. sync-templates (internal/templates) makes
+# it, released and labelled built-in, once the cluster has the operator below, with the placeholders
+# (${ROUTE_DOMAIN}, ${ROUTE_SCHEME}) filled from the cluster's shared Gateway. A released version
+# never changes: a fix is a new file, the next version.
+#
+# It does not require the shared Gateway: without a hostname nothing has a route, and both apps are
+# for the cluster alone. The routes are the charts' (route.hostname), as a template cannot leave out
+# an object. LiteLLM's is to the calls to models: whoever has the master key can do everything on
+# its admin page, which therefore has none.
+#
+# The operator CloudNativePG, the app cloudnative-pg, runs its PostgreSQL. A cluster has one operator for all
+# its databases, so the template asks for it rather than installs it.
+#
+# The display name is in English. The description, the outputs' descriptions and the parameters'
+# labels and descriptions are in the console's five languages, in the terms of ks-console's
+# glossaries (docs/localization/glossary-*.md).
+apiVersion: stacks.petasus.io/v1alpha1
+kind: StackTemplate
+metadata:
+  name: llm-gateway-1.0.22
+  annotations:
+    # The color of its frame in the App Store, and its drawing, from catalog/icons (make icons).
+    catalog.petasus.io/area: ai
+    catalog.petasus.io/icon: data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMDAwIiBzdHJva2Utd2lkdGg9IjEuOSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJNMi41IDQuNWgyLjhsMyA0LjZNMi41IDE5LjVoMi44bDMtNC42TTIuNSAxMmg0LjIiLz48Y2lyY2xlIGN4PSIxMCIgY3k9IjEyIiByPSIzLjIiLz48cGF0aCBkPSJNMTMuMiAxMmgxLjZsMS43LTQuNiAyLjIgOS4yIDEuNS00LjZoMS42Ii8+PC9zdmc+Cg==
+    # One line in each language, for its card in the App Store and the head of its page.
+    catalog.petasus.io/summaries: |-
+      {
+        "en": "Puts the LLMs of other companies and your own behind one API, with keys, budgets and limits. Langfuse records the tokens and cost of each request.",
+        "ko": "여러 회사와 사내의 LLM을 API 하나로 묶고 키, 예산, 한도를 관리합니다. 요청마다 토큰과 비용을 Langfuse에 기록합니다.",
+        "zh": "将外部和内部的 LLM 汇集到一个 API，管理密钥、预算和上限，并用 Langfuse 记录 token 和费用。",
+        "tc": "以一個 API 使用外部和內部的 LLM，並設定金鑰、預算和上限。Langfuse 會記錄每個請求的詞元和成本。",
+        "ja": "さまざまな会社と社内のLLMを1つのAPIにまとめます。キー、予算、上限を管理し、コストをLangfuseに記録します。"
+      }
+    catalog.petasus.io/requires: crd:clusters.postgresql.cnpg.io
+spec:
+  name: llm-gateway
+  version: 1.0.22
+  state: Released
+  displayName: LLM Gateway
+  description: >-
+    Deploys LiteLLM, which gives programs one OpenAI-compatible API for the language models of many
+    providers and of the cluster's own model servers. LiteLLM manages keys, budgets, and limits.
+    Langfuse records each request with its tokens and cost, but records questions and answers only
+    if you choose to. If the cluster has the shared gateway, the model API and Langfuse can have a
+    public address. LiteLLM's admin page is never public. The stack needs no GPU: you add the models
+    on the admin page after the installation.
+
+
+    Only one can be installed per cluster, in the project llm-gateway. When you delete the stack,
+    the traces, settings, keys, and passwords are kept in the project. If you reinstall the stack,
+    it uses them again. The databases keep running until you delete them.
+  descriptions:
+    ko: |-
+      여러 제공자의 언어 모델과 클러스터 자체 모델 서버의 언어 모델을 하나의 OpenAI 호환 API(LiteLLM)로 프로그램에 제공합니다. 키, 예산 및 한도를 관리하고, 모든 요청과 그 토큰 및 비용을 Langfuse에 기록합니다. 질문과 답변은 기록하도록 설정한 경우에만 기록합니다. 공유 게이트웨이가 있는 클러스터에서는 모델 API와 Langfuse에 공개 주소를 지정할 수 있으며, LiteLLM 관리 페이지에는 공개 주소가 없습니다. GPU는 필요하지 않으며, 설치한 후 관리 페이지에서 모델을 추가합니다.
+
+      클러스터에 하나만, llm-gateway 프로젝트에 설치합니다. 스택을 삭제해도 트레이스, 설정, 키 및 비밀번호는 프로젝트에 남으며, 스택을 다시 설치하면 그대로 이어서 사용할 수 있습니다. 데이터베이스는 스택을 삭제한 후에도 사용자가 직접 삭제할 때까지 계속 실행됩니다.
+    zh: |-
+      为程序提供统一的兼容 OpenAI 的 API（LiteLLM），可调用多个提供商以及集群自身模型服务器的语言模型，并支持密钥、预算和用量上限；每个请求及其 token 数和费用记录在 Langfuse 中，默认不包含提问和回答。在有共享网关的集群中，模型 API 和 Langfuse 可以设置公开地址；LiteLLM 的管理页面没有公开地址。不需要 GPU：安装后，请在 LiteLLM 的管理页面上添加模型。
+
+      每个集群只能安装一个，安装在项目 llm-gateway 中。删除堆栈后，追踪数据、设置、密钥和密码会保留在项目中，重新安装即可继续使用。堆栈删除后，数据库仍会继续运行，直到手动将其删除。
+    tc: |-
+      為程式提供一個與 OpenAI 相容的 API（LiteLLM），可使用多個提供者以及叢集自有模型伺服器的語言模型，並支援金鑰、預算和上限；每個請求及其詞元和成本都會記錄在 Langfuse 中，除非您啟用此功能，否則不記錄提問和回答。在有共用閘道的叢集中，模型 API 和 Langfuse 可以有公開位址；LiteLLM 的管理頁面則沒有。它不需要 GPU：請在安裝後於該頁面新增模型。
+
+      每個叢集僅限安裝一個，位於專案 llm-gateway 中。刪除堆疊後，追蹤資料、設定、金鑰和密碼會保留在專案中，重新安裝時會沿用這些資料。資料庫在刪除堆疊後仍會繼續執行，直到您將其刪除。
+    ja: |-
+      多数のプロバイダーの言語モデルとクラスター内のモデルサーバーを、キー、予算、上限を備えた1つのOpenAI互換API(LiteLLM)でプログラムに提供します。各リクエストとそのトークン数、コストをLangfuseに記録します。質問と回答は、指定しない限り記録しません。共有ゲートウェイがあるクラスターでは、モデルAPIとLangfuseに公開アドレスを設定できます。LiteLLMの管理ページには公開アドレスがありません。GPUは不要です。モデルは、インストール後に管理ページで追加します。
+
+      クラスターごとに1つだけ、プロジェクトllm-gatewayにインストールします。スタックを削除しても、トレース、設定、キー、パスワードはプロジェクトに残り、再度インストールすると、そのまま引き継がれます。データベースは、スタックの削除後も、手動で削除するまで動作し続けます。
+  parameters:
+  - name: host
+    type: string
+    # On a cluster with a domain, the one name the project may use that HTTPS serves too: the
+    # enum locks it. Without a domain, the default and the enum go, and the user gives a name, or
+    # none.
+    default: llm-gateway.${ROUTE_DOMAIN}
+    enum: ["llm-gateway.${ROUTE_DOMAIN}"]
+    pattern: '^([a-z0-9]([-a-z0-9.]*[a-z0-9])?)?$'
+    label: {en: Hostname, ko: 호스트 이름, zh: 主机名, tc: 主機名稱, ja: ホスト名}
+    description:
+      en: >-
+        Hostname of the public address. If the cluster has a domain, the hostname is set to
+        llm-gateway.<domain> and cannot be changed. If this field is empty, the cluster has no
+        domain. In that case, enter the hostname that the cluster administrator assigned to the
+        project llm-gateway, or leave the field empty to make nothing public.
+      ko: 공개 주소의 호스트 이름입니다. 클러스터에 도메인이 있으면 llm-gateway.<도메인>으로 자동 설정되며 변경할 수 없습니다. 비어 있으면 클러스터에 도메인이 없는 것이므로, 클러스터 관리자가 llm-gateway 프로젝트에 지정한 호스트 이름을 입력하세요. 그대로 비워 두면 아무것도 공개되지 않습니다.
+      zh: 公开地址的主机名。集群有域名时，自动设置为 llm-gateway.<域名>，且不可更改。如果为空，说明集群没有域名，请输入集群管理员分配给项目 llm-gateway 的主机名。如果不需要公开，请留空。
+      tc: 公開位址的主機名稱。叢集有網域時，會自動設定為 llm-gateway.<網域>，且無法變更。如果此欄位為空，表示叢集沒有網域，請輸入叢集管理員指派給專案 llm-gateway 的主機名稱；也可以留空，此時不公開任何內容。
+      ja: 公開アドレスのホスト名です。クラスターにドメインがある場合は、llm-gateway.<ドメイン>に自動設定され、変更できません。空の場合はクラスターにドメインがないため、クラスター管理者がプロジェクトllm-gatewayに割り当てたホスト名を入力してください。空のままにすると、何も公開されません。
+  - name: scheme
+    type: string
+    required: true
+    default: ${ROUTE_SCHEME}
+    enum: [http, https]
+    label: {en: Protocol, ko: 프로토콜, zh: 协议, tc: 通訊協定, ja: プロトコル}
+    effect:
+      en: Restarts the app. It cannot be used until it is ready again.
+      ko: 앱 재시작, 준비될 때까지 사용 불가.
+      zh: 重启应用，就绪前无法使用。
+      tc: 重新啟動應用程式，就緒前無法使用。
+      ja: アプリを再起動します。準備が完了するまで使用できません。
+    description:
+      en: >-
+        Protocol of the public address. The default is https when the shared gateway serves HTTPS.
+        If nothing is public, this setting has no effect.
+      ko: >-
+        공개 주소의 프로토콜입니다. 공유 게이트웨이가 HTTPS를 제공하면 기본값은 https입니다. 아무것도 공개하지
+        않으면 어느 것을 선택해도 됩니다.
+      zh: 公开地址的协议。共享网关提供 HTTPS 时，默认值为 https。如果不公开，可任选其一。
+      tc: 公開位址的通訊協定。共用閘道提供 HTTPS 時，預設值為 https。如果不公開任何內容，此設定沒有作用。
+      ja: 公開アドレスのプロトコルです。共有ゲートウェイがHTTPSを提供する場合、デフォルト値はhttpsです。何も公開しない場合は、どちらを選択してもかまいません。
+  - name: publishApi
+    type: boolean
+    default: true
+    label: {en: Public model API, ko: 모델 API 공개, zh: 公开模型 API, tc: 公開模型 API, ja: モデルAPIの公開}
+    effect:
+      en: Changes only the public route, without a restart.
+      ko: 공개 라우트 변경, 재시작 없음.
+      zh: 仅更改公开路由，不会重启。
+      tc: 僅變更公開路由，不會重新啟動。
+      ja: 公開ルートのみを変更します。再起動はしません。
+    description:
+      en: >-
+        When this is on, programs outside the cluster can call the models with a key, under the path
+        /litellm/v1 of the hostname. LiteLLM's admin page is never public. Programs in the cluster
+        can call the models whether this is on or off.
+      ko: 켜면 클러스터 외부의 프로그램이 키를 사용하여 호스트 이름의 /litellm/v1 경로에서 모델을 호출할 수 있습니다. LiteLLM 관리 페이지는 어떤 경우에도 공개되지 않습니다. 클러스터 안의 프로그램은 이 설정과 관계없이 모델을 호출할 수 있습니다.
+      zh: 允许集群外的程序通过主机名的 /litellm/v1 路径使用密钥调用模型。LiteLLM 的管理页面始终不公开。无论是否开启，集群内的程序都可以调用模型。
+      tc: 開啟後，叢集外部的程式可以使用金鑰，透過主機名稱的 /litellm/v1 路徑呼叫模型。LiteLLM 的管理頁面一律不公開。無論是否開啟，叢集內的程式都可以呼叫模型。
+      ja: 有効にすると、クラスター外のプログラムが、ホスト名の/litellm/v1でキーを使用してモデルを呼び出せます。LiteLLMの管理ページが公開されることはありません。クラスター内のプログラムは、この設定に関係なくモデルを呼び出せます。
+  - name: publishLangfuse
+    type: boolean
+    default: true
+    label: {en: Public Langfuse, ko: Langfuse 공개, zh: 公开 Langfuse, tc: 公開 Langfuse, ja: Langfuseの公開}
+    effect:
+      en: Restarts the app. It cannot be used until it is ready again.
+      ko: 앱 재시작, 준비될 때까지 사용 불가.
+      zh: 重启应用，就绪前无法使用。
+      tc: 重新啟動應用程式，就緒前無法使用。
+      ja: アプリを再起動します。準備が完了するまで使用できません。
+    description:
+      en: >-
+        When this is on, Langfuse's web page is available at the hostname and requires an account.
+        When this is off, you can open the page only with kubectl port-forward.
+      ko: 켜면 로그인이 필요한 Langfuse 페이지를 호스트 이름으로 공개합니다. 끄면 kubectl port-forward로만 접속할 수 있습니다.
+      zh: 通过该主机名公开 Langfuse 页面，访问时需要登录账户。关闭后，只能通过 kubectl port-forward 打开该页面。
+      tc: 開啟後，可以透過主機名稱開啟 Langfuse 的頁面，該頁面需要以帳戶登入。關閉時，只能使用 kubectl port-forward 開啟頁面。
+      ja: 有効にすると、ログインが必要なLangfuseのページをホスト名で公開します。無効の場合、ページはkubectl port-forwardでのみ開けます。
+  # Langfuse runs on without it: a task cannot be left out, and the traces there are can still be read.
+  - name: tracing
+    type: boolean
+    default: true
+    label: {en: Request tracing, ko: 요청 트레이스, zh: 请求追踪数据, tc: 請求的追蹤資料, ja: リクエストのトレース}
+    effect:
+      en: Replaces the replicas one at a time, without interruption.
+      ko: 복제본을 하나씩 교체, 중단 없음.
+      zh: 逐个更换副本，服务不中断。
+      tc: 逐一更換複本，服務不中斷。
+      ja: レプリカを1つずつ入れ替えます。サービスは中断しません。
+    description:
+      en: >-
+        When this is on, each request to LiteLLM is recorded in Langfuse. When you turn this off,
+        new requests are no longer recorded there, but Langfuse and its databases keep running, and
+        existing traces are kept. This setting does not affect the request log and the usage data in
+        the console.
+      ko: 켜면 LiteLLM의 모든 요청을 Langfuse에 기록합니다. 끄면 새 요청을 기록하지 않습니다. Langfuse와 데이터베이스는 계속 실행되고 이미 기록한 트레이스도 남습니다. 콘솔의 요청 기록과 사용량에는 영향이 없습니다.
+      zh: 在 Langfuse 中记录 LiteLLM 的每个请求。关闭后，不再向 Langfuse 记录新请求。Langfuse 及其数据库会继续运行，已记录的追踪数据也会保留。控制台的请求记录和用量不受影响。
+      tc: 開啟後，會在 Langfuse 中記錄 LiteLLM 的每個請求。關閉後，不再記錄新的請求。Langfuse 及其資料庫會繼續執行，已記錄的追蹤資料也會保留。主控台的請求記錄和使用量不受影響。
+      ja: 有効にすると、LiteLLMのリクエストをLangfuseに記録します。無効にすると、新しいリクエストは記録されません。Langfuseとデータベースは動作し続け、記録済みのトレースも残ります。コンソールのリクエストログと使用量には影響しません。
+  - name: traceDays
+    type: integer
+    default: 0
+    minimum: 0
+    maximum: 3650
+    label: {en: Trace retention (days), ko: 트레이스 보존 기간(일), zh: 追踪数据保留期限（天）, tc: 追蹤資料保留期（天）, ja: トレースの保持期間(日)}
+    effect:
+      en: Changes only the daily deletion of old traces, without a restart.
+      ko: 오래된 트레이스를 매일 삭제하는 설정만 변경, 재시작 없음.
+      zh: 仅更改每天删除旧追踪数据的设置，不会重启。
+      tc: 僅變更每天刪除舊追蹤資料的設定，不會重新啟動。
+      ja: 古いトレースを毎日削除する設定のみを変更します。再起動はしません。
+    description:
+      en: >-
+        Number of days that Langfuse keeps traces, including their questions and answers if those
+        are recorded. Older traces are permanently deleted once a day. With 0, traces are kept until
+        you delete them.
+      ko: >-
+        Langfuse가 트레이스를 보존하는 일수입니다. 기록한 질문과 답변도 포함됩니다. 기간이 지난 트레이스는 하루에 한 번 영구
+        삭제됩니다. 0이면 직접 삭제할 때까지 보존합니다.
+      zh: Langfuse 保留追踪数据（包括已记录的提问和回答）的天数。系统每天清理一次，永久删除超过期限的追踪数据。设为 0 时，追踪数据会一直保留，直到手动将其删除。
+      tc: Langfuse 保留追蹤資料的天數；若有記錄提問和回答，也會一併保留。系統每天會刪除一次超過期限的追蹤資料，且無法復原。設為 0 時，會一直保留，直到您將其刪除。
+      ja: Langfuseがトレースを保持する日数です。記録した質問と回答も含まれます。期間を過ぎたトレースは1日に1回、完全に削除されます。0の場合は、手動で削除するまで保持します。
+  - name: hideMessages
+    type: boolean
+    default: true
+    label: {en: Exclude questions and answers, ko: 질문과 답변 제외, zh: 不记录提问和回答, tc: 不記錄提問和回答, ja: 質問と回答を除外}
+    effect:
+      en: Replaces the replicas one at a time, without interruption.
+      ko: 복제본을 하나씩 교체, 중단 없음.
+      zh: 逐个更换副本，服务不中断。
+      tc: 逐一更換複本，服務不中斷。
+      ja: レプリカを1つずつ入れ替えます。サービスは中断しません。
+    description:
+      en: >-
+        When this is on, requests are recorded in Langfuse without their questions and answers. The
+        time, model, tokens, and cost are still recorded. Turn this off only if everyone who can
+        view the traces is allowed to read what people write. A change applies only to new requests.
+      ko: 켜면 Langfuse에 요청을 기록할 때 질문과 답변을 제외합니다. 시간, 모델, 토큰 및 비용은 기록됩니다. 트레이스를 볼 수 있는 모든 사람이 사용자의 입력 내용을 읽어도 되는 경우에만 끄세요. 새 요청부터 적용됩니다.
+      zh: 在 Langfuse 中记录请求时不包含提问和回答，仍会记录时间、模型、token 数和费用。只有当所有能查看追踪数据的人都可以阅读用户输入的内容时，才可关闭此项。更改仅对新请求生效。
+      tc: 開啟後，在 Langfuse 中記錄的請求不包含提問和回答，但仍會記錄時間、模型、詞元和成本。只有在所有可檢視追蹤資料的人都有權閱讀使用者所寫的內容時，才關閉此選項。變更僅對新的請求生效。
+      ja: 有効にすると、リクエストは質問と回答を除いてLangfuseに記録されます。日時、モデル、トークン数、コストは引き続き記録されます。トレースを表示できる全員が、ユーザーが書いた内容を読んでもよい場合にのみ無効にしてください。新しいリクエストから適用されます。
+  - name: limitEgress
+    type: boolean
+    default: false
+    label: {en: Cluster models only, ko: 클러스터 안의 모델만 사용, zh: 仅限集群内的模型, tc: 僅使用叢集內的模型, ja: クラスター内のモデルのみ使用}
+    effect:
+      en: Changes only the network policy, without a restart.
+      ko: 네트워크 정책 변경, 재시작 없음.
+      zh: 仅更改网络策略，不会重启。
+      tc: 僅變更網路原則，不會重新啟動。
+      ja: ネットワークポリシーのみを変更します。再起動はしません。
+    description:
+      en: >-
+        When this is on, LiteLLM can connect only to the project llm-gateway and to the model
+        servers of the apps vllm and dynamo-model. Models from external providers, and models on
+        other model servers that were added in LiteLLM, then stop working. External API connections
+        that are set up in the console keep working. This restriction works only if the cluster
+        network enforces NetworkPolicies.
+      ko: 켜면 LiteLLM이 llm-gateway 프로젝트와, vllm 및 dynamo-model 앱의 모델 서버에만 연결할 수 있습니다. 클러스터의 네트워크가 네트워크 정책을 지원해야 효과가 있습니다. 이 설정이 적용되면 LiteLLM에 직접 추가한 외부 제공자의 모델과 다른 모델 서버는 더 이상 작동하지 않습니다. 콘솔의 외부 API 연결은 계속 작동합니다.
+      zh: 仅允许 LiteLLM 连接到项目 llm-gateway 以及应用 vllm 和 dynamo-model 的模型服务器，不能连接其他位置。仅当集群的网络插件支持网络策略时有效。启用后，在 LiteLLM 中添加的外部提供商的模型和其他模型服务器将无法使用。在控制台中设置的外部 API 连接不受影响。
+      tc: 開啟後，LiteLLM 只能連線到專案 llm-gateway，以及應用程式 vllm 和 dynamo-model 的模型伺服器。在 LiteLLM 中新增的外部提供者和其他模型伺服器的模型將無法使用。在主控台中設定的外部 API 連線不受影響。此限制僅在叢集的網路強制執行網路原則時有效。
+      ja: 有効にすると、LiteLLMの接続先を、プロジェクトllm-gatewayと、アプリvllmおよびdynamo-modelのモデルサーバーに限定します。LiteLLMに直接追加した外部プロバイダーのモデルとその他のモデルサーバーは動作しなくなります。コンソールの外部API接続は引き続き使用できます。この制限は、クラスターのネットワークがネットワークポリシーを適用する場合にのみ機能します。
+  - name: budgetTimezone
+    type: string
+    required: true
+    default: UTC
+    # A list, as LiteLLM takes a name it does not know for UTC, and says nothing.
+    enum:
+    - UTC
+    - Asia/Seoul
+    - Asia/Tokyo
+    - Asia/Shanghai
+    - Asia/Taipei
+    - Asia/Singapore
+    - Asia/Kolkata
+    - Europe/London
+    - Europe/Berlin
+    - America/New_York
+    - America/Chicago
+    - America/Los_Angeles
+    label: {en: Budget time zone, ko: 예산 기준 표준 시간대, zh: 预算时区, tc: 預算時區, ja: 予算のタイムゾーン}
+    effect:
+      en: Replaces the replicas one at a time, without interruption.
+      ko: 복제본을 하나씩 교체, 중단 없음.
+      zh: 逐个更换副本，服务不中断。
+      tc: 逐一更換複本，服務不中斷。
+      ja: レプリカを1つずつ入れ替えます。サービスは中断しません。
+    description:
+      en: >-
+        Time zone in which LiteLLM's daily, weekly, and monthly budgets reset at midnight. For
+        example, with UTC, a monthly budget resets at 9 a.m. on the 1st in Seoul. If you change the
+        time zone, a budget period that is already running still ends at the old time. The new time
+        zone applies from the next period.
+      ko: LiteLLM의 일간, 주간 및 월간 예산이 자정에 초기화되는 기준 표준 시간대입니다. UTC로 두면 월간 예산이 한국 시간으로 매월 1일 오전 9시에 초기화됩니다. 시간대를 변경해도 이미 진행 중인 예산 기간은 이전 시각에 끝나며, 새 시간대는 다음 기간부터 적용됩니다.
+      zh: LiteLLM 的每日、每周和每月预算在该时区的零点重置。设为 UTC 时，每月预算在北京时间 1 日上午 8 点重置。更改后，正在进行的预算周期仍按原时间结束，从下一个周期开始使用新时区。
+      tc: LiteLLM 的每日、每週和每月預算會在此時區的午夜重設。設為 UTC 時，每月預算會在台北時間每月 1 日上午 8 點重設。變更時區後，進行中的預算週期仍會在原時間結束，新時區從下一個週期開始適用。
+      ja: LiteLLMの日次、週次、月次の予算が午前0時にリセットされる基準のタイムゾーンです。UTCの場合、月次の予算は日本時間の毎月1日午前9時にリセットされます。タイムゾーンを変更しても、すでに始まっている予算期間は変更前の時刻に終了し、新しいタイムゾーンは次の期間から適用されます。
+  - name: gatewayMin
+    type: integer
+    default: 2
+    minimum: 1
+    maximum: 9
+    label: {en: Minimum gateway replicas, ko: 게이트웨이 최소 복제본 수, zh: 网关最小副本数, tc: 閘道最小複本數, ja: ゲートウェイの最小レプリカ数}
+    effect:
+      en: Changes the autoscaling range, without interruption.
+      ko: 오토스케일링 범위 변경, 중단 없음.
+      zh: 更改自动扩缩的范围，服务不中断。
+      tc: 變更自動調整的範圍，服務不中斷。
+      ja: オートスケーリングの範囲を変更します。サービスは中断しません。
+    description:
+      en: >-
+        Number of LiteLLM pods that always run. With 2 or more pods, requests are still served when
+        a pod or a node fails. This number cannot be larger than the maximum.
+      ko: 항상 실행되는 LiteLLM 파드의 수입니다. 2 이상이면 파드나 노드에 장애가 발생해도 호출이 계속 처리됩니다. 최대 복제본 수보다 클 수 없습니다.
+      zh: 始终运行的 LiteLLM 容器组数量。设为 2 或更多时，即使容器组或节点发生故障，调用仍可继续处理。该值不能大于最大副本数。
+      tc: 持續執行的 LiteLLM 容器組數量。設為 2 以上時，即使有容器組或節點發生故障，呼叫仍可繼續處理。不可大於最大複本數。
+      ja: 常に実行するLiteLLMのPodの数です。2以上にすると、Podやノードに障害が発生しても呼び出しの処理が続きます。最大レプリカ数より大きくできません。
+  - name: gatewayMax
+    type: integer
+    default: 4
+    minimum: 1
+    # What the 220 connections of gatewaydb are enough for, by the rule of the chart litellm.
+    maximum: 9
+    label: {en: Maximum gateway replicas, ko: 게이트웨이 최대 복제본 수, zh: 网关最大副本数, tc: 閘道最大複本數, ja: ゲートウェイの最大レプリカ数}
+    effect:
+      en: Changes the autoscaling range, without interruption.
+      ko: 오토스케일링 범위 변경, 중단 없음.
+      zh: 更改自动扩缩的范围，服务不中断。
+      tc: 變更自動調整的範圍，服務不中斷。
+      ja: オートスケーリングの範囲を変更します。サービスは中断しません。
+    description:
+      en: >-
+        Largest number of LiteLLM pods to which the gateway scales automatically when there are many
+        requests. It scales down again after five minutes of lower load. To keep the number of pods
+        fixed, enter the same number as the minimum.
+      ko: 호출이 많을 때 자동으로 늘어날 수 있는 LiteLLM 파드의 최대 수입니다. 호출이 줄어든 상태가 5분 동안 이어지면 다시 줄어듭니다. 최소 복제본 수와 같은 값으로 설정하면 파드 수가 고정됩니다.
+      zh: 调用较多时，LiteLLM 容器组可自动增加到的最大数量。负载降低并持续五分钟后，容器组数量会自动减少。设为与最小副本数相同的值时，数量固定不变。
+      tc: 呼叫量大時，LiteLLM 容器組可自動增加到的數量上限。負載降低並持續五分鐘後，數量會再次減少。設為與最小複本數相同時，數量固定不變。
+      ja: 呼び出しが多いときに自動で増やせるLiteLLMのPodの最大数です。呼び出しが減った状態が5分間続くと、再び減ります。最小レプリカ数と同じ値にすると、数は固定されます。
+  - name: signUp
+    type: boolean
+    default: false
+    label: {en: Langfuse sign-up, ko: Langfuse 가입 허용, zh: 允许注册 Langfuse 账户, tc: 允許註冊 Langfuse, ja: Langfuseのアカウント登録}
+    effect:
+      en: Restarts the app. It cannot be used until it is ready again.
+      ko: 앱 재시작, 준비될 때까지 사용 불가.
+      zh: 重启应用，就绪前无法使用。
+      tc: 重新啟動應用程式，就緒前無法使用。
+      ja: アプリを再起動します。準備が完了するまで使用できません。
+    description:
+      en: >-
+        When this is on, anyone who can open Langfuse can create an account. New accounts see the
+        traces only after you add them to the project. Turn this on while people create their
+        accounts, and then turn it off again.
+      ko: 켜면 Langfuse 페이지에 접속한 누구나 계정을 생성할 수 있습니다. 계정은 프로젝트에 추가된 후에만 트레이스를 볼 수 있습니다. 사용자가 계정을 생성하는 동안에만 켜고, 이후에는 다시 끄세요.
+      zh: 允许任何能打开 Langfuse 的人创建账户。只有将账户添加到 Langfuse 项目后，该账户才能查看追踪数据。请仅在用户创建账户期间启用，完成后再关闭。
+      tc: 開啟後，任何能開啟 Langfuse 的人都可以建立帳戶。您將帳戶新增至專案後，該帳戶才能檢視追蹤資料。請在使用者建立帳戶期間開啟，完成後再關閉。
+      ja: 有効にすると、Langfuseにアクセスできるすべてのユーザーがアカウントを作成できます。トレースを表示できるのは、アカウントをプロジェクトに追加した後だけです。アカウントを作成する間だけ有効にし、その後は無効に戻してください。
+  - name: traceStorage
+    type: string
+    default: 20Gi
+    pattern: '^[1-9][0-9]*Gi$'
+    label: {en: Trace volume capacity, ko: 트레이스 볼륨 용량, zh: 追踪数据卷容量, tc: 追蹤資料磁碟區容量, ja: トレースのボリューム容量}
+    effect:
+      en: Applies only to the first installation. Existing volumes do not change.
+      ko: 처음 설치할 때만 적용, 기존 볼륨 유지.
+      zh: 仅在首次安装时生效，现有的卷保持不变。
+      tc: 僅在首次安裝時套用，現有的磁碟區不會變更。
+      ja: 初回インストール時にのみ適用されます。既存のボリュームは変わりません。
+    description:
+      en: >-
+        Capacity of ClickHouse's volume, such as 20Gi. The volume stores the traces. This value is
+        used only during the first installation.
+      ko: '트레이스를 저장하는 ClickHouse 볼륨의 용량입니다(예: 20Gi). 처음 설치할 때만 적용됩니다.'
+      zh: ClickHouse 卷的容量，例如 20Gi。该卷用于存放追踪数据。容量设置仅在首次安装时生效。
+      tc: ClickHouse 磁碟區的容量，用於存放追蹤資料，例如 20Gi。僅在首次安裝時生效。
+      ja: 'トレースを保存するClickHouseのボリュームの容量です(例: 20Gi)。初回インストール時にのみ適用されます。'
+  - name: dbReplicas
+    type: integer
+    default: 3
+    enum: [1, 3]
+    label: {en: Database replicas, ko: 데이터베이스 복제본 수, zh: 数据库副本数, tc: 資料庫複本數, ja: データベースのレプリカ数}
+    effect:
+      en: Adds or removes replicas. The primary server keeps running.
+      ko: 복제본 추가 또는 제거, 주 서버 유지.
+      zh: 增加或减少副本，主服务器继续运行。
+      tc: 新增或移除複本，主要伺服器會繼續執行。
+      ja: レプリカを追加または削除します。プライマリサーバーは動作し続けます。
+    description:
+      en: >-
+        Number of PostgreSQL servers for each of the two databases: 1 or 3. With 3 servers, each one
+        holds all the data, and another server takes over automatically if the primary server fails.
+        You can change this number later.
+      ko: >-
+        데이터베이스 2개에 각각 사용할 PostgreSQL 서버의 수입니다(1 또는 3). 3이면 서버마다 모든 데이터가 저장되고, 주 서버에 장애가 발생하면 다른
+        서버가 자동으로 이어받습니다. 나중에 변경할 수 있습니다.
+      zh: 两个数据库各自的 PostgreSQL 服务器数量，可设为 1 或 3。设为 3 时，每台服务器都保存全部数据，主服务器发生故障时，另一台会自动接管。安装后可以更改。
+      tc: 兩個資料庫各自的 PostgreSQL 伺服器數量，可設為 1 或 3。設為 3 時，每台伺服器都會儲存全部資料；主要伺服器發生故障時，另一台會自動接管。之後可以變更。
+      ja: 2つのデータベースそれぞれのPostgreSQLサーバーの数です(1または3)。3の場合、すべてのデータが各サーバーに保存され、プライマリサーバーに障害が発生すると、別のサーバーが自動的に引き継ぎます。後から変更できます。
+  - name: gatewayDbStorage
+    type: string
+    default: 8Gi
+    pattern: '^[1-9][0-9]*Gi$'
+    label: {en: Gateway database volume capacity, ko: 게이트웨이 데이터베이스 볼륨 용량, zh: 网关数据库卷容量, tc: 閘道資料庫磁碟區容量, ja: ゲートウェイのデータベースのボリューム容量}
+    effect:
+      en: Expands the volumes, without a restart.
+      ko: 볼륨 확장, 재시작 없음.
+      zh: 扩展卷，不会重启。
+      tc: 擴充磁碟區，不會重新啟動。
+      ja: ボリュームを拡張します。再起動はしません。
+    description:
+      en: >-
+        Capacity of the volume of each PostgreSQL server for LiteLLM, such as 8Gi. The volume stores
+        the keys, budgets, and usage data. You can increase the capacity later if the storage class
+        supports volume expansion, but you cannot reduce it.
+      ko: '키, 예산 및 사용량을 저장하는 LiteLLM의 각 PostgreSQL 서버 볼륨의 용량입니다(예: 8Gi). 스토리지 클래스가 볼륨 확장을 지원하면 나중에 늘릴 수 있지만, 줄일 수는 없습니다.'
+      zh: LiteLLM 的每台 PostgreSQL 服务器的卷的容量，例如 8Gi。该卷用于存放密钥、预算和用量。如果存储类支持扩展卷，安装后可以增大容量，但不能减小。
+      tc: LiteLLM 每台 PostgreSQL 伺服器的磁碟區容量，用於存放金鑰、預算和使用量，例如 8Gi。如果儲存類別支援擴充磁碟區，之後可以增加容量，但無法減少。
+      ja: 'キー、予算、使用量を保存するLiteLLMの各PostgreSQLサーバーのボリュームの容量です(例: 8Gi)。StorageClassがボリュームの拡張に対応していれば後から増やせますが、減らすことはできません。'
+  - name: traceDbStorage
+    type: string
+    default: 8Gi
+    pattern: '^[1-9][0-9]*Gi$'
+    label: {en: Langfuse database volume capacity, ko: Langfuse 데이터베이스 볼륨 용량, zh: Langfuse 数据库卷容量, tc: Langfuse 資料庫磁碟區容量, ja: Langfuseのデータベースのボリューム容量}
+    effect:
+      en: Expands the volumes, without a restart.
+      ko: 볼륨 확장, 재시작 없음.
+      zh: 扩展卷，不会重启。
+      tc: 擴充磁碟區，不會重新啟動。
+      ja: ボリュームを拡張します。再起動はしません。
+    description:
+      en: >-
+        Capacity of the volume of each PostgreSQL server for Langfuse, such as 8Gi. The volume
+        stores Langfuse's accounts, projects, and settings. The traces are stored in ClickHouse. You
+        can increase the capacity later if the storage class supports volume expansion, but you
+        cannot reduce it.
+      ko: '계정, 프로젝트 및 설정을 저장하는 Langfuse의 각 PostgreSQL 서버 볼륨의 용량입니다(예: 8Gi). 트레이스는 ClickHouse에 저장됩니다. 스토리지 클래스가 볼륨 확장을 지원하면 나중에 늘릴 수 있지만, 줄일 수는 없습니다.'
+      zh: Langfuse 的每台 PostgreSQL 服务器的卷的容量，例如 8Gi。该卷用于存放账户、项目和设置。追踪数据存放在 ClickHouse 中。如果存储类支持扩展卷，安装后可以增大容量，但不能减小。
+      tc: Langfuse 每台 PostgreSQL 伺服器的磁碟區容量，用於存放帳戶、專案和設定，例如 8Gi。追蹤資料存放在 ClickHouse 中。如果儲存類別支援擴充磁碟區，之後可以增加容量，但無法減少。
+      ja: 'アカウント、プロジェクト、設定を保存するLangfuseの各PostgreSQLサーバーのボリュームの容量です(例: 8Gi)。トレースはClickHouseに保存されます。StorageClassがボリュームの拡張に対応していれば後から増やせますが、減らすことはできません。'
+  - name: valkeyReplicas
+    type: integer
+    default: 3
+    enum: [1, 3]
+    label: {en: Valkey replicas, ko: Valkey 복제본 수, zh: Valkey 副本数, tc: Valkey 複本數, ja: Valkeyのレプリカ数}
+    effect:
+      en: Writes to Valkey fail for a few seconds during the change.
+      ko: 변경할 때 몇 초 동안 Valkey 쓰기 불가.
+      zh: 更改时有数秒无法写入 Valkey。
+      tc: 變更時有數秒無法寫入 Valkey。
+      ja: 変更時に数秒間、Valkeyに書き込めません。
+    description:
+      en: >-
+        Number of Valkey servers: 1 or 3. Valkey counts the usage for limits and budgets, and holds
+        traces that are not yet written. With 3 servers, another server takes over automatically if
+        the primary server fails. You can change this number later, but writes to Valkey then fail
+        for a few seconds.
+      ko: Valkey 서버의 수입니다(1 또는 3). Valkey는 한도와 예산을 집계하고, 아직 저장하지 않은 트레이스를 보관합니다. 3이면 주 서버에 장애가 발생했을 때 다른 서버가 자동으로 이어받습니다. 나중에 변경할 수 있으며, 변경할 때 몇 초 동안 Valkey 쓰기가 실패합니다.
+      zh: Valkey 服务器数量，可设为 1 或 3。Valkey 记录用量上限和预算的已用量，并暂存尚未写入的追踪数据。设为 3 时，如果主服务器发生故障，另一台会自动接管。安装后可以更改，但更改时会有数秒无法写入 Valkey。
+      tc: Valkey 伺服器數量，可設為 1 或 3。Valkey 負責計算限制和預算所需的使用量，並保存尚未寫入的追蹤資料。設為 3 時，若主要伺服器發生故障，另一台會自動接管。之後可以變更，但變更時會有數秒無法寫入 Valkey。
+      ja: Valkeyサーバーの数です(1または3)。Valkeyは上限と予算を集計し、まだ書き込まれていないトレースを保持します。3の場合、プライマリサーバーに障害が発生すると、別のサーバーが自動的に引き継ぎます。後から変更できますが、変更時に数秒間Valkeyに書き込めません。
+  # A boolean, not an empty address that means the built-in one: a task cannot be left out, and whether
+  # the chart object-storage has a SeaweedFS is a boolean of its own, which only a reference alone keeps.
+  - name: builtInStorage
+    type: boolean
+    default: true
+    label: {en: Built-in S3 storage, ko: 내장 S3 스토리지, zh: 内置 S3 存储, tc: 內建 S3 儲存, ja: 組み込みのS3ストレージ}
+    effect:
+      en: Restarts Langfuse. It cannot be used until it is ready again. Existing files are not moved.
+      ko: Langfuse 재시작, 준비될 때까지 사용 불가. 기존 파일은 옮겨지지 않음.
+      zh: 重启 Langfuse，就绪前无法使用。现有文件不会迁移。
+      tc: 重新啟動 Langfuse，就緒前無法使用。不會移轉現有的檔案。
+      ja: Langfuseを再起動します。準備が完了するまで使用できません。既存のファイルは移動されません。
+    description:
+      en: >-
+        When this is on, SeaweedFS runs in the project with a 10 GiB volume and stores Langfuse's
+        files, which are the raw trace data and the images in traces. Turn this off to use a bucket
+        in external S3 storage, and then set the five parameters below. You can change this setting
+        later, but existing files are not moved.
+      ko: 켜면 프로젝트에서 10GiB 볼륨으로 SeaweedFS를 실행하여 Langfuse의 파일(수신한 트레이스 원본과 트레이스의 이미지)을 저장합니다. 끄면 아래 5개 항목에 입력한 외부 S3 스토리지의 버킷을 사용합니다. 나중에 변경할 수 있지만, 기존 데이터는 새 스토리지로 옮겨지지 않습니다.
+      zh: 在项目中运行 SeaweedFS（使用 10 GiB 的卷），用于存放 Langfuse 以文件形式保存的数据：收到的原始追踪数据及其中的图片。关闭后，改用外部 S3 存储的存储桶，由下方的五个参数指定。安装后可以更改，但已有数据不会在两者之间迁移。
+      tc: 開啟後，會在專案中執行 SeaweedFS，使用 10 GiB 的磁碟區，存放 Langfuse 以檔案形式保存的資料：收到的原始追蹤資料及其圖片。若要使用外部 S3 儲存的儲存貯體，請關閉此選項，並使用下方的五個參數指定該儲存貯體。之後可以變更，但不會移轉現有的檔案。
+      ja: 有効にすると、プロジェクトで10GiBのボリュームを使用するSeaweedFSを実行し、Langfuseのファイル(受信したトレースの原本と、トレース内の画像)を保存します。無効にすると、下の5つのパラメーターで指定する外部のS3ストレージのバケットを使用します。後から変更できますが、既存のデータは移動されません。
+  - name: s3Endpoint
+    type: string
+    default: ""
+    pattern: '^(https?://[A-Za-z0-9]([-A-Za-z0-9.]*[A-Za-z0-9])?(:[0-9]{1,5})?/?)?$'
+    label: {en: External S3 endpoint, ko: 외부 S3 엔드포인트, zh: 外部 S3 端点, tc: 外部 S3 端點, ja: 外部S3のエンドポイント}
+    effect:
+      en: If the built-in storage is off, restarts Langfuse. It cannot be used until it is ready again.
+      ko: 내장 스토리지를 끈 경우 Langfuse 재시작, 준비될 때까지 사용 불가.
+      zh: 如果已关闭内置存储，则重启 Langfuse，就绪前无法使用。
+      tc: 若已關閉內建儲存，會重新啟動 Langfuse，就緒前無法使用。
+      ja: 組み込みのストレージが無効の場合、Langfuseを再起動します。準備が完了するまで使用できません。
+    description:
+      en: >-
+        Address of the external S3 storage without the bucket name, such as
+        https://s3.ap-northeast-2.amazonaws.com. This value is used only when the built-in storage
+        is off.
+      ko: '외부 S3 스토리지의 주소를 버킷 없이 입력합니다(예: https://s3.ap-northeast-2.amazonaws.com). 내장 스토리지를 끈 경우에만 적용됩니다.'
+      zh: 外部 S3 存储的地址，不含存储桶，例如 https://s3.ap-northeast-2.amazonaws.com。仅在关闭内置存储时生效。
+      tc: 外部 S3 儲存的位址，不含儲存貯體，例如 https://s3.ap-northeast-2.amazonaws.com。僅在關閉內建儲存時生效。
+      ja: '外部のS3ストレージのアドレスを、バケットを含めずに入力します(例: https://s3.ap-northeast-2.amazonaws.com)。組み込みのストレージが無効の場合にのみ適用されます。'
+  - name: s3Region
+    type: string
+    default: us-east-1
+    pattern: '^[A-Za-z0-9-]*$'
+    label: {en: External S3 region, ko: 외부 S3 리전, zh: 外部 S3 区域, tc: 外部 S3 區域, ja: 外部S3のリージョン}
+    effect:
+      en: If the built-in storage is off, restarts Langfuse. It cannot be used until it is ready again.
+      ko: 내장 스토리지를 끈 경우 Langfuse 재시작, 준비될 때까지 사용 불가.
+      zh: 如果已关闭内置存储，则重启 Langfuse，就绪前无法使用。
+      tc: 若已關閉內建儲存，會重新啟動 Langfuse，就緒前無法使用。
+      ja: 組み込みのストレージが無効の場合、Langfuseを再起動します。準備が完了するまで使用できません。
+    description:
+      en: Region of the bucket. Keep us-east-1 if the storage has no regions.
+      ko: 버킷의 리전입니다. 리전이 없는 스토리지를 사용하면 us-east-1을 그대로 두세요.
+      zh: 存储桶所在的区域。如果存储没有区域，请保留 us-east-1。
+      tc: 儲存貯體所在的區域。如果儲存沒有區域，請保留 us-east-1。
+      ja: バケットのリージョンです。リージョンのないストレージでは、us-east-1のままにしてください。
+  - name: s3Bucket
+    type: string
+    default: ""
+    pattern: '^([a-z0-9][a-z0-9.-]{1,61}[a-z0-9])?$'
+    label: {en: External S3 bucket, ko: 외부 S3 버킷, zh: 外部 S3 存储桶, tc: 外部 S3 儲存貯體, ja: 外部S3のバケット}
+    effect:
+      en: If the built-in storage is off, restarts Langfuse. It cannot be used until it is ready again.
+      ko: 내장 스토리지를 끈 경우 Langfuse 재시작, 준비될 때까지 사용 불가.
+      zh: 如果已关闭内置存储，则重启 Langfuse，就绪前无法使用。
+      tc: 若已關閉內建儲存，會重新啟動 Langfuse，就緒前無法使用。
+      ja: 組み込みのストレージが無効の場合、Langfuseを再起動します。準備が完了するまで使用できません。
+    description:
+      en: >-
+        Name of an existing bucket that only this cluster uses. Before the stack changes anything,
+        it tests the bucket by writing, reading, listing, and deleting a small file.
+      ko: 기존 버킷의 이름입니다. 이 클러스터만 사용하는 버킷이어야 합니다. 변경을 적용하기 전에 스택이 버킷에서 작은 파일의 쓰기, 읽기, 목록 조회 및 삭제를 시도하여 확인합니다.
+      zh: 已有存储桶的名称，该存储桶须仅供此集群使用。在进行任何更改之前，堆栈会在其中写入、读取、列出并删除一个小文件，以检查存储桶是否可用。
+      tc: 現有儲存貯體的名稱，該儲存貯體只能供此叢集使用。進行任何變更之前，堆疊會在其中寫入、讀取、列出並刪除一個小檔案。
+      ja: 作成済みのバケットの名前です。このクラスター専用のバケットにしてください。変更を適用する前に、スタックがバケットで小さなファイルの書き込み、読み取り、一覧の取得、削除を行って確認します。
+  - name: s3Secret
+    type: string
+    default: ""
+    pattern: '^([a-z0-9]([-a-z0-9.]*[a-z0-9])?)?$'
+    picker: {kind: Secret, project: llm-gateway}
+    label: {en: External S3 key Secret, ko: 외부 S3 키 시크릿, zh: 外部 S3 密钥保密字典, tc: 外部 S3 金鑰祕密, ja: 外部S3のキー用シークレット}
+    effect:
+      en: If the built-in storage is off, restarts Langfuse. It cannot be used until it is ready again.
+      ko: 내장 스토리지를 끈 경우 Langfuse 재시작, 준비될 때까지 사용 불가.
+      zh: 如果已关闭内置存储，则重启 Langfuse，就绪前无法使用。
+      tc: 若已關閉內建儲存，會重新啟動 Langfuse，就緒前無法使用。
+      ja: 組み込みのストレージが無効の場合、Langfuseを再起動します。準備が完了するまで使用できません。
+    description:
+      en: >-
+        Secret in the project llm-gateway that contains the keys of the external S3 storage, under
+        accessKey and secretKey. Create the Secret before you install the stack.
+      ko: '스토리지의 액세스 키와 시크릿 키가 들어 있는 llm-gateway 프로젝트의 시크릿입니다(키 이름: accessKey, secretKey). 설치하기 전에 생성하세요.'
+      zh: 项目 llm-gateway 中存放该存储的密钥的保密字典，键为 accessKey 和 secretKey。请在安装前创建。
+      tc: 專案 llm-gateway 中存放外部 S3 儲存金鑰的祕密，鍵為 accessKey 和 secretKey。請在安裝前建立。
+      ja: ストレージのアクセスキーとシークレットキーを、それぞれキーaccessKeyとsecretKeyに保存した、プロジェクトllm-gatewayのシークレットです。インストールする前に作成してください。
+  - name: s3CaConfigMap
+    type: string
+    default: ""
+    pattern: '^([a-z0-9]([-a-z0-9.]*[a-z0-9])?)?$'
+    picker: {kind: ConfigMap, project: llm-gateway}
+    label: {en: External S3 CA certificate, ko: 외부 S3 CA 인증서, zh: 外部 S3 CA 证书, tc: 外部 S3 CA 憑證, ja: 外部S3のCA証明書}
+    effect:
+      en: If the built-in storage is off, restarts Langfuse. It cannot be used until it is ready again.
+      ko: 내장 스토리지를 끈 경우 Langfuse 재시작, 준비될 때까지 사용 불가.
+      zh: 如果已关闭内置存储，则重启 Langfuse，就绪前无法使用。
+      tc: 若已關閉內建儲存，會重新啟動 Langfuse，就緒前無法使用。
+      ja: 組み込みのストレージが無効の場合、Langfuseを再起動します。準備が完了するまで使用できません。
+    description:
+      en: >-
+        ConfigMap in the project llm-gateway that contains the CA certificate for verifying the
+        certificate of the external S3 storage, under the key ca.crt. Leave this field empty if the
+        storage uses HTTP or a certificate from a public authority.
+      ko: '스토리지의 인증서에 서명한 인증 기관의 인증서가 들어 있는 llm-gateway 프로젝트의 컨피그맵입니다(키 이름: ca.crt). http를 사용하거나 공인 인증 기관의 인증서를 사용하면 비워 두세요.'
+      zh: 项目 llm-gateway 中的配置字典，用于存放为该存储签发证书的发证机构的证书，键为 ca.crt。使用 http 或由公共发证机构签发的证书时，请留空。
+      tc: 專案 llm-gateway 中的設定字典，存放簽發該儲存憑證的憑證授權單位的憑證，鍵為 ca.crt。使用 http，或使用公開憑證授權單位簽發的憑證時，請留空。
+      ja: ストレージの証明書に署名した認証局の証明書をキーca.crtに保存した、プロジェクトllm-gatewayのConfigMapです。httpの場合と、公的な認証局の証明書の場合は、空のままにしてください。
+  tasks:
+  # Each has a database of its own: the migrations of both take a schema for themselves.
+  - name: gatewaydb
+    helm:
+      app: postgresql-cluster
+      version: 1.1.3
+      project: llm-gateway
+      releaseName: litellm-db
+      # The connections are for gatewayMax pods of LiteLLM, twice while an upgrade replaces them.
+      values: |
+        auth: {database: litellm, username: litellm}
+        instances: "{{ .Values.dbReplicas }}"
+        persistence: {size: "{{ .Values.gatewayDbStorage }}"}
+        parameters: {max_connections: "220"}
+    outputs:
+    - {name: host, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: llm-gateway, name: litellm-db-connection, jsonPath: .data.host}}
+    - {name: port, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: llm-gateway, name: litellm-db-connection, jsonPath: .data.port}}
+    - {name: database, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: llm-gateway, name: litellm-db-connection, jsonPath: .data.database}}
+    - {name: username, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: llm-gateway, name: litellm-db-connection, jsonPath: .data.username}}
+    - {name: passwordSecret, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: llm-gateway, name: litellm-db-connection, jsonPath: .data.passwordSecret}}
+  - name: tracedb
+    helm:
+      app: postgresql-cluster
+      version: 1.1.3
+      project: llm-gateway
+      releaseName: langfuse-db
+      values: |
+        auth: {database: langfuse, username: langfuse}
+        instances: "{{ .Values.dbReplicas }}"
+        persistence: {size: "{{ .Values.traceDbStorage }}"}
+    outputs:
+    - {name: host, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: llm-gateway, name: langfuse-db-connection, jsonPath: .data.host}}
+    - {name: port, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: llm-gateway, name: langfuse-db-connection, jsonPath: .data.port}}
+    - {name: database, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: llm-gateway, name: langfuse-db-connection, jsonPath: .data.database}}
+    - {name: username, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: llm-gateway, name: langfuse-db-connection, jsonPath: .data.username}}
+    - {name: passwordSecret, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: llm-gateway, name: langfuse-db-connection, jsonPath: .data.passwordSecret}}
+  - name: valkey
+    helm:
+      # Up to 1.0.8 this release was of the app valkey, one server. valkey-cluster takes over its
+      # volume, password and address, so an upgrade keeps what is in it.
+      app: valkey-cluster
+      version: 1.0.2
+      project: llm-gateway
+      releaseName: valkey
+      # Langfuse's queue of traces not written yet, which must survive a restart, and LiteLLM's
+      # counters. Nothing may be thrown out early.
+      values: |
+        replicas: "{{ .Values.valkeyReplicas }}"
+        maxmemoryPolicy: noeviction
+    outputs:
+    - {name: host, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: llm-gateway, name: valkey-connection, jsonPath: .data.host}}
+    - {name: port, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: llm-gateway, name: valkey-connection, jsonPath: .data.port}}
+    - {name: passwordSecret, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: llm-gateway, name: valkey-connection, jsonPath: .data.passwordSecret}}
+  - name: storage
+    helm:
+      # Up to 1.0.12 this release was of the app seaweedfs. object-storage has the same SeaweedFS in it,
+      # with its volume, keys and address, or none and a bucket outside, which it tries first.
+      app: object-storage
+      version: 1.0.1
+      project: llm-gateway
+      releaseName: seaweedfs
+      values: |
+        seaweedfs:
+          enabled: "{{ .Values.builtInStorage }}"
+          buckets: [langfuse]
+        s3:
+          endpoint: "{{ .Values.s3Endpoint }}"
+          region: "{{ .Values.s3Region }}"
+          bucket: "{{ .Values.s3Bucket }}"
+          checkPrefix: events/
+          secret: "{{ .Values.s3Secret }}"
+          caConfigMap: "{{ .Values.s3CaConfigMap }}"
+    outputs:
+    - {name: endpoint, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: llm-gateway, name: seaweedfs-connection, jsonPath: .data.endpoint}}
+    - {name: region, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: llm-gateway, name: seaweedfs-connection, jsonPath: .data.region}}
+    - {name: accessKeySecret, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: llm-gateway, name: seaweedfs-connection, jsonPath: .data.accessKeySecret}}
+  - name: clickhouse
+    helm:
+      app: clickhouse
+      version: 1.1.1
+      project: llm-gateway
+      releaseName: clickhouse
+      values: |
+        auth: {database: langfuse, username: langfuse}
+        persistence: {size: "{{ .Values.traceStorage }}"}
+    outputs:
+    - {name: host, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: llm-gateway, name: clickhouse-connection, jsonPath: .data.host}}
+    - {name: httpPort, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: llm-gateway, name: clickhouse-connection, jsonPath: .data.httpPort}}
+    - {name: nativePort, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: llm-gateway, name: clickhouse-connection, jsonPath: .data.nativePort}}
+    - {name: database, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: llm-gateway, name: clickhouse-connection, jsonPath: .data.database}}
+    - {name: username, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: llm-gateway, name: clickhouse-connection, jsonPath: .data.username}}
+    - {name: passwordSecret, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: llm-gateway, name: clickhouse-connection, jsonPath: .data.passwordSecret}}
+  - name: langfuse
+    dependsOn: [tracedb, valkey, storage, clickhouse]
+    # Its first start makes the schemas of two databases.
+    timeout: 30m
+    helm:
+      app: langfuse
+      version: 1.3.1
+      project: llm-gateway
+      releaseName: langfuse
+      # The playground may call the gateway: Langfuse refuses addresses in the cluster otherwise.
+      values: |
+        url: "{{ if and .Values.publishLangfuse .Values.host }}{{ .Values.scheme }}://{{ .Values.host }}{{ else }}http://localhost:3000{{ end }}"
+        route: {hostname: "{{ if .Values.publishLangfuse }}{{ .Values.host }}{{ end }}"}
+        signUp: "{{ .Values.signUp }}"
+        traceDays: "{{ .Values.traceDays }}"
+        extraEnv:
+        - {name: LANGFUSE_LLM_CONNECTION_WHITELISTED_HOST, value: litellm.llm-gateway.svc}
+        postgresql: {enabled: false}
+        valkey: {enabled: false}
+        clickhouse: {enabled: false}
+        seaweedfs: {enabled: false}
+        externalPostgresql:
+          host: "{{ .Outputs.tracedb.host }}"
+          port: "{{ .Outputs.tracedb.port }}"
+          database: "{{ .Outputs.tracedb.database }}"
+          username: "{{ .Outputs.tracedb.username }}"
+          passwordSecret: {name: "{{ .Outputs.tracedb.passwordSecret }}"}
+        externalValkey:
+          host: "{{ .Outputs.valkey.host }}"
+          port: "{{ .Outputs.valkey.port }}"
+          passwordSecret: {name: "{{ .Outputs.valkey.passwordSecret }}"}
+        externalClickhouse:
+          host: "{{ .Outputs.clickhouse.host }}"
+          httpPort: "{{ .Outputs.clickhouse.httpPort }}"
+          nativePort: "{{ .Outputs.clickhouse.nativePort }}"
+          database: "{{ .Outputs.clickhouse.database }}"
+          username: "{{ .Outputs.clickhouse.username }}"
+          passwordSecret: {name: "{{ .Outputs.clickhouse.passwordSecret }}"}
+        s3: {bucket: "{{ if .Values.builtInStorage }}langfuse{{ else }}{{ .Values.s3Bucket }}{{ end }}"}
+        externalS3:
+          endpoint: "{{ .Outputs.storage.endpoint }}"
+          region: "{{ .Outputs.storage.region }}"
+          accessKeySecret: {name: "{{ .Outputs.storage.accessKeySecret }}"}
+          caConfigMap: "{{ if not .Values.builtInStorage }}{{ .Values.s3CaConfigMap }}{{ end }}"
+    outputs:
+    - {name: baseURL, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: llm-gateway, name: langfuse-connection, jsonPath: .data.baseURL}}
+    - {name: apiKeySecret, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: llm-gateway, name: langfuse-connection, jsonPath: .data.apiKeySecret}}
+    - {name: adminEmail, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: llm-gateway, name: langfuse-connection, jsonPath: .data.adminEmail}}
+    - {name: adminPasswordSecret, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: llm-gateway, name: langfuse-connection, jsonPath: .data.adminPasswordSecret}}
+  - name: litellm
+    dependsOn: [gatewaydb, valkey, langfuse]
+    timeout: 30m
+    helm:
+      app: litellm
+      version: 1.4.10
+      project: llm-gateway
+      releaseName: litellm
+      # Its API is under /litellm, beside Langfuse on the one hostname that HTTPS serves. It is not
+      # told that address (PROXY_BASE_URL): the admin page would send whoever signs in through
+      # kubectl port-forward there, where it is not. langfuse_otel is the callback for a Langfuse
+      # that takes traces over OpenTelemetry alone, as version 4 does. The registration key and the
+      # management key are for the platform, which adds the cluster's models and keeps the API keys of
+      # its workspaces.
+      values: |
+        rootPath: /litellm
+        route: {hostname: "{{ if .Values.publishApi }}{{ .Values.host }}{{ end }}"}
+        registration: {enabled: true}
+        management: {enabled: true}
+        autoscaling:
+          enabled: true
+          minReplicas: "{{ .Values.gatewayMin }}"
+          maxReplicas: "{{ .Values.gatewayMax }}"
+        networkPolicy: {egress: {enabled: "{{ .Values.limitEgress }}"}}
+        tracing: {enabled: "{{ .Values.tracing }}"}
+        config:
+          litellm_settings:
+            callbacks: [langfuse_otel]
+            turn_off_message_logging: "{{ .Values.hideMessages }}"
+            timezone: "{{ .Values.budgetTimezone }}"
+        extraEnv:
+        - {name: LANGFUSE_OTEL_HOST, value: "{{ .Outputs.langfuse.baseURL }}"}
+        - name: LANGFUSE_PUBLIC_KEY
+          valueFrom: {secretKeyRef: {name: "{{ .Outputs.langfuse.apiKeySecret }}", key: public-key}}
+        - name: LANGFUSE_SECRET_KEY
+          valueFrom: {secretKeyRef: {name: "{{ .Outputs.langfuse.apiKeySecret }}", key: secret-key}}
+        database:
+          host: "{{ .Outputs.gatewaydb.host }}"
+          port: "{{ .Outputs.gatewaydb.port }}"
+          name: "{{ .Outputs.gatewaydb.database }}"
+          user: "{{ .Outputs.gatewaydb.username }}"
+          passwordSecret: {name: "{{ .Outputs.gatewaydb.passwordSecret }}"}
+          maxConnections: 220
+        # What the platform's rules for questions and answers are kept in, and what they find.
+        guardrails: {enabled: true, cluster: litellm-db}
+        # The platform may have questions and answers kept with its records, and calls refused while those cannot be
+        # stored. Neither happens until its administrator says so.
+        records: {enabled: true}
+        valkey:
+          host: "{{ .Outputs.valkey.host }}"
+          port: "{{ .Outputs.valkey.port }}"
+          passwordSecret: {name: "{{ .Outputs.valkey.passwordSecret }}"}
+    outputs:
+    - {name: baseURL, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: llm-gateway, name: litellm-connection, jsonPath: .data.baseURL}}
+    - {name: apiKeySecret, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: llm-gateway, name: litellm-connection, jsonPath: .data.apiKeySecret}}
+  # What the data of each task is, for the page of the stack's backups. It describes, and backs up nothing: that is the
+  # policies' of the cluster. resources are the objects in the stack's project.
+  backup:
+  - name: gatewaydb
+    contents:
+    - title: {en: Keys and limits, ko: 키와 한도, zh: 密钥和上限, tc: 金鑰和上限, ja: キーと上限}
+      description:
+        en: 'API keys, groups, usage limits'
+        ko: 'API 키, 그룹, 사용 한도'
+        zh: API 密钥、用户组、用量上限
+        tc: API 金鑰、群組、使用量上限
+        ja: APIキー、グループ、使用量上限
+    - title: {en: Request records, ko: 요청 기록, zh: 请求记录, tc: 請求記錄, ja: リクエストの記録}
+      tables: ['LiteLLM_SpendLog*', 'LiteLLM_Daily*', LiteLLM_ErrorLogs]
+      description:
+        en: 'Time, key, model, tokens'
+        ko: '시각, 키, 모델, 토큰'
+        zh: 时间、密钥、模型、token 数
+        tc: 時間、金鑰、模型、詞元
+        ja: 日時、キー、モデル、トークン数
+  - name: tracedb
+    contents:
+    - title: {en: Accounts and projects, ko: 계정과 프로젝트, zh: 账户和项目, tc: 帳戶和專案, ja: アカウントとプロジェクト}
+      description:
+        en: 'Users, projects, and API keys of Langfuse'
+        ko: 'Langfuse의 사용자, 프로젝트, API 키'
+        zh: Langfuse 的用户、项目和 API 密钥
+        tc: Langfuse 的使用者、專案和 API 金鑰
+        ja: Langfuseのユーザー、プロジェクト、APIキー
+    - title: {en: Prompts and evaluations, ko: 프롬프트와 평가, zh: 提示词和评估, tc: 提示詞和評估, ja: プロンプトと評価}
+      tables: [prompts, 'prompt_*', score_configs, 'annotation_queue*', datasets, 'dataset_*', eval_templates, evaluators, evaluator_versions, 'evaluation_*', 'facet_evaluator_*', job_configurations, job_executions, default_llm_models, llm_schemas, llm_tools]
+      description:
+        en: 'Prompts, settings of evaluations'
+        ko: '프롬프트, 평가 설정'
+        zh: 提示词、评估设置
+        tc: 提示詞、評估設定
+        ja: プロンプト、評価の設定
+  - name: resources
+    contents:
+    - title: {en: Gateway settings, ko: 게이트웨이 설정, zh: 网关设置, tc: 閘道設定, ja: ゲートウェイの設定}
+      description:
+        en: Settings and addresses of the apps
+        ko: 앱의 설정과 주소
+        zh: 应用的设置和地址
+        tc: 應用程式的設定和位址
+        ja: アプリの設定とアドレス
+    - title: {en: Secrets, ko: 시크릿, zh: 保密字典, tc: 祕密, ja: シークレット}
+      kinds: [secrets]
+      description:
+        en: 'Administrator keys, passwords'
+        ko: '관리 키, 비밀번호'
+        zh: 管理员密钥、密码
+        tc: 管理員金鑰、密碼
+        ja: 管理用のキー、パスワード
+  - name: storage
+    contents:
+    - title: {en: Request traces, ko: 요청 트레이스, zh: 请求追踪数据, tc: 請求的追蹤資料, ja: リクエストのトレース}
+      description:
+        en: 'Traces as they came in, with questions and answers only if you chose to record them'
+        ko: 수신한 트레이스 원본. 질문과 답변은 기록하도록 설정한 경우에만 포함
+        zh: 收到的原始追踪数据，仅在设置为记录时包含提问和回答
+        tc: 收到的原始追蹤資料，僅在設定為記錄時包含提問和回答
+        ja: 受信したトレースの原本。質問と回答は、記録するように設定した場合にのみ含まれます
+  - name: clickhouse
+    contents:
+    - title: {en: Trace search and statistics, ko: 트레이스 검색과 통계, zh: 追踪数据搜索和统计, tc: 追蹤資料的搜尋和統計, ja: トレースの検索と統計}
+      description:
+        en: 'What Langfuse lists and counts: requests, tokens, cost'
+        ko: 'Langfuse의 목록과 집계: 요청, 토큰, 비용'
+        zh: Langfuse 的列表和统计：请求、token 数、费用
+        tc: Langfuse 的清單和統計：請求、詞元、成本
+        ja: 'Langfuseの一覧と集計: リクエスト、トークン数、コスト'
+  - name: valkey
+    excluded: Recomputed
+    contents:
+    - title: {en: Usage counters in Valkey, ko: Valkey의 사용량 집계, zh: Valkey 中的用量计数, tc: Valkey 中的使用量計數器, ja: Valkeyの使用量の集計}
+      description:
+        en: Counted again from the database after a restart.
+        ko: 다시 시작하면 데이터베이스에서 다시 계산합니다.
+        zh: 重启后根据数据库重新计算。
+        tc: 重新啟動後，會根據資料庫重新計算。
+        ja: 再起動後に、データベースから再計算されます。
+  - name: models
+    excluded: DownloadedAgain
+    contents:
+    - title: {en: Model files, ko: 모델 파일, zh: 模型文件, tc: 模型檔案, ja: モデルのファイル}
+      description:
+        en: Downloaded again from where they came from.
+        ko: 원본 저장소에서 다시 다운로드합니다.
+        zh: 从原始来源重新下载。
+        tc: 從原始存放庫重新下載。
+        ja: 元のリポジトリから再度ダウンロードされます。
+  - name: kv-cache
+    excluded: Recreated
+    contents:
+    - title: {en: KV cache, ko: KV 캐시, zh: KV 缓存, tc: KV 快取, ja: KVキャッシュ}
+      description:
+        en: Filled again as requests are answered.
+        ko: 요청을 처리하면서 다시 채워집니다.
+        zh: 处理请求时会重新填充。
+        tc: 處理請求時會重新填入。
+        ja: リクエストの処理に伴って、再度蓄積されます。
+  outputs:
+  - name: url
+    description: >-
+      Langfuse's address, where you view the traces. If Langfuse is not public, this is a localhost
+      address that works only while kubectl port-forward -n llm-gateway svc/langfuse 3000 is running
+      on your computer.
+    descriptions:
+      ko: 트레이스를 보는 Langfuse의 주소입니다. Langfuse를 공개하지 않으면 localhost 주소가 표시되며, 사용 중인 컴퓨터에서 kubectl port-forward -n llm-gateway svc/langfuse 3000을 실행하는 동안에만 접속할 수 있습니다.
+      zh: Langfuse 的地址，用于查看追踪数据。如果未公开 Langfuse，则显示 localhost 地址，仅当本地计算机上正在运行 kubectl port-forward -n llm-gateway svc/langfuse 3000 时可用。
+      tc: Langfuse 的位址，可在此檢視追蹤資料。如果未公開 Langfuse，則為 localhost 位址，僅在您的電腦上執行 kubectl port-forward -n llm-gateway svc/langfuse 3000 時可用。
+      ja: Langfuseのアドレスです。トレースの表示に使用します。Langfuseを公開していない場合はlocalhostのアドレスで、お使いのコンピューターでkubectl port-forward -n llm-gateway svc/langfuse 3000を実行している間に使用できます。
+    value: "{{ if and .Values.publishLangfuse .Values.host }}{{ .Values.scheme }}://{{ .Values.host }}/{{ else }}http://localhost:3000/{{ end }}"
+  - name: adminEmail
+    description: The email address for signing in to Langfuse.
+    descriptions:
+      ko: Langfuse에 로그인할 때 사용하는 이메일입니다.
+      zh: 用于登录 Langfuse 的邮箱。
+      tc: 用來登入 Langfuse 的電子郵件地址。
+      ja: Langfuseへのログインに使用するメールアドレスです。
+    value: "{{ .Outputs.langfuse.adminEmail }}"
+  - name: adminSecret
+    description: The Secret that holds the password for signing in to Langfuse, under the key admin-password.
+    descriptions:
+      ko: 'Langfuse에 로그인할 때 사용하는 비밀번호가 들어 있는 시크릿입니다(키 이름: admin-password).'
+      zh: 存放 Langfuse 登录密码的保密字典，键为 admin-password。
+      tc: 存放 Langfuse 登入密碼的祕密，鍵為 admin-password。
+      ja: Langfuseの管理者のパスワードをキーadmin-passwordに保存したシークレットです。
+    value: "llm-gateway/{{ .Outputs.langfuse.adminPasswordSecret }}"
+  - name: gatewayURL
+    description: >-
+      The address of LiteLLM's admin page, where you manage models and keys. It works only while
+      kubectl port-forward -n llm-gateway svc/litellm 4000 is running on your computer. The username
+      is admin.
+    descriptions:
+      ko: 모델과 키를 관리하는 LiteLLM 관리 페이지의 주소입니다. 사용 중인 컴퓨터에서 kubectl port-forward -n llm-gateway svc/litellm 4000을 실행하는 동안 접속할 수 있습니다. 사용자 이름은 admin입니다.
+      zh: LiteLLM 管理页面的地址，用于管理模型和密钥，仅当本地计算机上正在运行 kubectl port-forward -n llm-gateway svc/litellm 4000 时可用。用户名为 admin。
+      tc: LiteLLM 管理頁面的位址，可在此管理模型和金鑰。僅在您的電腦上執行 kubectl port-forward -n llm-gateway svc/litellm 4000 時可用。使用者為 admin。
+      ja: LiteLLMの管理ページのアドレスです。モデルとキーを管理します。お使いのコンピューターでkubectl port-forward -n llm-gateway svc/litellm 4000を実行している間に使用できます。ユーザー名はadminです。
+    value: http://localhost:4000/litellm/ui/
+  - name: gatewaySecret
+    description: The Secret that holds the password of LiteLLM's admin page, under the key master-key.
+    descriptions:
+      ko: 'LiteLLM 관리 페이지의 비밀번호가 들어 있는 시크릿입니다(키 이름: master-key).'
+      zh: 存放 LiteLLM 管理页面密码的保密字典，键为 master-key。
+      tc: 存放 LiteLLM 管理頁面密碼的祕密，鍵為 master-key。
+      ja: LiteLLMの管理ページのパスワードをキーmaster-keyに保存したシークレットです。
+    value: llm-gateway/litellm
+  - name: apiURL
+    description: The address of the OpenAI-compatible API inside the cluster.
+    descriptions:
+      ko: OpenAI 호환 API의 클러스터 내부 주소입니다.
+      zh: 兼容 OpenAI 的 API 的集群内地址。
+      tc: 與 OpenAI 相容的 API 在叢集內的位址。
+      ja: OpenAI互換APIのクラスター内アドレスです。
+    value: "{{ .Outputs.litellm.baseURL }}"
+  - name: publicApiURL
+    description: The address of the OpenAI-compatible API from outside the cluster, or none if the API is not public.
+    descriptions:
+      ko: OpenAI 호환 API의 외부 주소입니다. API를 공개하지 않으면 none입니다.
+      zh: 兼容 OpenAI 的 API 的外部地址；API 未公开时为 none。
+      tc: 與 OpenAI 相容的 API 在叢集外部的位址；未公開 API 時為 none。
+      ja: OpenAI互換APIのクラスター外からのアドレスです。APIを公開していない場合はnoneです。
+    value: "{{ if and .Values.publishApi .Values.host }}{{ .Values.scheme }}://{{ .Values.host }}/litellm/v1{{ else }}none{{ end }}"
+  - name: apiKeySecret
+    description: The Secret that holds an API key for the models, under the key api-key.
+    descriptions:
+      ko: '모델을 호출할 때 사용하는 API 키가 들어 있는 시크릿입니다(키 이름: api-key).'
+      zh: 存放用于调用模型的 API 密钥的保密字典，键为 api-key。
+      tc: 存放模型 API 金鑰的祕密，鍵為 api-key。
+      ja: モデルを呼び出すAPIキーをキーapi-keyに保存したシークレットです。
+    value: "llm-gateway/{{ .Outputs.litellm.apiKeySecret }}"
+  - name: tracingURL
+    description: Langfuse's address inside the cluster, for programs that send their own traces.
+    descriptions:
+      ko: 자체 트레이스를 보내는 프로그램에서 사용하는 Langfuse의 클러스터 내부 주소입니다.
+      zh: Langfuse 的集群内地址，供自行发送追踪数据的程序使用。
+      tc: Langfuse 在叢集內的位址，供自行傳送追蹤資料的程式使用。
+      ja: Langfuseのクラスター内アドレスです。独自のトレースを送信するプログラムで使用します。
+    value: "{{ .Outputs.langfuse.baseURL }}"
+  - name: tracingKeySecret
+    description: The Secret that holds the API keys for sending traces to Langfuse, under public-key and secret-key.
+    descriptions:
+      ko: 'Langfuse에 트레이스를 보낼 때 사용하는 API 키가 들어 있는 시크릿입니다(키 이름: public-key, secret-key).'
+      zh: 存放向 Langfuse 发送追踪数据所用 API 密钥的保密字典，键为 public-key 和 secret-key。
+      tc: 存放 API 金鑰的祕密，用於將追蹤資料傳送至 Langfuse，鍵為 public-key 和 secret-key。
+      ja: Langfuseへのトレースの送信に使用するAPIキー(公開キーとシークレットキー)を、それぞれキーpublic-keyとsecret-keyに保存したシークレットです。
+    value: "llm-gateway/{{ .Outputs.langfuse.apiKeySecret }}"

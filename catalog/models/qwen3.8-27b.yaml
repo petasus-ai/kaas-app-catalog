@@ -9,7 +9,7 @@ descriptions:
   ja: 社内アシスタントや文書業務に幅広く使える汎用モデルです。
 # Offered before its tests on a GPU, and named so in the App Store. 1.0.0, without offerUntested, comes
 # once every profile here has passed.
-chartVersion: 0.1.10
+chartVersion: 0.1.11
 offerUntested: true
 kind: chat
 use: chat

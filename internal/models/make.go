@@ -14,10 +14,10 @@ import (
 
 	"sigs.k8s.io/yaml"
 
-	"github.com/petasus-ai/kaas-app-catalog/internal/constants"
-	"github.com/petasus-ai/kaas-app-catalog/internal/icons"
-	"github.com/petasus-ai/kaas-app-catalog/internal/level"
-	"github.com/petasus-ai/kaas-app-catalog/internal/vendored"
+	"github.com/petasus-ai/kaas-catalog/internal/constants"
+	"github.com/petasus-ai/kaas-catalog/internal/icons"
+	"github.com/petasus-ai/kaas-catalog/internal/level"
+	"github.com/petasus-ai/kaas-catalog/internal/vendored"
 )
 
 // category is the model apps' in the App Store.

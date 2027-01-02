@@ -1,4 +1,4 @@
-# The catalog's image, quay.io/edgestack/kaas-app-catalog: the tool (kaas-catalog), the
+# The catalog's image, quay.io/edgestack/kaas-catalog: the tool (kaas-catalog), the
 # catalog's charts packaged (/catalog/charts), its stack templates (/catalog/templates) and the
 # import's settings (/catalog/import-config.yaml), the apps' descriptions in the console's
 # languages (/catalog/descriptions) and the level of each chart and template

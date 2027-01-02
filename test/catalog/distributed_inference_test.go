@@ -4,7 +4,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/petasus-ai/kaas-app-catalog/internal/templates"
+	"github.com/petasus-ai/kaas-catalog/internal/templates"
 )
 
 // The template distributed-inference-base installs the three operators of distributed-inference, the

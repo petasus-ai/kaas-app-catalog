@@ -55,7 +55,7 @@ cpu:
     tc: 在 CPU 上速度最快的小型嵌入模型。
     zh: 在 CPU 上速度最快的小型嵌入模型。
   engine:
-    chart: 1.0.0
+    chart: 1.0.1
     name: llama-cpp
     version: b13880
   featured: true
@@ -184,7 +184,7 @@ descriptions:
   zh: 可一次读取长文档的小型嵌入模型。
 displayName: embeddinggemma-2
 engine:
-  chart: 1.9.2
+  chart: 1.9.3
   name: vllm
   version: 0.36.0
 kind: embedding

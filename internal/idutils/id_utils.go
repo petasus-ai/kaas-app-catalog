@@ -14,7 +14,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
-// Changed for kaas-app-catalog (2026): taken from petasus-ai/openpitrix-jobs (pkg/idutils,
+// Changed for kaas-catalog (2026): taken from petasus-ai/openpitrix-jobs (pkg/idutils,
 // ad585b8), with reverse in place of github.com/golang/example/stringutil.
 
 package idutils

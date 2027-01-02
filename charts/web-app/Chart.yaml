@@ -7,12 +7,12 @@ description: >-
 type: application
 # The catalog's own version of the chart; appVersion is the sample's Bun. A change, of the chart,
 # the sample or the image, is a new version: a released stack template names this one for good.
-version: 1.0.2
+version: 1.0.3
 appVersion: "1.5.0"
 kubeVersion: ">=1.30.0-0"
-home: https://github.com/petasus-ai/kaas-app-catalog
+home: https://github.com/petasus-ai/kaas-catalog
 sources:
-- https://github.com/petasus-ai/kaas-app-catalog
+- https://github.com/petasus-ai/kaas-catalog
 - https://github.com/oven-sh/bun
 keywords:
 - web
@@ -23,6 +23,6 @@ annotations:
   catalog.petasus.io/license: "MIT; Bun links WebKit's JavaScriptCore, LGPL-2.0"
 maintainers:
 - name: Petasus
-  url: https://github.com/petasus-ai/kaas-app-catalog
+  url: https://github.com/petasus-ai/kaas-catalog
 # A browser window drawn for the catalog, from catalog/icons (make icons).
 icon: data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMUI3RjQ1IiBzdHJva2Utd2lkdGg9IjEuOCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cmVjdCB4PSIzIiB5PSI0IiB3aWR0aD0iMTgiIGhlaWdodD0iMTYiIHJ4PSIyLjQiLz48cGF0aCBkPSJNMyA4LjZoMThNMTAgMTEuNmwtMi40IDIuNCAyLjQgMi40TTE0IDExLjZsMi40IDIuNC0yLjQgMi40Ii8+PC9zdmc+Cg==

@@ -9,12 +9,12 @@ description: >-
 type: application
 # The catalog's own version of the chart; OpenProject's is appVersion. A change, of the chart or an
 # image, is a new version: a released stack template names this one for good.
-version: 1.1.0
+version: 1.1.1
 appVersion: "18.0.3"
 kubeVersion: ">=1.30.0-0"
 home: https://www.openproject.org
 sources:
-- https://github.com/petasus-ai/kaas-app-catalog
+- https://github.com/petasus-ai/kaas-catalog
 - https://github.com/opf/openproject
 - https://github.com/memcached/memcached
 keywords:
@@ -27,12 +27,12 @@ annotations:
   catalog.petasus.io/license: "OpenProject GPL-3.0; memcached BSD-3-Clause; PostgreSQL PostgreSQL License; postgres_exporter Apache-2.0"
 maintainers:
 - name: Petasus
-  url: https://github.com/petasus-ai/kaas-app-catalog
+  url: https://github.com/petasus-ai/kaas-catalog
 # OpenProject's logo, from catalog/icons (make icons).
 icon: data:image/webp;base64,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
 
 # A copy of the catalog's postgresql, in charts/ (hack/vendor/charts/openproject.yaml).
 dependencies:
 - name: postgresql
-  version: 1.1.0
+  version: 1.1.1
   condition: postgresql.enabled

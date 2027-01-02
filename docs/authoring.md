@@ -149,7 +149,7 @@ You need Go (the version in `go.mod`), Helm, `kubectl`, `git`, and a cluster to 
 [kind](https://kind.sigs.k8s.io) on a laptop is enough for most apps:
 
 ```sh
-git clone https://github.com/petasus-ai/kaas-app-catalog && cd kaas-app-catalog
+git clone https://github.com/petasus-ai/kaas-catalog && cd kaas-catalog
 kind create cluster --name catalog --kubeconfig /tmp/catalog.kubeconfig
 export KUBECONFIG=/tmp/catalog.kubeconfig
 # The routes of stack templates are objects of the Gateway API.

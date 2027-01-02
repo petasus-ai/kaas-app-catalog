@@ -14,7 +14,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
-// Changed for kaas-app-catalog (2026): taken from petasus-ai/openpitrix-jobs
+// Changed for kaas-catalog (2026): taken from petasus-ai/openpitrix-jobs
 // (cmd/import-app/import.go, ad585b8) and made a package. It writes through a
 // controller-runtime client instead of the generated clientset, reads import-config.yaml
 // without viper, leaves out the charts that need a switch that is off, puts the site's
@@ -47,14 +47,14 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/yaml"
 
-	"github.com/petasus-ai/kaas-app-catalog/internal/apis/application/v1alpha1"
-	"github.com/petasus-ai/kaas-app-catalog/internal/constants"
-	"github.com/petasus-ai/kaas-app-catalog/internal/descriptions"
-	"github.com/petasus-ai/kaas-app-catalog/internal/idutils"
-	"github.com/petasus-ai/kaas-app-catalog/internal/level"
-	"github.com/petasus-ai/kaas-app-catalog/internal/registry"
-	"github.com/petasus-ai/kaas-app-catalog/internal/requires"
-	"github.com/petasus-ai/kaas-app-catalog/internal/s3"
+	"github.com/petasus-ai/kaas-catalog/internal/apis/application/v1alpha1"
+	"github.com/petasus-ai/kaas-catalog/internal/constants"
+	"github.com/petasus-ai/kaas-catalog/internal/descriptions"
+	"github.com/petasus-ai/kaas-catalog/internal/idutils"
+	"github.com/petasus-ai/kaas-catalog/internal/level"
+	"github.com/petasus-ai/kaas-catalog/internal/registry"
+	"github.com/petasus-ai/kaas-catalog/internal/requires"
+	"github.com/petasus-ai/kaas-catalog/internal/s3"
 )
 
 // BuiltinKey marks the apps the catalog imports.

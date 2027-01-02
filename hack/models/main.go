@@ -24,8 +24,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/petasus-ai/kaas-app-catalog/internal/icons"
-	"github.com/petasus-ai/kaas-app-catalog/internal/models"
+	"github.com/petasus-ai/kaas-catalog/internal/icons"
+	"github.com/petasus-ai/kaas-catalog/internal/models"
 )
 
 // dynamoChart is the chart with Dynamo's image, which has a vLLM of its own.

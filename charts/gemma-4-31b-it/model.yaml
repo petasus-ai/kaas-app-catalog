@@ -52,7 +52,7 @@ descriptions:
   zh: 支持多种语言的通用聊天模型。
 displayName: gemma-4-31B-it
 engine:
-  chart: 1.9.2
+  chart: 1.9.3
   name: vllm
   version: 0.36.0
 imageInput: true

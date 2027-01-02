@@ -8,12 +8,12 @@ description: >-
 type: application
 # The catalog's own version of the chart; Dify's is appVersion. A change, of the chart or an image,
 # is a new version: a released stack template names this one for good.
-version: 1.1.0
+version: 1.1.1
 appVersion: "1.21.1"
 kubeVersion: ">=1.30.0-0"
 home: https://dify.ai
 sources:
-- https://github.com/petasus-ai/kaas-app-catalog
+- https://github.com/petasus-ai/kaas-catalog
 - https://github.com/langgenius/dify
 - https://github.com/langgenius/dify-plugin-daemon
 - https://github.com/langgenius/dify-sandbox
@@ -28,17 +28,17 @@ annotations:
   catalog.petasus.io/image-paths: qdrant/qdrant/image/repository
 maintainers:
 - name: Petasus
-  url: https://github.com/petasus-ai/kaas-app-catalog
+  url: https://github.com/petasus-ai/kaas-catalog
 # Dify's logo, from catalog/icons (make icons).
 icon: data:image/webp;base64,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
 # The catalog's own charts, copied by hack/vendor. Without a repository: they come from charts/.
 dependencies:
 - name: postgresql
-  version: 1.1.0
+  version: 1.1.1
   condition: postgresql.enabled
 - name: valkey
-  version: 1.1.0
+  version: 1.1.1
   condition: valkey.enabled
 - name: qdrant
-  version: 1.0.1
+  version: 1.0.2
   condition: qdrant.enabled

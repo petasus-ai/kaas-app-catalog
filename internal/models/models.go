@@ -25,7 +25,7 @@ import (
 	"github.com/Masterminds/semver/v3"
 	"sigs.k8s.io/yaml"
 
-	"github.com/petasus-ai/kaas-app-catalog/internal/descriptions"
+	"github.com/petasus-ai/kaas-catalog/internal/descriptions"
 )
 
 const (

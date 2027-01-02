@@ -1,0 +1,315 @@
+# The RAG platform: PostgreSQL, Valkey, Qdrant and SeaweedFS side by side, then Dify, which keeps
+# its data in the four, then a route on the cluster's shared Gateway. sync-templates
+# (internal/templates) makes it once the cluster has the Gateway, the placeholders filled from it
+# (${ROUTE_DOMAIN}, ${ROUTE_SCHEME}), released and labelled built-in. A released version never
+# changes: a fix is a new file, the next version.
+#
+# The operator CloudNativePG, the app cloudnative-pg, runs its PostgreSQL. A cluster has one operator for all
+# its databases, so the template asks for it rather than installs it.
+#
+# The display name is in English. The description, the outputs' descriptions and the parameters'
+# labels and descriptions are in the console's five languages, in the terms of ks-console's
+# glossaries (docs/localization/glossary-*.md).
+apiVersion: stacks.petasus.io/v1alpha1
+kind: StackTemplate
+metadata:
+  name: rag-platform-1.0.8
+  annotations:
+    # The color of its frame in the App Store, and its drawing, from catalog/icons (make icons).
+    catalog.petasus.io/area: ai
+    catalog.petasus.io/icon: data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMDAwIiBzdHJva2Utd2lkdGg9IjEuOSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJNOS41IDIwLjVoLTNBMS43IDEuNyAwIDAgMSA0LjggMTguOFY0LjdBMS43IDEuNyAwIDAgMSA2LjUgM0gxM2w0LjUgNC41djEuNU04IDhoNE04IDExLjVoMi41Ii8+PGNpcmNsZSBjeD0iMTUiIGN5PSIxNSIgcj0iMy43Ii8+PHBhdGggZD0iTTE3LjcgMTcuN2wzLjIgMy4yIi8+PC9zdmc+Cg==
+    # One line in each language, for its card in the App Store and the head of its page.
+    catalog.petasus.io/summaries: |-
+      {
+        "en": "Makes chatbots, agents and workflows that answer from your documents. The model comes from Private LLM Chat or an outside service.",
+        "ko": "사내 문서로 답하는 챗봇, 에이전트, 워크플로를 만듭니다. 모델은 Private LLM Chat이나 외부 서비스에 연결합니다.",
+        "zh": "创建根据内部文档回答的聊天机器人、智能体和工作流，使用 Private LLM Chat 或外部服务的模型。",
+        "tc": "建立依據內部文件回答的聊天機器人、代理程式和工作流程。模型由堆疊 Private LLM Chat 或外部服務提供。",
+        "ja": "社内のドキュメントから回答するチャットボットやエージェントを作ります。モデルは別に用意して接続します。"
+      }
+    # A route anywhere but on the shared Gateway is refused.
+    catalog.petasus.io/requires: shared-gateway,crd:clusters.postgresql.cnpg.io
+spec:
+  name: rag-platform
+  version: 1.0.8
+  state: Released
+  displayName: RAG Platform
+  description: >-
+    Deploys Dify, where people build chatbots, agents, and workflows that answer from their own
+    documents (RAG). Dify is available through the cluster's shared gateway. PostgreSQL stores its
+    data, Valkey its queue, Qdrant the vectors, and SeaweedFS the files. The stack includes no
+    models: connect Dify to the stack Private LLM Chat, to Ollama, or to a model provider.
+
+
+    Only one can be installed per cluster, in the project rag-platform. When you delete the stack,
+    the data and keys are kept in the project. If you reinstall the stack, it uses them again. The
+    database keeps running until you delete it.
+  descriptions:
+    ko: |-
+      자체 문서를 바탕으로 답변하는(RAG) 챗봇, 에이전트 및 워크플로를 만드는 Dify를 설치하고, 클러스터의 공유 게이트웨이에 라우트를 추가합니다. PostgreSQL은 데이터를, Valkey는 큐를, Qdrant는 벡터를, SeaweedFS는 파일을 저장합니다. 모델은 스택 외부(Private LLM Chat 스택, Ollama 또는 모델 제공자)에서 가져옵니다.
+
+      클러스터에 하나만, rag-platform 프로젝트에 설치합니다. 스택을 삭제해도 데이터와 키는 프로젝트에 남으며, 스택을 다시 설치하면 그대로 이어서 사용할 수 있습니다. 데이터베이스는 스택을 삭제한 후에도 사용자가 직접 삭제할 때까지 계속 실행됩니다.
+    zh: |-
+      安装 Dify，供用户构建根据自有文档回答问题（RAG）的聊天机器人、智能体和工作流，并在集群的共享网关上添加路由。PostgreSQL 存放其数据，Valkey 存放队列，Qdrant 存放向量，SeaweedFS 存放文件。模型来自此堆栈之外，例如堆栈 Private LLM Chat、Ollama 或模型提供商。
+
+      每个集群只能安装一个，安装在项目 rag-platform 中。删除堆栈后，数据和密钥会保留在项目中，重新安装即可继续使用。堆栈删除后，数据库仍会继续运行，直到手动将其删除。
+    tc: |-
+      安裝 Dify，供使用者建置根據自有文件回答（RAG）的聊天機器人、代理程式和工作流程，並在叢集的共用閘道上建立路由。PostgreSQL 存放其資料，Valkey 存放佇列，Qdrant 存放向量，SeaweedFS 存放檔案。模型來自堆疊外部：堆疊 Private LLM Chat、Ollama 或模型提供者。
+
+      每個叢集僅限安裝一個，位於專案 rag-platform 中。刪除堆疊後，資料和金鑰會保留在專案中，重新安裝時會沿用這些資料。資料庫在刪除堆疊後仍會繼續執行，直到您將其刪除。
+    ja: |-
+      自社のドキュメントに基づいて回答するチャットボット、エージェント、ワークフロー(RAG)を構築できるDifyをインストールし、クラスターの共有ゲートウェイにルートを作成します。データはPostgreSQL、キューはValkey、ベクトルはQdrant、ファイルはSeaweedFSに保存されます。モデルはスタックに含まれないため、スタックPrivate LLM Chat、Ollama、またはプロバイダーのモデルを使用します。
+
+      クラスターごとに1つだけ、プロジェクトrag-platformにインストールします。スタックを削除しても、データとキーはプロジェクトに残り、再度インストールすると、そのまま引き継がれます。データベースは、スタックの削除後も、手動で削除するまで動作し続けます。
+  parameters:
+  - name: host
+    type: string
+    required: true
+    # On a cluster with a domain, the one name the project may use that HTTPS serves too: the
+    # enum locks it. Without a domain, the default and the enum go, and the user gives a name.
+    default: rag-platform.${ROUTE_DOMAIN}
+    enum: ["rag-platform.${ROUTE_DOMAIN}"]
+    pattern: '^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$'
+    label: {en: Hostname, ko: 호스트 이름, zh: 主机名, tc: 主機名稱, ja: ホスト名}
+    description:
+      en: >-
+        Hostname of the route to Dify. If the cluster has a domain, the hostname is set to
+        rag-platform.<domain> and cannot be changed. If this field is empty, the cluster has no
+        domain. In that case, enter the hostname that the cluster administrator assigned to the
+        project rag-platform.
+      ko: Dify 라우트의 호스트 이름입니다. 클러스터에 도메인이 있으면 rag-platform.<도메인>으로 자동 설정되며 변경할 수 없습니다. 비어 있으면 클러스터에 도메인이 없는 것이므로, 클러스터 관리자가 rag-platform 프로젝트에 지정한 호스트 이름을 입력하세요.
+      zh: Dify 路由的主机名。集群有域名时，自动设置为 rag-platform.<域名>，且不可更改。如果为空，说明集群没有域名，请输入集群管理员分配给项目 rag-platform 的主机名。
+      tc: Dify 路由的主機名稱。叢集有網域時，會自動設定為 rag-platform.<網域>，且無法變更。如果此欄位為空，表示叢集沒有網域，請輸入叢集管理員指派給專案 rag-platform 的主機名稱。
+      ja: Difyのルートのホスト名です。クラスターにドメインがある場合は、rag-platform.<ドメイン>に自動設定され、変更できません。空の場合はクラスターにドメインがないため、クラスター管理者がプロジェクトrag-platformに割り当てたホスト名を入力してください。
+  - name: scheme
+    type: string
+    required: true
+    default: ${ROUTE_SCHEME}
+    enum: [http, https]
+    label: {en: Protocol, ko: 프로토콜, zh: 协议, tc: 通訊協定, ja: プロトコル}
+    description:
+      en: Protocol of Dify's URL. The default is https when the shared gateway serves HTTPS.
+      ko: Dify URL의 프로토콜입니다. 공유 게이트웨이가 HTTPS를 제공하면 기본값은 https입니다.
+      zh: Dify URL 的协议。共享网关提供 HTTPS 时，默认值为 https。
+      tc: Dify URL 的通訊協定。共用閘道提供 HTTPS 時，預設值為 https。
+      ja: DifyのURLのプロトコルです。共有ゲートウェイがHTTPSを提供する場合、デフォルト値はhttpsです。
+  - name: marketplace
+    type: boolean
+    default: false
+    label: {en: Plugin marketplace, ko: 플러그인 마켓플레이스, zh: 插件市场, tc: 外掛程式市集, ja: プラグインのマーケットプレイス}
+    description:
+      en: >-
+        When this is on, Dify's console shows its marketplace, from which you can install plugins,
+        such as model providers. The cluster and the users' browsers then need Internet access. When
+        this is off, you install plugins from files.
+      ko: 켜면 Dify 콘솔에 Dify 마켓플레이스가 표시되어 모델 제공자 등의 플러그인을 설치할 수 있습니다. 클러스터와 사용자의 브라우저가 인터넷에 연결되어 있어야 합니다. 끄면 플러그인을 파일로 설치합니다.
+      zh: 在 Dify 控制台中显示 Dify 插件市场，可从中安装模型提供商等插件。集群和用户的浏览器需要能够访问互联网。关闭后，只能通过文件安装插件。
+      tc: 開啟後，Dify 主控台會顯示 Dify 市集，可從中安裝模型提供者等外掛程式；叢集和使用者的瀏覽器都必須能連線到網際網路。關閉時，請從檔案安裝外掛程式。
+      ja: 有効にすると、Difyのコンソールにマーケットプレイスを表示し、モデルプロバイダーなどのプラグインをインストールできるようにします。その場合、クラスターとユーザーのブラウザーがインターネットに接続できる必要があります。無効の場合、プラグインはファイルからインストールします。
+  - name: packageIndex
+    type: string
+    default: ""
+    pattern: '^(https?://[^ ]+)?$'
+    label: {en: Python package index, ko: Python 패키지 인덱스, zh: Python 包索引, tc: Python 套件索引, ja: Pythonパッケージインデックス}
+    effect:
+      en: Restarts the app. It cannot be used until it is ready again.
+      ko: 앱 재시작, 준비될 때까지 사용 불가.
+      zh: 重启应用，就绪前无法使用。
+      tc: 重新啟動應用程式，就緒前無法使用。
+      ja: アプリを再起動します。準備が完了するまで使用できません。
+    description:
+      en: >-
+        For a cluster without Internet access, enter the URL of your PyPI mirror, such as
+        https://nexus.example.com/repository/pypi/simple. Dify downloads the Python packages of a
+        plugin from this URL when the plugin is installed. If this field is empty, the packages come
+        from pypi.org.
+      ko: '인터넷에 연결되지 않은 클러스터에 사용합니다. pypi.org 미러의 URL을 입력하세요(예: https://nexus.example.com/repository/pypi/simple). 플러그인을 설치할 때 Python 패키지를 여기에서 가져옵니다. 비워 두면 pypi.org에서 가져옵니다.'
+      zh: 用于无法访问互联网的集群：pypi.org 镜像站的 URL，例如 https://nexus.example.com/repository/pypi/simple。安装插件时从此处下载其 Python 包。留空时从 pypi.org 下载。
+      tc: 用於沒有網際網路連線的叢集：pypi.org 鏡像站的 URL，例如 https://nexus.example.com/repository/pypi/simple。安裝外掛程式時，會從此處取得其 Python 套件。如果留空，則從 pypi.org 取得。
+      ja: 'インターネットに接続できないクラスター向けです。pypi.orgのミラーのURLを入力してください(例: https://nexus.example.com/repository/pypi/simple)。プラグインのインストール時に、Pythonパッケージをここから取得します。空の場合はpypi.orgから取得します。'
+  - name: fileStorage
+    type: string
+    default: 20Gi
+    pattern: '^[1-9][0-9]*Gi$'
+    label: {en: File volume capacity, ko: 파일 볼륨 용량, zh: 文件卷容量, tc: 檔案磁碟區容量, ja: ファイルのボリューム容量}
+    effect:
+      en: Applies only to the first installation. Existing volumes do not change.
+      ko: 처음 설치할 때만 적용, 기존 볼륨 유지.
+      zh: 仅在首次安装时生效，现有的卷保持不变。
+      tc: 僅在首次安裝時套用，現有的磁碟區不會變更。
+      ja: 初回インストール時にのみ適用されます。既存のボリュームは変わりません。
+    description:
+      en: Capacity of SeaweedFS's volume, such as 20Gi. The volume stores the documents that users upload.
+      ko: '사용자가 업로드한 문서를 저장하는 SeaweedFS 볼륨의 용량입니다(예: 20Gi).'
+      zh: SeaweedFS 卷的容量，例如 20Gi。该卷用于存放用户上传的文档。
+      tc: SeaweedFS 磁碟區的容量，用於存放使用者上傳的文件，例如 20Gi。
+      ja: 'ユーザーがアップロードしたドキュメントを保存する、SeaweedFSのボリュームの容量です(例: 20Gi)。'
+  - name: dbReplicas
+    type: integer
+    default: 3
+    enum: [1, 3]
+    label: {en: Database replicas, ko: 데이터베이스 복제본 수, zh: 数据库副本数, tc: 資料庫複本數, ja: データベースのレプリカ数}
+    effect:
+      en: Adds or removes replicas. The primary server keeps running.
+      ko: 복제본 추가 또는 제거, 주 서버 유지.
+      zh: 增加或减少副本，主服务器继续运行。
+      tc: 新增或移除複本，主要伺服器會繼續執行。
+      ja: レプリカを追加または削除します。プライマリサーバーは動作し続けます。
+    description:
+      en: >-
+        Number of PostgreSQL servers: 1 or 3. With 3 servers, each one holds all the data, and
+        another server takes over automatically if the primary server fails. You can change this
+        number later.
+      ko: >-
+        PostgreSQL 서버의 수입니다(1 또는 3). 3이면 서버마다 모든 데이터가 저장되고, 주 서버에 장애가 발생하면 다른
+        서버가 자동으로 이어받습니다. 나중에 변경할 수 있습니다.
+      zh: PostgreSQL 服务器数量，可设为 1 或 3。设为 3 时，每台服务器都保存全部数据，主服务器发生故障时，另一台会自动接管。安装后可以更改。
+      tc: PostgreSQL 伺服器數量，可設為 1 或 3。設為 3 時，每台伺服器都會儲存全部資料；主要伺服器發生故障時，另一台會自動接管。之後可以變更。
+      ja: PostgreSQLサーバーの数です(1または3)。3の場合、すべてのデータが各サーバーに保存され、プライマリサーバーに障害が発生すると、別のサーバーが自動的に引き継ぎます。後から変更できます。
+  tasks:
+  - name: db
+    helm:
+      app: postgresql-cluster
+      version: 1.1.3
+      project: rag-platform
+      releaseName: dify-db
+      # The second one is the plugin daemon's.
+      values: |
+        auth: {database: dify, username: dify, moreDatabases: [dify_plugin]}
+        instances: "{{ .Values.dbReplicas }}"
+        persistence: {size: 10Gi}
+    outputs:
+    - {name: host, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: rag-platform, name: dify-db-connection, jsonPath: .data.host}}
+    - {name: port, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: rag-platform, name: dify-db-connection, jsonPath: .data.port}}
+    - {name: database, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: rag-platform, name: dify-db-connection, jsonPath: .data.database}}
+    - {name: username, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: rag-platform, name: dify-db-connection, jsonPath: .data.username}}
+    - {name: passwordSecret, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: rag-platform, name: dify-db-connection, jsonPath: .data.passwordSecret}}
+  - name: cache
+    helm:
+      app: valkey
+      version: 1.1.1
+      project: rag-platform
+      releaseName: dify-cache
+      # The queue of the work to do is in it: nothing may be thrown out, and it stays over a restart.
+      values: |
+        maxmemoryPolicy: noeviction
+        persistence: {enabled: true, size: 2Gi}
+    outputs:
+    - {name: host, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: rag-platform, name: dify-cache-connection, jsonPath: .data.host}}
+    - {name: port, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: rag-platform, name: dify-cache-connection, jsonPath: .data.port}}
+    - {name: passwordSecret, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: rag-platform, name: dify-cache-connection, jsonPath: .data.passwordSecret}}
+  - name: vectors
+    helm:
+      app: qdrant
+      version: 1.0.2
+      project: rag-platform
+      releaseName: qdrant
+    outputs:
+    - {name: url, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: rag-platform, name: qdrant-connection, jsonPath: .data.url}}
+    - {name: apiKeySecret, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: rag-platform, name: qdrant-connection, jsonPath: .data.apiKeySecret}}
+  - name: storage
+    helm:
+      app: seaweedfs
+      version: 1.1.1
+      project: rag-platform
+      releaseName: seaweedfs
+      values: |
+        buckets: [dify]
+        persistence: {size: "{{ .Values.fileStorage }}"}
+    outputs:
+    - {name: endpoint, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: rag-platform, name: seaweedfs-connection, jsonPath: .data.endpoint}}
+    - {name: region, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: rag-platform, name: seaweedfs-connection, jsonPath: .data.region}}
+    - {name: accessKeySecret, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: rag-platform, name: seaweedfs-connection, jsonPath: .data.accessKeySecret}}
+  - name: dify
+    dependsOn: [db, cache, vectors, storage]
+    helm:
+      app: dify
+      version: 1.1.1
+      project: rag-platform
+      releaseName: dify
+      values: |
+        url: "{{ .Values.scheme }}://{{ .Values.host }}"
+        marketplace: "{{ .Values.marketplace }}"
+        plugins: {pipIndexURL: "{{ .Values.packageIndex }}"}
+        # The parts of its own that it would bring are the tasks above here.
+        postgresql: {enabled: false}
+        database:
+          host: "{{ .Outputs.db.host }}"
+          port: "{{ .Outputs.db.port }}"
+          name: "{{ .Outputs.db.database }}"
+          username: "{{ .Outputs.db.username }}"
+          passwordSecret: {name: "{{ .Outputs.db.passwordSecret }}", key: password}
+        valkey: {enabled: false}
+        cache:
+          host: "{{ .Outputs.cache.host }}"
+          port: "{{ .Outputs.cache.port }}"
+          passwordSecret: {name: "{{ .Outputs.cache.passwordSecret }}", key: password}
+        qdrant: {enabled: false}
+        vectorStore:
+          url: "{{ .Outputs.vectors.url }}"
+          apiKeySecret: {name: "{{ .Outputs.vectors.apiKeySecret }}", key: api-key}
+        s3:
+          endpoint: "{{ .Outputs.storage.endpoint }}"
+          region: "{{ .Outputs.storage.region }}"
+          bucket: dify
+          secret: {name: "{{ .Outputs.storage.accessKeySecret }}", accessKey: accessKey, secretKey: secretKey}
+    outputs:
+    - {name: initSecret, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: rag-platform, name: dify-connection, jsonPath: .data.initSecret}}
+    - {name: apiURL, fromResource: {apiVersion: v1, kind: ConfigMap, namespace: rag-platform, name: dify-connection, jsonPath: .data.apiURL}}
+  - name: route
+    dependsOn: [dify]
+    manifest:
+      project: rag-platform
+      # Dify puts its console, the apps people build and its API on the one address by itself. An answer
+      # may take minutes, longer than a gateway waits by itself, so the route has no time limit.
+      manifest: |
+        apiVersion: gateway.networking.k8s.io/v1
+        kind: HTTPRoute
+        metadata: {name: dify}
+        spec:
+          parentRefs: [{name: kubelb, namespace: kubelb}]
+          hostnames: ["{{ .Values.host }}"]
+          rules:
+          - backendRefs: [{name: dify, port: 80}]
+            timeouts: {request: 0s}
+  outputs:
+  - name: url
+    description: Dify's address. The first visitor creates the administrator account there.
+    descriptions:
+      ko: Dify의 주소입니다. 처음 방문한 사람이 관리자 계정을 생성합니다.
+      zh: Dify 的地址。首位访问者需在此创建管理员账户。
+      tc: Dify 的位址。第一位造訪者會在此建立管理員帳戶。
+      ja: Difyのアドレスです。最初にアクセスしたユーザーが、ここで管理者のアカウントを作成します。
+    value: "{{ .Values.scheme }}://{{ .Values.host }}/"
+  - name: setupSecret
+    description: The Secret that holds the password that Dify requires from the first visitor, under the key init-password.
+    descriptions:
+      ko: 'Dify가 처음 방문한 사람에게 요구하는 비밀번호가 들어 있는 시크릿입니다(키 이름: init-password).'
+      zh: 存放初始密码的保密字典，键为 init-password。首位访问者需在 Dify 中输入此密码。
+      tc: 存放 Dify 要求第一位造訪者輸入之密碼的祕密，鍵為 init-password。
+      ja: 最初にアクセスしたユーザーにDifyが要求するパスワードをキーinit-passwordに保存したシークレットです。
+    value: "rag-platform/{{ .Outputs.dify.initSecret }}"
+  - name: apiURL
+    description: The address of Dify's API inside the cluster. Programs use it to call the apps that people build in Dify. Each app has its own API keys.
+    descriptions:
+      ko: 사용자가 만든 앱의 API에 사용하는 클러스터 내부 주소입니다. 앱마다 별도의 키가 있습니다.
+      zh: 用户在 Dify 中构建的应用的 API 的集群内地址。每个应用都有单独的密钥。
+      tc: Dify 的 API 在叢集內的位址，供程式呼叫使用者在 Dify 中建置的應用程式。每個應用程式都有自己的 API 金鑰。
+      ja: ユーザーが構築したアプリのAPIのクラスター内アドレスです。アプリごとに専用のキーがあります。
+    value: "{{ .Outputs.dify.apiURL }}"
+  - name: qdrantURL
+    description: Qdrant's address inside the cluster.
+    descriptions:
+      ko: Qdrant의 클러스터 내부 주소입니다.
+      zh: Qdrant 的集群内地址。
+      tc: Qdrant 在叢集內的位址。
+      ja: Qdrantのクラスター内アドレスです。
+    value: "{{ .Outputs.vectors.url }}"
+  - name: qdrantSecret
+    description: The Secret that holds Qdrant's API key, under the key api-key.
+    descriptions:
+      ko: 'Qdrant의 API 키가 들어 있는 시크릿입니다(키 이름: api-key).'
+      zh: 存放 Qdrant API 密钥的保密字典，键为 api-key。
+      tc: 存放 Qdrant API 金鑰的祕密，鍵為 api-key。
+      ja: QdrantのAPIキーをキーapi-keyに保存したシークレットです。
+    value: "rag-platform/{{ .Outputs.vectors.apiKeySecret }}"

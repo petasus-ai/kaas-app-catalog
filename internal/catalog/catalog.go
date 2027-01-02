@@ -12,13 +12,13 @@ import (
 
 	"helm.sh/helm/v3/pkg/chart"
 
-	"github.com/petasus-ai/kaas-app-catalog/internal/charts"
-	"github.com/petasus-ai/kaas-app-catalog/internal/digests"
-	"github.com/petasus-ai/kaas-app-catalog/internal/importer"
-	"github.com/petasus-ai/kaas-app-catalog/internal/level"
-	"github.com/petasus-ai/kaas-app-catalog/internal/registry"
-	"github.com/petasus-ai/kaas-app-catalog/internal/requires"
-	"github.com/petasus-ai/kaas-app-catalog/internal/templates"
+	"github.com/petasus-ai/kaas-catalog/internal/charts"
+	"github.com/petasus-ai/kaas-catalog/internal/digests"
+	"github.com/petasus-ai/kaas-catalog/internal/importer"
+	"github.com/petasus-ai/kaas-catalog/internal/level"
+	"github.com/petasus-ai/kaas-catalog/internal/registry"
+	"github.com/petasus-ai/kaas-catalog/internal/requires"
+	"github.com/petasus-ai/kaas-catalog/internal/templates"
 )
 
 // SampleValues fill the placeholders of a cluster with a domain and HTTPS, whose images come

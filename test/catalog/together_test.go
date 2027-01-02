@@ -10,8 +10,8 @@ import (
 
 	"sigs.k8s.io/yaml"
 
-	"github.com/petasus-ai/kaas-app-catalog/internal/bump"
-	"github.com/petasus-ai/kaas-app-catalog/internal/vendored"
+	"github.com/petasus-ai/kaas-catalog/internal/bump"
+	"github.com/petasus-ai/kaas-catalog/internal/vendored"
 )
 
 var versionSetting = regexp.MustCompile(`(?m)^[ \t]*(\w*[vV]ersion):[ \t]*"?v?(\d[^"\s]*\.[^"\s]+)"?[ \t]*$`)

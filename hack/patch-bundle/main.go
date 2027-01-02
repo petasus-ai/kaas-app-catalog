@@ -20,8 +20,8 @@ import (
 	"github.com/google/go-containerregistry/pkg/authn"
 	"github.com/google/go-containerregistry/pkg/v1/remote"
 
-	"github.com/petasus-ai/kaas-app-catalog/internal/bundle"
-	"github.com/petasus-ai/kaas-app-catalog/internal/charts"
+	"github.com/petasus-ai/kaas-catalog/internal/bundle"
+	"github.com/petasus-ai/kaas-catalog/internal/charts"
 )
 
 type images []bundle.Entry

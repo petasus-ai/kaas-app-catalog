@@ -10,15 +10,15 @@ import (
 
 	"k8s.io/apimachinery/pkg/api/resource"
 
-	"github.com/petasus-ai/kaas-app-catalog/internal/catalog"
-	"github.com/petasus-ai/kaas-app-catalog/internal/charts"
+	"github.com/petasus-ai/kaas-catalog/internal/catalog"
+	"github.com/petasus-ai/kaas-catalog/internal/charts"
 )
 
 func latestGateway(t *testing.T, values map[string]interface{}) []catalog.TaskRender {
 	t.Helper()
 	c := load(t)
 	for _, tpl := range c.Templates {
-		if tpl.Name() != "llm-gateway-1.0.21" {
+		if tpl.Name() != "llm-gateway-1.0.22" {
 			continue
 		}
 		rendered, err := c.RenderTemplate(tpl, catalog.SampleValues, values)
@@ -27,7 +27,7 @@ func latestGateway(t *testing.T, values map[string]interface{}) []catalog.TaskRe
 		}
 		return rendered
 	}
-	t.Fatal("no llm-gateway-1.0.21")
+	t.Fatal("no llm-gateway-1.0.22")
 	return nil
 }
 

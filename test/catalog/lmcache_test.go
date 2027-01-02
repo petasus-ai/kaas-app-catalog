@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/petasus-ai/kaas-app-catalog/internal/charts"
+	"github.com/petasus-ai/kaas-catalog/internal/charts"
 )
 
 func lmcache(t *testing.T, text string, objects ...string) ([]charts.Object, error) {

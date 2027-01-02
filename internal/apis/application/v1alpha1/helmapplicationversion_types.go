@@ -14,13 +14,13 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
-// Changed for kaas-app-catalog (2026): the import path of the constants.
+// Changed for kaas-catalog (2026): the import path of the constants.
 
 package v1alpha1
 
 import (
 	"fmt"
-	"github.com/petasus-ai/kaas-app-catalog/internal/constants"
+	"github.com/petasus-ai/kaas-catalog/internal/constants"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"strings"
 )

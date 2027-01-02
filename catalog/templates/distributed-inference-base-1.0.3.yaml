@@ -1,0 +1,102 @@
+# The base of distributed inference: the three operators that run a language model on many GPUs, and no
+# model. Dynamo splits a model's work over workers, Grove runs them as one unit, and KAI Scheduler gives
+# them their GPUs together. An administrator installs it once for a cluster, and each project then
+# installs its models with the app dynamo-model. sync-templates (internal/templates) makes it once the
+# catalog's GPU switch is on, released and labelled built-in. A released version never changes: a fix is
+# a new file, the next version.
+#
+# The tasks kai, grove and dynamo are those of the template distributed-inference, which adds a model, a
+# gateway and its database to them: keep the versions and the values of the two the same (test/catalog
+# checks it). A cluster takes one of the two, as each of the three apps is one per cluster.
+#
+# A template is not to install an operator that others want too (docs/authoring-stacks.md). This one
+# is there for the others: it installs nothing that uses the operators.
+#
+# It has no parameters and no outputs: a model app finds the operators by their resources.
+apiVersion: stacks.petasus.io/v1alpha1
+kind: StackTemplate
+metadata:
+  name: distributed-inference-base-1.0.3
+  annotations:
+    # The color of its frame in the App Store, and its drawing, from catalog/icons (make icons).
+    catalog.petasus.io/area: ai
+    catalog.petasus.io/icon: data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMDAwIiBzdHJva2Utd2lkdGg9IjEuOSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cmVjdCB4PSIyLjQiIHk9IjMuNSIgd2lkdGg9IjUiIGhlaWdodD0iNSIgcng9IjAuOSIvPjxjaXJjbGUgY3g9IjQuOSIgY3k9IjYiIHI9IjEiIGZpbGw9IiMwMDAiIHN0cm9rZT0ibm9uZSIvPjxyZWN0IHg9IjkuNSIgeT0iMy41IiB3aWR0aD0iNSIgaGVpZ2h0PSI1IiByeD0iMC45Ii8+PGNpcmNsZSBjeD0iMTIiIGN5PSI2IiByPSIxIiBmaWxsPSIjMDAwIiBzdHJva2U9Im5vbmUiLz48cmVjdCB4PSIxNi42IiB5PSIzLjUiIHdpZHRoPSI1IiBoZWlnaHQ9IjUiIHJ4PSIwLjkiLz48Y2lyY2xlIGN4PSIxOS4xIiBjeT0iNiIgcj0iMSIgZmlsbD0iIzAwMCIgc3Ryb2tlPSJub25lIi8+PHBhdGggZD0iTTQuOSA4LjVWMTJoMTQuMlY4LjVNMTIgOC41djYiLz48cmVjdCB4PSIyLjQiIHk9IjE0LjUiIHdpZHRoPSIxOS4yIiBoZWlnaHQ9IjYiIHJ4PSIxLjIiLz48cGF0aCBkPSJNNiAxNy41aDUiLz48L3N2Zz4K
+    # One line in each language, for its card in the App Store and the head of its page.
+    catalog.petasus.io/summaries: |-
+      {
+        "en": "Prepares a cluster for language models that run on two GPUs or more with Dynamo. It installs no model: each project installs its own.",
+        "ko": "언어 모델을 여러 GPU에 나눠 실행하는 Dynamo를 클러스터에 준비합니다. 모델은 프로젝트마다 따로 설치합니다.",
+        "zh": "为使用 Dynamo 在 2 个或更多 GPU 上运行语言模型准备集群。不包含模型，由各项目自行安装。",
+        "tc": "為使用 Dynamo 在 2 個以上 GPU 上執行語言模型準備叢集。不包含模型，由各專案自行安裝。",
+        "ja": "2個以上のGPUで言語モデルを実行するDynamoをクラスターに準備します。モデルは各プロジェクトがインストールします。"
+      }
+    # The three apps are for clusters with GPUs.
+    catalog.petasus.io/requires: gpu
+spec:
+  name: distributed-inference-base
+  version: 1.0.3
+  state: Released
+  displayName: Distributed Inference Base
+  description: >-
+    Prepares a cluster for language models that run on two or more GPUs with NVIDIA Dynamo. The
+    stack installs Dynamo, Grove, and KAI Scheduler for the whole cluster, but no model. You then
+    install models in your projects with the app dynamo-model. The cluster needs NVIDIA GPUs that
+    are allocated as whole GPUs or as fixed MIG devices. None of these three apps may already be
+    installed in the cluster.
+
+
+    The stack Distributed Inference installs the same three apps together with a model, so install
+    only one of the two stacks. Only one can be installed per cluster, in the project
+    distributed-inference-base. Delete the models before you delete the stack. Otherwise, their pods
+    keep running, but nothing restores them if they fail. The CRDs and the scheduler's queues are
+    kept in the cluster.
+  descriptions:
+    ko: |-
+      NVIDIA Dynamo로 2개 이상의 GPU에서 언어 모델을 실행할 수 있도록 클러스터를 준비합니다. Dynamo, Grove 및 KAI Scheduler를 클러스터 전체에 설치하며, 모델은 설치하지 않습니다. 이후 각 프로젝트에서 dynamo-model 앱으로 모델을 설치합니다. 전체 GPU 또는 고정된 MIG 디바이스로 할당되는 NVIDIA GPU와, 이 세 앱이 설치되지 않은 클러스터가 필요합니다.
+
+      Distributed Inference 스택도 같은 세 앱과 자체 모델을 설치하므로, 한 클러스터에는 둘 중 하나만 설치하세요. 클러스터에 하나만, distributed-inference-base 프로젝트에 설치합니다. 스택을 삭제하기 전에 모델을 먼저 삭제하세요. 모델이 있는 상태에서 스택을 삭제하면 모델의 파드는 계속 실행되지만, 문제가 생겨도 복구되지 않습니다. CRD와 스케줄러의 대기열은 클러스터에 남습니다.
+    zh: |-
+      为使用 NVIDIA Dynamo 在两个或更多 GPU 上运行语言模型准备集群环境。此堆栈会为整个集群安装 Dynamo、Grove 和 KAI Scheduler，但不安装模型：之后，各项目通过应用 dynamo-model 安装自己的模型。要求 NVIDIA GPU 以整个 GPU 或固定 MIG 设备的形式分配，且集群中尚未安装这三个应用。
+
+      No text change if the console shows titles 包含相同的三个应用和自己的模型，因此一个集群只能安装两者之一。每个集群只能安装一个，安装在项目 distributed-inference-base 中。删除堆栈之前，请先删除模型；否则，模型的容器组会继续运行，但出现故障后不会再自动恢复。CRD 和调度器的队列会保留在集群中。
+    tc: |-
+      讓叢集能夠使用 NVIDIA Dynamo，在兩個以上的 GPU 上執行語言模型。它會為整個叢集安裝 Dynamo、Grove 和 KAI Scheduler，但不安裝模型：之後各專案使用應用程式 dynamo-model 安裝自己的模型。它需要以整張 GPU 或固定 MIG 裝置形式提供的 NVIDIA GPU，且叢集中不能已有這三個應用程式。
+
+      堆疊 Distributed Inference 包含相同的三個應用程式和自己的模型，因此每個叢集只能安裝兩者之一。每個叢集僅限安裝一個，位於專案 distributed-inference-base 中。請先刪除模型：刪除堆疊後，模型的容器組會繼續執行，但容器組停止時，不會有元件將其復原。自訂資源定義和排程器的佇列會保留在叢集中。
+    ja: |-
+      NVIDIA Dynamoを使用して2個以上のGPUで言語モデルを実行できるように、クラスターを準備します。Dynamo、Grove、KAI Schedulerをクラスター全体にインストールし、モデルはインストールしません。その後、各プロジェクトがアプリdynamo-modelで自身のモデルをインストールします。GPU全体または固定のMIGデバイスとして割り当てられるNVIDIA GPUと、これら3つのアプリがインストールされていないクラスターが必要です。
+
+      スタックDistributed Inferenceは同じ3つのアプリに加えてモデルもインストールするため、クラスターにはどちらか一方のみをインストールできます。クラスターごとに1つだけ、プロジェクトdistributed-inference-baseにインストールします。スタックを削除する場合は、先にモデルを削除してください。モデルを残したままスタックを削除すると、モデルのPodは動作し続けますが、障害で停止すると復旧されません。カスタムリソース定義とスケジューラーのキューはクラスターに残ります。
+  tasks:
+  # Each finds the one before it.
+  - name: kai
+    helm:
+      app: kai-scheduler
+      version: 1.2.1
+      project: distributed-inference-base
+      releaseName: kai-scheduler
+      # Grove restores a group that lost pods; without this KAI Scheduler evicts the rest of it
+      # after a minute.
+      values: |
+        kai-scheduler:
+          scheduler:
+            args: {default-staleness-grace-period: "-1s"}
+  - name: grove
+    dependsOn: [kai]
+    helm:
+      app: grove
+      version: 1.0.1
+      project: distributed-inference-base
+      releaseName: grove
+  - name: dynamo
+    dependsOn: [kai, grove]
+    helm:
+      app: dynamo
+      version: 1.0.2
+      project: distributed-inference-base
+      releaseName: dynamo
+      values: |
+        dynamo-platform:
+          global:
+            grove: {enabled: true}
+            kai-scheduler: {enabled: true}

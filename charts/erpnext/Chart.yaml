@@ -11,12 +11,12 @@ description: >-
 type: application
 # The catalog's own version of the chart; ERPNext's is appVersion. A change, of the chart or an image, is a
 # new version: a released stack template names this one for good.
-version: 1.1.0
+version: 1.1.1
 appVersion: "16.64.1"
 kubeVersion: ">=1.30.0-0"
 home: https://frappe.io/erpnext
 sources:
-- https://github.com/petasus-ai/kaas-app-catalog
+- https://github.com/petasus-ai/kaas-catalog
 - https://github.com/frappe/erpnext
 - https://github.com/frappe/frappe
 - https://github.com/frappe/frappe_docker
@@ -30,15 +30,15 @@ annotations:
   catalog.petasus.io/license: "ERPNext GPL-3.0; Frappe MIT; MariaDB GPL-2.0; Valkey BSD-3-Clause; redis_exporter MIT; mysqld_exporter Apache-2.0"
 maintainers:
 - name: Petasus
-  url: https://github.com/petasus-ai/kaas-app-catalog
+  url: https://github.com/petasus-ai/kaas-catalog
 # ERPNext's logo, from catalog/icons (make icons).
 icon: data:image/webp;base64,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
 
 # Copies of the catalog's mariadb and valkey, in charts/ (hack/vendor/charts/erpnext.yaml).
 dependencies:
 - name: mariadb
-  version: 1.2.0
+  version: 1.2.1
   condition: mariadb.enabled
 - name: valkey
-  version: 1.1.0
+  version: 1.1.1
   condition: valkey.enabled

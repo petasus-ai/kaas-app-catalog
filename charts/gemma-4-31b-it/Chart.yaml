@@ -8,7 +8,7 @@ apiVersion: v2
 appVersion: 0.36.0
 dependencies:
 - name: vllm
-  version: 1.9.2
+  version: 1.9.3
 description: 'gemma-4-31B-it, a language model for chats, tools and reasoning in many
   languages. Not tested on a GPU yet: what it needs of one is an estimate. The app
   runs gemma-4-31B-it with vLLM, and offers it to the cluster''s model gateway. The
@@ -22,11 +22,11 @@ keywords:
 kubeVersion: '>=1.34.0-0'
 maintainers:
 - name: Petasus
-  url: https://github.com/petasus-ai/kaas-app-catalog
+  url: https://github.com/petasus-ai/kaas-catalog
 name: gemma-4-31b-it
 sources:
-- https://github.com/petasus-ai/kaas-app-catalog
+- https://github.com/petasus-ai/kaas-catalog
 - https://github.com/vllm-project/vllm
 type: application
-version: 0.1.3
+version: 0.1.4
 icon: data:image/svg+xml;base64,PHN2ZyBoZWlnaHQ9IjI0IiB2aWV3Qm94PSIwIDAgMjQgMjQiIHdpZHRoPSIyNCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cGF0aCBkPSJNMjMgMTIuMjQ1YzAtLjkwNS0uMDc1LTEuNTY1LS4yMzYtMi4yNWgtMTAuNTR2NC4wODNoNi4xODZjLS4xMjQgMS4wMTQtLjc5NyAyLjU0Mi0yLjI5NCAzLjU2OWwtLjAyMS4xMzYgMy4zMzIgMi41My4yMy4wMjJDMjEuNzc5IDE4LjQxNyAyMyAxNS41OTMgMjMgMTIuMjQ1eiIgZmlsbD0iIzQyODVGNCI+PC9wYXRoPjxwYXRoIGQ9Ik0xMi4yMjUgMjNjMy4wMyAwIDUuNTc0LS45NzggNy40MzMtMi42NjVsLTMuNTQyLTIuNjg4Yy0uOTQ4LjY0OC0yLjIyIDEuMS0zLjg5MSAxLjFhNi43NDUgNi43NDUgMCAwMS02LjM4Ni00LjU3MmwtLjEzMi4wMTEtMy40NjUgMi42MjgtLjA0NS4xMjRDNC4wNDMgMjAuNTMxIDcuODM1IDIzIDEyLjIyNSAyM3oiIGZpbGw9IiMzNEE4NTMiPjwvcGF0aD48cGF0aCBkPSJNNS44NCAxNC4xNzVBNi42NSA2LjY1IDAgMDE1LjQ2MyAxMmMwLS43NTguMTM4LTEuNDkxLjM2MS0yLjE3NWwtLjAwNi0uMTQ3LTMuNTA4LTIuNjctLjExNS4wNTRBMTAuODMxIDEwLjgzMSAwIDAwMSAxMmMwIDEuNzcyLjQzNiAzLjQ0NyAxLjE5NyA0LjkzOGwzLjY0Mi0yLjc2M3oiIGZpbGw9IiNGQkJDMDUiPjwvcGF0aD48cGF0aCBkPSJNMTIuMjI1IDUuMjUzYzIuMTA4IDAgMy41MjkuODkyIDQuMzQgMS42MzhsMy4xNjctMy4wMzFDMTcuNzg3IDIuMDg4IDE1LjI1NSAxIDEyLjIyNSAxIDcuODM0IDEgNC4wNDMgMy40NjkgMi4xOTcgNy4wNjJsMy42MyAyLjc2M2E2Ljc3IDYuNzcgMCAwMTYuMzk4LTQuNTcyeiIgZmlsbD0iI0VCNDMzNSI+PC9wYXRoPjwvc3ZnPg==
