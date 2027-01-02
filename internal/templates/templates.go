@@ -25,6 +25,7 @@
 package templates
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -109,6 +110,12 @@ func (t *Template) SpecName() string {
 func (t *Template) Version() string {
 	version, _, _ := unstructured.NestedString(t.Object.Object, "spec", "version")
 	return version
+}
+
+// Title is the template's name for people.
+func (t *Template) Title() string {
+	title, _, _ := unstructured.NestedString(t.Object.Object, "spec", "displayName")
+	return cmp.Or(title, t.SpecName())
 }
 
 // Name is the template's object name, <spec.name>-<spec.version>.
@@ -304,11 +311,13 @@ func (s *Syncer) Withdraw(ctx context.Context, there *There, name, version strin
 type Result struct {
 	Made    []string
 	Skipped map[string]string
+	// Waiting are those of Skipped that come once the cluster has what they need, by the same names.
+	Waiting map[string]record.Waiting
 }
 
 // Sync makes the templates the cluster can take and does not have yet.
 func (s *Syncer) Sync(ctx context.Context, templates []*Template) (*Result, error) {
-	res := &Result{Skipped: map[string]string{}}
+	res := &Result{Skipped: map[string]string{}, Waiting: map[string]record.Waiting{}}
 	st := s.Dynamic.Resource(StackTemplates)
 	have, err := s.Look(ctx)
 	if err != nil {
@@ -345,7 +354,7 @@ func (s *Syncer) Sync(ctx context.Context, templates []*Template) (*Result, erro
 			return nil, fmt.Errorf("get the stack template %s: %w", t.Name(), err)
 		}
 		if len(t.Unknown) > 0 {
-			res.skip(t, "it requires "+strings.Join(t.Unknown, ", ")+", which this version of the catalog does not know")
+			res.wait(t, "it requires "+strings.Join(t.Unknown, ", ")+", which this version of the catalog does not know", record.WaitCatalog)
 			continue
 		}
 		why, err = s.Filter.Template(t.SpecName())
@@ -402,22 +411,26 @@ func (s *Syncer) Sync(ctx context.Context, templates []*Template) (*Result, erro
 
 	for _, t := range pending {
 		if apps := t.lacking(missing); len(apps) > 0 {
-			res.skip(t, "the App Store has no active "+strings.Join(apps, ", ")+" yet")
+			res.wait(t, "the App Store has no active "+strings.Join(apps, ", ")+" yet", record.WaitApp, apps...)
 			continue
 		}
 		if t.Requires.Has(requires.SharedGateway) && !gw.Present {
-			res.skip(t, fmt.Sprintf("the cluster has no shared Gateway %s/%s yet", GatewayNamespace, GatewayName))
+			res.wait(t, fmt.Sprintf("the cluster has no shared Gateway %s/%s yet", GatewayNamespace, GatewayName), record.WaitGateway)
 			continue
 		}
-		if name, err := s.missingCRD(ctx, t); err != nil {
+		if names, err := s.missingCRDs(ctx, t); err != nil {
 			return nil, err
-		} else if name != "" {
-			res.skip(t, "the cluster has no "+name+" yet: install the operator it comes with")
+		} else if len(names) > 0 {
+			var needs []string
+			for _, name := range names {
+				needs = append(needs, requires.Operator(name))
+			}
+			res.wait(t, "the cluster has no "+strings.Join(names, ", ")+" yet: install the operator it comes with", record.WaitOperator, needs...)
 			continue
 		}
 		obj, err := Fill(t.Object, values)
 		if err != nil && s.Published {
-			res.skip(t, "this version of the catalog cannot fill it in: "+err.Error())
+			res.wait(t, "this version of the catalog cannot fill it in: "+err.Error(), record.WaitCatalog)
 			continue
 		}
 		if err != nil {
@@ -439,7 +452,7 @@ func (s *Syncer) Sync(ctx context.Context, templates []*Template) (*Result, erro
 		}
 		if _, err := st.Create(ctx, obj, options); err != nil {
 			if s.Published && (apierrors.IsBadRequest(err) || apierrors.IsInvalid(err)) {
-				res.skip(t, "the cluster's console does not take it: "+err.Error())
+				res.wait(t, "the cluster's console does not take it: "+err.Error(), record.WaitConsole)
 				continue
 			}
 			if apierrors.IsAlreadyExists(err) {
@@ -521,22 +534,28 @@ func (s *Syncer) restyle(ctx context.Context, t *Template, there *unstructured.U
 	return nil
 }
 
-// missingCRD is the first CustomResourceDefinition the template requires that the cluster does
-// not have, or "".
-func (s *Syncer) missingCRD(ctx context.Context, t *Template) (string, error) {
+// missingCRDs are the CustomResourceDefinitions the template requires that the cluster does not have.
+func (s *Syncer) missingCRDs(ctx context.Context, t *Template) ([]string, error) {
+	var missing []string
 	for _, name := range t.Requires.CRDs() {
 		if _, err := s.Dynamic.Resource(CRDs).Get(ctx, name, metav1.GetOptions{}); apierrors.IsNotFound(err) {
-			return name, nil
+			missing = append(missing, name)
 		} else if err != nil {
-			return "", fmt.Errorf("get the CustomResourceDefinition %s: %w", name, err)
+			return nil, fmt.Errorf("get the CustomResourceDefinition %s: %w", name, err)
 		}
 	}
-	return "", nil
+	return missing, nil
 }
 
 func (r *Result) skip(t *Template, why string) {
 	klog.Infof("skip the stack template %s: %s", t.Name(), why)
 	r.Skipped[t.Name()] = why
+}
+
+// wait skips a template that comes once the cluster has what it needs.
+func (r *Result) wait(t *Template, why, reason string, needs ...string) {
+	r.skip(t, why)
+	r.Waiting[t.Name()] = record.Waiting{Name: t.SpecName(), Version: t.Version(), Title: t.Title(), Reason: reason, Needs: needs}
 }
 
 // lacking lists the template's app versions that missing holds.

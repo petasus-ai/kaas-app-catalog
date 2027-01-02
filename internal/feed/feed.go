@@ -116,6 +116,12 @@ type signature struct {
 // ErrSignature says that no key of ours signed the list.
 var ErrSignature = errors.New("the list is not signed with a key of the catalog")
 
+// ErrNoList says that what is there is no list, such as the page of a proxy.
+var ErrNoList = errors.New("the list cannot be read")
+
+// ErrSchema says that the list is for a newer version of this program.
+var ErrSchema = errors.New("the list has a schema that this program does not know")
+
 // Sign writes the list as apps.json.
 func (l *List) Sign(key ed25519.PrivateKey) ([]byte, error) {
 	text, err := json.MarshalIndent(l, "  ", "  ")
@@ -137,7 +143,7 @@ func (l *List) Sign(key ed25519.PrivateKey) ([]byte, error) {
 func Read(data []byte, keys []ed25519.PublicKey) (*List, error) {
 	var file signedList
 	if err := json.Unmarshal(data, &file); err != nil {
-		return nil, fmt.Errorf("the list cannot be read: %w", err)
+		return nil, fmt.Errorf("%w: %w", ErrNoList, err)
 	}
 	if !signed(file, keys) {
 		return nil, ErrSignature
@@ -147,7 +153,7 @@ func Read(data []byte, keys []ed25519.PublicKey) (*List, error) {
 		return nil, fmt.Errorf("the list cannot be read: %w", err)
 	}
 	if schema.SchemaVersion != SchemaVersion {
-		return nil, fmt.Errorf("the list has the schema %d, and this program knows %d", schema.SchemaVersion, SchemaVersion)
+		return nil, fmt.Errorf("%w: the schema %d, not %d", ErrSchema, schema.SchemaVersion, SchemaVersion)
 	}
 	list := &List{}
 	if err := json.Unmarshal(file.Signed, list); err != nil {

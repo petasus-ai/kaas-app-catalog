@@ -26,6 +26,27 @@ const (
 	CRDPrefix = "crd:"
 )
 
+// operators are the operators that bring the CustomResourceDefinitions of the templates, by their names for people.
+var operators = map[string]string{
+	"clusters.postgresql.cnpg.io":             "CloudNativePG",
+	"debeziumservers.debezium.io":             "Debezium",
+	"flinkdeployments.flink.apache.org":       "Flink",
+	"inferenceservices.serving.kserve.io":     "KServe",
+	"kafkas.kafka.strimzi.io":                 "Strimzi Kafka",
+	"perconaservermongodbs.psmdb.percona.com": "Percona MongoDB",
+	"podmonitors.monitoring.coreos.com":       "Prometheus",
+	"sparkapplications.sparkoperator.k8s.io":  "Spark",
+}
+
+// Operator is the name of the operator that brings the CustomResourceDefinition, and the definition's own where the catalog
+// does not know it, as for a template newer than this program.
+func Operator(crd string) string {
+	if name := operators[crd]; name != "" {
+		return name
+	}
+	return crd
+}
+
 // CRDs lists, in order, the CustomResourceDefinitions the set names.
 func (s Set) CRDs() []string {
 	var out []string

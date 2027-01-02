@@ -14,6 +14,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"io"
@@ -74,7 +75,9 @@ type run struct {
 	added   []record.Added
 	// charts and templates have the reason for each that did not come; nil when they were not looked at.
 	charts, templates map[string]string
-	errs              []error
+	// waiting are those of templates that come once the cluster has what they need.
+	waiting []record.Waiting
+	errs    []error
 }
 
 // Run looks once, and writes into the record how it ended.
@@ -82,6 +85,11 @@ func (u *Updater) Run(ctx context.Context) error {
 	now := time.Now
 	if u.Now != nil {
 		now = u.Now
+	}
+	began := now().UTC().Truncate(time.Second)
+	if err := u.Record.Update(ctx, func(rec *record.Record) { rec.Looking = &began }); err != nil {
+		// Only the console does not show it.
+		klog.Warningf("%v", err)
 	}
 	r := &run{Updater: u}
 	r.look(ctx)
@@ -110,11 +118,39 @@ func (u *Updater) Run(ctx context.Context) error {
 // maxError is how much of the errors goes into the record. The log has all.
 const maxError = 2000
 
+// errOlder says that the list is older than the one that the cluster has read.
+var errOlder = errors.New("an older list")
+
+// reasonOf is what kind of failure it is (record.LastReason). Of several the first tells it: the others mostly follow from it.
+func reasonOf(errs []error) string {
+	if len(errs) == 0 {
+		return ""
+	}
+	var certificate *tls.CertificateVerificationError
+	if errors.As(errs[0], &certificate) {
+		return record.ReasonCertificate
+	}
+	for _, known := range []struct {
+		err    error
+		reason string
+	}{
+		// Before ErrUnreachable, which look gives it too.
+		{feed.ErrNotThere, record.ReasonNotPublished}, {feed.ErrRefused, record.ReasonNotPublished}, {feed.ErrNoList, record.ReasonNotPublished},
+		{feed.ErrUnreachable, record.ReasonUnreachable}, {feed.ErrSignature, record.ReasonSignature}, {feed.ErrSchema, record.ReasonSchema},
+		{errOlder, record.ReasonOlder}, {lock.ErrBusy, record.ReasonBusy},
+	} {
+		if errors.Is(errs[0], known.err) {
+			return known.reason
+		}
+	}
+	return record.ReasonFailed
+}
+
 func (r *run) write(rec *record.Record, at time.Time, failure string) {
 	if len(failure) > maxError {
 		failure = strings.ToValidUTF8(failure[:maxError], "") + "…"
 	}
-	rec.LastCheck, rec.LastError, rec.URL = &at, failure, r.URL
+	rec.Looking, rec.LastCheck, rec.LastError, rec.LastReason, rec.URL = nil, &at, failure, reasonOf(r.errs), r.URL
 	for _, a := range r.added {
 		a.At = at
 		rec.Add(a)
@@ -134,6 +170,9 @@ func (r *run) write(rec *record.Record, at time.Time, failure string) {
 		for name, why := range reasons {
 			rec.Skipped[kind+"/"+name] = why
 		}
+	}
+	if r.templates != nil {
+		rec.Waiting = append([]record.Waiting{}, r.waiting...)
 	}
 	if len(r.errs) == 0 {
 		rec.LastSuccess, rec.Applied, rec.AppliedBy = &at, &r.list.GeneratedAt, r.by
@@ -158,7 +197,7 @@ func (r *run) look(ctx context.Context) {
 		return
 	}
 	if seen := r.before.GeneratedAt; seen != nil && list.GeneratedAt.Before(*seen) {
-		r.fail(fmt.Errorf("the list at %s is of %s, older than the one of %s that the cluster has read", r.URL, list.GeneratedAt.Format(time.RFC3339), seen.Format(time.RFC3339)))
+		r.fail(fmt.Errorf("%w: the list at %s is of %s, and the cluster has read the one of %s", errOlder, r.URL, list.GeneratedAt.Format(time.RFC3339), seen.Format(time.RFC3339)))
 		return
 	}
 	r.list = list
@@ -398,6 +437,11 @@ func (r *run) putTemplates(ctx context.Context) error {
 	for name, why := range res.Skipped {
 		if t, ok := wanted[name]; ok {
 			r.templates[t.Name] = why
+		}
+	}
+	for _, name := range slices.Sorted(maps.Keys(res.Waiting)) {
+		if _, ok := wanted[name]; ok {
+			r.waiting = append(r.waiting, res.Waiting[name])
 		}
 	}
 	return nil

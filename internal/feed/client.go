@@ -22,6 +22,10 @@ var ErrUnreachable = errors.New("the address cannot be reached")
 // ErrNotThere says that there is no file at the address.
 var ErrNotThere = errors.New("not found")
 
+// ErrRefused is an ErrUnreachable of a server that answers, but does not give the file: S3 says so of a file that it does not
+// have. The publisher must not take it for ErrNotThere, or it would publish as if for the first time.
+var ErrRefused = errors.New("the server refuses it")
+
 // Client reads the published catalog.
 type Client struct {
 	// HTTP is what it asks with; its redirects are followed to HTTPS alone.
@@ -177,6 +181,8 @@ func (c *Client) once(ctx context.Context, at *url.URL) (data []byte, again bool
 	switch {
 	case resp.StatusCode == http.StatusNotFound:
 		return nil, false, fmt.Errorf("%s: %w", at, ErrNotThere)
+	case resp.StatusCode == http.StatusUnauthorized, resp.StatusCode == http.StatusForbidden, resp.StatusCode == http.StatusGone:
+		return nil, false, fmt.Errorf("%w: %s answers %s: %w", ErrUnreachable, at, resp.Status, ErrRefused)
 	case resp.StatusCode != http.StatusOK:
 		return nil, resp.StatusCode >= 500 || resp.StatusCode == http.StatusTooManyRequests, fmt.Errorf("%w: %s answers %s", ErrUnreachable, at, resp.Status)
 	}

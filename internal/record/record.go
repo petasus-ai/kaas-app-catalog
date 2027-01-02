@@ -29,8 +29,13 @@ type Record struct {
 	// LastCheck is when the published list was last asked for, and LastSuccess when all of it was last put in.
 	LastCheck   *time.Time `json:"lastCheck,omitempty"`
 	LastSuccess *time.Time `json:"lastSuccess,omitempty"`
+	// Looking is when the look began that goes on, past the time that it waits first; none when none does. One that was stopped
+	// leaves it.
+	Looking *time.Time `json:"looking,omitempty"`
 	// LastError is why the last look failed, empty when it did not.
 	LastError string `json:"lastError,omitempty"`
+	// LastReason is what kind of failure LastError is, for the console to say it in the user's language: one of the Reasons.
+	LastReason string `json:"lastReason,omitempty"`
 	// URL is where it looked.
 	URL string `json:"url,omitempty"`
 	// GeneratedAt is the time of the newest list that it read: an older one is refused. Commit is the commit of that list.
@@ -44,6 +49,9 @@ type Record struct {
 	Added []Added `json:"added,omitempty"`
 	// Skipped says why a version of the list is not there, by chart/<name> or template/<name>.
 	Skipped map[string]string `json:"skipped,omitempty"`
+	// Waiting are the stack templates of Skipped that come by themselves once the cluster has what they need, or nil
+	// until a look has found out.
+	Waiting []Waiting `json:"waiting"`
 	// Charts and Templates have the highest version of each that the catalog ever put in, from an image or the list.
 	Charts    map[string]string `json:"charts,omitempty"`
 	Templates map[string]string `json:"templates,omitempty"`
@@ -59,6 +67,53 @@ type Added struct {
 	Version string    `json:"version"`
 	At      time.Time `json:"at"`
 }
+
+// The reasons of LastReason.
+const (
+	// ReasonUnreachable: nobody answers at the address, or it answers with an error.
+	ReasonUnreachable = "Unreachable"
+	// ReasonCertificate: the server has no certificate that this program trusts, such as one of a company's own.
+	ReasonCertificate = "Certificate"
+	// ReasonNotPublished: the address answers, and has no catalog.
+	ReasonNotPublished = "NotPublished"
+	// ReasonSignature: the catalog there is not signed with a key of ours.
+	ReasonSignature = "Signature"
+	// ReasonSchema: the catalog there is for a newer version of this program.
+	ReasonSchema = "Schema"
+	// ReasonOlder: the catalog there is older than the one that the cluster has read, as in a copy that nobody renews.
+	ReasonOlder = "Older"
+	// ReasonBusy: an import is at work, such as that of an upgrade.
+	ReasonBusy = "Busy"
+	// ReasonAddress: what an administrator gave is no address of a catalog.
+	ReasonAddress = "Address"
+	// ReasonFailed is every other failure, such as that of one app.
+	ReasonFailed = "Failed"
+)
+
+// Waiting is a stack template that did not come yet.
+type Waiting struct {
+	Name    string `json:"name"`
+	Version string `json:"version"`
+	// Title is its name for people.
+	Title string `json:"title"`
+	// Reason is one of the Waits, and Needs what is missing, by its name for people: the operators, or the apps.
+	Reason string   `json:"reason"`
+	Needs  []string `json:"needs,omitempty"`
+}
+
+// The reasons of Waiting.
+const (
+	// WaitOperator: the cluster lacks an operator.
+	WaitOperator = "Operator"
+	// WaitApp: the App Store offers no such version of an app that it installs.
+	WaitApp = "App"
+	// WaitGateway: the cluster has no shared Gateway.
+	WaitGateway = "Gateway"
+	// WaitConsole: the console does not know something that it has.
+	WaitConsole = "Console"
+	// WaitCatalog: this version of the catalog does not know something that it has.
+	WaitCatalog = "Catalog"
+)
 
 // The kinds of Added.
 const (

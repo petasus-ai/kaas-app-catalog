@@ -63,7 +63,8 @@ go run ./hack/publish -verify -address http://127.0.0.1:8000
 
 `internal/feed/keys.pem` may have more than one key. Add the new public key and release the add-on. When the clusters have that release, put the new private key in the
 secret, and take the old public key out with a later release. A key that got out is taken out at once: clusters without the new one then get
-nothing new until their add-on is upgraded.
+nothing new until their add-on is upgraded. The console's server has the public keys too, in kubesphere's `pkg/models/catalogupdates/feed.go`: it tries an address
+before an administrator saves it, and refuses one whose list is signed with a key it does not know.
 
 ## To give it a domain
 

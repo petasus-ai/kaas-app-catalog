@@ -380,7 +380,9 @@ func newUpdateCmd(g *globalFlags) *cobra.Command {
 			if err != nil {
 				// Where the console reads it: an administrator gave the address.
 				now := time.Now().UTC().Truncate(time.Second)
-				return errors.Join(err, rec.Update(ctx, func(r *record.Record) { r.LastCheck, r.LastError, r.URL = &now, err.Error(), url }))
+				return errors.Join(err, rec.Update(ctx, func(r *record.Record) {
+					r.LastCheck, r.LastError, r.LastReason, r.URL = &now, err.Error(), record.ReasonAddress, url
+				}))
 			}
 			if delay > 0 {
 				// The clusters do not all ask in the same second.

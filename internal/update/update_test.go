@@ -7,11 +7,14 @@ import (
 	"context"
 	"crypto/ed25519"
 	"errors"
+	"io"
+	"log"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -61,6 +64,8 @@ type world struct {
 	// broken are paths whose files come with another content, and down stops the server's answers.
 	broken map[string]bool
 	down   bool
+	// refused is a server that says 403 of every file, as S3 does of one that it does not have.
+	refused bool
 
 	apps    client.Client
 	stacks  *dynamicfake.FakeDynamicClient
@@ -92,6 +97,8 @@ func start(t *testing.T) *world {
 		switch {
 		case w.down:
 			rw.WriteHeader(http.StatusBadGateway)
+		case w.refused:
+			rw.WriteHeader(http.StatusForbidden)
 		case w.broken[r.URL.Path]:
 			_, _ = rw.Write([]byte("another content"))
 		default:
@@ -335,6 +342,9 @@ func TestWhatIsPublishedComes(t *testing.T) {
 	r := w.mustLook()
 	w.expect("the first look", w.versions(), "db@1.0.0", "web@1.0.0")
 	w.expect("without a store copy", w.made())
+	if len(r.Waiting) != 1 || r.Waiting[0].Reason != record.WaitApp || !slices.Equal(r.Waiting[0].Needs, []string{"db 1.0.0"}) {
+		t.Errorf("%+v", r.Waiting)
+	}
 	if r.Skipped["template/shop"] == "" || r.Applied == nil || r.LastSuccess == nil || r.Commit == "" || r.URL != w.server.URL || len(r.Added) != 2 {
 		t.Errorf("%+v", r)
 	}
@@ -343,7 +353,7 @@ func TestWhatIsPublishedComes(t *testing.T) {
 	w.copyIntoStore()
 	r = w.mustLook()
 	w.expect("the template", w.made(), "shop-1.0.0")
-	if r.Skipped["template/shop"] != "" || r.Added[0].Kind != record.Template || r.Added[0].Name != "shop" {
+	if r.Skipped["template/shop"] != "" || r.Waiting == nil || len(r.Waiting) != 0 || r.Added[0].Kind != record.Template || r.Added[0].Name != "shop" {
 		t.Errorf("%+v", r)
 	}
 	made, err := w.stacks.Resource(templates.StackTemplates).Get(context.Background(), "shop-1.0.0", metav1.GetOptions{})
@@ -520,22 +530,52 @@ func TestAnAddressThatCannotBeReachedIsNoFailure(t *testing.T) {
 	if err := w.look(); err != nil {
 		t.Errorf("without a list: %v", err)
 	}
-	if r := w.record(); r.LastError == "" || r.LastCheck == nil || r.LastSuccess != nil {
+	if r := w.record(); r.LastError == "" || r.LastReason != record.ReasonNotPublished || r.LastCheck == nil || r.LastSuccess != nil {
 		t.Errorf("%+v", r)
 	}
+	w.refused = true
+	if err := w.look(); err != nil {
+		t.Errorf("refused: %v", err)
+	}
+	if r := w.record(); !strings.Contains(r.LastError, "403") || r.LastReason != record.ReasonNotPublished {
+		t.Errorf("%+v", r)
+	}
+	w.refused = false
 	w.dir = ""
 	w.publish()
 	w.down = true
 	if err := w.look(); err != nil {
 		t.Errorf("the server is down: %v", err)
 	}
-	if r := w.record(); !strings.Contains(r.LastError, "502") || r.Applied != nil {
+	if r := w.record(); !strings.Contains(r.LastError, "502") || r.LastReason != record.ReasonUnreachable || r.Applied != nil {
 		t.Errorf("%+v", r)
 	}
 	w.expect("the App Store", w.versions())
 	w.down = false
-	w.mustLook()
+	if r := w.mustLook(); r.LastReason != "" {
+		t.Errorf("the reason stays: %q", r.LastReason)
+	}
 	w.expect("the App Store", w.versions(), "db@1.0.0", "web@1.0.0")
+}
+
+func TestACertificateThatIsNotTrustedIsSaid(t *testing.T) {
+	t.Parallel()
+	w := start(t)
+	server := httptest.NewTLSServer(http.NotFoundHandler())
+	t.Cleanup(server.Close)
+	server.Config.ErrorLog = log.New(io.Discard, "", 0)
+	c, err := feed.NewClient(server.URL, w.keys)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Wait = time.Millisecond
+	w.updater.Feed = c
+	if err := w.look(); err != nil {
+		t.Error(err)
+	}
+	if r := w.record(); r.LastReason != record.ReasonCertificate {
+		t.Errorf("%q: %s", r.LastReason, r.LastError)
+	}
 }
 
 func TestAListThatIsNotRightChangesNothing(t *testing.T) {
@@ -555,6 +595,9 @@ func TestAListThatIsNotRightChangesNothing(t *testing.T) {
 	if err := w.look(); err == nil || !strings.Contains(err.Error(), "not signed") {
 		t.Errorf("another's signature: %v", err)
 	}
+	if r := w.record(); r.LastReason != record.ReasonSignature {
+		t.Errorf("the reason %q", r.LastReason)
+	}
 	w.expect("the App Store", w.versions())
 	w.updater.Feed.Keys = own
 
@@ -565,6 +608,9 @@ func TestAListThatIsNotRightChangesNothing(t *testing.T) {
 	w.dir = first
 	if err := w.look(); err == nil || !strings.Contains(err.Error(), "older") {
 		t.Errorf("an older list: %v", err)
+	}
+	if r := w.record(); r.LastReason != record.ReasonOlder {
+		t.Errorf("the reason %q", r.LastReason)
 	}
 	w.expect("the App Store", w.versions(), "db@1.0.0", "web@1.0.1")
 }
@@ -579,7 +625,7 @@ func TestOneBrokenChartDoesNotStopTheOthers(t *testing.T) {
 		t.Errorf("%v", err)
 	}
 	w.expect("the App Store", w.versions(), "web@1.0.0")
-	if r := w.record(); r.Skipped["chart/db"] == "" || r.Applied != nil || r.LastError == "" || len(r.Added) != 1 {
+	if r := w.record(); r.Skipped["chart/db"] == "" || r.Applied != nil || r.LastError == "" || r.LastReason != record.ReasonFailed || len(r.Added) != 1 {
 		t.Errorf("%+v", r)
 	}
 	delete(w.broken, "/charts/db-1.0.0.tgz")
@@ -666,6 +712,9 @@ func TestATemplateThatTheClusterCannotTake(t *testing.T) {
 	if !strings.Contains(r.Skipped["template/shop"], "spec.later") {
 		t.Errorf("%v", r.Skipped)
 	}
+	if len(r.Waiting) != 1 || r.Waiting[0].Reason != record.WaitConsole {
+		t.Errorf("%+v", r.Waiting)
+	}
 }
 
 func TestTheGPUSwitchAndTheRequirements(t *testing.T) {
@@ -673,7 +722,9 @@ func TestTheGPUSwitchAndTheRequirements(t *testing.T) {
 	w := start(t)
 	w.template("gpu", "1.0.0", "db", "1.0.0", "gpu")
 	w.template("routed", "1.0.0", "db", "1.0.0", "shared-gateway")
-	w.file("catalog/levels.yaml", "charts: {db: minimal, web: minimal, big: full}\ntemplates: {shop: standard, gpu: standard, routed: standard}\n")
+	w.template("stream", "1.0.0", "db", "1.0.0", "crd:kafkas.kafka.strimzi.io,crd:flinkdeployments.flink.apache.org,crd:new.example.io")
+	w.template("big-shop", "1.0.0", "big", "1.0.0", "")
+	w.file("catalog/levels.yaml", "charts: {db: minimal, web: minimal, big: full}\ntemplates: {shop: standard, gpu: standard, routed: standard, stream: standard, big-shop: full}\n")
 	w.publish()
 	w.mustLook()
 	w.copyIntoStore()
@@ -681,6 +732,14 @@ func TestTheGPUSwitchAndTheRequirements(t *testing.T) {
 	w.expect("the switch is off", w.made(), "shop-1.0.0")
 	if _, ok := r.Skipped["template/gpu"]; ok || !strings.Contains(r.Skipped["template/routed"], "Gateway") {
 		t.Errorf("%v", r.Skipped)
+	}
+	// Neither what the switch nor what the level leaves out waits.
+	want := []record.Waiting{
+		{Name: "routed", Version: "1.0.0", Title: "routed", Reason: record.WaitGateway},
+		{Name: "stream", Version: "1.0.0", Title: "stream", Reason: record.WaitOperator, Needs: []string{"Flink", "Strimzi Kafka", "new.example.io"}},
+	}
+	if !reflect.DeepEqual(r.Waiting, want) {
+		t.Errorf("%+v, want %+v", r.Waiting, want)
 	}
 	w.updater.Importer.Switches = requires.Set{requires.GPU: true}
 	w.mustLook()
@@ -691,11 +750,16 @@ func TestAnImportAtWorkIsNoFailure(t *testing.T) {
 	t.Parallel()
 	w := start(t)
 	w.publish()
-	w.updater.Hold = func(context.Context, func(context.Context) error) error { return lock.ErrBusy }
+	w.updater.Hold = func(context.Context, func(context.Context) error) error {
+		if w.record().Looking == nil {
+			t.Error("the record does not say that it looks")
+		}
+		return lock.ErrBusy
+	}
 	if err := w.look(); err != nil {
 		t.Error(err)
 	}
-	if r := w.record(); r.LastError == "" || r.Applied != nil {
+	if r := w.record(); r.LastError == "" || r.LastReason != record.ReasonBusy || r.Applied != nil || r.Looking != nil {
 		t.Errorf("%+v", r)
 	}
 	w.updater.Hold = nil

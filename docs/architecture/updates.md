@@ -61,15 +61,21 @@ kubectl get configmap kaas-catalog-update -n petasus-system -o jsonpath='{.data.
 | Field | What it says |
 |---|---|
 | `lastCheck`, `lastSuccess` | When it last looked, and when all went well |
-| `lastError` | Why the last look did not go well |
+| `looking` | Since when it looks, while it does |
+| `lastError`, `lastReason` | Why the last look did not go well, in words and as one of the reasons that the console translates |
 | `added` | The last 50 versions that came |
 | `skipped` | Why an app or a template did not come |
+| `waiting` | The templates that come by themselves once the cluster has what they need: an operator, an app, the shared Gateway, or a newer console or catalog |
 | `charts`, `templates` | The newest version that the catalog ever put in |
 | `withdrawn` | The versions that the catalog suspended |
 
 **An address that cannot be reached is no failure of the job.** A cluster without the internet goes on with what its add-on brought, and `lastError` says so.
 
-To look at once:
+The console shows it in App Store Management, under Catalog Updates, where a platform administrator sets the address and looks at once. Its server reads
+these two ConfigMaps and the CronJob by their names, so none of them changes without it. An operator that a template requires has its name for people in
+[requires.go](../../internal/requires/requires.go).
+
+To look at once without the console:
 
 ```sh
 kubectl create job --from=cronjob/kaas-catalog-update look-now -n petasus-system
