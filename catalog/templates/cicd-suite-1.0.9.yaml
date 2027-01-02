@@ -16,7 +16,7 @@
 apiVersion: stacks.petasus.io/v1alpha1
 kind: StackTemplate
 metadata:
-  name: cicd-suite-1.0.8
+  name: cicd-suite-1.0.9
   annotations:
     # The color of its frame in the App Store, and its drawing, from catalog/icons (make icons).
     catalog.petasus.io/area: devops
@@ -34,7 +34,7 @@ metadata:
     catalog.petasus.io/requires: shared-gateway,crd:clusters.postgresql.cnpg.io
 spec:
   name: cicd-suite
-  version: 1.0.8
+  version: 1.0.9
   state: Released
   displayName: CI/CD Suite (Gitea, SonarQube)
   description: >-
@@ -252,7 +252,7 @@ spec:
     dependsOn: [db]
     helm:
       app: gitea
-      version: 1.0.1
+      version: 1.0.2
       project: cicd-suite
       releaseName: gitea
       values: |

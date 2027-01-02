@@ -114,7 +114,7 @@ uses an operator needs the operator there first, and the `admin` role in its pro
 | `coder` | Coder is a server that provides developers with development environments in the cluster (Coder workspaces), which it creates from Terraform templates. | `standard` | 1.1.1 | 2.40.4 | AGPL-3.0, but for the image's enterprise directory, under the Coder Enterprise License, and Terraform, under the Business Source License 1.1; PostgreSQL License; postgres_exporter Apache-2.0 |
 | `gha-runner-scale-set` | This app provides self-hosted GitHub Actions runners for a repository, an organization, or an enterprise. | `full` | 1.0.1 | 0.15.1 | Chart Apache-2.0; GitHub Actions runner MIT; Docker Apache-2.0 |
 | `gha-runner-scale-set-controller` | Actions Runner Controller (ARC) is the GitHub controller for self-hosted GitHub Actions runners. | `full` | 1.0.1 | 0.15.1 | Apache-2.0 |
-| `gitea` | Gitea is a Git server with a web UI. | `minimal` | 1.0.1 | 1.27.0 | MIT |
+| `gitea` | Gitea is a Git server with a web UI. | `minimal` | 1.0.2 | 1.27.3 | MIT |
 | `gitea-actions` | The Gitea Actions runner runs the workflows of the repositories on a Gitea server, with each job in a pod of its own. | `standard` | 1.0.1 | 6.2.1 | MIT |
 | `gitlab` | GitLab Community Edition provides Git repositories with merge requests, issues, pipelines, and registries for container images and packages. | `full` | 1.1.1 | 19.7.0 | MIT; PostgreSQL License, Valkey BSD-3-Clause, SeaweedFS Apache-2.0; postgres_exporter Apache-2.0; redis_exporter MIT |
 | `gitlab-runner` | GitLab Runner runs the jobs of GitLab pipelines, with each job in a pod of its own in the app's project. | `full` | 1.0.1 | 19.7.0 | MIT |
