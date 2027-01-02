@@ -278,9 +278,9 @@ images:
   - ghcr.io/kedacore/keda-admission-webhooks:2.21.2
   - ghcr.io/kedacore/keda-metrics-apiserver:2.21.2
   - ghcr.io/kedacore/keda:2.21.2
-  kestra-1.1.1:
+  kestra-1.1.2:
   - quay.io/edgestack/postgres:18-alpine
-  - quay.io/petasus-ai/catalog/kestra/kestra:v2.1.2-no-plugins
+  - quay.io/petasus-ai/catalog/kestra/kestra:v2.1.3-no-plugins
   - quay.io/prometheuscommunity/postgres-exporter:v0.21.1
   knative-operator-1.1.1:
   - gcr.io/knative-releases/knative.dev/operator/cmd/operator:v1.24.2
@@ -731,7 +731,7 @@ levels:
   kai-scheduler-1.2.1: standard
   kanana-1.5-8b-0.1.4: minimal
   keda-1.0.1: standard
-  kestra-1.1.1: full
+  kestra-1.1.2: full
   knative-operator-1.1.1: full
   knative-serving-1.1.1: full
   kong-1.0.1: full

@@ -528,8 +528,8 @@ images:
 - digest: sha256:104c85aa3b5b65f909f17715314981a375a5eb891d53d2e6004d36cae3c3063c
   image: quay.io/petasus-ai/catalog/k8ssandra/medusa:0.32.0
   level: full
-- digest: sha256:5a5ac3910658cd14dd6d2bc8e7eb44bd460743c5a6b1930189bec97e46a8e5c4
-  image: quay.io/petasus-ai/catalog/kestra/kestra:v2.1.2-no-plugins
+- digest: sha256:1a58e089808e8d7f87f5e8956ef7c716023420c1ff58974540b1afdcadc46fb6
+  image: quay.io/petasus-ai/catalog/kestra/kestra:v2.1.3-no-plugins
   level: full
 - digest: sha256:2441b91427465f2afa04a7e73c4000fc017bd95a84636612e7c491b76de3224c
   image: quay.io/petasus-ai/catalog/kong/kubernetes-ingress-controller:3.5.16
