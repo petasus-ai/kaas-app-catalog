@@ -5,6 +5,7 @@ make check             # all that CI checks: before every commit (CLAUDE.md)
 make test              # unit tests and the catalog's checks
 make test-integration  # the commands against a real API server (envtest)
 make images            # release/catalog-images.yaml, the images' digests, and the add-on chart's images.yaml
+make check-published   # whether a published version has another content here
 make verify-digests    # whether each image's tag still has its digest
 make mirror            # the copies of Docker Hub's images that are missing at quay.io
 make apps              # docs/apps.md
@@ -27,6 +28,8 @@ the CronJob's commands against kube-apiserver with the console's CRDs and the ch
 two service accounts.
 
 ## Publishing
+
+The Helm repository and the list on GitHub Pages need [a setting and a key](../architecture/publishing.md#to-set-it-up). The rest is for the add-on.
 
 Publishing needs, in this repository: the secret `QUAY_CI_BOT_SECRET` (quay.io's `edgestack`
 account, with write access to `edgestack/kaas-catalog` and to new repositories under

@@ -58,6 +58,7 @@ jobs:
       - run: make test
       - run: make test-integration
       - run: make check-images
+      - run: make check-published
       - name: The Job chart lints and renders
         run: |
           curl -fsSL https://get.helm.sh/helm-v3.18.4-linux-amd64.tar.gz | tar -xz linux-amd64/helm

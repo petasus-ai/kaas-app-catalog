@@ -1,0 +1,100 @@
+name: Publish
+
+# Publishes the catalog of main on GitHub Pages, for clusters and Helm to read (docs/architecture/publishing.md): the charts as
+# a Helm repository, and the signed list of the stack templates. It runs once CI and Image have both passed for a commit of
+# main, so that the images that the charts name are there. It publishes nothing when nothing changed.
+#
+# It needs, once: Settings -> Pages -> Source: GitHub Actions, and the secret CATALOG_SIGNING_KEY in the environment
+# github-pages. The first time it is started by hand, with "first".
+on:
+  workflow_run:
+    workflows: [CI, Image]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      first:
+        description: Nothing was ever published
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  # Both workflows start this one, and the first to end finds the other still running.
+  due:
+    name: Look whether the commit passed
+    # branches above is the name of the branch, which a fork may have given to its own.
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    outputs:
+      passed: ${{ steps.passed.outputs.passed }}
+    steps:
+      - id: passed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+        run: |
+          set -euo pipefail
+          passed=$(gh api "repos/$REPO/actions/runs?head_sha=$SHA&branch=main&event=push&per_page=100" --jq '
+            ["CI", "Image"] as $need
+            | [.workflow_runs[] | select(.name | IN($need[]))] as $runs
+            | ($runs | map(select(.conclusion == "success") | .name) | unique) == $need')
+          echo "CI and Image passed for $SHA: $passed"
+          echo "passed=$passed" >> "$GITHUB_OUTPUT"
+
+  publish:
+    name: Publish
+    needs: due
+    if: needs.due.outputs.passed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    # One after the other, from reading the site that is there to the end of the wait below: a build that began with an old list
+    # would take away the versions that came after it.
+    concurrency:
+      group: publish
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          # To tell which of two commits is the newer one.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Build the site
+        id: build
+        env:
+          CATALOG_SIGNING_KEY: ${{ secrets.CATALOG_SIGNING_KEY }}
+          FIRST: ${{ inputs.first || false }}
+        run: go run ./hack/publish -out dist/site -first="$FIRST"
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5
+        if: steps.build.outputs.changed == 'true'
+        with:
+          path: dist/site
+      - id: deploy
+        if: steps.build.outputs.changed == 'true'
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
+      # Pages lets a cache give out a file for 10 minutes, whatever the address has behind it.
+      - name: Wait until no cache has the site before
+        if: steps.build.outputs.changed == 'true'
+        run: sleep 660
+      - name: Read all of it, as clusters do
+        run: go run ./hack/publish -verify

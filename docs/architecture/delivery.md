@@ -4,6 +4,8 @@ The catalog is an add-on of its own, apart from the console (the release `ks-cor
 repository, version and upgrades. petasus-resource-manager installs it on a Petasus Kubernetes
 cluster when the site turns it on.
 
+What `main` has is on GitHub Pages too, [as a Helm repository](publishing.md).
+
 ## Levels
 
 A cluster gets as much of the catalog as its level says, the add-on's value `level`:

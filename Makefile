@@ -5,7 +5,7 @@ ENVTEST_VERSION ?= v0.25.3
 CONTROLLER_GEN_VERSION ?= v0.20.1
 IMAGE ?= quay.io/edgestack/kaas-catalog:dev
 
-.PHONY: all build fmt vet generate vendor models check-engine check-engine-dynamo check-lmcache check-adapters check-apis check-apis-cpu icons apps test test-integration images check-images mirror litellm-image litellm-image-name package image check-image verify-digests check-format check-generated check-chart check-signoff check bump model-news
+.PHONY: all build fmt vet generate vendor models check-engine check-engine-dynamo check-lmcache check-adapters check-apis check-apis-cpu icons apps test test-integration images check-images mirror litellm-image litellm-image-name package image check-image verify-digests check-format check-generated check-chart check-signoff check-published check bump model-news
 
 all: check
 
@@ -180,4 +180,9 @@ check-chart:
 check-signoff:
 	hack/check-signoff.sh main
 
-check: check-format check-generated check-chart vet test test-integration check-images
+# Whether a chart or a stack template has the version of a published one and another content (hack/publish). The workflow
+# Publish stops at one, and with it everything that comes after it.
+check-published:
+	go run ./hack/publish -check
+
+check: check-format check-generated check-chart vet test test-integration check-images check-published
