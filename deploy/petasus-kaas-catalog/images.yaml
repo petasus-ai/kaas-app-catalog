@@ -639,8 +639,8 @@ images:
 - digest: sha256:e24b71807eaa2f5e301195eaf8fa4a60ffda5bf9fea78572f780187d2f4b496f
   image: quay.io/petasus-ai/catalog/ollama/ollama:0.40.26
   level: standard
-- digest: sha256:40ca7fc9a12d08b54dce410478b8a22c2cbcf06998f0144ad8b6f836fe415627
-  image: quay.io/petasus-ai/catalog/onyxdotapp/onyx-model-server:v6.0.3
+- digest: sha256:d3d61f053b52d5b867e158f8e9a982d7827bf9a29f9aed60c1ac74c6a0e7995e
+  image: quay.io/petasus-ai/catalog/onyxdotapp/onyx-model-server:v6.0.4
   level: full
 - digest: sha256:f45cacf979f4b18512807a47b1cc7071a8b8c7272df50c31ce6087625454231f
   image: quay.io/petasus-ai/catalog/openproject/openproject:18.0.3-slim
@@ -911,11 +911,11 @@ kept:
 - digest: sha256:a622768eb335d90f323f1be9358f62eaa642b0483daf25012bf9a9c1e0c7d956
   image: docker.io/mattermost/mattermost-team-edition:12.2.1
   level: standard
-- digest: sha256:9d4b6156074391c5af387eee33bd2cbe508c87bf8c8c1874c0e52004a7dd1793
-  image: docker.io/onyxdotapp/onyx-backend:v6.0.3
+- digest: sha256:61859565462ccd72371d2941d6e72183249c9a326f69a44259f99a38cc067b5e
+  image: docker.io/onyxdotapp/onyx-backend:v6.0.4
   level: full
-- digest: sha256:5a51179e391199af042894505bb898db36070264caa3b58d032905ffb1c99a64
-  image: docker.io/onyxdotapp/onyx-web-server:v6.0.3
+- digest: sha256:87882415352b078778a730b8e202af4f334e25662dcc4260389a4f799a0a635a
+  image: docker.io/onyxdotapp/onyx-web-server:v6.0.4
   level: full
 - digest: sha256:fced015dbdb8bf171cbffe73e7841c9331c088b0fbf9542427cf4e72daa7f3c3
   image: docker.io/redash/redash:26.9.0
