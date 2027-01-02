@@ -82,7 +82,7 @@ The catalog redistributes these charts, each under its own license:
 - charts/grafana/charts/grafana: the community's Helm chart of Grafana 15.7.1
   (https://github.com/grafana-community/helm-charts), by the Grafana community's chart authors,
   Apache License 2.0, without its tests.
-- charts/grove/charts/grove-charts: Grove's official Helm chart v0.2.1-beta1
+- charts/grove/charts/grove-charts: Grove's official Helm chart v0.2.2-beta1
   (https://github.com/ai-dynamo/grove), Copyright 2024 The Grove Authors, Apache License 2.0, without
   its CustomResourceDefinitions.
 - charts/influxdb3-core/charts/influxdb3-core: InfluxData's Helm chart of InfluxDB 3 Core 0.2.0

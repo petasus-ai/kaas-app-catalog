@@ -37,9 +37,9 @@ images:
   gcr.io/knative-releases/knative.dev/serving/pkg/cleanup/cmd/cleanup:v1.24.0: sha256:12a1fa0ec6548fb4e9bd2087c765bf371d68be00133238417f6811f9ae892f70
   ghcr.io/actions/actions-runner:2.339.1: sha256:c42d2486c3e48af611257202bf1616cceaa916d5b56d5a1c84a5a138d206e84f
   ghcr.io/actions/gha-runner-scale-set-controller:0.15.1: sha256:4b51a20db717b194e2f3fa96cfe2ddcb21602811f79053c75fd1a383517b9f90
-  ghcr.io/ai-dynamo/grove/grove-initc:v0.2.1-beta1: sha256:bae036ff2be7a425ed006d91e115ac0d19c35bfff99eb897de0612fae9287e79
-  ghcr.io/ai-dynamo/grove/grove-install-crds:v0.2.1-beta1: sha256:e407b49f94187dbf1552e450c7de5b65f5f5182cb86bef8f8e05066f43a5579e
-  ghcr.io/ai-dynamo/grove/grove-operator:v0.2.1-beta1: sha256:768411f551db0ec48e83f16e2b347a3f308cd71833266d793da817c5c7d15620
+  ghcr.io/ai-dynamo/grove/grove-initc:v0.2.2-beta1: sha256:dfb22fe9584a505332c1132b9bb7a7c3df588e8b7554e649853f9878868e9175
+  ghcr.io/ai-dynamo/grove/grove-install-crds:v0.2.2-beta1: sha256:242c897b8cbc493de6c0dd62a0b07f949289e5960df38b2ec6f1b86698ddd505
+  ghcr.io/ai-dynamo/grove/grove-operator:v0.2.2-beta1: sha256:6bf732540b3d6056757af3f49d812a2fe6b3576074d9ab04c8193f663cf29e06
   ghcr.io/apache/flink-kubernetes-operator:1.16.1: sha256:ccdd39d45fc4ffa97de08075302973aa2016bc2f4c9e65ad0b764a12555a4dfe
   ghcr.io/aquasecurity/node-collector:0.3.1: sha256:f4702ce4667388f0219d6248d623a7e816231c2d4561d6af01c3ae053e524025
   ghcr.io/backstage/backstage:1.55.2: sha256:68f2025a3f2774e04d58a65a948ccd04a93ddab7b7977be850e9df6d3beae6e3
