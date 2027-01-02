@@ -6,7 +6,7 @@
 image:
   registry: docker.io
   repository: onyxdotapp/onyx-backend
-  tag: v6.0.3
+  tag: v6.0.4
   pullPolicy: IfNotPresent
 imagePullSecrets: []
 
@@ -14,7 +14,7 @@ web:
   image:
     registry: docker.io
     repository: onyxdotapp/onyx-web-server
-    tag: v6.0.3
+    tag: v6.0.4
     pullPolicy: IfNotPresent
   resources:
     requests:
@@ -91,7 +91,7 @@ models:
   image:
     registry: quay.io
     repository: petasus-ai/catalog/onyxdotapp/onyx-model-server
-    tag: v6.0.3
+    tag: v6.0.4
     pullPolicy: IfNotPresent
   resources:
     requests:

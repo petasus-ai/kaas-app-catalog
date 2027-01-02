@@ -443,14 +443,14 @@ images:
   - quay.io/petasus-ai/catalog/chrislusf/seaweedfs:4.59
   ollama-1.0.2:
   - quay.io/petasus-ai/catalog/ollama/ollama:0.40.26
-  onyx-1.1.1:
-  - docker.io/onyxdotapp/onyx-backend:v6.0.3
-  - docker.io/onyxdotapp/onyx-web-server:v6.0.3
+  onyx-1.1.2:
+  - docker.io/onyxdotapp/onyx-backend:v6.0.4
+  - docker.io/onyxdotapp/onyx-web-server:v6.0.4
   - quay.io/edgestack/postgres:18-alpine
   - quay.io/oliver006/redis_exporter:v1.100.0
   - quay.io/petasus-ai/catalog/chrislusf/seaweedfs:4.59
   - quay.io/petasus-ai/catalog/library/nginx:1.30.9-alpine
-  - quay.io/petasus-ai/catalog/onyxdotapp/onyx-model-server:v6.0.3
+  - quay.io/petasus-ai/catalog/onyxdotapp/onyx-model-server:v6.0.4
   - quay.io/petasus-ai/catalog/opensearchproject/opensearch:3.10.1
   - quay.io/petasus-ai/catalog/valkey/valkey:9.2.2-alpine
   - quay.io/prometheuscommunity/postgres-exporter:v0.21.1
@@ -773,7 +773,7 @@ levels:
   nextcloud-1.1.2: standard
   object-storage-1.0.1: standard
   ollama-1.0.2: standard
-  onyx-1.1.1: full
+  onyx-1.1.2: full
   open-webui-1.0.1: minimal
   openbao-1.0.2: standard
   opencost-1.0.1: full
