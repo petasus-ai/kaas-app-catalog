@@ -5,8 +5,8 @@
 # copy then stays as it is.
 #
 # A key is a repository, and its value says why. This is for an image that moves by the day, and only when
-# the catalog may not keep a copy of its own (release/docker-hub-images.yaml says how it does). A tag that
-# was moved once is looked at instead: README, "Digests".
+# the catalog keeps no copy of its own (release/docker-hub-images.yaml says how it does for Docker Hub's). A tag
+# that was moved once is looked at instead: README, "Digests".
 images:
   quay.io/debezium/operator: >-
     Debezium builds the latest version of each series again every night, for the updates of its base image. It is
@@ -14,3 +14,7 @@ images:
   quay.io/debezium/server: >-
     As the operator. The image holds IBM's driver for Db2 and Oracle's drivers, whose licenses are not
     Debezium's, so the catalog keeps no public copy of it.
+  registry.gitlab.com/gitlab-org/build/cng/gitlab-container-registry: >-
+    GitLab builds the latest version of its registry again every night, under the version's own tag. Its other
+    images, which have the tag of a GitLab release, stay as they are. Only Docker Hub's images are copied, so
+    this one comes from GitLab as they do.

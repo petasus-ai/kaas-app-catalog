@@ -828,9 +828,9 @@ images:
 - digest: sha256:898ed9f8be2fd7e1067a72f85530e938aed6238f5d92c72281b4986e759ccc5e
   image: registry.gitlab.com/gitlab-org/build/cng/gitlab-base:v19.7.0
   level: full
-- digest: sha256:980a1cd1b445ffb520b1964c078267a219218f2880db76716cbeb2af46843f00
-  image: registry.gitlab.com/gitlab-org/build/cng/gitlab-container-registry:v4.43.0-gitlab
+- image: registry.gitlab.com/gitlab-org/build/cng/gitlab-container-registry:v4.43.0-gitlab
   level: full
+  rebuilt: true
 - digest: sha256:8121f66262be16fee2e5ec7d40a5c13cc6c3bd9b1c09f8ed5669c1fd78be1204
   image: registry.gitlab.com/gitlab-org/build/cng/gitlab-pages:v19.7.0
   level: full

@@ -279,7 +279,6 @@ images:
   registry.gitlab.com/gitlab-org/build/cng/certificates:v19.7.0: sha256:142ed567ff383c8abb9eb91a657aea952d3d8bad9943d5b750fd58042f582213
   registry.gitlab.com/gitlab-org/build/cng/gitaly:v19.7.0: sha256:0be7e8ae0e4cc26b4906b5863961848f4b3da3394b6f37059bb8765cac7e5d7f
   registry.gitlab.com/gitlab-org/build/cng/gitlab-base:v19.7.0: sha256:898ed9f8be2fd7e1067a72f85530e938aed6238f5d92c72281b4986e759ccc5e
-  registry.gitlab.com/gitlab-org/build/cng/gitlab-container-registry:v4.43.0-gitlab: sha256:980a1cd1b445ffb520b1964c078267a219218f2880db76716cbeb2af46843f00
   registry.gitlab.com/gitlab-org/build/cng/gitlab-pages:v19.7.0: sha256:8121f66262be16fee2e5ec7d40a5c13cc6c3bd9b1c09f8ed5669c1fd78be1204
   registry.gitlab.com/gitlab-org/build/cng/gitlab-shell:v14.63.0: sha256:269374a3f5c1b571d7520fdb6cb79281d38a14af39e367aa27f9edd9e37f0583
   registry.gitlab.com/gitlab-org/build/cng/gitlab-sidekiq-ce:v19.7.0: sha256:e6a9af603123ca23028c529f719986c1842a891f99b2ae472fed83c401a6d517
