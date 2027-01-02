@@ -6,7 +6,8 @@
 // For each template, in this order, the first of these that holds skips it in this run, and
 // none fails the run:
 //
-//  1. a StackTemplate of its name is there (made before, by this job or another);
+//  1. a StackTemplate of its name is there (made before, by this job or another), or a newer version of it is or
+//     was, or somebody took the template away (record.Decide);
 //  2. it is of a level above the cluster's (level.Filter);
 //  3. it requires a switch that is off (requires.GPU);
 //  4. an app version one of its Helm tasks installs is not active in the App Store yet (no
@@ -14,8 +15,10 @@
 //  5. it requires the shared Gateway kubelb/kubelb, and the cluster has none yet;
 //  6. it requires an operator's CustomResourceDefinition, and the cluster has none yet.
 //
-// A template the catalog made before gets the icon, the area, the summaries and the paragraphs of the
-// description its file has now: they are how the App Store shows it, not what it installs.
+// A template the catalog made before, in its newest version, gets the icon, the area, the summaries and the paragraphs of
+// the description its file has now: they are how the App Store shows it, not what it installs.
+//
+// The look for updates (internal/update) makes templates of the published list in the same way.
 //
 // A template that is made has its placeholders filled (Fill), the label
 // stacks.petasus.io/builtin, and the catalog's version as a label.
@@ -28,6 +31,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -47,6 +51,7 @@ import (
 	"github.com/petasus-ai/kaas-catalog/internal/constants"
 	"github.com/petasus-ai/kaas-catalog/internal/descriptions"
 	"github.com/petasus-ai/kaas-catalog/internal/level"
+	"github.com/petasus-ai/kaas-catalog/internal/record"
 	"github.com/petasus-ai/kaas-catalog/internal/requires"
 )
 
@@ -82,6 +87,8 @@ type Template struct {
 	Requires requires.Set
 	// Apps are the app versions its Helm tasks install.
 	Apps []AppVersion
+	// Unknown are the requirements that this program does not know, which a published template newer than it may have.
+	Unknown []string
 }
 
 // AppVersion is an app of the App Store, by name, and a version of its chart.
@@ -96,6 +103,12 @@ func (a AppVersion) String() string { return a.App + " " + a.Version }
 func (t *Template) SpecName() string {
 	name, _, _ := unstructured.NestedString(t.Object.Object, "spec", "name")
 	return name
+}
+
+// Version is the template's spec.version.
+func (t *Template) Version() string {
+	version, _, _ := unstructured.NestedString(t.Object.Object, "spec", "version")
+	return version
 }
 
 // Name is the template's object name, <spec.name>-<spec.version>.
@@ -127,12 +140,24 @@ func Load(dir string) ([]*Template, error) {
 	return out, nil
 }
 
-// LoadFile reads one template file.
+// LoadFile reads one template file, and refuses one with a requirement that the catalog does not know.
 func LoadFile(file string) (*Template, error) {
 	data, err := os.ReadFile(file)
 	if err != nil {
 		return nil, err
 	}
+	t, err := Read(file, data)
+	if err != nil {
+		return nil, err
+	}
+	if len(t.Unknown) > 0 {
+		return nil, fmt.Errorf("%s: %s requires %s, which the catalog does not know", file, t.Name(), strings.Join(t.Unknown, ", "))
+	}
+	return t, nil
+}
+
+// Read reads a template from the content of the file.
+func Read(file string, data []byte) (*Template, error) {
 	obj := map[string]interface{}{}
 	if err := yaml.Unmarshal(data, &obj); err != nil {
 		return nil, fmt.Errorf("%s: %w", file, err)
@@ -154,9 +179,7 @@ func LoadFile(file string) (*Template, error) {
 	for _, name := range t.Requires.CRDs() {
 		have[requires.CRDPrefix+name] = true
 	}
-	if unknown := t.Requires.Missing(have); len(unknown) > 0 {
-		return nil, fmt.Errorf("%s: %s requires %s, which the catalog does not know", file, t.Name(), strings.Join(unknown, ", "))
-	}
+	t.Unknown = t.Requires.Missing(have)
 	tasks, _, _ := unstructured.NestedSlice(obj, "spec", "tasks")
 	for _, task := range tasks {
 		m, _ := task.(map[string]interface{})
@@ -188,6 +211,89 @@ type Syncer struct {
 	Wait time.Duration
 	// Poll is how often it looks while it waits; 0 is 5s.
 	Poll time.Duration
+	// Record remembers what the catalog put in, so that nothing comes back that somebody took away; nil remembers nothing.
+	Record *record.Store
+	// FollowsUpdates: these are the templates of an image, in a cluster that looks for updates by itself. Once it has read a
+	// published list, the words and icons come from there, and the image's may be older.
+	FollowsUpdates bool
+	// Published: these are templates of the published list, which may be newer than the console: one that the cluster does
+	// not take is skipped.
+	Published bool
+}
+
+// There is what the cluster has of the catalog's templates.
+type There struct {
+	record *record.Record
+	// NoAPI: the console has no stacks.
+	NoAPI bool
+	// states has the spec.state of every template that the catalog made, by its object name.
+	states map[string]string
+	// versions are those of the templates that the catalog made, by spec.name.
+	versions map[string][]record.Version
+}
+
+// page is how many templates are read at a time. Each has its manifests.
+const page = 50
+
+// Look reads what is there.
+func (s *Syncer) Look(ctx context.Context) (*There, error) {
+	rec, err := s.Record.Load(ctx)
+	if err != nil {
+		return nil, err
+	}
+	there := &There{record: rec, states: map[string]string{}, versions: map[string][]record.Version{}}
+	for next := ""; ; {
+		list, err := s.Dynamic.Resource(StackTemplates).List(ctx, metav1.ListOptions{LabelSelector: LabelBuiltin + "=true", Limit: page, Continue: next})
+		if apierrors.IsNotFound(err) {
+			there.NoAPI = true
+			return there, nil
+		}
+		if err != nil {
+			return nil, fmt.Errorf("list the stack templates: %w", err)
+		}
+		for i := range list.Items {
+			t := &Template{Object: &list.Items[i]}
+			state, _, _ := unstructured.NestedString(t.Object.Object, "spec", "state")
+			there.states[t.Name()] = state
+			there.versions[t.SpecName()] = append(there.versions[t.SpecName()], record.Version{
+				Version: t.Version(), Offered: state == released,
+				Retired: state == suspended && !slices.Contains(rec.Withdrawn, record.Item(record.Template, t.SpecName(), t.Version())),
+			})
+		}
+		if next = list.GetContinue(); next == "" {
+			return there, nil
+		}
+	}
+}
+
+// The states of a template (spec.state).
+const (
+	released  = "Released"
+	suspended = "Suspended"
+)
+
+// Wants says what to do with a version of a template (record.Decide), and with record.Leave why.
+func (t *There) Wants(name, version string) (record.Step, string) {
+	return record.Decide(version, t.versions[name], t.record.Templates[name])
+}
+
+// Withdraw suspends a version of a template, once, and says whether the cluster has it: an administrator may release it
+// again.
+func (s *Syncer) Withdraw(ctx context.Context, there *There, name, version string) (bool, error) {
+	object, item := name+"-"+version, record.Item(record.Template, name, version)
+	state, has := there.states[object]
+	if !has || slices.Contains(there.record.Withdrawn, item) {
+		return false, nil
+	}
+	if state == released {
+		patch := []byte(`{"spec":{"state":"` + suspended + `"}}`)
+		if _, err := s.Dynamic.Resource(StackTemplates).Patch(ctx, object, types.MergePatchType, patch, metav1.PatchOptions{FieldManager: "kaas-catalog"}); err != nil {
+			return false, fmt.Errorf("suspend the stack template %s: %w", object, err)
+		}
+		there.states[object] = suspended
+	}
+	there.record.Withdrawn = append(there.record.Withdrawn, item)
+	return true, s.Record.Update(ctx, func(r *record.Record) { r.Withdraw(item) })
 }
 
 // Result says what a run did with each template.
@@ -200,32 +306,45 @@ type Result struct {
 func (s *Syncer) Sync(ctx context.Context, templates []*Template) (*Result, error) {
 	res := &Result{Skipped: map[string]string{}}
 	st := s.Dynamic.Resource(StackTemplates)
-	if _, err := st.List(ctx, metav1.ListOptions{Limit: 1}); err != nil {
-		if apierrors.IsNotFound(err) {
-			klog.Infof("the cluster has no StackTemplate API (a console without stacks): no templates")
-			for _, t := range templates {
-				res.Skipped[t.Name()] = "no StackTemplate API"
-			}
-			return res, nil
+	have, err := s.Look(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if have.NoAPI {
+		klog.Infof("the cluster has no StackTemplate API (a console without stacks): no templates")
+		for _, t := range templates {
+			res.Skipped[t.Name()] = "no StackTemplate API"
 		}
-		return nil, fmt.Errorf("list the stack templates: %w", err)
+		return res, nil
 	}
 
 	// 1 to 3: what is there already, and what the level or a switch leaves out.
 	var pending []*Template
 	for _, t := range templates {
+		step, why := have.Wants(t.SpecName(), t.Version())
+		if step == record.Leave {
+			res.skip(t, why)
+			continue
+		}
+		// Also one that the catalog did not make may have the name.
 		there, err := st.Get(ctx, t.Name(), metav1.GetOptions{})
 		switch {
 		case err == nil:
-			if err := s.restyle(ctx, t, there); err != nil {
-				return nil, err
+			if step == record.Refresh && (!s.FollowsUpdates || have.record.Applied == nil) {
+				if err := s.restyle(ctx, t, there); err != nil {
+					return nil, err
+				}
 			}
 			res.skip(t, "it is there")
 			continue
 		case !apierrors.IsNotFound(err):
 			return nil, fmt.Errorf("get the stack template %s: %w", t.Name(), err)
 		}
-		why, err := s.Filter.Template(t.SpecName())
+		if len(t.Unknown) > 0 {
+			res.skip(t, "it requires "+strings.Join(t.Unknown, ", ")+", which this version of the catalog does not know")
+			continue
+		}
+		why, err = s.Filter.Template(t.SpecName())
 		if err != nil {
 			return nil, err
 		}
@@ -291,6 +410,10 @@ func (s *Syncer) Sync(ctx context.Context, templates []*Template) (*Result, erro
 			continue
 		}
 		obj, err := Fill(t.Object, values)
+		if err != nil && s.Published {
+			res.skip(t, "this version of the catalog cannot fill it in: "+err.Error())
+			continue
+		}
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", t.Name(), err)
 		}
@@ -303,7 +426,16 @@ func (s *Syncer) Sync(ctx context.Context, templates []*Template) (*Result, erro
 			labels[LabelCatalogVersion] = s.CatalogVersion
 		}
 		obj.SetLabels(labels)
-		if _, err := st.Create(ctx, obj, metav1.CreateOptions{FieldManager: "kaas-catalog"}); err != nil {
+		options := metav1.CreateOptions{FieldManager: "kaas-catalog"}
+		if s.Published {
+			// A console that does not know a field would leave it out, and the template would not do what it says.
+			options.FieldValidation = metav1.FieldValidationStrict
+		}
+		if _, err := st.Create(ctx, obj, options); err != nil {
+			if s.Published && (apierrors.IsBadRequest(err) || apierrors.IsInvalid(err)) {
+				res.skip(t, "the cluster's console does not take it: "+err.Error())
+				continue
+			}
 			if apierrors.IsAlreadyExists(err) {
 				res.skip(t, "another run made it a moment ago")
 				continue
@@ -312,8 +444,20 @@ func (s *Syncer) Sync(ctx context.Context, templates []*Template) (*Result, erro
 		}
 		klog.Infof("made the stack template %s", t.Name())
 		res.Made = append(res.Made, t.Name())
+		have.versions[t.SpecName()] = append(have.versions[t.SpecName()], record.Version{Version: t.Version(), Offered: true})
 	}
-	return res, nil
+	return res, s.remember(ctx, have)
+}
+
+// remember writes into the record what the cluster has of the templates.
+func (s *Syncer) remember(ctx context.Context, there *There) error {
+	return s.Record.Update(ctx, func(r *record.Record) {
+		for name, versions := range there.versions {
+			for _, v := range versions {
+				record.Raise(&r.Templates, name, v.Version)
+			}
+		}
+	})
 }
 
 // restyle gives a template the catalog made the icon and the area of its file, when it has others, and what the file

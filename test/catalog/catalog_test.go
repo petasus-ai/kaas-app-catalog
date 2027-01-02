@@ -9,6 +9,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"encoding/json"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -597,7 +598,7 @@ func TestLevels(t *testing.T) {
 	}
 }
 
-// The hook job's two commands and the CronJob's get the level the site gives the chart, and the
+// The hook job's two commands and those of the two CronJobs get the level the site gives the chart, and the
 // chart refuses one there is not.
 func TestTheCommandsGetTheLevel(t *testing.T) {
 	t.Parallel()
@@ -621,12 +622,48 @@ func TestTheCommandsGetTheLevel(t *testing.T) {
 			}
 			n += strings.Count(string(data), tc.want)
 		}
-		if n != 3 {
-			t.Errorf("%d commands get %s, want 3", n, tc.want)
+		if n != 4 {
+			t.Errorf("%d commands get %s, want 4", n, tc.want)
 		}
 	}
 	if _, err := charts.Render(job, "kaas-catalog", "petasus-system", map[string]interface{}{"level": "medium"}); err == nil {
 		t.Error("the chart took the level medium")
+	}
+}
+
+// A cluster looks for updates unless the site turns it off or mirrors the images, which the mirror does not have of what comes
+// later. Then the commands know that the image's words are the newest.
+func TestWhenTheClusterLooksForUpdates(t *testing.T) {
+	t.Parallel()
+	job, err := loader.LoadDir(filepath.Join(root, "deploy", "petasus-kaas-catalog"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, tc := range map[string]struct {
+		values map[string]interface{}
+		want   bool
+	}{
+		"as it is":       {nil, true},
+		"turned off":     {map[string]interface{}{"updates": map[string]interface{}{"enabled": false}}, false},
+		"with a mirror":  {map[string]interface{}{"imageRegistry": "harbor.example/kaas-catalog/"}, false},
+		"with GPU nodes": {map[string]interface{}{"gpu": map[string]interface{}{"enabled": true}}, true},
+	} {
+		objs, err := charts.Render(job, "kaas-catalog", "petasus-system", tc.values)
+		if err != nil {
+			t.Fatal(err)
+		}
+		looks, told := false, 0
+		for _, o := range objs {
+			looks = looks || o.Kind() == "CronJob" && o.Name() == "kaas-catalog-update"
+			data, err := yaml.Marshal(o)
+			if err != nil {
+				t.Fatal(err)
+			}
+			told += strings.Count(string(data), fmt.Sprintf("--updates=%t", tc.want))
+		}
+		if want := map[bool]int{true: 4, false: 3}[tc.want]; looks != tc.want || told != want {
+			t.Errorf("%s: the CronJob is there: %t; %d commands know, want %d", name, looks, told, want)
+		}
 	}
 }
 
@@ -1014,6 +1051,9 @@ func TestTheImportMayReachTheAppStore(t *testing.T) {
 	}
 	if !matches(podLabels["kaas-catalog-import"]) {
 		t.Errorf("the policy lets in %v, which the hook job's pod (%v) is not", from, podLabels["kaas-catalog-import"])
+	}
+	if !matches(podLabels["kaas-catalog-update"]) {
+		t.Errorf("the policy does not let in the look for updates (%v)", podLabels["kaas-catalog-update"])
 	}
 	if matches(podLabels["kaas-catalog-templates"]) {
 		t.Errorf("the policy lets the CronJob's pod in too, which reads no S3")

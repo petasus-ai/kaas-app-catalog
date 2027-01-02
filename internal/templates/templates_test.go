@@ -593,7 +593,7 @@ func TestSyncGivesATemplateItsIcon(t *testing.T) {
 		there := &unstructured.Unstructured{Object: map[string]interface{}{
 			"apiVersion": "stacks.petasus.io/v1alpha1", "kind": "StackTemplate",
 			"metadata": map[string]interface{}{"name": "streaming-1.0.0", "annotations": map[string]interface{}{"mine": "kept"}},
-			"spec":     map[string]interface{}{"displayName": "As released"},
+			"spec":     map[string]interface{}{"name": "streaming", "version": "1.0.0", "state": "Released", "displayName": "As released"},
 		}}
 		if builtin {
 			there.SetLabels(map[string]string{LabelBuiltin: "true"})
@@ -636,7 +636,7 @@ func TestSyncGivesATemplateItsTexts(t *testing.T) {
 		there := &unstructured.Unstructured{Object: map[string]interface{}{
 			"apiVersion": "stacks.petasus.io/v1alpha1", "kind": "StackTemplate",
 			"metadata": map[string]interface{}{"name": "streaming-1.0.0", "labels": map[string]interface{}{LabelBuiltin: "true"}},
-			"spec":     map[string]interface{}{"description": tc.has, "descriptions": map[string]interface{}{"ko": "옛 설명"}},
+			"spec":     map[string]interface{}{"name": "streaming", "version": "1.0.0", "state": "Released", "description": tc.has, "descriptions": map[string]interface{}{"ko": "옛 설명"}},
 		}}
 		if _, err := d.Resource(StackTemplates).Create(ctx, there, metav1.CreateOptions{}); err != nil {
 			t.Fatal(err)

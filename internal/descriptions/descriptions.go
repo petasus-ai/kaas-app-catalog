@@ -52,8 +52,13 @@ type file struct {
 	Ja      string            `json:"ja"`
 }
 
-// Load reads the files of dir, <chart>.yaml.
-func Load(dir string) (Texts, error) {
+// Load reads the files of dir, <chart>.yaml, and refuses a key it does not know.
+func Load(dir string) (Texts, error) { return load(dir, yaml.UnmarshalStrict) }
+
+// LoadPublished reads files that may be newer than this program.
+func LoadPublished(dir string) (Texts, error) { return load(dir, yaml.Unmarshal) }
+
+func load(dir string, read func([]byte, interface{}, ...yaml.JSONOpt) error) (Texts, error) {
 	files, err := filepath.Glob(filepath.Join(dir, "*.yaml"))
 	if err != nil {
 		return nil, err
@@ -68,7 +73,7 @@ func Load(dir string) (Texts, error) {
 			return nil, err
 		}
 		f := file{}
-		if err := yaml.UnmarshalStrict(data, &f); err != nil {
+		if err := read(data, &f); err != nil {
 			return nil, fmt.Errorf("%s: %w", name, err)
 		}
 		out[strings.TrimSuffix(filepath.Base(name), ".yaml")] = Text{OfChart: f.Chart, Summaries: f.Summary,

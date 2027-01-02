@@ -24,8 +24,8 @@ paper (each Helm task's chart rendered with the values the task passes, each out
 the object the task makes, each route's Service), checks the levels, the image list and the digests, and
 checks that the import's prefix reaches every image and that each image of Docker Hub is named where
 `release/docker-hub-images.yaml` says. `test/integration` runs the hook job's and
-the CronJob's commands against kube-apiserver with the console's CRDs and the chart's RBAC, as the
-two service accounts.
+the CronJobs' commands against kube-apiserver with the console's CRDs and the chart's RBAC, as the
+two service accounts. For the [look for updates](../architecture/updates.md) it publishes the repository on a server of its own.
 
 ## Publishing
 

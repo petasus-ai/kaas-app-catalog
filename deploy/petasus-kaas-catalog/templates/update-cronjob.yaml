@@ -1,0 +1,60 @@
+{{- /*
+The look for updates (internal/update): every updates.schedule it reads the signed list that the catalog publishes, and puts the
+new versions of the apps and the stack templates in. An address that cannot be reached is no failure: the ConfigMap
+kaas-catalog-update says so, and the cluster goes on with what it has.
+
+Its pods have the labels and the account of the hook job's, as they write into the App Store too. The Lease kaas-catalog lets
+one of the two at a time do so.
+*/ -}}
+{{- if eq (include "kaas-catalog.updates" .) "true" }}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: kaas-catalog-update
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "kaas-catalog.labels" . | nindent 4 }}
+spec:
+  schedule: {{ .Values.updates.schedule | quote }}
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 600
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      # The next look is the next try.
+      backoffLimit: 0
+      activeDeadlineSeconds: 2700
+      ttlSecondsAfterFinished: 86400
+      template:
+        metadata:
+          labels:
+            {{- include "kaas-catalog.importPodLabels" . | nindent 12 }}
+        spec:
+          restartPolicy: Never
+          serviceAccountName: kaas-catalog-import
+          enableServiceLinks: false
+          securityContext:
+            {{- include "kaas-catalog.podSecurityContext" . | nindent 12 }}
+          {{- with include "kaas-catalog.podScheduling" . }}{{ . | trim | nindent 10 }}{{- end }}
+          containers:
+          - name: update
+            image: {{ include "kaas-catalog.image" . }}
+            imagePullPolicy: {{ include "kaas-catalog.pullPolicy" . }}
+            args:
+            - update
+            {{- include "kaas-catalog.commonArgs" . | nindent 12 }}
+            {{- include "kaas-catalog.lockArgs" . | nindent 12 }}
+            - --url={{ .Values.updates.url }}
+            - --delay={{ .Values.updates.delay }}
+            - --wait={{ .Values.waitTimeout }}
+            resources:
+              {{- toYaml .Values.resources | nindent 14 }}
+            securityContext:
+              {{- include "kaas-catalog.containerSecurityContext" . | nindent 14 }}
+            volumeMounts:
+            {{- include "kaas-catalog.appStoreMounts" . | nindent 12 }}
+          volumes:
+          {{- include "kaas-catalog.appStoreVolumes" . | nindent 10 }}
+{{- end }}

@@ -25,6 +25,7 @@ The documents of the catalog, by who reads them. [The README of the repository](
 | Document | What it has |
 |---|---|
 | [How the Catalog Gets into a Cluster](architecture/delivery.md) | The levels, the import, when a template is made, what the catalog expects of other components, and what stays |
+| [How a Cluster Gets New Versions by Itself](architecture/updates.md) | The hourly look for updates, what does not come, its settings and its record, and how to take a version back |
 | [What the Catalog Publishes](architecture/publishing.md) | The Helm repository and the signed list on GitHub Pages, how a build goes, its key and its limits |
 | [Where the Images Come From](architecture/images.md) | The mirror of a site, the copies of Docker Hub's images, LiteLLM's image, and digests |
 | [The Values of the Model Server](model-server-values.md) | The values that the console and other programs set |

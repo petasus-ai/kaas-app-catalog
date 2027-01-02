@@ -2,10 +2,13 @@
 Two service accounts, each with what its commands call and nothing more (the integration test,
 test/integration, runs both as these accounts against a real API server):
 
-- kaas-catalog-import, the hook job's: the import writes the App Store's apps, versions and
-  categories, and reads the system-workspace; then sync-templates.
-- kaas-catalog-templates, the CronJob's: sync-templates alone, which reads the App Store and
+- kaas-catalog-import, of the hook job and the look for updates: both write the App Store's apps, versions and
+  categories, read the system-workspace, and make stack templates.
+- kaas-catalog-templates, of the CronJob of that name: sync-templates alone, which reads the App Store and
   makes stack templates.
+
+In the release's namespace both read and write the record, and read the administrator's settings of the updates; the first takes
+the lock (state.yaml).
 
 sync-templates reads one Gateway, kubelb/kubelb, by its name. The rule is in a ClusterRole as
 the namespace kubelb may come after the catalog (when the cluster binds to a Service Hub), and a
@@ -74,6 +77,45 @@ metadata:
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: ClusterRole
+  name: {{ $name }}
+subjects:
+- kind: ServiceAccount
+  name: {{ $name }}
+  namespace: {{ $.Release.Namespace }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $name }}
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    {{- include "kaas-catalog.labels" $ | nindent 4 }}
+rules:
+- apiGroups: [""]
+  resources: [configmaps]
+  resourceNames: [kaas-catalog-update]
+  verbs: [get, update]
+- apiGroups: [""]
+  resources: [configmaps]
+  resourceNames: [kaas-catalog-update-settings]
+  verbs: [get]
+{{- if eq $name "kaas-catalog-import" }}
+- apiGroups: [coordination.k8s.io]
+  resources: [leases]
+  resourceNames: [kaas-catalog]
+  verbs: [get, update]
+{{- end }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $name }}
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    {{- include "kaas-catalog.labels" $ | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
   name: {{ $name }}
 subjects:
 - kind: ServiceAccount

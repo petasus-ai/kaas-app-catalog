@@ -128,6 +128,14 @@ func (b *Builder) Build(ctx context.Context) (*Report, error) {
 		if len(changed) > 0 {
 			return nil, &ChangedError{What: changed}
 		}
+		// A version is withdrawn after it was published, so it is in the site that is there.
+		gone, err := readWithdrawn(b.Root)
+		if err != nil {
+			return nil, err
+		}
+		if err := unpublished(gone, before.index, before.list.Templates); err != nil {
+			return nil, err
+		}
 		if err := b.carryCharts(ctx, before.index); err != nil {
 			return nil, err
 		}
@@ -152,6 +160,9 @@ func (b *Builder) Build(ctx context.Context) (*Report, error) {
 	if list.Templates, err = b.templates(before.list, report); err != nil {
 		return nil, err
 	}
+	if list.Withdrawn, err = withdrawn(b.Root, list.Templates); err != nil {
+		return nil, err
+	}
 	if b.Before != nil {
 		if err := b.carryList(ctx, before.list); err != nil {
 			return nil, err
@@ -165,7 +176,8 @@ func (b *Builder) Build(ctx context.Context) (*Report, error) {
 		return nil, err
 	}
 
-	report.Changed = list.Index != before.list.Index || list.Meta != before.list.Meta || !reflect.DeepEqual(list.Templates, before.list.Templates)
+	report.Changed = list.Index != before.list.Index || list.Meta != before.list.Meta || !reflect.DeepEqual(list.Templates, before.list.Templates) ||
+		!slices.Equal(list.Withdrawn, before.list.Withdrawn)
 	if report.IndexSize, err = packedSize(index); err != nil {
 		return nil, err
 	}

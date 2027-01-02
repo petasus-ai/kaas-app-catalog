@@ -10,9 +10,7 @@ The hook job, after every install and upgrade, in two steps:
   make yet it leaves to the CronJob, and does not fail for it.
 
 The S3 keys come from the Secret's item openpitrix.yaml alone; its kubesphere.yaml holds the JWT
-secret. The volumes are optional: a pod made before the App Store's ConfigMap and Secret starts,
-and the import waits for them to be filled in (a mounted ConfigMap or Secret is updated in
-place).
+secret.
 */ -}}
 apiVersion: batch/v1
 kind: Job
@@ -45,20 +43,14 @@ spec:
         args:
         - import
         {{- include "kaas-catalog.commonArgs" . | nindent 8 }}
+        {{- include "kaas-catalog.lockArgs" . | nindent 8 }}
         - --timeout={{ .Values.importTimeout }}
         resources:
           {{- toYaml .Values.resources | nindent 10 }}
         securityContext:
           {{- include "kaas-catalog.containerSecurityContext" . | nindent 10 }}
         volumeMounts:
-        - name: app-store-config
-          mountPath: /etc/app-store
-          readOnly: true
-        - name: app-store-keys
-          mountPath: /etc/app-store-keys
-          readOnly: true
-        - name: tmp
-          mountPath: /tmp
+        {{- include "kaas-catalog.appStoreMounts" . | nindent 8 }}
       containers:
       - name: templates
         image: {{ include "kaas-catalog.image" . }}
@@ -74,21 +66,4 @@ spec:
         - name: tmp
           mountPath: /tmp
       volumes:
-      - name: app-store-config
-        configMap:
-          name: {{ .Values.appStore.configMap }}
-          items:
-          - key: kubesphere.yaml
-            path: kubesphere.yaml
-          optional: true
-      - name: app-store-keys
-        secret:
-          secretName: {{ .Values.appStore.secret }}
-          items:
-          - key: openpitrix.yaml
-            path: openpitrix.yaml
-          optional: true
-      - name: tmp
-        emptyDir:
-          medium: Memory
-          sizeLimit: 16Mi
+      {{- include "kaas-catalog.appStoreVolumes" . | nindent 6 }}

@@ -302,3 +302,45 @@ func TestAListIsNewerThanTheOneBefore(t *testing.T) {
 		t.Errorf("got %v", err)
 	}
 }
+
+// What the catalog takes back goes into the list, and what cannot be right stops the build.
+func TestWithdrawnVersions(t *testing.T) {
+	t.Parallel()
+	l := start(t)
+	l.publish()
+	for name, tc := range map[string]struct{ file, want string }{
+		"never published":       {"- {chart: db, version: 9.0.0, reason: bad}", "db 9.0.0 was never published"},
+		"no such template":      {"- {template: shopp, version: 1.0.0, reason: bad}", "no stack template shopp"},
+		"without a reason":      {"- {chart: web, version: 1.0.0}", "a reason"},
+		"a chart and template":  {"- {chart: web, template: shop, version: 1.0.0, reason: bad}", "a chart or a template"},
+		"another key":           {"- {chart: web, version: 1.0.0, reason: bad, until: never}", "until"},
+		"a template is left in": {"- {chart: db, version: 1.0.0, reason: bad}", "shop 1.0.0 installs db 1.0.0"},
+	} {
+		l.file("catalog/withdrawn.yaml", "withdrawn:\n"+tc.file+"\n")
+		if _, _, err := l.build(); err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("%s: %v, want %q", name, err, tc.want)
+		}
+	}
+
+	l.file("catalog/withdrawn.yaml", "withdrawn:\n- {chart: db, version: 1.0.0, reason: bad}\n- {template: shop, version: 1.0.0, reason: installs it}\n")
+	if r := l.publish(); !r.Changed {
+		t.Error("a cluster would not hear of it")
+	}
+	if list := l.site().list; len(list.Withdrawn) != 2 || !list.IsWithdrawn("db", "1.0.0") || list.IsWithdrawn("db", "1.0.1") || list.IsWithdrawn("", "1.0.0") {
+		t.Errorf("%+v", list.Withdrawn)
+	}
+	// A newer chart and template, and the old versions stay withdrawn.
+	l.chart("db", "1.0.1", "b")
+	l.template("1.0.1", "A shop.", "db", "1.0.1")
+	l.publish()
+	if list := l.site().list; len(list.Withdrawn) != 2 {
+		t.Errorf("%+v", list.Withdrawn)
+	}
+	if err := Unchanged(context.Background(), l.root, l.client()); err != nil {
+		t.Error(err)
+	}
+	l.file("catalog/withdrawn.yaml", "withdrawn:\n- {chart: db, version: 9.0.0, reason: bad}\n")
+	if err := Unchanged(context.Background(), l.root, l.client()); err == nil {
+		t.Error("make check-published takes a version that was never published")
+	}
+}

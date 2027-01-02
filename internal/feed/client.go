@@ -16,6 +16,9 @@ import (
 // maxFile is the most that is read of a file. The largest, the index, has less than 1 MB for the first 169 charts.
 const maxFile = 64 << 20
 
+// ErrUnreachable says that the server did not give the file: the network, a proxy or the server itself. It says nothing of the file.
+var ErrUnreachable = errors.New("the address cannot be reached")
+
 // ErrNotThere says that there is no file at the address.
 var ErrNotThere = errors.New("not found")
 
@@ -168,18 +171,18 @@ func (c *Client) once(ctx context.Context, at *url.URL) (data []byte, again bool
 	}
 	resp, err := c.HTTP.Do(req)
 	if err != nil {
-		return nil, true, err
+		return nil, true, fmt.Errorf("%w: %w", ErrUnreachable, err)
 	}
 	defer resp.Body.Close()
 	switch {
 	case resp.StatusCode == http.StatusNotFound:
 		return nil, false, fmt.Errorf("%s: %w", at, ErrNotThere)
 	case resp.StatusCode != http.StatusOK:
-		return nil, resp.StatusCode >= 500 || resp.StatusCode == http.StatusTooManyRequests, fmt.Errorf("%s answers %s", at, resp.Status)
+		return nil, resp.StatusCode >= 500 || resp.StatusCode == http.StatusTooManyRequests, fmt.Errorf("%w: %s answers %s", ErrUnreachable, at, resp.Status)
 	}
 	data, err = io.ReadAll(io.LimitReader(resp.Body, maxFile+1))
 	if err != nil {
-		return nil, true, fmt.Errorf("%s: %w", at, err)
+		return nil, true, fmt.Errorf("%w: %s: %w", ErrUnreachable, at, err)
 	}
 	if len(data) > maxFile {
 		return nil, false, fmt.Errorf("%s has more than %d bytes", at, maxFile)

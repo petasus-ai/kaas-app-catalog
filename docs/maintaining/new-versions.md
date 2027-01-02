@@ -48,7 +48,8 @@ and has the apps that can be tried so far; of another, the run says that it was 
 result each morning, and writes it in the pull request as the statuses **Try** and **Who merges**. An app that can be tried merges itself with a patch, and Grafana with a minor version too, when the try
 passed, every chart of the pull request was tried, and the license files at the top of the app's source are the same as
 before. Where one of these is not so, the status **Who merges** stays pending, and says why. LiteLLM does not merge itself, as its
-image is ours. A merge changes the image `:dev` alone: a cluster gets it with the next release.
+image is ours. A merge is published at once: the clusters that look for updates offer the new version
+within about an hour and a half ([how](../architecture/updates.md)), and the others get it with the next release.
 
 ## By hand
 

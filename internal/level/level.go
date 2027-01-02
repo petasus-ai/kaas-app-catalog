@@ -58,18 +58,29 @@ type Levels struct {
 }
 
 // Load reads levels.yaml, and refuses a level or a key it does not know.
-func Load(path string) (*Levels, error) {
+func Load(path string) (*Levels, error) { return load(path, true) }
+
+// LoadPublished reads a levels.yaml that may be newer than this program. An item of a level that it does not know has none.
+func LoadPublished(path string) (*Levels, error) { return load(path, false) }
+
+func load(path string, strict bool) (*Levels, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err
 	}
 	ls := &Levels{}
-	if err := yaml.UnmarshalStrict(data, ls); err != nil {
+	read := yaml.UnmarshalStrict
+	if !strict {
+		read = yaml.Unmarshal
+	}
+	if err := read(data, ls); err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
 	for _, items := range []map[string]Level{ls.Charts, ls.Templates} {
 		for name, l := range items {
-			if _, err := Parse(string(l)); err != nil {
+			if _, err := Parse(string(l)); err != nil && !strict {
+				delete(items, name)
+			} else if err != nil {
 				return nil, fmt.Errorf("%s: %s: %w", path, name, err)
 			}
 		}

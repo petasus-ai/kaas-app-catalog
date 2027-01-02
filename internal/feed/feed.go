@@ -22,6 +22,9 @@ import (
 	"time"
 )
 
+// Address is where the catalog is published.
+const Address = "https://petasus-ai.github.io/kaas-catalog"
+
 const (
 	// ListPath is where the list is, from the address that the catalog is published at. A list of another schema goes into a
 	// directory of its own, so that a cluster that does not know it goes on with this one.
@@ -46,6 +49,27 @@ type List struct {
 	Meta File `json:"meta"`
 	// Templates are the stack templates, each in its newest version.
 	Templates []Template `json:"templates"`
+	// Withdrawn are versions that went out and should not have: a cluster offers them no more (catalog/withdrawn.yaml).
+	Withdrawn []Withdrawn `json:"withdrawn,omitempty"`
+}
+
+// Withdrawn is a version of a chart or of a stack template.
+type Withdrawn struct {
+	Chart    string `json:"chart,omitempty"`
+	Template string `json:"template,omitempty"`
+	Version  string `json:"version"`
+	// Reason is for the log, and for who reads the list.
+	Reason string `json:"reason"`
+}
+
+// IsWithdrawn says whether the list takes the version of the chart back.
+func (l *List) IsWithdrawn(chart, version string) bool {
+	for _, w := range l.Withdrawn {
+		if w.Chart == chart && w.Chart != "" && w.Version == version {
+			return true
+		}
+	}
+	return false
 }
 
 // File is a published file. What is at a path never changes: a file with another content has another path.

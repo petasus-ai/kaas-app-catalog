@@ -34,9 +34,12 @@ How to make an app or a stack template, step by step and with an example to copy
 - **An app a cluster takes once**, such as an operator with its custom resource definitions, has
   `catalog.petasus.io/single-instance: "true"` in its `Chart.yaml`. The App Store then refuses a second
   release, and says where the first one is. Its managers can change that for each app.
+- **A version that should not have gone out** goes into `catalog/withdrawn.yaml` ([how](../architecture/updates.md#take-a-version-back)).
 - Then `make images` (`release/catalog-images.yaml`, `release/image-digests.yaml`, and the add-on chart's
   `images.yaml`, which a site mirrors), `make apps`
   (`docs/apps.md`) and `make check`.
+
+What is merged reaches the clusters by itself, within about an hour and a half ([how](../architecture/updates.md)). So merge what users may install.
 
 To try a template on a test cluster:
 `KUBECONFIG=<file> go run ./hack/try-template catalog/templates/<file>` installs its tasks in order.

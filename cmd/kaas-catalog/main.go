@@ -1,20 +1,25 @@
 // kaas-catalog puts the Petasus KaaS App Catalog in a cluster: the catalog's charts as
 // built-in apps of the App Store (import), then its stack templates (sync-templates).
 // The chart petasus-kaas-catalog runs both in its hook job after every install and upgrade,
-// and sync-templates alone in its CronJob.
+// and sync-templates alone in its CronJob. update does the same from what the catalog publishes, in
+// a CronJob of its own.
 package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
+	"math/rand/v2"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
 	"github.com/spf13/cobra"
 	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/client-go/dynamic"
 	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
 	"k8s.io/client-go/rest"
@@ -26,11 +31,15 @@ import (
 	"github.com/petasus-ai/kaas-catalog/internal/config"
 	"github.com/petasus-ai/kaas-catalog/internal/contract"
 	"github.com/petasus-ai/kaas-catalog/internal/descriptions"
+	"github.com/petasus-ai/kaas-catalog/internal/feed"
 	"github.com/petasus-ai/kaas-catalog/internal/importer"
 	"github.com/petasus-ai/kaas-catalog/internal/level"
+	"github.com/petasus-ai/kaas-catalog/internal/lock"
+	"github.com/petasus-ai/kaas-catalog/internal/record"
 	"github.com/petasus-ai/kaas-catalog/internal/registry"
 	"github.com/petasus-ai/kaas-catalog/internal/requires"
 	"github.com/petasus-ai/kaas-catalog/internal/templates"
+	"github.com/petasus-ai/kaas-catalog/internal/update"
 )
 
 // version is set at build time (-ldflags -X main.version=...).
@@ -53,6 +62,9 @@ type globalFlags struct {
 	imageRegistry string
 	level         string
 	levelsFile    string
+	updates       bool
+	record        string
+	settings      string
 }
 
 func newRootCmd() *cobra.Command {
@@ -82,6 +94,11 @@ func newRootCmd() *cobra.Command {
 	cmd.PersistentFlags().StringVar(&g.level, "level", string(level.Standard),
 		"how much of the catalog to put in: minimal, standard or full, each with the ones before it")
 	cmd.PersistentFlags().StringVar(&g.levelsFile, "levels", "/catalog/levels.yaml", "the level of each chart and stack template")
+	cmd.PersistentFlags().BoolVar(&g.updates, "updates", false,
+		"the cluster looks for updates (the command update): once it has read a published list, how the App Store shows an app or a template comes from there, not from the image")
+	cmd.PersistentFlags().StringVar(&g.record, "record", "", "the ConfigMap, <namespace>/<name>, that remembers what the catalog put in; empty remembers nothing")
+	cmd.PersistentFlags().StringVar(&g.settings, "settings", "",
+		"a ConfigMap, <namespace>/<name>, with which an administrator changes the updates: enabled, and url; it need not be there")
 	cmd.PersistentPreRunE = func(*cobra.Command, []string) error {
 		r, err := registry.Normalize(g.imageRegistry)
 		if err != nil {
@@ -93,7 +110,7 @@ func newRootCmd() *cobra.Command {
 		}
 		return nil
 	}
-	cmd.AddCommand(newImportCmd(g), newSyncCmd(g))
+	cmd.AddCommand(newImportCmd(g), newSyncCmd(g), newUpdateCmd(g))
 	return cmd
 }
 
@@ -154,9 +171,62 @@ func (g *globalFlags) clients() (client.Client, dynamic.Interface, error) {
 	return c, d, nil
 }
 
+const lockUsage = "the Lease, <namespace>/<name>, that only one program of the catalog has while it writes into the App Store; empty does without"
+
+// name splits <namespace>/<name>.
+func name(flag, value string) (types.NamespacedName, error) {
+	ns, n, _ := strings.Cut(value, "/")
+	if ns == "" || n == "" || strings.Contains(n, "/") {
+		return types.NamespacedName{}, fmt.Errorf("--%s: %q is not <namespace>/<name>", flag, value)
+	}
+	return types.NamespacedName{Namespace: ns, Name: n}, nil
+}
+
+// recordStore is the record's, nil without one.
+func (g *globalFlags) recordStore(c client.Client) (*record.Store, error) {
+	if g.record == "" {
+		return nil, nil
+	}
+	at, err := name("record", g.record)
+	if err != nil {
+		return nil, err
+	}
+	return &record.Store{Client: c, Namespace: at.Namespace, Name: at.Name}, nil
+}
+
+// follows says whether the cluster looks for updates, and at which address when it is not the chart's.
+func (g *globalFlags) follows(ctx context.Context, c client.Client) (bool, string, error) {
+	if !g.updates || g.settings == "" {
+		return g.updates, "", nil
+	}
+	at, err := name("settings", g.settings)
+	if err != nil {
+		return false, "", err
+	}
+	s, err := update.ReadSettings(ctx, c, at)
+	return s.Enabled, s.URL, err
+}
+
+// hold runs f while it has the lease.
+func (g *globalFlags) hold(ctx context.Context, lease string, wait time.Duration, f func(context.Context) error) error {
+	if lease == "" {
+		return f(ctx)
+	}
+	at, err := name("lock", lease)
+	if err != nil {
+		return err
+	}
+	cfg, err := g.restConfig()
+	if err != nil {
+		return err
+	}
+	return lock.Hold(ctx, cfg, at.Namespace, at.Name, wait, f)
+}
+
 func newImportCmd(g *globalFlags) *cobra.Command {
 	var (
 		chartDir, importConfig string
+		lease                  string
 		descriptionDir         string
 		configPath, secretPath string
 		timeout, poll          time.Duration
@@ -188,8 +258,17 @@ func newImportCmd(g *globalFlags) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			im := &importer.Importer{Client: c, Store: store, Config: ic, Descriptions: texts, Filter: filter, Switches: g.switches(), ImageRegistry: g.imageRegistry}
-			return im.ImportDir(ctx, chartDir)
+			rec, err := g.recordStore(c)
+			if err != nil {
+				return err
+			}
+			follows, _, err := g.follows(ctx, c)
+			if err != nil {
+				return err
+			}
+			im := &importer.Importer{Client: c, Store: store, Config: ic, Descriptions: texts, Filter: filter, Switches: g.switches(), ImageRegistry: g.imageRegistry,
+				Record: rec, FollowsUpdates: follows}
+			return g.hold(ctx, lease, 3*time.Minute, func(ctx context.Context) error { return im.ImportDir(ctx, chartDir) })
 		},
 	}
 	f := cmd.Flags()
@@ -200,6 +279,7 @@ func newImportCmd(g *globalFlags) *cobra.Command {
 	f.StringVar(&secretPath, "secret-config", config.DefaultSecretPath, "the App Store's S3 keys (the item openpitrix.yaml of the Secret kubesphere-secret-config)")
 	f.DurationVar(&timeout, "timeout", 15*time.Minute, "how long to wait for the App Store before failing")
 	f.DurationVar(&poll, "poll", 10*time.Second, "how often to look while waiting")
+	f.StringVar(&lease, "lock", "", lockUsage)
 	return cmd
 }
 
@@ -226,9 +306,18 @@ func newSyncCmd(g *globalFlags) *cobra.Command {
 			if err != nil {
 				return err
 			}
+			rec, err := g.recordStore(c)
+			if err != nil {
+				return err
+			}
+			follows, _, err := g.follows(ctx, c)
+			if err != nil {
+				return err
+			}
 			s := &templates.Syncer{
 				Apps: c, Dynamic: d, Filter: filter, Switches: g.switches(),
 				ImageRegistry: g.imageRegistry, CatalogVersion: catalogVersion, Wait: waitFor,
+				Record: rec, FollowsUpdates: follows,
 			}
 			res, err := s.Sync(ctx, list)
 			if err != nil {
@@ -242,5 +331,89 @@ func newSyncCmd(g *globalFlags) *cobra.Command {
 	f.StringVar(&templateDir, "template-dir", "/catalog/templates", "the stack templates (*.yaml)")
 	f.StringVar(&catalogVersion, "catalog-version", "", "the catalog's version, a label of the templates it makes")
 	f.DurationVar(&waitFor, "wait", 0, "how long to wait for the App Store to have the templates' apps; 0 does not wait")
+	return cmd
+}
+
+func newUpdateCmd(g *globalFlags) *cobra.Command {
+	var (
+		url, lease, configPath, secretPath string
+		delay, waitFor                     time.Duration
+	)
+	cmd := &cobra.Command{
+		Use:   "update",
+		Short: "Put in what the catalog published since, from its signed list",
+		Args:  cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			ctx := cmd.Context()
+			if g.imageRegistry != "" {
+				return errors.New("a site that mirrors the catalog's images gets its updates with the image: what is published needs images that the mirror does not have")
+			}
+			l, err := level.Parse(g.level)
+			if err != nil {
+				return err
+			}
+			c, d, err := g.clients()
+			if err != nil {
+				return err
+			}
+			g.updates = true
+			on, other, err := g.follows(ctx, c)
+			if err != nil {
+				return err
+			}
+			if !on {
+				klog.Infof("the updates are off (%s)", g.settings)
+				return nil
+			}
+			if other != "" {
+				url = other
+			}
+			rec, err := g.recordStore(c)
+			if err != nil {
+				return err
+			}
+			keys, err := feed.Keys()
+			if err != nil {
+				return err
+			}
+			published, err := feed.NewClient(url, keys)
+			if err != nil {
+				// Where the console reads it: an administrator gave the address.
+				now := time.Now().UTC().Truncate(time.Second)
+				return errors.Join(err, rec.Update(ctx, func(r *record.Record) { r.LastCheck, r.LastError, r.URL = &now, err.Error(), url }))
+			}
+			if delay > 0 {
+				// The clusters do not all ask in the same second.
+				wait := rand.N(delay)
+				klog.Infof("looking at %s in %s", url, wait.Round(time.Second))
+				select {
+				case <-ctx.Done():
+					return ctx.Err()
+				case <-time.After(wait):
+				}
+			}
+			im := &importer.Importer{Client: c, Switches: g.switches()}
+			checker := &contract.Checker{Client: c, Dynamic: d, ConfigPath: configPath, SecretPath: secretPath}
+			u := &update.Updater{
+				Feed: published, URL: url, Level: l, Version: version, Record: rec, Importer: im,
+				Syncer: &templates.Syncer{Apps: c, Dynamic: d, Wait: waitFor, Record: rec},
+				Ready: func(ctx context.Context) (err error) {
+					im.Store, err = checker.Check(ctx)
+					return err
+				},
+				Hold: func(ctx context.Context, f func(context.Context) error) error {
+					return g.hold(ctx, lease, 5*time.Minute, f)
+				},
+			}
+			return u.Run(ctx)
+		},
+	}
+	f := cmd.Flags()
+	f.StringVar(&url, "url", feed.Address, "where the catalog is published; the setting url goes before it")
+	f.DurationVar(&delay, "delay", 0, "wait for some time up to this before looking")
+	f.DurationVar(&waitFor, "wait", 3*time.Minute, "how long to wait for the App Store to have the apps that came, for the templates that install them")
+	f.StringVar(&configPath, "config", config.DefaultConfigPath, "as of import")
+	f.StringVar(&secretPath, "secret-config", config.DefaultSecretPath, "as of import")
+	f.StringVar(&lease, "lock", "", lockUsage)
 	return cmd
 }

@@ -4,7 +4,8 @@ The catalog is an add-on of its own, apart from the console (the release `ks-cor
 repository, version and upgrades. petasus-resource-manager installs it on a Petasus Kubernetes
 cluster when the site turns it on.
 
-What `main` has is on GitHub Pages too, [as a Helm repository](publishing.md).
+What `main` has is [on GitHub Pages](publishing.md) too, and a cluster that can reach it gets [the new versions by itself](updates.md), without a
+release of the add-on.
 
 ## Levels
 
@@ -47,14 +48,17 @@ petasus-resource-manager ─HelmChartProxy→ the release kaas-catalog in petasu
   │                   their images (what is there stays)
   │   sync-templates  waits for the App Store to copy the apps into the store (<app ID>-store),
   │                   then makes the templates the cluster can take
-  └ the CronJob kaas-catalog-templates, every 10 minutes
-      sync-templates  makes the templates the cluster could not take before
+  ├ the CronJob kaas-catalog-templates, every 10 minutes
+  │   sync-templates  makes the templates the cluster could not take before
+  └ the CronJob kaas-catalog-update, every hour, but not with an imageRegistry
+      update          puts in what the catalog published since (updates.md)
 ```
 
 `sync-templates` looks at each template in this order, and skips it in that run, with a line
 of the log saying why, at the first of these that holds:
 
-1. the cluster has a StackTemplate of its name;
+1. the cluster has a StackTemplate of its name, or has or had a newer version of it, or somebody
+   deleted it or suspended all its versions ([What does not come](updates.md#what-does-not-come));
 2. its level is above the cluster's (`catalog/levels.yaml`, the chart value `level`);
 3. it requires a switch that is off (`catalog.petasus.io/requires: gpu`, the chart value
    `gpu.enabled`);
@@ -66,7 +70,8 @@ of the log saying why, at the first of these that holds:
    (`catalog.petasus.io/requires: crd:kafkas.kafka.strimzi.io`), and the cluster has none yet. The
    operator is an app of the catalog.
 
-A template that is there keeps everything but its icon and area, which follow the catalog's.
+A template that is there keeps everything but its icon, its area and its words, which follow the
+catalog's.
 
 A template it makes has its placeholders filled:
 
@@ -97,15 +102,18 @@ These belong to other components. When they change, the catalog changes with the
 | A store copy, `<app ID>-store`, of each active app | the console |
 | The Gateway `kubelb/kubelb`, which is there while the cluster is bound to a Service Hub (`wordpress` asks for a LoadBalancer then), its annotation `routes.kubesphere.io/project-domain` and its listener `cluster-https`, which a cluster without a Service Hub does not have | petasus-resource-manager |
 | The [images](images.md) of `deploy/petasus-kaas-catalog/images.yaml`, each as `<prefix><image>` in the site Harbor's public project `kaas-catalog` | edgespray |
+| Way out to `https://petasus-ai.github.io`, for the new versions; without it the cluster keeps what the add-on brought | the site |
 | The values `imageRegistry`, that prefix (`<Harbor>/kaas-catalog/`), `level` and `gpu.enabled` | petasus-resource-manager |
 
 The release must be in `petasus-system`, the namespace of the App Store's ConfigMap and Secret.
 
 ## What stays
 
-- **Removing the add-on** takes the CronJob, and nothing the catalog put in: the apps, their
+- **Removing the add-on** takes the CronJobs, and nothing the catalog put in: the apps, their
   versions and the templates stay, as stacks may run them. Delete them in the console when
   nothing uses them.
+- **What an administrator deleted or suspended** stays away, also after an upgrade or a new
+  installation of the add-on: the ConfigMap `kaas-catalog-update` remembers it.
 - **A lower level** takes nothing away either: what a higher one put in stays. A higher level adds
   what is missing when the add-on is upgraded with it.
 - **An app or template the catalog drops or renames** stays too, beside the new one: version 0.1.0's

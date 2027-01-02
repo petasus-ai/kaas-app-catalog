@@ -7,7 +7,8 @@ The workflow [Publish](../../.github/workflows/publish.yml) puts the catalog of 
 | `https://petasus-ai.github.io/kaas-catalog/charts` | A Helm repository with every chart of the catalog |
 | `https://petasus-ai.github.io/kaas-catalog/v1/apps.json` | The signed list of the stack templates, for clusters that look for new versions by themselves |
 
-No cluster reads the list yet: the add-on's releases still bring the catalog to them ([how](delivery.md)).
+A cluster with the add-on reads the list every hour, and puts in what is new ([how](updates.md)). So what is merged into `main` is offered to users
+within about an hour and a half, without a release.
 
 ## The Helm repository
 
@@ -34,6 +35,7 @@ has that of each package. So a copy of the site on another server is as good as 
   file that changed under its name would not fit the list. The files of the list before stay for one more build.
 - **The charts that the catalog has now** are those of `levels.yaml`, in the package `meta`. The index has those too that it once had.
 - **The words, the icon and the backups of a stack template** may change without a new version, as they do in a cluster. What it installs may not.
+- **A withdrawn version** ([how](updates.md#take-a-version-back)) stays in the repository. The clusters suspend it.
 - **A new field** does not change `schemaVersion`. A field that goes, or means another thing, makes a new schema in a directory of its own (`v2/`), and `v1/` stays.
 
 ## How a build goes
@@ -65,8 +67,8 @@ nothing new until their add-on is upgraded.
 
 ## To give it a domain
 
-GitHub sends the old address on to a custom domain, so the clusters and the registered repositories go on with the one they know. Change `address` in
-`hack/publish/main.go` in the same step: the next build writes the addresses of the icons anew. A site that lets out only some addresses has to
+GitHub sends the old address on to a custom domain, so the clusters and the registered repositories go on with the one they know. Change `Address` in
+`internal/feed/feed.go` in the same step: the next build writes the addresses of the icons anew. A site that lets out only some addresses has to
 let out the new one first. Do not take a domain away again.
 
 ## How large it may get

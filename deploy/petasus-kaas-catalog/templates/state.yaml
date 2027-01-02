@@ -1,0 +1,26 @@
+{{- /*
+What the catalog keeps in the cluster. Both objects are the chart's, so that its accounts need no right to make ConfigMaps or
+Leases, which cannot be given for one name.
+
+- The ConfigMap kaas-catalog-update is the record (internal/record): what the catalog put in, and how the last look for updates
+  ended. The program writes its data, which an upgrade leaves alone, as the chart names none. It stays when the release goes: a
+  catalog that comes back does not bring back what an administrator deleted.
+- The Lease kaas-catalog lets one program at a time write into the App Store (internal/lock).
+*/ -}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: kaas-catalog-update
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "kaas-catalog.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+---
+apiVersion: coordination.k8s.io/v1
+kind: Lease
+metadata:
+  name: kaas-catalog
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "kaas-catalog.labels" . | nindent 4 }}

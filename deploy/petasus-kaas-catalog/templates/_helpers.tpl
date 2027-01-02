@@ -7,8 +7,8 @@ app.kubernetes.io/managed-by: {{ .Release.Service }}
 {{- end }}
 
 {{- /*
-The hook job's pod, which the NetworkPolicy kaas-catalog-import-app-store lets into the App
-Store's S3 store.
+The pods of the hook job and of the look for updates, which the NetworkPolicy
+kaas-catalog-import-app-store lets into the App Store's S3 store.
 */ -}}
 {{- define "kaas-catalog.importPodLabels" -}}
 app.kubernetes.io/name: kaas-catalog-import
@@ -30,7 +30,7 @@ IfNotPresent
 {{- end }}
 
 {{- /*
-The flags of both commands: the level, the switches and the prefix of the catalog's images.
+The flags of every command: the level, the switches, the prefix of the catalog's images, and what the catalog remembers.
 */ -}}
 {{- define "kaas-catalog.commonArgs" -}}
 {{- if not (has .Values.level (list "minimal" "standard" "full")) }}
@@ -39,6 +39,56 @@ The flags of both commands: the level, the switches and the prefix of the catalo
 - --level={{ .Values.level }}
 - --gpu={{ .Values.gpu.enabled }}
 - --image-registry={{ .Values.imageRegistry }}
+- --updates={{ include "kaas-catalog.updates" . }}
+- --record={{ .Release.Namespace }}/kaas-catalog-update
+- --settings={{ .Release.Namespace }}/kaas-catalog-update-settings
+{{- end }}
+
+{{- /* Whether the cluster looks for updates. */ -}}
+{{- define "kaas-catalog.updates" -}}
+{{- and .Values.updates.enabled (not .Values.imageRegistry) | ternary "true" "false" -}}
+{{- end }}
+
+{{- /* The Lease that the import and the look for updates have while they write into the App Store. */ -}}
+{{- define "kaas-catalog.lockArgs" -}}
+- --lock={{ .Release.Namespace }}/kaas-catalog
+{{- end }}
+
+{{- /*
+The App Store's settings and S3 keys, for the two that write into it. The volumes are optional: a pod made before the App
+Store's ConfigMap and Secret starts, and the import waits for them to be filled in (a mounted ConfigMap or Secret is updated
+in place).
+*/ -}}
+{{- define "kaas-catalog.appStoreMounts" -}}
+- name: app-store-config
+  mountPath: /etc/app-store
+  readOnly: true
+- name: app-store-keys
+  mountPath: /etc/app-store-keys
+  readOnly: true
+- name: tmp
+  mountPath: /tmp
+{{- end }}
+
+{{- define "kaas-catalog.appStoreVolumes" -}}
+- name: app-store-config
+  configMap:
+    name: {{ .Values.appStore.configMap }}
+    items:
+    - key: kubesphere.yaml
+      path: kubesphere.yaml
+    optional: true
+- name: app-store-keys
+  secret:
+    secretName: {{ .Values.appStore.secret }}
+    items:
+    - key: openpitrix.yaml
+      path: openpitrix.yaml
+    optional: true
+- name: tmp
+  emptyDir:
+    medium: Memory
+    sizeLimit: 16Mi
 {{- end }}
 
 {{- define "kaas-catalog.syncArgs" -}}
@@ -48,7 +98,7 @@ The flags of both commands: the level, the switches and the prefix of the catalo
 {{- end }}
 
 {{- /*
-The pod of the hook job and of the CronJob's jobs, with the restricted Pod Security profile: the
+The pod of the hook job and of the CronJobs' jobs, with the restricted Pod Security profile: the
 image's user (distroless nonroot), a read-only root, and /tmp in memory.
 */ -}}
 {{- define "kaas-catalog.podSecurityContext" -}}

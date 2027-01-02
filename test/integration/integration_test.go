@@ -1,6 +1,6 @@
 //go:build integration
 
-// Package integration runs the hook job's and the CronJob's commands against a real API server
+// Package integration runs the hook job's and the CronJobs' commands against a real API server
 // (envtest: kube-apiserver and etcd, no nodes), with the console's CRDs as a Petasus Kubernetes
 // cluster has them (testdata/crds, from the console's chart, deployment/petasus-kaas-kubesphere)
 // and the RBAC the chart petasus-kaas-catalog gives each command's service account. The server
@@ -29,6 +29,7 @@ import (
 
 	"github.com/johannesboyne/gofakes3"
 	"github.com/johannesboyne/gofakes3/backend/s3mem"
+	coordinationv1 "k8s.io/api/coordination/v1"
 	corev1 "k8s.io/api/core/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
@@ -127,7 +128,7 @@ func (c *cluster) as(t *testing.T, sa string) (client.Client, dynamic.Interface)
 	return cl, d
 }
 
-// installRBAC makes the chart's service accounts and their rights, as Helm would.
+// installRBAC makes the chart's service accounts and their rights, the record and the lock, as Helm would.
 func (c *cluster) installRBAC(t *testing.T) {
 	t.Helper()
 	ctx := context.Background()
@@ -149,6 +150,14 @@ func (c *cluster) installRBAC(t *testing.T) {
 			obj = &rbacv1.ClusterRole{}
 		case "ClusterRoleBinding":
 			obj = &rbacv1.ClusterRoleBinding{}
+		case "Role":
+			obj = &rbacv1.Role{}
+		case "RoleBinding":
+			obj = &rbacv1.RoleBinding{}
+		case "ConfigMap":
+			obj = &corev1.ConfigMap{}
+		case "Lease":
+			obj = &coordinationv1.Lease{}
 		default:
 			continue
 		}
@@ -161,8 +170,8 @@ func (c *cluster) installRBAC(t *testing.T) {
 		}
 		made++
 	}
-	if made != 6 {
-		t.Fatalf("the chart has %d RBAC objects, want 6", made)
+	if made != 12 {
+		t.Fatalf("the chart has %d of these objects, want 12", made)
 	}
 }
 
@@ -654,6 +663,22 @@ func TestTheCommandsAsTheChartRunsThem(t *testing.T) {
 		t.Fatalf("the hook job's sync-templates:\n%s", out)
 	}
 
+	// The import had the lock and gave it back, and both wrote into the record.
+	lease := &coordinationv1.Lease{}
+	if err := c.admin.Get(ctx, client.ObjectKey{Namespace: namespace, Name: "kaas-catalog"}, lease); err != nil {
+		t.Fatal(err)
+	}
+	if lease.Spec.AcquireTime == nil || lease.Spec.HolderIdentity != nil && *lease.Spec.HolderIdentity != "" {
+		t.Errorf("the lock: %+v", lease.Spec)
+	}
+	rec, err := c.record().Load(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rec.Charts) != len(versions.Items) || rec.Templates["git-server"] == "" {
+		t.Errorf("the record has %d charts, want %d, and the templates %v", len(rec.Charts), len(versions.Items), rec.Templates)
+	}
+
 	// The CronJob's, which finds it there.
 	out = run(kubeconfig("kaas-catalog-templates"), args["kaas-catalog-templates/templates"], syncLocal)
 	if !strings.Contains(out, "skip the stack template "+template+": it is there") {
@@ -720,8 +745,13 @@ func chartArgs(t *testing.T, values map[string]interface{}) map[string][]string 
 			}
 		}
 	}
-	if len(out) != 3 {
-		t.Fatalf("the chart runs %d containers, want 3: %v", len(out), out)
+	want := 4
+	if values["imageRegistry"] != nil {
+		// A mirror does not have the images of what is published, so there is no look for updates.
+		want = 3
+	}
+	if len(out) != want {
+		t.Fatalf("the chart runs %d containers, want %d: %v", len(out), want, out)
 	}
 	return out
 }

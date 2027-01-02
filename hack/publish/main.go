@@ -24,15 +24,12 @@ import (
 	"github.com/petasus-ai/kaas-catalog/internal/publish"
 )
 
-// address is where the catalog is published.
-const address = "https://petasus-ai.github.io/kaas-catalog"
-
 const keyEnv = "CATALOG_SIGNING_KEY"
 
 func main() {
 	var (
 		out    = flag.String("out", "", "the directory to put the site in; it must not be there, or be empty")
-		at     = flag.String("address", address, "where the site is published")
+		at     = flag.String("address", feed.Address, "where the site is published")
 		first  = flag.Bool("first", false, "nothing is published yet")
 		check  = flag.Bool("check", false, "only look for published versions with another content here")
 		verify = flag.Bool("verify", false, "only read what is published")

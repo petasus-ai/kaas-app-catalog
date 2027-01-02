@@ -46,6 +46,20 @@ waitTimeout: 3m
 templateSync:
   schedule: "*/10 * * * *"
 
+# The CronJob kaas-catalog-update: the cluster looks for new versions of the apps and the stack templates in the signed list
+# that the catalog publishes, and puts them in, without a new image of the catalog and without a change to what users installed.
+# A cluster that cannot reach the address goes on with what the image has. With an imageRegistry there is no CronJob: the site's
+# mirror does not have the images of the new versions.
+#
+# An administrator of the cluster turns it off, or gives another address, in the ConfigMap kaas-catalog-update-settings of the
+# release's namespace, with the items enabled ("false") and url. How the last look ended is in the ConfigMap kaas-catalog-update.
+updates:
+  enabled: true
+  url: https://petasus-ai.github.io/kaas-catalog
+  # In UTC. Each run waits for a random time up to delay first, so that the clusters do not all ask at once.
+  schedule: "17 * * * *"
+  delay: 10m
+
 # The App Store's settings: the ConfigMap whose item kubesphere.yaml has its S3 address, and
 # the Secret whose item openpitrix.yaml holds its S3 keys alone. The Secret's kubesphere.yaml,
 # with the JWT secret, is not mounted.

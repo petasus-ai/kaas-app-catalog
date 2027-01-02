@@ -36,6 +36,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -52,6 +53,7 @@ import (
 	"github.com/petasus-ai/kaas-catalog/internal/descriptions"
 	"github.com/petasus-ai/kaas-catalog/internal/idutils"
 	"github.com/petasus-ai/kaas-catalog/internal/level"
+	"github.com/petasus-ai/kaas-catalog/internal/record"
 	"github.com/petasus-ai/kaas-catalog/internal/registry"
 	"github.com/petasus-ai/kaas-catalog/internal/requires"
 	"github.com/petasus-ai/kaas-catalog/internal/s3"
@@ -75,14 +77,19 @@ type Config struct {
 	AppCategory map[string]string `json:"appCategory"`
 }
 
-// LoadConfig reads import-config.yaml.
-func LoadConfig(path string) (*Config, error) {
+// LoadConfig reads import-config.yaml, and refuses a key it does not know.
+func LoadConfig(path string) (*Config, error) { return loadConfig(path, yaml.UnmarshalStrict) }
+
+// LoadPublishedConfig reads an import-config.yaml that may be newer than this program.
+func LoadPublishedConfig(path string) (*Config, error) { return loadConfig(path, yaml.Unmarshal) }
+
+func loadConfig(path string, read func([]byte, interface{}, ...yaml.JSONOpt) error) (*Config, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err
 	}
 	c := &Config{}
-	if err := yaml.UnmarshalStrict(data, c); err != nil {
+	if err := read(data, c); err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
 	return c, nil
@@ -133,6 +140,197 @@ type Importer struct {
 	// the site Harbor's project of the catalog's images; empty leaves the images at their own
 	// registries. It is written into a version when the version is made, and stays there.
 	ImageRegistry string
+	// Record remembers what the catalog put in, so that nothing comes back that somebody took away; nil
+	// remembers nothing.
+	Record *record.Store
+	// FollowsUpdates: this is the import of an image, in a cluster that looks for updates by itself. Once it has read a
+	// published list, how the App Store shows the apps comes from there, and the image's may be older.
+	FollowsUpdates bool
+
+	there *there
+}
+
+// there is what the App Store has of the catalog, and what the record says.
+type there struct {
+	record *record.Record
+	// apps are the catalog's, by chart, and versions theirs, by app. A version is without its icon and
+	// the like: it is read again before it is written.
+	apps     map[string]*v1alpha1.HelmApplication
+	versions map[string][]v1alpha1.HelmApplicationVersion
+}
+
+// page is how many objects are read at a time: an App Store of some months has thousands of versions.
+const page = 200
+
+// look reads the App Store, once.
+func (im *Importer) look(ctx context.Context) (*there, error) {
+	if im.there != nil {
+		return im.there, nil
+	}
+	rec, err := im.Record.Load(ctx)
+	if err != nil {
+		return nil, err
+	}
+	t := &there{record: rec, apps: map[string]*v1alpha1.HelmApplication{}, versions: map[string][]v1alpha1.HelmApplicationVersion{}}
+	ours := map[string]bool{}
+	apps := &v1alpha1.HelmApplicationList{}
+	for next := ""; ; next = apps.Continue {
+		if err := im.Client.List(ctx, apps, client.MatchingLabels{BuiltinKey: "true"}, client.HasLabels{constants.CatalogChartLabelKey},
+			client.Limit(page), client.Continue(next)); err != nil {
+			return nil, fmt.Errorf("list the catalog's apps: %w", err)
+		}
+		for i := range apps.Items {
+			app := apps.Items[i].DeepCopy()
+			// A store copy has the labels of its app, the built-in one among them.
+			if strings.HasSuffix(app.Name, v1alpha1.HelmApplicationAppStoreSuffix) {
+				continue
+			}
+			name := app.Labels[constants.CatalogChartLabelKey]
+			if other := t.apps[name]; other == nil || app.Name < other.Name {
+				t.apps[name] = app
+			}
+			ours[app.GetHelmApplicationId()] = true
+		}
+		if apps.Continue == "" {
+			break
+		}
+	}
+	versions := &v1alpha1.HelmApplicationVersionList{}
+	for next := ""; ; next = versions.Continue {
+		if err := im.Client.List(ctx, versions, client.HasLabels{constants.ChartApplicationIdLabelKey}, client.Limit(page), client.Continue(next)); err != nil {
+			return nil, fmt.Errorf("list the versions of the catalog's apps: %w", err)
+		}
+		for i := range versions.Items {
+			v := &versions.Items[i]
+			id := v.Labels[constants.ChartApplicationIdLabelKey]
+			if !ours[id] || v.Spec.Metadata == nil || !v.DeletionTimestamp.IsZero() {
+				continue
+			}
+			t.versions[id] = append(t.versions[id], v1alpha1.HelmApplicationVersion{
+				ObjectMeta: metav1.ObjectMeta{Name: v.Name, Labels: v.Labels},
+				Spec: v1alpha1.HelmApplicationVersionSpec{DataKey: v.Spec.DataKey,
+					Metadata: &v1alpha1.Metadata{Name: v.Spec.Metadata.Name, Version: v.Spec.Metadata.Version, Description: v.Spec.Metadata.Description}},
+				Status: v1alpha1.HelmApplicationVersionStatus{State: v.Status.State, Audit: v.Status.Audit},
+			})
+		}
+		if versions.Continue == "" {
+			break
+		}
+	}
+	im.there = t
+	return t, nil
+}
+
+// of are the versions of the chart's app.
+func (t *there) of(chart string) []v1alpha1.HelmApplicationVersion {
+	app := t.apps[chart]
+	if app == nil {
+		return nil
+	}
+	return t.versions[app.GetHelmApplicationId()]
+}
+
+// find is the version of the chart's app, or nil.
+func (t *there) find(chart, version string) *v1alpha1.HelmApplicationVersion {
+	versions := t.of(chart)
+	for i := range versions {
+		if versions[i].GetChartVersion() == version {
+			return &versions[i]
+		}
+	}
+	return nil
+}
+
+// wasActive says whether the version was ever offered. One that never was is of an import that stopped half way.
+func wasActive(v *v1alpha1.HelmApplicationVersion) bool {
+	if v.State() == v1alpha1.StateActive || v.State() == v1alpha1.StateSuspended {
+		return true
+	}
+	for _, a := range v.Status.Audit {
+		if a.State == v1alpha1.StateActive {
+			return true
+		}
+	}
+	return false
+}
+
+// Wants says what to do with a version of a chart (record.Decide), and with record.Leave why.
+func (im *Importer) Wants(ctx context.Context, chart, version string) (record.Step, string, error) {
+	t, err := im.look(ctx)
+	if err != nil {
+		return record.Leave, "", err
+	}
+	if v := t.find(chart, version); v != nil && !wasActive(v) {
+		// It never came to be.
+		return record.Make, "", nil
+	}
+	var have []record.Version
+	for _, v := range t.of(chart) {
+		offered := v.State() == v1alpha1.StateActive
+		have = append(have, record.Version{Version: v.GetChartVersion(), Offered: offered,
+			Retired: !offered && wasActive(&v) && !slices.Contains(t.record.Withdrawn, record.Item(record.Chart, chart, v.GetChartVersion()))})
+	}
+	step, why := record.Decide(version, have, t.record.Charts[chart])
+	return step, why, nil
+}
+
+// Refresh gives the chart's app and its store copy the name, icon, badge and texts of the chart, when it has others.
+func (im *Importer) Refresh(ctx context.Context, chrt *chart.Chart) error {
+	t, err := im.look(ctx)
+	if err != nil {
+		return err
+	}
+	app := t.apps[chrt.Name()]
+	if app == nil {
+		return nil
+	}
+	l, err := im.lookOf(chrt)
+	if err != nil {
+		return err
+	}
+	if l.icon == "" {
+		// The index of the published charts has the address of the icon, and not the icon.
+		l.icon = app.Spec.Icon
+	}
+	if err := im.restyle(ctx, app, l, t.of(chrt.Name())); err != nil {
+		return err
+	}
+	return im.restyleStoreCopy(ctx, app, l, t.of(chrt.Name()))
+}
+
+// Withdraw suspends a version of the chart, once, and says whether the cluster has it: an administrator may release it again.
+func (im *Importer) Withdraw(ctx context.Context, chart, version, reason string) (bool, error) {
+	t, err := im.look(ctx)
+	if err != nil {
+		return false, err
+	}
+	v := t.find(chart, version)
+	if v == nil || slices.Contains(t.record.Withdrawn, record.Item(record.Chart, chart, version)) {
+		return false, nil
+	}
+	if v.State() == v1alpha1.StateActive {
+		if err := im.setState(ctx, v, v1alpha1.StateSuspended, "Withdrawn by the catalog: "+reason); err != nil {
+			return false, err
+		}
+	}
+	item := record.Item(record.Chart, chart, version)
+	t.record.Withdrawn = append(t.record.Withdrawn, item)
+	return true, im.Record.Update(ctx, func(r *record.Record) { r.Withdraw(item) })
+}
+
+// Remember writes into the record what the App Store has of the catalog.
+func (im *Importer) Remember(ctx context.Context) error {
+	t, err := im.look(ctx)
+	if err != nil {
+		return err
+	}
+	return im.Record.Update(ctx, func(r *record.Record) {
+		for name := range t.apps {
+			for _, v := range t.of(name) {
+				record.Raise(&r.Charts, name, v.GetChartVersion())
+			}
+		}
+	})
 }
 
 // ImportDir imports every chart package (*.tgz) of dir, in the order of their names, and
@@ -146,6 +344,10 @@ func (im *Importer) ImportDir(ctx context.Context, dir string) error {
 		return fmt.Errorf("%s has no chart packages", dir)
 	}
 	sort.Strings(files)
+	im.there = nil
+	if _, err := im.look(ctx); err != nil {
+		return err
+	}
 	var failed []string
 	for _, file := range files {
 		if err := im.ImportFile(ctx, file); err != nil {
@@ -153,23 +355,43 @@ func (im *Importer) ImportDir(ctx context.Context, dir string) error {
 			failed = append(failed, filepath.Base(file))
 		}
 	}
+	// Also after a failure: the others are in.
+	if err := im.Remember(ctx); err != nil {
+		return err
+	}
 	if len(failed) > 0 {
 		return fmt.Errorf("%d charts were not imported: %s", len(failed), strings.Join(failed, ", "))
 	}
 	return nil
 }
 
-// ImportFile imports one chart package.
+// ImportFile imports one chart package, when the cluster takes it.
 func (im *Importer) ImportFile(ctx context.Context, file string) error {
 	data, err := os.ReadFile(file)
 	if err != nil {
 		return err
 	}
+	return im.Import(ctx, data)
+}
+
+// LeavesOut says why the cluster does not get the chart: its level, or a switch that is off.
+func (im *Importer) LeavesOut(md *chart.Metadata) (string, error) {
+	if why, err := im.Filter.Chart(md.Name); why != "" || err != nil {
+		return why, err
+	}
+	if missing := requires.Parse(md.Annotations[requires.Annotation]).Missing(im.Switches); len(missing) > 0 {
+		return "it requires " + strings.Join(missing, ", ") + ", which is off", nil
+	}
+	return "", nil
+}
+
+// Import imports one chart package, when the cluster takes it.
+func (im *Importer) Import(ctx context.Context, data []byte) error {
 	chrt, err := loader.LoadArchive(bytes.NewReader(data))
 	if err != nil {
 		return err
 	}
-	why, err := im.Filter.Chart(chrt.Name())
+	why, err := im.LeavesOut(chrt.Metadata)
 	if err != nil {
 		return err
 	}
@@ -177,9 +399,20 @@ func (im *Importer) ImportFile(ctx context.Context, file string) error {
 		klog.Infof("skip %s %s: %s", chrt.Name(), chrt.Metadata.Version, why)
 		return nil
 	}
-	if missing := requires.Parse(chrt.Metadata.Annotations[requires.Annotation]).Missing(im.Switches); len(missing) > 0 {
-		klog.Infof("skip %s %s: it requires %s, which is off", chrt.Name(), chrt.Metadata.Version, strings.Join(missing, ", "))
+	step, why, err := im.Wants(ctx, chrt.Name(), chrt.Metadata.Version)
+	if err != nil {
+		return err
+	}
+	switch step {
+	case record.Leave:
+		klog.Infof("leave %s %s out: %s", chrt.Name(), chrt.Metadata.Version, why)
 		return nil
+	case record.Refresh:
+		klog.Infof("%s %s is there", chrt.Name(), chrt.Metadata.Version)
+		if im.FollowsUpdates && im.there.record.Applied != nil {
+			return nil
+		}
+		return im.Refresh(ctx, chrt)
 	}
 	pkg, n, err := registry.Package(data, im.ImageRegistry)
 	if err != nil {
@@ -196,50 +429,41 @@ func (im *Importer) ImportFile(ctx context.Context, file string) error {
 	return err
 }
 
+// lookOf is how the App Store is to show the chart's app.
+func (im *Importer) lookOf(chrt *chart.Chart) (look, error) {
+	translated, err := descriptions.Annotation(im.Descriptions.Of(chrt))
+	if err != nil {
+		return look{}, err
+	}
+	summaries, err := descriptions.Annotation(im.Descriptions.Summaries(chrt))
+	if err != nil {
+		return look{}, err
+	}
+	return look{name: im.Config.AppName(chrt), icon: chrt.Metadata.Icon, badge: chrt.Metadata.Annotations[constants.BadgeAnnotationKey],
+		requires:    chrt.Metadata.Annotations[requires.Annotation],
+		description: im.Descriptions.English(chrt), descriptions: translated, summaries: summaries,
+		ofChart: chrt.Metadata.Description}, nil
+}
+
 // ensureApp returns the catalog's app of the chart, made when there is none. It is known by the
 // label catalog.petasus.io/chart, so an app of the same name that the catalog did not make, a
 // user's or one openpitrix-jobs imported, is left alone. An app with another name than
 // import-config.yaml gives it is renamed, and so is its store copy; both get the chart's icon, badge,
 // requirement and description too.
 func (im *Importer) ensureApp(ctx context.Context, chrt *chart.Chart) (*v1alpha1.HelmApplication, error) {
-	name := im.Config.AppName(chrt)
-	translated, err := descriptions.Annotation(im.Descriptions.Of(chrt))
+	t, err := im.look(ctx)
 	if err != nil {
 		return nil, err
 	}
-	summaries, err := descriptions.Annotation(im.Descriptions.Summaries(chrt))
+	if app := t.apps[chrt.Name()]; app != nil {
+		klog.Infof("the app %s is there (%s)", app.Spec.Name, app.Name)
+		return app, im.Refresh(ctx, chrt)
+	}
+	look, err := im.lookOf(chrt)
 	if err != nil {
 		return nil, err
 	}
-	look := look{name: name, icon: chrt.Metadata.Icon, badge: chrt.Metadata.Annotations[constants.BadgeAnnotationKey],
-		requires:    chrt.Metadata.Annotations[requires.Annotation],
-		description: im.Descriptions.English(chrt), descriptions: translated, summaries: summaries,
-		ofChart: chrt.Metadata.Description}
-	apps := &v1alpha1.HelmApplicationList{}
-	if err := im.Client.List(ctx, apps, client.MatchingLabels{BuiltinKey: "true", constants.CatalogChartLabelKey: chrt.Name()}); err != nil {
-		return nil, fmt.Errorf("list the catalog's apps: %w", err)
-	}
-	sort.Slice(apps.Items, func(i, j int) bool { return apps.Items[i].Name < apps.Items[j].Name })
-	for i := range apps.Items {
-		app := &apps.Items[i]
-		// A store copy has the labels of its app, the built-in one among them.
-		if strings.HasSuffix(app.Name, v1alpha1.HelmApplicationAppStoreSuffix) {
-			continue
-		}
-		klog.Infof("the app %s is there (%s)", name, app.Name)
-		versions, err := im.versions(ctx, app)
-		if err != nil {
-			return nil, err
-		}
-		if err := im.restyle(ctx, app, look, versions); err != nil {
-			return nil, err
-		}
-		if err := im.restyleStoreCopy(ctx, app, look, versions); err != nil {
-			return nil, err
-		}
-		return app, nil
-	}
-
+	name := look.name
 	labels := map[string]string{
 		BuiltinKey:                     "true",
 		constants.CatalogChartLabelKey: chrt.Name(),
@@ -290,6 +514,7 @@ func (im *Importer) ensureApp(ctx context.Context, chrt *chart.Chart) (*v1alpha1
 		return nil, fmt.Errorf("create the app %s: %w", name, err)
 	}
 	klog.Infof("made the app %s (%s)", name, app.Name)
+	t.apps[chrt.Name()] = app
 	return app, nil
 }
 
@@ -318,34 +543,14 @@ func (im *Importer) ensureCategory(ctx context.Context, name string) (*v1alpha1.
 	return ctg, nil
 }
 
-// versions are the app's.
-func (im *Importer) versions(ctx context.Context, app *v1alpha1.HelmApplication) ([]v1alpha1.HelmApplicationVersion, error) {
-	list := &v1alpha1.HelmApplicationVersionList{}
-	if err := im.Client.List(ctx, list, client.MatchingLabels{constants.ChartApplicationIdLabelKey: app.GetHelmApplicationId()}); err != nil {
-		return nil, fmt.Errorf("list the versions of %s: %w", app.Name, err)
-	}
-	return list.Items, nil
-}
-
 // ensureVersion returns the app's active version of the chart: the package uploaded, the
 // version made and made active, whichever of these is not done yet.
 func (im *Importer) ensureVersion(ctx context.Context, app *v1alpha1.HelmApplication, chrt *chart.Chart, data []byte) (*v1alpha1.HelmApplicationVersion, error) {
-	versions, err := im.versions(ctx, app)
+	t, err := im.look(ctx)
 	if err != nil {
 		return nil, err
 	}
-	var ver *v1alpha1.HelmApplicationVersion
-	for i := range versions {
-		if v := &versions[i]; v.GetChartVersion() == chrt.Metadata.Version {
-			ver = v
-			break
-		}
-	}
-	if ver != nil && ver.Spec.DataKey != "" && ver.State() == v1alpha1.StateActive {
-		klog.Infof("the version %s %s is there and active (%s)", app.GetTrueName(), chrt.Metadata.Version, ver.Name)
-		return ver, nil
-	}
-
+	ver := t.find(chrt.Name(), chrt.Metadata.Version)
 	workspace := app.GetWorkspace()
 	if workspace == "" {
 		workspace = constants.SystemWorkspace
@@ -394,34 +599,42 @@ func (im *Importer) ensureVersion(ctx context.Context, app *v1alpha1.HelmApplica
 		return nil, fmt.Errorf("the version %s %s (%s) has no package, and was not made by the catalog: delete it, and the catalog makes it again",
 			app.GetTrueName(), chrt.Metadata.Version, ver.Name)
 	}
-	return im.activate(ctx, ver)
+	made := len(t.of(chrt.Name()))
+	if t.find(chrt.Name(), chrt.Metadata.Version) == nil {
+		id := app.GetHelmApplicationId()
+		t.versions[id] = append(t.versions[id], *ver)
+		ver = &t.versions[id][made]
+	}
+	// As an App Store reviewer releasing it would.
+	return ver, im.setState(ctx, ver, v1alpha1.StateActive, "")
 }
 
-// activate makes the version active, as an App Store reviewer releasing it would.
-func (im *Importer) activate(ctx context.Context, ver *v1alpha1.HelmApplicationVersion) (*v1alpha1.HelmApplicationVersion, error) {
+// setState gives the version the state, in the App Store and in ver.
+func (im *Importer) setState(ctx context.Context, ver *v1alpha1.HelmApplicationVersion, state, message string) error {
 	const tries = 5
-	name := ver.Name
 	for i := 0; i < tries; i++ {
-		if ver.State() == v1alpha1.StateActive {
-			return ver, nil
+		// Whole, as ver may be without its icon and the like.
+		now := &v1alpha1.HelmApplicationVersion{}
+		if err := im.Client.Get(ctx, client.ObjectKey{Name: ver.Name}, now); err != nil {
+			return err
 		}
-		ver.Status.State = v1alpha1.StateActive
-		ver.Status.Audit = append(ver.Status.Audit, v1alpha1.Audit{State: v1alpha1.StateActive, Time: metav1.Now(), Operator: creator})
-		err := im.Client.Status().Update(ctx, ver)
-		if err == nil {
-			klog.Infof("the version %s is active", name)
-			return ver, nil
+		if now.State() != state {
+			now.Status.State = state
+			now.Status.Audit = append(now.Status.Audit, v1alpha1.Audit{State: state, Time: metav1.Now(), Operator: creator, Message: message})
+			err := im.Client.Status().Update(ctx, now)
+			if apierrors.IsConflict(err) {
+				klog.Warningf("make the version %s %s: conflict, try %d", ver.Name, state, i+1)
+				continue
+			}
+			if err != nil {
+				return fmt.Errorf("make the version %s %s: %w", ver.Name, state, err)
+			}
+			klog.Infof("the version %s is %s", ver.Name, state)
 		}
-		if !apierrors.IsConflict(err) {
-			return nil, fmt.Errorf("activate the version %s: %w", name, err)
-		}
-		klog.Warningf("activate the version %s: conflict, try %d", name, i+1)
-		ver = &v1alpha1.HelmApplicationVersion{}
-		if err := im.Client.Get(ctx, client.ObjectKey{Name: name}, ver); err != nil {
-			return nil, err
-		}
+		ver.Status = now.Status
+		return nil
 	}
-	return nil, fmt.Errorf("activate the version %s: still conflicting after %d tries", name, tries)
+	return fmt.Errorf("make the version %s %s: still conflicting after %d tries", ver.Name, state, tries)
 }
 
 // look is how the App Store shows an app, not what a version of it installs.

@@ -21,10 +21,18 @@ import (
 )
 
 // Unchanged fails with a ChangedError when a chart or a stack template of the repository has the version of a published one and
-// another content. A change is to be caught before it is merged: a build would stop at it.
+// another content, and with another error when catalog/withdrawn.yaml has a version that is not published. Both are to be caught
+// before a change is merged: a build would stop at them.
 func Unchanged(ctx context.Context, root string, c *feed.Client) error {
 	there, err := read(ctx, c)
 	if err != nil {
+		return err
+	}
+	gone, err := readWithdrawn(root)
+	if err != nil {
+		return err
+	}
+	if err := unpublished(gone, there.index, there.list.Templates); err != nil {
 		return err
 	}
 	all, err := loadCharts(root)

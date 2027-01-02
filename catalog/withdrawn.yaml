@@ -1,0 +1,16 @@
+# Versions that the catalog takes back, as one that loses data or has a hole that is being used. Each cluster that looks for
+# updates suspends them: nobody can install them from then on, and what is installed goes on. An administrator of the cluster may
+# release a version again, and then it stays. A newer version that is right is the better way out, and comes by itself: withdraw
+# only what nobody should install until then.
+#
+# The published list has them from the next push to main (docs/architecture/publishing.md). Leave each one here: a cluster that
+# was off reads it later. A version must be a published one. A stack template that installs a withdrawn chart goes here too.
+#
+# withdrawn:
+# - chart: postgresql
+#   version: 1.0.9
+#   reason: It loses the data at a restart (#123).
+# - template: git-server
+#   version: 1.0.7
+#   reason: It installs postgresql 1.0.9.
+withdrawn: []

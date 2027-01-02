@@ -36,6 +36,7 @@ this repository ─build→ an image and a chart ─install→ a cluster ─impo
 - **It fills the App Store, and installs no app.** The users choose what runs.
 - **The level decides how much a cluster gets:** `minimal`, `standard` (the default) or `full`. The examples that need a GPU have a
   switch of their own.
+- **New versions come by themselves.** A cluster that can reach the Internet looks for them every hour, and its users decide when to upgrade.
 - **It works without the Internet.** A site can keep the images in its own registry. Some apps fetch more than images, and their guides say what.
 
 More: [how the catalog gets into a cluster](docs/architecture/delivery.md) and [where the images come from](docs/architecture/images.md).
