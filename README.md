@@ -378,5 +378,5 @@ two service accounts.
 Publishing needs, in this repository: the secret `QUAY_CI_BOT_SECRET` (quay.io's `edgestack`
 account, with write access to `edgestack/kaas-catalog` and to new repositories under
 `petasus-ai/catalog/`) for the image and the copies, `QUAY_API_TOKEN` (an OAuth token of the same
-account with the scope `repo:admin`) to make a new repository public, the catalog's own or a copy's, which
-a first push leaves private, and `MY_TOKEN` (push to `petasus-ai/edgestack-helm`) for the chart.
+account with the scope `repo:admin`) to make the repository of a new copy public, which a push leaves
+private, and `MY_TOKEN` (push to `petasus-ai/edgestack-helm`) for the chart.
