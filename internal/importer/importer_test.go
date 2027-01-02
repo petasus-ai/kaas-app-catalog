@@ -3,6 +3,7 @@ package importer
 import (
 	"bytes"
 	"context"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -668,5 +669,72 @@ func TestImportSaysWhatAnAppRequires(t *testing.T) {
 	}
 	if len(apps.Items) != 1 || apps.Items[0].Annotations[requires.Annotation] != "gpu" {
 		t.Fatalf("apps %+v", apps.Items)
+	}
+}
+
+// The model apps were in AI/ML before they had a category of their own. Those still there move, with
+// their store copies, once: an administrator's choice stays, before and after.
+func TestImportMovesAnAppToItsNewCategory(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	dir := t.TempDir()
+	writeChart(t, dir, "m-1b", "1.0.0", map[string]string{constants.ModelAnnotationKey: "chat"})
+	writeChart(t, dir, "slurm", "1.0.0", nil)
+	config := &Config{CategoryIcon: map[string]string{"AI Models": "duotone"}, AppCategory: map[string]string{"m-1b": "AI Models", "slurm": "AI/ML"}}
+	ctg := func(id, name string) *v1alpha1.HelmCategory {
+		return &v1alpha1.HelmCategory{ObjectMeta: metav1.ObjectMeta{Name: id}, Spec: v1alpha1.HelmCategorySpec{Name: name}}
+	}
+	app := func(id, chart, category string, more map[string]string) *v1alpha1.HelmApplication {
+		labels := map[string]string{BuiltinKey: "true", constants.CatalogChartLabelKey: chart, constants.CategoryIdLabelKey: category}
+		maps.Copy(labels, more)
+		return &v1alpha1.HelmApplication{ObjectMeta: metav1.ObjectMeta{Name: id, Labels: labels}, Spec: v1alpha1.HelmApplicationSpec{Name: chart}}
+	}
+	model := map[string]string{constants.ModelLabelKey: "chat"}
+	for name, tc := range map[string]struct{ copyIn, want string }{
+		"as the catalog left it":     {"ctg-ai", "AI Models"},
+		"an administrator's":         {"ctg-ours", "Ours"},
+		"uncategorized by a person":  {v1alpha1.UncategorizedId, "uncategorized"},
+		"in the new one by a person": {"ctg-models", "AI Models"},
+	} {
+		c := newClient(t, ctg("ctg-ai", "AI/ML"), ctg("ctg-ours", "Ours"), ctg("ctg-models", "AI Models"), ctg(v1alpha1.UncategorizedId, "uncategorized"),
+			app("app-1", "m-1b", "ctg-ai", model), app("app-1-store", "m-1b", tc.copyIn, model),
+			app("app-2", "slurm", "ctg-ai", nil), app("app-2-store", "slurm", "ctg-ai", nil))
+		im := &Importer{Client: c, Store: &memStore{}, Config: config}
+		categoryOf := func(id string) string {
+			t.Helper()
+			got, in := &v1alpha1.HelmApplication{}, &v1alpha1.HelmCategory{}
+			if err := c.Get(ctx, client.ObjectKey{Name: id}, got); err != nil {
+				t.Fatal(err)
+			}
+			if err := c.Get(ctx, client.ObjectKey{Name: got.GetHelmCategoryId()}, in); err != nil {
+				t.Fatal(err)
+			}
+			return in.Spec.Name
+		}
+		for range 2 {
+			if err := im.ImportDir(ctx, dir); err != nil {
+				t.Fatal(err)
+			}
+			for id, want := range map[string]string{"app-1": "AI Models", "app-1-store": tc.want, "app-2": "AI/ML", "app-2-store": "AI/ML"} {
+				if got := categoryOf(id); got != want {
+					t.Errorf("%s: %s is in %q, want %q", name, id, got, want)
+				}
+			}
+		}
+		// Someone moves it back: the next import leaves it there.
+		back := &v1alpha1.HelmApplication{}
+		if err := c.Get(ctx, client.ObjectKey{Name: "app-1-store"}, back); err != nil {
+			t.Fatal(err)
+		}
+		back.Labels[constants.CategoryIdLabelKey] = "ctg-ai"
+		if err := c.Update(ctx, back); err != nil {
+			t.Fatal(err)
+		}
+		if err := im.ImportDir(ctx, dir); err != nil {
+			t.Fatal(err)
+		}
+		if got := categoryOf("app-1-store"); got != "AI/ML" {
+			t.Errorf("%s: moved back by a person, it is in %q", name, got)
+		}
 	}
 }

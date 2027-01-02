@@ -452,6 +452,8 @@ make icons
 
 The category is a line of `catalog/import-config.yaml`: `AI/ML`, `Big Data`, `CI/CD`, `CMS`, `Collaboration`,
 `Database & Cache`, `Message Queueing`, `Monitoring & Logging`, `Platform`, `Security`, `Storage` or `Web Server`.
+`AI Models` has only the apps that `make models` makes, one language model each. An app that runs, trains or uses models
+is in `AI/ML`.
 
 ## The description in five languages
 

@@ -21,7 +21,7 @@ import (
 )
 
 // category is the model apps' in the App Store.
-const category = "AI/ML"
+const category = "AI Models"
 
 // EngineChart reads the versions of charts/vllm and of its vLLM, and the image, and those of charts/llama-cpp.
 func EngineChart(root string) (On, error) {

@@ -11,6 +11,7 @@ categoryIcon:
   "CI/CD": abtest
   "Web Server": ip
   "AI/ML": ai
+  "AI Models": duotone
   "CMS": record
   "Big Data": linechart
   "Message Queueing": radio
@@ -22,7 +23,8 @@ categoryIcon:
 
 # Each chart's category, by chart name. The console shows a category by its name, translated
 # where it knows it (APP_CATE_DATABASE_CACHE); "CI/CD" and "AI/ML" read the same in every
-# language. It colors an app's icon by its category too.
+# language. It colors an app's icon by its category too. "AI Models" has the apps that are one model
+# each, of catalog/models, and "AI/ML" the software to run, train and use models.
 appCategory:
   postgresql: "Database & Cache"
   mariadb: "Database & Cache"
@@ -175,36 +177,36 @@ appCategory:
   jitsi-meet: "Collaboration"
 
   # The model apps, by make models; do not edit these lines.
-  a.x-4.0-light: "AI/ML"
-  bge-m3: "AI/ML"
-  deepseek-v4-pro: "AI/ML"
-  deepseek-v4.1-flash: "AI/ML"
-  devstral-small-2-24b: "AI/ML"
-  embeddinggemma-2: "AI/ML"
-  gemma-4-12b-it: "AI/ML"
-  gemma-4-31b-it: "AI/ML"
-  gemma-4-e2b-it: "AI/ML"
-  glm-5.3-flash: "AI/ML"
-  gpt-oss-120b: "AI/ML"
-  gpt-oss-20b: "AI/ML"
-  gpt-oss-safeguard-20b: "AI/ML"
-  granite-4.2-8b: "AI/ML"
-  inkling-2-mini: "AI/ML"
-  inkling-2-small: "AI/ML"
-  k-exaone-2.0: "AI/ML"
-  kanana-1.5-8b: "AI/ML"
-  midm-2.0-base: "AI/ML"
-  minicpm5-15b-a2.5b: "AI/ML"
-  mistral-small-4-119b: "AI/ML"
-  muse-glimmer-1.5-30b: "AI/ML"
-  phi-4: "AI/ML"
-  qwen3-coder-next: "AI/ML"
-  qwen3-embedding-0.6b: "AI/ML"
-  qwen3-embedding-8b: "AI/ML"
-  qwen3.5-9b: "AI/ML"
-  qwen3.8-27b: "AI/ML"
-  qwen3guard-gen-4b: "AI/ML"
-  qwen4-35b-a3b: "AI/ML"
+  a.x-4.0-light: "AI Models"
+  bge-m3: "AI Models"
+  deepseek-v4-pro: "AI Models"
+  deepseek-v4.1-flash: "AI Models"
+  devstral-small-2-24b: "AI Models"
+  embeddinggemma-2: "AI Models"
+  gemma-4-12b-it: "AI Models"
+  gemma-4-31b-it: "AI Models"
+  gemma-4-e2b-it: "AI Models"
+  glm-5.3-flash: "AI Models"
+  gpt-oss-120b: "AI Models"
+  gpt-oss-20b: "AI Models"
+  gpt-oss-safeguard-20b: "AI Models"
+  granite-4.2-8b: "AI Models"
+  inkling-2-mini: "AI Models"
+  inkling-2-small: "AI Models"
+  k-exaone-2.0: "AI Models"
+  kanana-1.5-8b: "AI Models"
+  midm-2.0-base: "AI Models"
+  minicpm5-15b-a2.5b: "AI Models"
+  mistral-small-4-119b: "AI Models"
+  muse-glimmer-1.5-30b: "AI Models"
+  phi-4: "AI Models"
+  qwen3-coder-next: "AI Models"
+  qwen3-embedding-0.6b: "AI Models"
+  qwen3-embedding-8b: "AI Models"
+  qwen3.5-9b: "AI Models"
+  qwen3.8-27b: "AI Models"
+  qwen3guard-gen-4b: "AI Models"
+  qwen4-35b-a3b: "AI Models"
   # The end of the model apps.
 
 # A chart name to another app name. Empty: a template names apps by their chart names.

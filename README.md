@@ -16,7 +16,7 @@ stack template from nothing is hard, so each one is also an example: a user inst
 | | What it is | Where |
 |---|---|---|
 | **Helm apps** | One app each, such as a database, an operator or a web app | [All the apps](docs/apps.md) |
-| **Model apps** | One language model each, with settings for the hardware that it runs on | [The category AI/ML](docs/apps.md#aiml) |
+| **Model apps** | One language model each, with settings for the hardware that it runs on | [The category AI Models](docs/apps.md#ai-models) |
 | **Stack templates** | Several apps that work together from the start | [All the templates, with their guides](docs/stacks/README.md) |
 
 Some of the stack templates:

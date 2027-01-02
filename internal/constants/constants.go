@@ -56,6 +56,10 @@ const (
 	// card and the head of its page: a JSON object by language, English too. An empty object says
 	// that the description is someone's own, which has no summary.
 	SummariesAnnotationKey = "catalog.petasus.io/summaries"
+	// CategoryAnnotationKey, on an app, is the name of the category that the catalog last gave it. When the
+	// catalog gives another one, the app moves only if it is still in this one: an administrator may have
+	// chosen its category.
+	CategoryAnnotationKey = "catalog.petasus.io/category"
 	// SingleInstanceAnnotationKey, "true" on a chart, says a cluster takes one release of it: it has
 	// custom resource definitions, or other objects of the cluster under names of their own.
 	SingleInstanceAnnotationKey = "catalog.petasus.io/single-instance"

@@ -568,7 +568,7 @@ func TestMake(t *testing.T) {
 	}
 	for name, want := range map[string]string{
 		"catalog/levels.yaml":                      "charts:\n  vllm: minimal\n" + blockStart + "  m-1b: minimal\n" + blockEnd,
-		"catalog/import-config.yaml":               "appCategory:\n" + blockStart + "  m-1b: \"AI/ML\"\n" + blockEnd,
+		"catalog/import-config.yaml":               "appCategory:\n" + blockStart + "  m-1b: \"AI Models\"\n" + blockEnd,
 		"charts/m-1b/charts/vllm/templates/a.yaml": "a: b\n",
 		"hack/vendor/charts/m-1b.yaml":             "# Made by make models from catalog/models/m-1b.yaml; do not edit it.\n- local: vllm\n",
 	} {

@@ -274,7 +274,7 @@ func (im *Importer) Wants(ctx context.Context, chart, version string) (record.St
 	return step, why, nil
 }
 
-// Refresh gives the chart's app and its store copy the name, icon, badge and texts of the chart, when it has others.
+// Refresh gives the chart's app and its store copy the name, icon, badge, texts and category of the chart, when it has others.
 func (im *Importer) Refresh(ctx context.Context, chrt *chart.Chart) error {
 	t, err := im.look(ctx)
 	if err != nil {
@@ -292,10 +292,22 @@ func (im *Importer) Refresh(ctx context.Context, chrt *chart.Chart) error {
 		// The index of the published charts has the address of the icon, and not the icon.
 		l.icon = app.Spec.Icon
 	}
-	if err := im.restyle(ctx, app, l, t.of(chrt.Name())); err != nil {
+	copied, err := im.storeCopy(ctx, app)
+	if err != nil {
 		return err
 	}
-	return im.restyleStoreCopy(ctx, app, l, t.of(chrt.Name()))
+	for _, a := range []*v1alpha1.HelmApplication{app, copied} {
+		if a == nil {
+			continue
+		}
+		if err := im.restyle(ctx, a, l, t.of(chrt.Name())); err != nil {
+			return err
+		}
+		if err := im.recategorize(ctx, a, im.Config.Category(chrt)); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // Withdraw suspends a version of the chart, once, and says whether the cluster has it: an administrator may release it again.
@@ -469,12 +481,14 @@ func (im *Importer) ensureApp(ctx context.Context, chrt *chart.Chart) (*v1alpha1
 		constants.CatalogChartLabelKey: chrt.Name(),
 		constants.WorkspaceLabelKey:    constants.SystemWorkspace,
 	}
+	annotations := map[string]string{constants.CreatorAnnotationKey: creator}
 	if category := im.Config.Category(chrt); category != "" {
 		ctg, err := im.ensureCategory(ctx, category)
 		if err != nil {
 			return nil, err
 		}
 		labels[constants.CategoryIdLabelKey] = ctg.Name
+		annotations[constants.CategoryAnnotationKey] = category
 	}
 	// Only when the app is made: its store copy gets the label with the others, and from then on
 	// the App Store's managers may take it off, or put it on.
@@ -484,7 +498,6 @@ func (im *Importer) ensureApp(ctx context.Context, chrt *chart.Chart) (*v1alpha1
 	if kind := chrt.Metadata.Annotations[constants.ModelAnnotationKey]; kind != "" {
 		labels[constants.ModelLabelKey] = kind
 	}
-	annotations := map[string]string{constants.CreatorAnnotationKey: creator}
 	if look.badge != "" {
 		annotations[constants.BadgeAnnotationKey] = look.badge
 	}
@@ -699,17 +712,55 @@ func fromTheCatalog(was, l look, versions []v1alpha1.HelmApplicationVersion) boo
 	return false
 }
 
-// restyleStoreCopy does the same to the app's store copy, when there is one.
-func (im *Importer) restyleStoreCopy(ctx context.Context, app *v1alpha1.HelmApplication, l look, versions []v1alpha1.HelmApplicationVersion) error {
+// storeCopy is the app's store copy, nil when there is none.
+func (im *Importer) storeCopy(ctx context.Context, app *v1alpha1.HelmApplication) (*v1alpha1.HelmApplication, error) {
 	copied := &v1alpha1.HelmApplication{}
 	err := im.Client.Get(ctx, client.ObjectKey{Name: app.Name + v1alpha1.HelmApplicationAppStoreSuffix}, copied)
 	if apierrors.IsNotFound(err) {
-		return nil
+		return nil, nil
 	}
 	if err != nil {
-		return err
+		return nil, err
 	}
-	return im.restyle(ctx, copied, l, versions)
+	return copied, nil
+}
+
+// modelsWere is the category of the model apps before they had one of their own, from when an app did
+// not say yet which one the catalog gave it.
+const modelsWere = "AI/ML"
+
+// recategorize moves the app to the category, once, when it is still in the one that the catalog gave
+// it before. One that an administrator moved stays where it is.
+func (im *Importer) recategorize(ctx context.Context, app *v1alpha1.HelmApplication, category string) error {
+	given := app.Annotations[constants.CategoryAnnotationKey]
+	if given == "" && app.Labels[constants.ModelLabelKey] != "" {
+		given = modelsWere
+	}
+	if category == "" || given == "" || given == category {
+		return nil
+	}
+	categories := &v1alpha1.HelmCategoryList{}
+	if err := im.Client.List(ctx, categories); err != nil {
+		return fmt.Errorf("list the categories: %w", err)
+	}
+	patch := client.MergeFrom(app.DeepCopy())
+	for i := range categories.Items {
+		if ctg := &categories.Items[i]; ctg.Name != app.GetHelmCategoryId() || ctg.Spec.Name != given {
+			continue
+		}
+		to, err := im.ensureCategory(ctx, category)
+		if err != nil {
+			return err
+		}
+		klog.Infof("moving the app %s (%s) from the category %s to %s", app.Spec.Name, app.Name, given, category)
+		app.Labels[constants.CategoryIdLabelKey] = to.Name
+		break
+	}
+	metav1.SetMetaDataAnnotation(&app.ObjectMeta, constants.CategoryAnnotationKey, category)
+	if err := im.Client.Patch(ctx, app, patch); err != nil {
+		return fmt.Errorf("give the app %s the category %s: %w", app.Name, category, err)
+	}
+	return nil
 }
 
 func maintainers(in []*chart.Maintainer) []*v1alpha1.Maintainer {
