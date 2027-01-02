@@ -187,4 +187,4 @@ The history of a model's versions is restored with its app, but not for an app t
   period is over.
 - **The access key of the storage is copied into the project of each database** that is backed up. The console refuses that where members of the project
   who are not administrators can read Secrets. Give such a project a storage with a key of its own.
-- A database that has the app's own `backup` turned on ([Backups](postgresql.md#backups)) keeps it, and a policy leaves it alone.
+- A database that has the app's own `backup` turned on ([Backups](../stacks/postgresql.md#backups)) keeps it, and a policy leaves it alone.

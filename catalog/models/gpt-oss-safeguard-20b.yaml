@@ -1,5 +1,5 @@
 # gpt-oss-safeguard-20b, which judges a text by a rule that a company wrote, for the guardrails
-# (docs/model-service-admin.md#guardrails). It reasons first, and so takes longer than a safety model.
+# (docs/operations/model-service-admin.md#guardrails). It reasons first, and so takes longer than a safety model.
 name: gpt-oss-safeguard-20b
 displayName: gpt-oss-safeguard-20b
 description: gpt-oss-safeguard-20b is a guardrail model that checks questions and answers against rules that a company writes.

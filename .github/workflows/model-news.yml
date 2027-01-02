@@ -2,7 +2,7 @@ name: Model news
 
 # Opens an issue when a maker of the catalog's models has a new one on Hugging Face, or has changed the files of one
 # that the catalog has (hack/model-news). It changes nothing in the catalog: whether a model belongs there, a person
-# decides, by its license, its size and its tests (docs/authoring-models.md). What an issue has named, open or
+# decides, by its license, its size and its tests (docs/authoring/models.md). What an issue has named, open or
 # closed, is not named again.
 on:
   schedule:

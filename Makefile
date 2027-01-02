@@ -55,7 +55,7 @@ bump:
 model-news:
 	@go run ./hack/model-news
 
-# The model apps, from the model files catalog/models (docs/authoring-models.md). make apps images after it.
+# The model apps, from the model files catalog/models (docs/authoring/models.md). make apps images after it.
 models:
 	go run ./hack/models
 

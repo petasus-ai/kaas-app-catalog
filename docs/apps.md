@@ -4,7 +4,7 @@ The Helm charts of the App Catalog, by their category in the App Store. Made by 
 from `charts/` and `catalog/`; do not edit it.
 
 **App version** is the version of the software. **License** covers what the chart installs; the
-charts of our own are Apache-2.0. The stack templates have [guides](README.md).
+charts of our own are Apache-2.0. The stack templates have [guides](stacks/README.md).
 
 An operator is for the whole cluster, so installing one needs the `cluster-admin` role. An app that
 uses an operator needs the operator there first, and the `admin` role in its project.

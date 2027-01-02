@@ -1,4 +1,4 @@
-// Package contract waits for what the import needs from the console (the catalog's README,
+// Package contract waits for what the import needs from the console (docs/architecture/delivery.md,
 // "What the catalog expects"): the App Store's API, its S3 settings and bucket, and the
 // workspace system-workspace. The cluster's Cluster API add-on provider may install the
 // catalog before the console or beside it, so the import waits for them for a while before it

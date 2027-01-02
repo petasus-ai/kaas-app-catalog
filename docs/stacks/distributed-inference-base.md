@@ -118,7 +118,7 @@ The model answers when the `DynamoGraphDeployment` is ready. Its address is in t
 `http://qwen3.<project>.svc:8000/v1`.
 
 To put it behind the stack [LLM Gateway](llm-gateway.md), set `gateway.register` to `true`. The app then lets the gateway in, and
-the platform adds the model there with its key: see [How a model gets registered](model-service-admin.md#how-a-model-gets-registered). The gateway
+the platform adds the model there with its key: see [How a model gets registered](../operations/model-service-admin.md#how-a-model-gets-registered). The gateway
 reaches it with `limitEgress` on too.
 
 ### The model's key

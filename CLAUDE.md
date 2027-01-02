@@ -1,6 +1,7 @@
 # kaas-catalog
 
-Instructions for working in this repository, for anyone changing it, person or AI. [README.md](README.md) says how the catalog is made.
+Instructions for working in this repository, for anyone changing it, person or AI. [README.md](README.md) says what the catalog
+is, and [docs](docs/README.md) has the rest.
 
 ## Run what CI runs before every commit
 
@@ -69,7 +70,7 @@ version, run it, read what it says is left.
 | You changed | Do this in the same commit |
 |---|---|
 | A chart or an image | Raise `version` in its `Chart.yaml`. The image carries one version of each chart, so every stack template that names the chart takes the new one. |
-| A stack template | Never change a released version: rename the file to the next version, and change `metadata.name` and `spec.version` with it. Then the table in `README.md`, and the tests that name the old version (`git grep <name>-<old version>`). |
+| A stack template | Never change a released version: rename the file to the next version, and change `metadata.name` and `spec.version` with it. Then the table in `docs/stacks/README.md`, and the tests that name the old version (`git grep <name>-<old version>`). |
 | A text that users read | All five languages, and the glossary where a term is new: [above](#every-text-users-read-is-in-all-five-languages) |
 | The version, the description or the license of a chart | `make apps`, which writes `docs/apps.md` |
 | An image of a chart, or the name or version of a chart or a stack | `make images`, which writes `release/catalog-images.yaml`, `release/image-digests.yaml` and the Job chart's `images.yaml` |

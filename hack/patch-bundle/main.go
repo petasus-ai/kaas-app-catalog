@@ -1,4 +1,4 @@
-// patch-bundle carries a patch to a site without the Internet (docs/patches.md).
+// patch-bundle carries a patch to a site without the Internet (docs/maintaining/patches.md).
 //
 //	patch-bundle make [-before <images.yaml>] [-level standard] [-gpu] [-image <image>@<digest>]... [-n] -out <dir>
 //	patch-bundle load -from <dir> -apps <registry/project/> [-platform <registry/project/>] [-http] [-n]

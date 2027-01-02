@@ -275,7 +275,7 @@ func Write(news []New, changed []Changed, engine string, runs func(architecture 
 	}
 	var b strings.Builder
 	if len(news) > 0 {
-		b.WriteString("## New models\n\nOf the makers whose models the catalog has. To add one: docs/authoring-models.md.\n\n")
+		b.WriteString("## New models\n\nOf the makers whose models the catalog has. To add one: docs/authoring/models.md.\n\n")
 		b.WriteString("| Model | Since | For | License | Parameters | " + engine + " knows it |\n|---|---|---|---|---|---|\n")
 		for _, n := range news {
 			known := "no"

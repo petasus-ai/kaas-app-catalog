@@ -150,7 +150,7 @@ model's name and the provider's key. LiteLLM keeps the key encrypted in its data
 
 For a model server in the cluster that speaks OpenAI's API, enter its address in the
 cluster as the API base, for example `http://vllm.llm-chat.svc:8000/v1`. **For vLLM choose the provider Hosted VLLM, not OpenAI**: only then the gateway
-[keeps the caches of the teams apart](model-service-admin.md#what-each-workspace-is-kept-from). A NetworkPolicy of its
+[keeps the caches of the teams apart](../operations/model-service-admin.md#what-each-workspace-is-kept-from). A NetworkPolicy of its
 project may have to let the project `llm-gateway` in. The vLLM of the template `llm-chat` does
 not. One you install as the app `vllm` lets it in with `gateway.register: true` in its values.
 
@@ -174,7 +174,7 @@ With `limitEgress` on, LiteLLM can connect to the project `llm-gateway` and to t
 cluster, then answer with an error. It works only on a cluster whose network enforces NetworkPolicies.
 
 Models outside that the console offers go on. They are called through the platform's relay, which lets a workspace use only what an
-administrator allows it: see [External API connections](model-service-admin.md#external-api-connections). So turn `limitEgress` on where
+administrator allows it: see [External API connections](../operations/model-service-admin.md#external-api-connections). So turn `limitEgress` on where
 that has to be the only way out.
 
 To allow one more address, copy the template and add it to `networkPolicy.egress.rules` of the task
@@ -193,7 +193,7 @@ its own under **Virtual Keys**, with its models, its budget and its limits: the 
 spending can then be told apart.
 
 Where the platform has the model service, people make the keys for the cluster's models in the console instead: see
-[Keys and limits](model-service-admin.md#keys-and-limits).
+[Keys and limits](../operations/model-service-admin.md#keys-and-limits).
 
 ## The log of calls
 
@@ -217,19 +217,19 @@ The status tells a program what to do:
 | `503` with the code `service_resting` | The model gave its GPUs back, as its workspace lets it while nobody calls it or at set times. Your call starts it | Wait as many seconds as `retry-after` says, which is how long the last start took, and send the call again |
 | `410` with the type `model_ended` | The model was retired. The message names the one to call instead | Call that one |
 | `400` with `An image may have` or `The longer side of an image` | An image has more megabytes or pixels than the model's service takes. The message has the limit | Make it smaller before you send it. The gateway does not change images |
-| `500` with `cannot keep the cache of the workspaces apart` | The path takes no cache salt, or the Secret `litellm` has no `cache-salt-key` | See [What each workspace is kept from](model-service-admin.md#what-each-workspace-is-kept-from) |
+| `500` with `cannot keep the cache of the workspaces apart` | The path takes no cache salt, or the Secret `litellm` has no `cache-salt-key` | See [What each workspace is kept from](../operations/model-service-admin.md#what-each-workspace-is-kept-from) |
 | `400` with the code `content_blocked` | A guardrail policy of the platform blocks what is asked or answered. `error.kinds` says what was found, never the text | Take it out of the text. Sending the same again does not help |
 | `400` or `403` with `guardrail_unsupported` | The guardrails cannot check token IDs, a WebSocket or this API | Send the text itself, or use another API |
 | `403` with `guardrail_locked` | The key repeated attempts to get around the rules | Wait as many seconds as `retry-after` says |
 | `503` with `guardrail_unavailable` | The gateway has just started and has not read its policies, or a model that checks does not answer | Wait as many seconds as `retry-after` says |
-| `503` with `records_unavailable` | The storage of the records is away, and the administrator chose that [no call goes without its record](record-retention.md#when-the-storage-is-away) | Wait as many seconds as `retry-after` says. The administrator looks at the storage |
+| `503` with `records_unavailable` | The storage of the records is away, and the administrator chose that [no call goes without its record](../operations/record-retention.md#when-the-storage-is-away) | Wait as many seconds as `retry-after` says. The administrator looks at the storage |
 | `500` with `guardrail_failed` | The check itself failed | Try again. If it stays, see LiteLLM's log for `petasus_guard` |
 | `422` with the type `budget_exceeded` | A budget is spent. `error.limit` names whose: `key`, `member` for the person in the team, or `workspace` for the team | Raise it, or wait until it starts again |
 
 The error of a call has its number as `error.litellm_call_id`, and every answer has it in the header `x-litellm-call-id`. The log of
 calls finds the call by it. A stream that breaks off has the number in its last event.
 
-A stream that a [guardrail](model-service-admin.md#guardrails) blocks in the middle has begun with `200`: its last event has the error.
+A stream that a [guardrail](../operations/model-service-admin.md#guardrails) blocks in the middle has begun with `200`: its last event has the error.
 
 A call that the model cannot take, such as a chat with an embedding model, gets `404` and concerns nobody else. LiteLLM alone would then
 give the model no calls for five seconds, from anybody.

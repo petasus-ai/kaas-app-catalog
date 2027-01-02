@@ -1,8 +1,8 @@
 # Making a Stack Template
 
 How to write a stack template: several apps that install in order and find each other by themselves. Read
-[Making apps and stacks](authoring.md) first: it says when a template is the right thing to make, the rules by number
-(S1 to S9), and the way to a release. The apps it installs come first: [Making a Helm app](authoring-apps.md).
+[Making apps and stacks](README.md) first: it says when a template is the right thing to make, the rules by number
+(S1 to S9), and the way to a release. The apps it installs come first: [Making a Helm app](helm-apps.md).
 
 Contents: [how a stack runs](#how-a-stack-runs) · [design it](#design-it-first) · [the file](#the-file) ·
 [placeholders](#placeholders) · [parameters](#parameters) · [tasks](#tasks) · [templates in values](#templates-in-values) ·
@@ -17,7 +17,7 @@ Contents: [how a stack runs](#how-a-stack-runs) · [design it](#design-it-first)
    it does is checked against that user's rights.
 2. The platform makes the project if it is not there, in that workspace.
 3. Every task whose dependencies are all **Healthy** starts, those side by side that do not wait for each other.
-4. A task is Healthy when all its objects are ready ([when that is](authoring-apps.md#when-the-platform-calls-it-ready)) and its
+4. A task is Healthy when all its objects are ready ([when that is](helm-apps.md#when-the-platform-calls-it-ready)) and its
    outputs are read. Then the next ones start, with those outputs as values.
 5. The stack is ready when every task is Healthy, and shows its own outputs.
 6. An upgrade, to other parameters or another version of the template, goes through the tasks in the same order, and changes those
@@ -140,7 +140,7 @@ Why `host` has its default as its only `enum`: a project may use the hostname `<
 the cluster has a domain there is one right answer, and the enum locks it. Where it has none, both go, and the user enters a name.
 
 **Five languages.** `label` and `description` have `en`, `ko`, `zh` (Simplified Chinese), `tc` (Traditional Chinese, Taiwan) and `ja`. Write
-English first, and translate from it, in the terms of the glossaries: [The languages of the catalog](localization/README.md) says which, and how
+English first, and translate from it, in the terms of the glossaries: [The languages of the catalog](../localization/README.md) says which, and how
 to add a term. For example:
 
 | en | ko | zh | tc | ja |
@@ -208,7 +208,7 @@ A `{{` that belongs to the software, as in a Grafana dashboard, is written `{{ "
 ## Outputs
 
 **Of a task**: a field of an object, read when the task is Healthy. Take them from the app's
-[connection ConfigMap](authoring-apps.md#how-to-connect-the-connection-configmap):
+[connection ConfigMap](helm-apps.md#how-to-connect-the-connection-configmap):
 
 ```yaml
 outputs:
@@ -304,7 +304,7 @@ manifest:
   Petasus Kubernetes cluster knows these.
 - **What a Job does can be done twice**: `CREATE TABLE IF NOT EXISTS`, "make it unless it is there". It runs again when the stack is
   installed again, on the old data.
-- The pods here have the same `securityContext`, `resources` and fixed images as [an app's](authoring-apps.md#pods). The image list
+- The pods here have the same `securityContext`, `resources` and fixed images as [an app's](helm-apps.md#pods). The image list
   finds images in manifests too.
 - **What an operator makes can outlive its use.** Deleted in one go with its operator's helper, a custom resource may keep a finalizer that
   nobody takes off. Put it into a task of its own, after the one it needs: a delete goes in reverse.
@@ -355,7 +355,7 @@ manifest:
 
 | Take | When |
 |---|---|
-| `postgresql-cluster`, with `dbReplicas` | The usual one. Three servers and automatic failover. Needs the operator, so the template has `crd:clusters.postgresql.cnpg.io` in `requires`, and its guide points to [The database of a stack](postgresql.md) |
+| `postgresql-cluster`, with `dbReplicas` | The usual one. Three servers and automatic failover. Needs the operator, so the template has `crd:clusters.postgresql.cnpg.io` in `requires`, and its guide points to [The database of a stack](../stacks/postgresql.md) |
 | `postgresql` | A small example that should work on any cluster |
 | `valkey` | A cache: `maxmemoryPolicy: allkeys-lru`. A queue: `noeviction`, with `persistence.enabled: true`, or work gets lost |
 | `valkey-cluster`, with a parameter such as `valkeyReplicas` | The same with three servers and automatic failover, where a server or a node that fails should not stop the work. A stack may change its `valkey` to it under the same `releaseName`: the data, the password and the address stay |
@@ -404,7 +404,7 @@ stack is for, not a product's logo. The console colors it by the area, and draws
 
 ## The guide
 
-`docs/<name>.md`, for the user who installs the stack, who may know none of its parts. [RAG Platform](rag-platform.md) is a good one to
+`docs/stacks/<name>.md`, for the user who installs the stack, who may know none of its parts. [RAG Platform](../stacks/rag-platform.md) is a good one to
 follow. Its parts, in this order:
 
 | Part | Says |
@@ -424,7 +424,7 @@ Write what you did, and paste the commands you ran. Then follow it from the firs
 
 ## An example to copy
 
-`catalog/templates/team-notes-1.0.0.yaml`, with the app `memos` of [the other page](authoring-apps.md#an-example-to-copy):
+`catalog/templates/team-notes-1.0.0.yaml`, with the app `memos` of [the other page](helm-apps.md#an-example-to-copy):
 
 ```yaml
 # The team notes: PostgreSQL, then Memos, which keeps its notes in it, then a route on the cluster's
@@ -552,7 +552,7 @@ The catalog's own templates to look at, by what they show:
 | For | Look at |
 |---|---|
 | The smallest one | `git-server` |
-| Your own application with a database and a cache | `three-tier-web-app`, made to be copied ([how](three-tier-web-app.md#run-your-own-application)) |
+| Your own application with a database and a cache | `three-tier-web-app`, made to be copied ([how](../stacks/three-tier-web-app.md#run-your-own-application)) |
 | Two web apps on one hostname | `cicd-suite`, `file-sharing`, `llm-gateway` |
 | Several stores side by side | `rag-platform`, `lakehouse` |
 | Custom resources, and Jobs that wait | `streaming-analytics` |
@@ -570,7 +570,7 @@ go test ./test/catalog -run 'TestTemplates|TestLevels|TestIcons'
 ```
 
 On a cluster without the console, with a tool that installs the tasks with `helm` and `kubectl` in their order. It is close to what the
-platform does, and needs `KUBECONFIG` set to a test cluster ([Set up](authoring.md#4-set-up)) and the operators the template requires:
+platform does, and needs `KUBECONFIG` set to a test cluster ([Set up](README.md#4-set-up)) and the operators the template requires:
 
 ```sh
 go run ./hack/try-template catalog/templates/team-notes-1.0.0.yaml -n                  # only print it

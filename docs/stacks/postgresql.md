@@ -89,7 +89,7 @@ three at once.
 
 The console backs up the databases of a project to an S3 store outside the cluster, all the time, and restores
 a database as it was at any moment kept: make a policy in **Cluster Settings** > **Backup**, with the method
-**PostgreSQL databases** and the stack's project. [Backup and Restore](backup.md) says how. Nothing in the stack
+**PostgreSQL databases** and the stack's project. [Backup and Restore](../operations/backup.md) says how. Nothing in the stack
 changes for it, and its servers restart once, one after another.
 
 On a platform without that page, the app `postgresql-cluster`, which makes these databases, can do the same. To turn

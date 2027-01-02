@@ -102,7 +102,7 @@ Notes:
 - **Bitnami**: the chart depends on Bitnami charts, which the catalog does not carry. Take them out
   and use `postgresql` or `valkey`.
 - For an app in the catalog, **Version** is that of the catalog's own chart. The version of the software
-  is in [Helm apps](apps.md), and that of the chart of others in it in `NOTICE`.
+  is in [Helm apps](../apps.md), and that of the chart of others in it in `NOTICE`.
 - **License**: the license, or part of it, may limit offering the software as a service. Have it
   reviewed before adding it.
 - **AGPL**, **GPL**: check the duty to offer the source.

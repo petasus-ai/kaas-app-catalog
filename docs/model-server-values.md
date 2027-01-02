@@ -11,7 +11,7 @@ own [values.yaml](../charts/llama-cpp/values.yaml) says the rest. A model app th
 `llama-cpp`, each with `enabled`: exactly one of them is on.
 
 `files/engine.yaml` in the package says what the chart's vLLM has: architectures, arguments and parsers. The console reads it before a model gets another
-engine. It is a copy that [`make check-engine`](authoring-models.md#the-engines-check) writes, and no value of the chart.
+engine. It is a copy that [`make check-engine`](authoring/models.md#the-engines-check) writes, and no value of the chart.
 
 [What an upgrade restarts](#what-an-upgrade-restarts) · [engine settings](#engine-settings) · [refused arguments](#refused-arguments) ·
 [the KV cache](#the-kv-cache) · [several pods](#several-pods) · [priority](#the-priority-of-the-pods) · [autoscaling](#autoscaling) · [the volume](#the-volume) ·

@@ -33,7 +33,7 @@ kubectl get crd modelgateways.models.petasus.io modelservices.models.petasus.io
 kubectl get deployment model-registrar -n petasus-system
 ```
 
-If one of them is not found, you can still use the gateway: add each model in LiteLLM by hand, as [Add your models](llm-gateway.md#add-your-models)
+If one of them is not found, you can still use the gateway: add each model in LiteLLM by hand, as [Add your models](../stacks/llm-gateway.md#add-your-models)
 says. What this page says about `ModelGateway` and `ModelService` is not for you then.
 
 The models need NVIDIA GPUs, given out by the NVIDIA DRA driver, and a GPU driver of 580 or later on the nodes.
@@ -48,17 +48,17 @@ its databases are kept, and [which projects may offer models](#the-approval-list
 |---|---|---|---|
 | 1 | The app `cloudnative-pg` | `cloudnative-pg` | It runs the databases of the gateway. |
 | 2 | The template of the stack | none | The App Catalog makes it once `cloudnative-pg` runs. |
-| 3 | The stack **LLM Gateway** | `llm-gateway` | The address, the keys and the limits. See [its guide](llm-gateway.md#install). |
+| 3 | The stack **LLM Gateway** | `llm-gateway` | The address, the keys and the limits. See [its guide](../stacks/llm-gateway.md#install). |
 | 4 | The gateway is connected, and the projects are approved | none | Without it, no model can be called. |
 
 You can leave the page: it goes on without you. A step that fails says why and where to look. Mend it, and click **Retry**: what is done stays.
 **Cancel Start** also deletes nothing.
 
-What is there already is used and not changed: `cloudnative-pg`, or an LLM Gateway that you installed by hand, as [its guide](llm-gateway.md#install)
+What is there already is used and not changed: `cloudnative-pg`, or an LLM Gateway that you installed by hand, as [its guide](../stacks/llm-gateway.md#install)
 says. Do that if you need parameters that can be given only at the installation, such as the size of the volume of the traces.
 
 A model that one server cannot serve well needs one more stack, **Distributed Inference Base**. See
-[When a cluster needs it](distributed-inference-base.md#when-a-cluster-needs-it). It is under **Additional Features** on the same page.
+[When a cluster needs it](../stacks/distributed-inference-base.md#when-a-cluster-needs-it). It is under **Additional Features** on the same page.
 
 **All of it goes into the workspace `platform-services`**, and so should what you install by hand. The platform makes this workspace for what is
 installed once in a cluster and used by all. It cannot be deleted. That matters: deleting a workspace deletes its projects, and with the project `llm-gateway` would go
@@ -74,7 +74,7 @@ Of the parameters of LLM Gateway, look at these two before people use it, in **G
 | Parameter | Why it matters here |
 |---|---|
 | `budgetTimezone` | The months of the limits begin at midnight in this time zone. |
-| `limitEgress` | On, LiteLLM reaches the models of the apps `vllm` and `dynamo-model` in any project, the [external API connections](#external-api-connections), and nothing else: no provider outside by itself. See [Allow the cluster's models only](llm-gateway.md#allow-the-clusters-models-only). |
+| `limitEgress` | On, LiteLLM reaches the models of the apps `vllm` and `dynamo-model` in any project, the [external API connections](#external-api-connections), and nothing else: no provider outside by itself. See [Allow the cluster's models only](../stacks/llm-gateway.md#allow-the-clusters-models-only). |
 
 ### Change the settings later
 
@@ -211,9 +211,9 @@ curl http://litellm.llm-gateway.svc:4000/v1/chat/completions \
 ```
 
 A model that is spread over several workers is the app `dynamo-model`. From its version 1.2.0 on it has a key and is registered as a model
-of the app `vllm` is, with `gateway.register` at `true`: see [Install a model](distributed-inference-base.md#install-a-model).
+of the app `vllm` is, with `gateway.register` at `true`: see [Install a model](../stacks/distributed-inference-base.md#install-a-model).
 
-To add a model to the catalog itself, with settings tested on a GPU, see [Adding a model](authoring-models.md).
+To add a model to the catalog itself, with settings tested on a GPU, see [Adding a model](../authoring/models.md).
 
 ### Models with their own code
 
@@ -637,9 +637,9 @@ itself. Of the limits by the minute, only the one in requests holds for a rerank
 - From 80%, the console and an alert say so. When a limit is used up, the calls get the status `422` with `budget_exceeded` until the next
   month, or until you raise it. `error.limit` in the answer says which one: `key`, `member` or `workspace`.
 - A limit by the minute gives the status `429`, and a busy model `503`, both with `retry-after`. See
-  [When a call fails](llm-gateway.md#when-a-call-fails).
+  [When a call fails](../stacks/llm-gateway.md#when-a-call-fails).
 - Many calls at once can be refused a little before the limit, as each holds the most it can cost while it runs. See
-  [Set budgets](llm-gateway.md#set-budgets).
+  [Set budgets](../stacks/llm-gateway.md#set-budgets).
 - **Usage** shows days in UTC, and new calls after about two minutes. The figures on **Status** are of the model servers instead: the
   controller's test calls are among them.
 
@@ -649,7 +649,7 @@ When more calls wait than a model can answer, the class of a key says whose come
 whoever manages the keys can give **Realtime**. **This has not been tested on a GPU yet, and is off.** To turn it on:
 
 1. Set `priorityScheduling: true` in the values of each model app, under `overrides` where the app has profiles. The pods start again. See
-   [The class of an API key](model-server-values.md#the-class-of-an-api-key).
+   [The class of an API key](../model-server-values.md#the-class-of-an-api-key).
 2. Set `keyClasses: true` in the `spec` of the ModelGateway `default`. The keys then show their class, and the calls have it within two minutes.
 
 A model without step 1 answers as before, in the order in which the calls came. So do the models of outside providers, and those of Dynamo. Calls for
@@ -687,7 +687,7 @@ that was asked for. While the gateway does not answer, the request says that the
 
 ### Keys that are not of a workspace
 
-A key for a program outside every workspace is made on LiteLLM's own page, as [the guide of the gateway](llm-gateway.md#sign-in) says. The
+A key for a program outside every workspace is made on LiteLLM's own page, as [the guide of the gateway](../stacks/llm-gateway.md#sign-in) says. The
 console does not show such keys. In LiteLLM a budget of 20 is a limit of 20 million tokens for the cluster's models, as each costs $1 for a
 million tokens there. **Always give the key its models:** one with an empty list may use every model, also those you add later. Do not change
 on that page what the console made.
@@ -701,7 +701,7 @@ In the **Playground**, people ask up to three models the same question and compa
 tokens count toward the person's limits.
 
 The **Request Log** has each call with its time, model, key, result, tokens and duration, but never what was asked or answered. It is kept for
-30 days: change `requestLog.days` of LiteLLM for another time, as [the guide of the gateway](llm-gateway.md#the-log-of-calls) says. **An older gateway that is
+30 days: change `requestLog.days` of LiteLLM for another time, as [the guide of the gateway](../stacks/llm-gateway.md#the-log-of-calls) says. **An older gateway that is
 upgraded deletes its rows older than that, too.** To keep it for longer, without questions and answers, copy it out of the cluster with
 [Record Retention](record-retention.md).
 
@@ -714,7 +714,7 @@ upgraded deletes its rows older than that, too.** To keep it for longer, without
 Langfuse has each call as well, by default without the questions and answers. With **Leave out questions and answers** (`hideMessages`) turned
 off in the stack's settings, it stores their text too, except that of the Playground. **Trace retention (days)** (`traceDays`) says after how many
 days traces are deleted: with `0`, the default, never. Set it before you let questions and answers be stored. **Request tracing** (`tracing`) turns
-the recording in Langfuse off: see [Turn tracing off](llm-gateway.md#turn-tracing-off). The log of requests here does not need it.
+the recording in Langfuse off: see [Turn tracing off](../stacks/llm-gateway.md#turn-tracing-off). The log of requests here does not need it.
 
 ## Guardrails
 
@@ -1338,7 +1338,7 @@ the status `400`, for every model: a model's server would open it from inside th
 
 What a model answers to depends on the model: one of the kind `embedding` does not chat. The page of a model in the App Store lists it under
 **API Compatibility**, with the limits of a key that hold, if the model was tried. None of the catalog's models has the paths for content, audio and images. The keys that you make may call more paths inside the cluster.
-[What is public](llm-gateway.md#what-is-public) has the details.
+[What is public](../stacks/llm-gateway.md#what-is-public) has the details.
 
 ### What each workspace is kept from
 
@@ -1550,7 +1550,7 @@ the cluster. Neither the approval list nor the external API connections have a s
 4. Add the model to the `models` of the keys or teams that may use it.
 
 LiteLLM must reach the provider. With `limitEgress` on it does not, until you
-[allow the address](llm-gateway.md#allow-the-clusters-models-only). What people write to such a model leaves the cluster.
+[allow the address](../stacks/llm-gateway.md#allow-the-clusters-models-only). What people write to such a model leaves the cluster.
 
 ## Back up
 
@@ -1569,11 +1569,11 @@ These are left out, or need more:
 
 - The files of the models are downloaded again.
 - The traces, in ClickHouse and SeaweedFS, are backed up as files while they are written, and may not fit together after a restore. With
-  [an S3 storage of your own](llm-gateway.md#use-an-s3-storage-of-your-own), its bucket takes the place of SeaweedFS's volume.
+  [an S3 storage of your own](../stacks/llm-gateway.md#use-an-s3-storage-of-your-own), its bucket takes the place of SeaweedFS's volume.
 - The closing files of the months can also go to an [external S3 storage](#closing-files-in-an-external-s3-storage), for the retention period.
 - Who did what, and the log of calls, are kept for years by [Record Retention](record-retention.md), in an S3 storage.
 
-A platform without the page **Backup** backs up the database alone, with a [version of the template of your own](postgresql.md#backups). Keep the
+A platform without the page **Backup** backs up the database alone, with a [version of the template of your own](../stacks/postgresql.md#backups). Keep the
 Secrets `litellm`, `litellm-api-key`, `langfuse` and `langfuse-api-key` in a safe place then, and the approval list and the prices in a file:
 
 ```sh
@@ -1609,7 +1609,7 @@ Do one part at a time, and wait until it is **Healthy** and the models are `Read
 
 | What | How | What people notice |
 |---|---|---|
-| LLM Gateway | Open the stack, click **Edit Parameters**, and choose the new version. First read the parts "Upgrade from" of [its guide](llm-gateway.md), and make your own changes to the template again, if you have any. | Calls go on: the pods of LiteLLM are replaced one after another, and each ends its answers first. |
+| LLM Gateway | Open the stack, click **Edit Parameters**, and choose the new version. First read the parts "Upgrade from" of [its guide](../stacks/llm-gateway.md), and make your own changes to the template again, if you have any. | Calls go on: the pods of LiteLLM are replaced one after another, and each ends its answers first. |
 | A model | [**Versions** of the model](#change-the-version-of-a-model), or upgrade the app | With **Versions**, calls go on. With an upgrade of the app, or a change of its values, **the model is away** until the new pod has loaded it, from minutes to an hour. |
 | The console | As the platform's own guide says | Calls go on. While `model-registrar` is replaced, no model is added or taken away. **Open and save each workspace role you made**: it keeps the rules it had when it was saved, and new pages can need new ones. |
 
@@ -1804,8 +1804,8 @@ An app of the same name installed again uses both. The name also stays in the `m
 
 1. Delete the models' apps in all projects, and wait until `kubectl get modelservice -A` shows none.
 2. Delete the `ModelGateway`: `kubectl delete modelgateway default`. Do not begin with it: nothing takes the models out of the gateway after that.
-3. Delete the stack LLM Gateway. The databases run on, and the volumes and the Secrets stay: see [Delete it](llm-gateway.md#delete-it).
-4. If it is there, delete Distributed Inference Base, as [its guide](distributed-inference-base.md#delete-it) says.
+3. Delete the stack LLM Gateway. The databases run on, and the volumes and the Secrets stay: see [Delete it](../stacks/llm-gateway.md#delete-it).
+4. If it is there, delete Distributed Inference Base, as [its guide](../stacks/distributed-inference-base.md#delete-it) says.
 5. Leave the app `cloudnative-pg` where it is, as long as any database of any stack is there.
 
 The workspace `platform-services` stays: it cannot be deleted.
@@ -1814,7 +1814,7 @@ The workspace `platform-services` stays: it cannot be deleted.
 
 - **No model without a pod while nobody calls it.** The least is one replica. To give the GPUs back, [stop the model](#stop-a-model-for-a-while).
 - **No stop and start of a model of the app `dynamo-model`** in the console, and the number of its workers changes by itself only with
-  [`autoscaling.enabled`](distributed-inference-base.md#more-workers-while-requests-wait). Without it, whoever may change the app changes it with **Edit Workers** on the model's page. The page shows the requests that wait at each role, and not how loaded a role
+  [`autoscaling.enabled`](../stacks/distributed-inference-base.md#more-workers-while-requests-wait). Without it, whoever may change the app changes it with **Edit Workers** on the model's page. The page shows the requests that wait at each role, and not how loaded a role
   is or which one is the bottleneck: that needs a benchmark, and such a model has none.
 - **No import of models on a volume that run only with code of their own**, and no adapters for a model that runs such code.
 - **Adapters cannot be added while a model runs.** Each change starts it again.
@@ -1853,8 +1853,8 @@ The workspace `platform-services` stays: it cannot be deleted.
 | Another model answers than the one that was called | The limit of the key is used up, the model was retired, or the request was too long for the model of a group that was to answer by difficulty | The header `x-petasus-replaced` says which: `limit`, `ended` or `length`. |
 | A program gets `400` with `The request is too long for the model` | The question and the longest answer that the program asks for are more than the model takes | Shorten the question, ask for a shorter answer (`max_tokens`), or put a model with a longer context into a [model group](#model-groups). |
 | A coding tool talks about a change, and does not make it | vLLM has no parser for the model's calls of tools, or the wrong one | See [Coding tools](#coding-tools). |
-| A program gets `400` with `content_blocked`, or `403` or `503` with a code that begins with `guardrail_` | A guardrail policy blocks it, or it cannot be checked | See [When a call fails](llm-gateway.md#when-a-call-fails). For a block, **Guardrails** > **Detections** has the policy and the rule. If it was wrong, add an exception. |
-| A program gets `429` or `503` | A limit by the minute is reached, or the model is busy | Let it wait as long as `retry-after` says. See [When a call fails](llm-gateway.md#when-a-call-fails). |
+| A program gets `400` with `content_blocked`, or `403` or `503` with a code that begins with `guardrail_` | A guardrail policy blocks it, or it cannot be checked | See [When a call fails](../stacks/llm-gateway.md#when-a-call-fails). For a block, **Guardrails** > **Detections** has the policy and the rule. If it was wrong, add an exception. |
+| A program gets `429` or `503` | A limit by the minute is reached, or the model is busy | Let it wait as long as `retry-after` says. See [When a call fails](../stacks/llm-gateway.md#when-a-call-fails). |
 | An app of a model is starting for long | The model downloads or loads. For that, the platform gives it up to 4 hours. | `kubectl logs -n <project> <pod> --all-containers`. An app whose pod waits for a GPU, or fails again and again, is shown as not ready after 15 minutes. |
 | A limit never stops a program | Its model has no price, as one added by hand can have | Set the prices in LiteLLM. |
 | A batch job waits with **The project does not accept the pod of the job** | A quota or a policy of the project refuses it | The page shows what Kubernetes said. The job tries again every minute. |
@@ -1870,4 +1870,4 @@ The workspace `platform-services` stays: it cannot be deleted.
 | An app is not installed or changed: `the app runs code that a model brings` | It turns on `--trust-remote-code`, and nobody approved that model at that commit. Older apps can have it in `extraArgs`. | Take it out of the values, or have the code approved. See [Models with their own code](#models-with-their-own-code). |
 | `is built in and cannot be deleted` | `platform-services` holds what the cluster shares | Delete the single stacks in it. |
 
-For the gateway itself, see [its troubleshooting](llm-gateway.md#troubleshooting).
+For the gateway itself, see [its troubleshooting](../stacks/llm-gateway.md#troubleshooting).

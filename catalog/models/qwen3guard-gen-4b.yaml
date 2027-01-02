@@ -1,4 +1,4 @@
-# Qwen3Guard-Gen 4B, the safety model of the guardrails (docs/model-service-admin.md#guardrails): the gateway asks it about
+# Qwen3Guard-Gen 4B, the safety model of the guardrails (docs/operations/model-service-admin.md#guardrails): the gateway asks it about
 # questions and answers. It says what is harmful, and is no model to chat with.
 name: qwen3guard-gen-4b
 displayName: Qwen3Guard-Gen-4B

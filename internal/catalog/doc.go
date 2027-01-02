@@ -32,7 +32,7 @@ func (c *Catalog) AppsDoc(texts descriptions.Texts) (string, error) {
 	b.WriteString("# Helm apps\n\nThe Helm charts of the App Catalog, by their category in the App Store. " +
 		"Made by `make apps`\nfrom `charts/` and `catalog/`; do not edit it.\n\n" +
 		"**App version** is the version of the software. **License** covers what the chart installs; the\n" +
-		"charts of our own are Apache-2.0. The stack templates have [guides](README.md).\n\n" +
+		"charts of our own are Apache-2.0. The stack templates have [guides](stacks/README.md).\n\n" +
 		"An operator is for the whole cluster, so installing one needs the `cluster-admin` role. An app that\n" +
 		"uses an operator needs the operator there first, and the `admin` role in its project.\n")
 	for _, cat := range categories {

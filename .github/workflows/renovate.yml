@@ -5,7 +5,7 @@ name: Renovate
 # makes the rest of the change. That is why the catalog has a Renovate of its own: the app that Mend runs for
 # the other repositories runs no commands of ours. Do not give that app this repository too.
 #
-# It needs the secret RENOVATE_TOKEN (README, "New versions of others"). The workflow's own token would not do:
+# It needs the secret RENOVATE_TOKEN (docs/maintaining/new-versions.md). The workflow's own token would not do:
 # GitHub starts no CI for what that one pushes.
 on:
   schedule:
@@ -39,7 +39,7 @@ jobs:
           RENOVATE_TOKEN: ${{ secrets.RENOVATE_TOKEN }}
         run: |
           if [ -z "$RENOVATE_TOKEN" ]; then
-            echo "::error::The secret RENOVATE_TOKEN is missing: README, \"New versions of others\", says how to make it."
+            echo "::error::The secret RENOVATE_TOKEN is missing: docs/maintaining/new-versions.md says how to make it."
             exit 1
           fi
       # The apps are tried on a cluster by the private repository kaas-catalog-try, as no runner of a cluster may belong to a

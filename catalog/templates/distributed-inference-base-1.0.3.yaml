@@ -9,7 +9,7 @@
 # gateway and its database to them: keep the versions and the values of the two the same (test/catalog
 # checks it). A cluster takes one of the two, as each of the three apps is one per cluster.
 #
-# A template is not to install an operator that others want too (docs/authoring-stacks.md). This one
+# A template is not to install an operator that others want too (docs/authoring/stack-templates.md). This one
 # is there for the others: it installs nothing that uses the operators.
 #
 # It has no parameters and no outputs: a model app finds the operators by their resources.

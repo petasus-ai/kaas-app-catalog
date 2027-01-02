@@ -203,7 +203,7 @@ func Name(text, from, to string) string {
 
 var inName = regexp.MustCompile(`[A-Za-z0-9-]`)
 
-// Row changes the version of an app in the template's row of the README's table: `postgresql` (twice) 1.1.0.
+// Row changes the version of an app in the template's row of the table in docs/stacks/README.md: `postgresql` (twice) 1.1.0.
 func Row(text, template, app string, c Change) string {
 	lines := strings.Split(text, "\n")
 	cell := regexp.MustCompile("(`" + regexp.QuoteMeta(app) + "`(?: \\([^)]*\\))? )" + regexp.QuoteMeta(c.From) + `(\D|$)`)

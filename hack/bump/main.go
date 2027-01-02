@@ -7,7 +7,7 @@
 //   - sets url and sha256 of a chart of others, vendors it, and moves the images that the catalog names as it does;
 //   - gives each chart that changed its appVersion and its next version, and those too that have a copy of it;
 //   - gives each stack template that changed, or that installs such a chart, its next version, file and all, and
-//     the README, the guides and the tests its new name;
+//     the table of templates, the guides and the tests its new name;
 //   - names the image that images/litellm makes of a new LiteLLM;
 //   - makes the model apps, docs/apps.md and the lists of images again.
 //
@@ -444,7 +444,7 @@ func (b *bumper) templates(changed []string) error {
 	if len(names) == 0 {
 		return nil
 	}
-	places, err := lines("git", "ls-files", "README.md", "docs", "test", "catalog/templates")
+	places, err := lines("git", "ls-files", "docs", "test", "catalog/templates")
 	if err != nil {
 		return err
 	}

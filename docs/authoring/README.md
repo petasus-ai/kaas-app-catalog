@@ -7,9 +7,9 @@ outside it, and needs no knowledge of this repository beforehand. You should kno
 | Read | For |
 |---|---|
 | This page | What to make, the rules, the steps from an idea to a release, and the checks |
-| [Making a Helm app](authoring-apps.md) | The chart: files, values, images, passwords, volumes, security, operators, and an example to copy |
-| [Making a stack template](authoring-stacks.md) | The template: parameters, tasks, outputs, routes, and an example to copy |
-| [Adding a model](authoring-models.md) | An app of one language model: the model file, its profiles and their tests on a GPU |
+| [Making a Helm app](helm-apps.md) | The chart: files, values, images, passwords, volumes, security, operators, and an example to copy |
+| [Making a stack template](stack-templates.md) | The template: parameters, tasks, outputs, routes, and an example to copy |
+| [Adding a model](models.md) | An app of one language model: the model file, its profiles and their tests on a GPU |
 
 The examples in the two pages are one: Memos, a small web app for notes, as an app, and the stack
 `team-notes`, which installs it with a PostgreSQL and a route. Neither is in the catalog. Both were
@@ -102,14 +102,14 @@ means that a person looks for it, and for your own App Store that person is you.
 | S5 | It installs no operator that other templates could want too. It requires it (`crd:<name>`) | Review |
 | S6 | On a cluster with a domain and HTTPS, the default of every parameter is enough | Test |
 | S7 | Its summary and description, and the descriptions of its outputs and parameters, are in the console's five languages, as are the parameters' labels | Test for the first two, review for the rest |
-| S8 | It has a guide in `docs/`, for the user who installs it | Review |
+| S8 | It has a guide in `docs/stacks/`, for the user who installs it | Review |
 | S9 | It was installed, used, deleted and installed again on a real cluster | You, in the pull request |
 
 ## From an idea to a release
 
 ### 1. Look whether it is there
 
-See [Helm apps](apps.md) and [the guides](README.md) for what the catalog has, and the [roadmap](roadmap.md) for
+See [Helm apps](../apps.md) and [the stack templates](../stacks/README.md) for what the catalog has, and the [roadmap](../maintaining/roadmap.md) for
 what it may get. "Not in the catalog" on the roadmap lists what was turned down, and why. For something new in
 the catalog, open an issue first that says what it is, for whom, its license and its level.
 
@@ -139,7 +139,7 @@ In this order:
    an instance.
 3. **A chart of our own**, when there is no such chart, or it is deprecated, brings Bitnami's, has a license this
    repository cannot take, or would need more patches than a new chart has lines. For one server with one volume it is
-   about 150 lines, and the [example](authoring-apps.md#an-example-to-copy) is most of them.
+   about 150 lines, and the [example](helm-apps.md#an-example-to-copy) is most of them.
 
 Look at what the published chart makes, not at its README: `helm template` it, and read the objects.
 
@@ -161,12 +161,12 @@ and whether network policies hold.
 
 ### 5. Make the app
 
-Follow [Making a Helm app](authoring-apps.md). It is done when it passes
-[its own test on a cluster](authoring-apps.md#try-it).
+Follow [Making a Helm app](helm-apps.md). It is done when it passes
+[its own test on a cluster](helm-apps.md#try-it).
 
 ### 6. Make the template
 
-Follow [Making a stack template](authoring-stacks.md), if there is to be one.
+Follow [Making a stack template](stack-templates.md), if there is to be one.
 
 ### 7. Put it into the catalog
 
@@ -190,8 +190,8 @@ For each **template**:
 | `catalog/templates/<name>-<version>.yaml` | The template |
 | `catalog/levels.yaml` | One line. Never below the level of an app it installs |
 | `catalog/icons/templates/<name>.svg` | Its drawing |
-| `docs/<name>.md`, `docs/README.md` | Its guide, and a line in the list of guides |
-| `README.md` | A line in the table of templates |
+| `docs/stacks/<name>.md` | Its guide |
+| `docs/stacks/README.md` | A line in the table of templates, with its guide, its apps and their versions |
 
 Then let the tools write the rest, in this order, and commit what they write:
 
@@ -235,8 +235,8 @@ compares the image list. The messages you are most likely to see:
 | `has N custom resource definitions, and no annotation` | Add `catalog.petasus.io/single-instance: "true"`. |
 | `over a Secret's 1024` | Helm keeps a release in one Secret of 1 MiB. Take files out with `remove`, or descriptions with `trim`. |
 | `neither its chart nor its en is the description of the chart` | The `description` of `Chart.yaml` has changed. Put it in `en` of `catalog/descriptions/<chart>.yaml`, take the line `chart` out, and translate what changed. |
-| `is not in <language>` | A text that users read lacks a language: see [The languages of the catalog](localization/README.md). |
-| `the glossary has ...` | The text has a form that [the glossary](localization/glossary.md#never) rules out. |
+| `is not in <language>` | A text that users read lacks a language: see [The languages of the catalog](../localization/README.md). |
+| `the glossary has ...` | The text has a form that [the glossary](../localization/glossary.md#never) rules out. |
 | `has no level`, `has no category` | Add the line to `catalog/levels.yaml` or `catalog/import-config.yaml`. |
 | `does not have its icon`, `docs/apps.md is not the charts'`, `is not the charts' images`, `has no digest` | Run `make icons`, `make apps` or `make images`. |
 | `the task makes no ConfigMap ...` | An output names an object the task's chart does not make under that release name. |
@@ -256,7 +256,7 @@ A cluster keeps each version it has, so a mistake is never corrected in place.
    `go run ./hack/vendor <chart>`, and those charts get new versions as well.
 4. Install the old version on a cluster, put data in, upgrade to the new one, and look that the data and the
    passwords are the same.
-5. Run the tools of [step 7](#7-put-it-into-the-catalog), and change the versions in the `README.md`, the guide and
+5. Run the tools of [step 7](#7-put-it-into-the-catalog), and change the versions in `docs/stacks/README.md`, the guide and
    the roadmap.
 
 ## Before you ask for review

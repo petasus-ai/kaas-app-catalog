@@ -152,7 +152,7 @@ is downloaded and loaded. Check these with it:
 
 For a model that asks for a token, for other sizes, or for a fixed commit, copy the template and change
 the values of its task `llamacpp`: they are those of the app
-[`llama-cpp`](../charts/llama-cpp/values.yaml).
+[`llama-cpp`](../../charts/llama-cpp/values.yaml).
 
 ## A cluster without the Internet
 

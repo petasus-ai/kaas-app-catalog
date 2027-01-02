@@ -1,6 +1,6 @@
 # Making a Helm App
 
-How to write the chart of an app for the App Store. Read [Making apps and stacks](authoring.md) first: it says
+How to write the chart of an app for the App Store. Read [Making apps and stacks](README.md) first: it says
 when an app is the right thing to make, the rules by number (A1 to A12), and the way to a release.
 
 Contents: [the files](#the-files) · [Chart.yaml](#chartyaml) · [values.yaml](#valuesyaml) · [images](#images) ·
@@ -477,11 +477,11 @@ ja: ...
 - `en` is what the App Store shows in English. It is the `description` of the chart's `Chart.yaml`, word for word, but for the paragraphs. To word it better without a new version of
   the chart, change `en` and keep the chart's own text in a line `chart:` above it. The next version of the chart takes the text of `en`, and the
   line goes. A test fails when neither is the chart's: the translations are then of another text.
-- Each says what the English says, all of it, in the terms of the glossaries: see [The languages of the catalog](localization/README.md). Names of
+- Each says what the English says, all of it, in the terms of the glossaries: see [The languages of the catalog](../localization/README.md). Names of
   products, Secrets and values stay.
 - It is no part of the chart, so a better translation needs no new version. The apps that a cluster has get it with the next
   import, but for an app whose description someone changed in the App Store.
-- A model has no such file: its descriptions are in its [model file](authoring-models.md).
+- A model has no such file: its descriptions are in its [model file](models.md).
 
 ## An example to copy
 
@@ -776,7 +776,7 @@ Other charts to look at, by what they show:
 
 ## Try it
 
-Set `KUBECONFIG` to a test cluster, as in [Set up](authoring.md#4-set-up). First on paper, then for real, in a project with
+Set `KUBECONFIG` to a test cluster, as in [Set up](README.md#4-set-up). First on paper, then for real, in a project with
 the strictest Pod Security level:
 
 ```sh
@@ -829,7 +829,7 @@ helm install memos2 charts/memos -n try --wait
 - **Docker Hub answers `429`** after some pulls. `mirror.gcr.io/<repository>` has many of the same images, without that limit. For the test
   alone, set it with `--set image.registry=mirror.gcr.io --set image.repository=<repository>`.
 
-At last `make check`, once the chart has its lines in the [other files](authoring.md#7-put-it-into-the-catalog).
+At last `make check`, once the chart has its lines in the [other files](README.md#7-put-it-into-the-catalog).
 
 ## Mistakes others made
 
