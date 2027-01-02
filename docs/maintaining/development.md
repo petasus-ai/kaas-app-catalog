@@ -27,6 +27,9 @@ checks that the import's prefix reaches every image and that each image of Docke
 the CronJobs' commands against kube-apiserver with the console's CRDs and the chart's RBAC, as the
 two service accounts. For the [look for updates](../architecture/updates.md) it publishes the repository on a server of its own.
 
+The workflow `codeql.yml` reads the Go code and the workflows for security mistakes, at each push to `main`, in each pull request and once a
+week. What it finds is on GitHub under **Security**, **Code scanning**. Fix it, or dismiss it there with the reason.
+
 ## Publishing
 
 The Helm repository and the list on GitHub Pages need [a setting and a key](../architecture/publishing.md#to-set-it-up). The rest is for the add-on.
