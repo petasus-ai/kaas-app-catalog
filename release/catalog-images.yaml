@@ -520,9 +520,9 @@ images:
   - quay.io/petasus-ai/catalog/vllm/vllm-openai:v0.36.0
   rabbitmq-cluster-1.0.1:
   - quay.io/petasus-ai/catalog/library/rabbitmq:4.4.2-management
-  rabbitmq-operator-1.0.2:
+  rabbitmq-operator-1.0.3:
   - ghcr.io/rabbitmq/cluster-operator:2.23.3
-  - ghcr.io/rabbitmq/default-user-credential-updater:1.0.14
+  - ghcr.io/rabbitmq/default-user-credential-updater:1.0.20
   - quay.io/petasus-ai/catalog/library/rabbitmq:4.4.2-management
   ragflow-1.1.1:
   - quay.io/oliver006/redis_exporter:v1.100.0
@@ -799,7 +799,7 @@ levels:
   qwen3guard-gen-4b-0.1.9: minimal
   qwen4-35b-a3b-0.1.4: minimal
   rabbitmq-cluster-1.0.1: standard
-  rabbitmq-operator-1.0.2: standard
+  rabbitmq-operator-1.0.3: standard
   ragflow-1.1.1: standard
   ray-cluster-1.1.1: standard
   redash-1.1.1: full

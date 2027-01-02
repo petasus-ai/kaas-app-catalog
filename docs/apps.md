@@ -185,7 +185,7 @@ uses an operator needs the operator there first, and the `admin` role in its pro
 | `nats` | NATS is a messaging system for applications, with JetStream, which stores messages on a volume. | `standard` | 1.0.2 | 2.15.4 | Apache-2.0 |
 | `pulsar` | Apache Pulsar is a messaging and streaming platform. | `full` | 1.0.1 | 5.0.2 | Apache-2.0 |
 | `rabbitmq-cluster` | RabbitMQ is a message broker, here installed as a cluster of three nodes that keeps its queues when one node fails. | `standard` | 1.0.1 | 4.4.2 | MPL-2.0 |
-| `rabbitmq-operator` | RabbitMQ Cluster Operator runs clusters of the message broker RabbitMQ in all projects. | `standard` | 1.0.2 | 2.23.3 | MPL-2.0 |
+| `rabbitmq-operator` | RabbitMQ Cluster Operator runs clusters of the message broker RabbitMQ in all projects. | `standard` | 1.0.3 | 2.23.3 | MPL-2.0 |
 | `strimzi-kafka-operator` | Strimzi is an operator that runs Apache Kafka clusters and manages their topics and users as Kubernetes resources. | `standard` | 1.0.1 | 1.4.0 | Apache-2.0 |
 
 ## Monitoring & Logging
