@@ -18,8 +18,8 @@ permissions:
   contents: read
 
 jobs:
-  # Who sends a change from outside the project signs each commit off (CONTRIBUTING.md). Our own branches need not, so it is not
-  # in make check: make check-signoff does it.
+  # Every commit is signed off (CONTRIBUTING.md). CI asks it of who sends a change from outside the project, whom nothing else
+  # reminds. make check runs before the commit is made, so it is not in there: make check-signoff does it.
   signoff:
     if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest

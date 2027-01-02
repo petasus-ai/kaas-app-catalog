@@ -2,7 +2,8 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "description": "The Actions, the base images, the Go modules, the charts of others and the apps' images. The workflow renovate.yml runs it each day, and hack/bump then makes what a new chart or image version brings with it: the digests, the new versions of the catalog's charts and of the templates that install them, and the lists (docs/maintaining/new-versions.md).",
   "extends": [
-    "github>petasus-ai/.github//renovate/default"
+    "github>petasus-ai/.github//renovate/default",
+    ":gitSignOff"
   ],
   "enabledManagers": [
     "github-actions",

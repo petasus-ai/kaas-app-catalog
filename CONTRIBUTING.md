@@ -13,9 +13,10 @@ Thank you for helping with the catalog. This page is for everybody who sends a c
 
 1. Read [CLAUDE.md](CLAUDE.md). It has the rules for a change, for people and AI alike. [Making Apps and Stacks](docs/authoring/README.md) has the
    steps and examples to copy.
-2. Run `make fmt`, `git add -A` and `make check` before you commit. You need Go, Helm and the Internet.
-3. Texts that users read are in five languages. If you cannot write one of them, say so in the pull request, and we complete it before the merge.
-4. Open the pull request, and say what changes for users and how you tried it. CI starts once a maintainer has approved it.
+2. Write the message of each commit [as CLAUDE.md says](CLAUDE.md#commit-messages): a title of at most 72 columns, and a body wrapped at 72.
+3. Run `make fmt`, `git add -A` and `make check` before you commit. You need Go, Helm and the Internet.
+4. Texts that users read are in five languages. If you cannot write one of them, say so in the pull request, and we complete it before the merge.
+5. Open the pull request, and say what changes for users and how you tried it. CI starts once a maintainer has approved it.
 
 ## The license of what you send
 

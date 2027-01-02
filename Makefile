@@ -175,8 +175,8 @@ check-chart:
 	helm template kaas-catalog deploy/petasus-kaas-catalog -n petasus-system >/dev/null
 	helm template kaas-catalog deploy/petasus-kaas-catalog -n petasus-system --set gpu.enabled=true,level=full,image.tag=dev >/dev/null
 
-# Whether each commit since main is signed off by its author. CI asks it of the pull requests of forks alone (CONTRIBUTING.md),
-# so it is not in check.
+# Whether each commit since main is signed off by its author (CONTRIBUTING.md). check runs before the commit is made, so it is not
+# in there.
 check-signoff:
 	hack/check-signoff.sh main
 

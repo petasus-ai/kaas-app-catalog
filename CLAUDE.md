@@ -20,6 +20,26 @@ make check  # what CI checks: about 5 minutes, and it needs the internet and hel
   stops a package after 10. Only a test that sets an environment variable or changes directory cannot have it.
 - **When you change what CI checks, change `make check` with it,** and the other way round.
 
+## Commit messages
+
+```
+Fix: the gateway keeps a stream open while a model thinks
+
+Why the change was needed, and what the diff does not show, in lines of
+at most 72 columns.
+
+- A list has one item for each thing, and the lines after the first are
+  indented by two spaces.
+
+Signed-off-by: Your Name <you@example.com>
+```
+
+- **The title** has a type and at most 72 columns in all, and no period: `Feat`, `Fix`, `Docs`, `Chore`, `Refactor`, `Test` or `CI`. GitHub cuts a longer one.
+- **The body** is wrapped at 72 columns. Every commit has one, also a small one, and it does not only repeat the title. A merge lists the commits that it
+  brings (`git merge --log`).
+- **Every commit is signed off,** those of the maintainers and of AI agents too: `git commit -s`, which adds the last line with the name and address of
+  the git settings ([why](CONTRIBUTING.md#sign-your-commits-off)). Merges need it too. An AI agent signs off as the person it works for, never as itself.
+
 ## Every text users read is in all five languages
 
 The console offers `en`, `ko`, `zh` (Simplified Chinese), `tc` (Traditional Chinese, Taiwan) and `ja`. Its users read each
