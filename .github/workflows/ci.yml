@@ -18,6 +18,21 @@ permissions:
   contents: read
 
 jobs:
+  # Who sends a change from outside the project signs each commit off (CONTRIBUTING.md). Our own branches need not, so it is not
+  # in make check: make check-signoff does it.
+  signoff:
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+      - run: hack/check-signoff.sh "$BASE" "$HEAD"
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+
   check:
     # The push ran already for a pull request of a branch of this repository.
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository

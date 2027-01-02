@@ -72,7 +72,7 @@ make check   # all that CI checks: before every commit
 | `test/` | The checks of the catalog, and the tests on a cluster |
 
 To send a change from outside the project, read [CONTRIBUTING.md](CONTRIBUTING.md). The rules for every change are in [CLAUDE.md](CLAUDE.md),
-for people and AI alike.
+for people and AI alike. To report a vulnerability, read [SECURITY.md](SECURITY.md).
 
 ## Licenses
 

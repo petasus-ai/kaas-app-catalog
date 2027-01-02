@@ -22,6 +22,8 @@ release: until then the cluster has the old image.
 To see what an image has, run a scanner of your own on `release/catalog-images.yaml`. The daily workflow `digests.yml` tells
 when a tag was moved to another image, and not whether an image is vulnerable.
 
+A vulnerability that somebody reports to us ([SECURITY.md](../../SECURITY.md)) comes in on GitHub, under **Security**, and not as an issue.
+
 ## A patch, step by step
 
 1. Raise the image's tag in the chart, and the chart's version. A released version never changes.

@@ -5,6 +5,7 @@ Thank you for helping with the catalog. This page is for everybody who sends a c
 ## Before you start
 
 - **A bug or a small fix:** open a pull request. An issue first is not needed.
+- **A vulnerability:** do not open an issue. [SECURITY.md](SECURITY.md) says how to report it in private.
 - **A new app, stack template or model, or a large change:** open an issue first, and say what it is for. Not everything fits: the license of an app
   and who maintains it count as much as what it does.
 
@@ -35,4 +36,4 @@ Signed-off-by: Your Name <you@example.com>
 [Developer Certificate of Origin 1.1](https://developercertificate.org/): in short, that you wrote the change or may pass it on under this license,
 and that the change and your name stay public. Use a name and an address that you are willing to publish.
 
-We do not merge a pull request from outside the project without it.
+CI checks this, and we do not merge a pull request from outside the project without it. `make check-signoff` checks it on your machine.

@@ -5,7 +5,7 @@ ENVTEST_VERSION ?= v0.25.3
 CONTROLLER_GEN_VERSION ?= v0.20.1
 IMAGE ?= quay.io/edgestack/kaas-catalog:dev
 
-.PHONY: all build fmt vet generate vendor models check-engine check-engine-dynamo check-lmcache check-adapters check-apis check-apis-cpu icons apps test test-integration images check-images mirror litellm-image litellm-image-name package image check-image verify-digests check-format check-generated check-chart check bump model-news
+.PHONY: all build fmt vet generate vendor models check-engine check-engine-dynamo check-lmcache check-adapters check-apis check-apis-cpu icons apps test test-integration images check-images mirror litellm-image litellm-image-name package image check-image verify-digests check-format check-generated check-chart check-signoff check bump model-news
 
 all: check
 
@@ -174,5 +174,10 @@ check-chart:
 	helm lint --strict deploy/petasus-kaas-catalog
 	helm template kaas-catalog deploy/petasus-kaas-catalog -n petasus-system >/dev/null
 	helm template kaas-catalog deploy/petasus-kaas-catalog -n petasus-system --set gpu.enabled=true,level=full,image.tag=dev >/dev/null
+
+# Whether each commit since main is signed off by its author. CI asks it of the pull requests of forks alone (CONTRIBUTING.md),
+# so it is not in check.
+check-signoff:
+	hack/check-signoff.sh main
 
 check: check-format check-generated check-chart vet test test-integration check-images
