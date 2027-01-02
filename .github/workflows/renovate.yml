@@ -42,8 +42,16 @@ jobs:
             echo "::error::The secret RENOVATE_TOKEN is missing: README, \"New versions of others\", says how to make it."
             exit 1
           fi
+      # The apps are tried on a cluster by the private repository kaas-catalog-try, as no runner of a cluster may belong to a
+      # repository where anybody can open a pull request. The key can only read, and only that repository.
+      - name: Get what the cluster says of the apps
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: petasus-ai/kaas-catalog-try
+          ssh-key: ${{ secrets.TRY_RESULTS_KEY }}
+          persist-credentials: false
       # A fine-grained token cannot read the checks of a commit, only its statuses, and Renovate merges nothing whose checks it
-      # does not see. So this says in a status of each branch how its CI, Image and Try ended.
+      # does not see. So this says in a status of each branch how its CI and Image ended, and for an app its try too.
       - name: Tell Renovate which branches passed
         if: ${{ !inputs.dryRun }}
         env:
@@ -53,9 +61,7 @@ jobs:
           set -euo pipefail
           gh api --paginate "repos/$REPO/git/matching-refs/heads/renovate/" --jq '.[] | "\(.ref) \(.object.sha)"' |
           while read -r ref sha; do
-            # An app has to have been tried on a cluster too (try.yml).
             need='["CI", "Image"]'
-            if [[ "$ref" == refs/heads/renovate/app-* ]]; then need='["CI", "Image", "Try"]'; fi
             state=$(gh api "repos/$REPO/actions/runs?head_sha=$sha&event=push&per_page=100" --jq '
               '"$need"' as $need
               | [.workflow_runs[] | select(.name | IN($need[]))] as $runs
@@ -63,6 +69,26 @@ jobs:
                 elif ($runs | map(select(.conclusion == "success") | .name) | unique) == $need
                   and all($runs[]; .status == "completed") then "success"
                 else "pending" end')
+            # An app has to have been tried on a cluster too: results/<commit>.json. Without one it waits.
+            if [[ "$ref" == refs/heads/renovate/app-* ]]; then
+              result="results/$sha.json"
+              tried=pending
+              if [ -e "$result" ]; then
+                tried=$(jq -r 'if .try == "success" then "success" else "failure" end' "$result")
+                gh api --silent "repos/$REPO/statuses/$sha" -f state="$tried" -f context="Try" \
+                  -f description="The upgrade of the app on a cluster"
+                # Pending keeps Renovate from merging, and is not a failure: what was tried works, and a person looks at the rest.
+                merges=$(jq -r '.state // ""' "$result")
+                if [ -n "$merges" ]; then
+                  gh api --silent "repos/$REPO/statuses/$sha" -f state="$merges" -f context="Who merges" \
+                    -f description="$(jq -r '.text // ""' "$result")"
+                fi
+              fi
+              case "$state $tried" in
+                *failure*) state=failure ;;
+                *pending*) state=pending ;;
+              esac
+            fi
             echo "$ref $sha $state"
             gh api --silent "repos/$REPO/statuses/$sha" -f state="$state" -f context="Checks" \
               -f description="What Renovate reads before it merges"

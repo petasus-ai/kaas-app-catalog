@@ -1,6 +1,6 @@
 // try-upgrade tries a new version of an app on a real cluster, as a cluster that has the app gets it: it installs
 // the version of another commit, puts something into it, upgrades it to the version of this tree, and looks whether the
-// app works and still has what was put there. The workflow try.yml runs it for the pull requests of Renovate. Run it
+// app works and still has what was put there. The private repository kaas-catalog-try runs it for the pull requests of Renovate. Run it
 // at the repository's top, with KUBECONFIG set to the cluster's file:
 //
 //	try-upgrade [-base origin/main] [-list] [-keep] [app]...
@@ -230,7 +230,7 @@ func try(c Case, old string) error {
 	if err := command("kubectl", "create", "namespace", c.project()); err != nil {
 		return err
 	}
-	// The cluster lets the pods of a project with this label reach nothing of the network around it (deploy/try-runner).
+	// The cluster lets the pods of a project with this label reach nothing of the network around it.
 	if err := command("kubectl", "label", "namespace", c.project(), annotation+"=true"); err != nil {
 		return err
 	}

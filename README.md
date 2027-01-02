@@ -330,10 +330,10 @@ whose setting of a version, such as `rayVersion`, is not that of its images.
 An image of `quay.io/petasus-ai/catalog` is a copy, so Renovate looks at Docker Hub for its new versions. Renovate finds an
 image by the way it is written, and `test/catalog` fails for one that it would not find.
 
-**What is tried on a cluster.** `try.yml` takes each pull request of an app to a KaaS cluster of its own: it installs the app as `main` has
+**What is tried on a cluster.** The private repository kaas-catalog-try takes each pull request of an app to a KaaS cluster of its own: it installs the app as `main` has
 it, puts something in, upgrades it, and looks whether the app works and still has it. [test/upgrade](test/upgrade/README.md) says how,
-and has the apps that can be tried so far; of another, the run says that it was not. The result stands in the pull request
-beside the other checks. An app that can be tried merges itself with a patch, and Grafana with a minor version too, when the try
+and has the apps that can be tried so far; of another, the run says that it was not. `renovate.yml` reads the
+result each morning, and writes it in the pull request as the statuses **Try** and **Who merges**. An app that can be tried merges itself with a patch, and Grafana with a minor version too, when the try
 passed, every chart of the pull request was tried, and the license files at the top of the app's source are the same as
 before. Where one of these is not so, the status **Who merges** stays pending, and says why. LiteLLM does not merge itself, as its
 image is ours. A merge changes the image `:dev` alone: a cluster gets it with the next release.
@@ -345,6 +345,12 @@ By hand: change the version in `hack/vendor/charts/<chart>.yaml`, in `charts/<ch
 access to Commit statuses, Contents, Issues, Pull requests and Workflows, and read access to Dependabot alerts. Such a
 token cannot read checks, so `renovate.yml` writes how CI and Image ended as a commit status, which Renovate reads
 before it merges. Renew it before it ends, or `renovate.yml` fails. Issues have to be on in the repository's settings.
+The secret `TRY_RESULTS_KEY` is a deploy key that reads
+the results of the tries; the README of kaas-catalog-try says how to renew it.
+
+**Never give this repository a runner of our own.** Anybody can open a pull request in a public repository, and with it give such a
+runner work. What needs one goes into a private repository.
+
 Do not give this repository to the Renovate app of Mend that runs for the others: it may not run `hack/bump`, and the
 two would work on the same branches. To hear of it all, watch the repository on GitHub, or subscribe a Slack channel to
 it with GitHub's app for Slack.

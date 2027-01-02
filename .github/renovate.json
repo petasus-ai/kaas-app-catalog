@@ -471,7 +471,7 @@
       ]
     },
     {
-      "description": "The apps that test/upgrade tries on a cluster merge themselves with a patch, when the try passed, every chart of the pull request was tried, and no license changed (try.yml says so in a status). LiteLLM does not: its image is ours, with our changes.",
+      "description": "The apps that test/upgrade tries on a cluster merge themselves with a patch, when the try passed, every chart of the pull request was tried, and no license changed (renovate.yml says so in a status). LiteLLM does not: its image is ours, with our changes.",
       "matchManagers": [
         "custom.regex"
       ],

@@ -1,9 +1,9 @@
 # How the apps are tried on a cluster
 
 `hack/try-upgrade` installs an app as `main` has it, puts something into it, upgrades it to the version of this tree, and
-looks whether it works and still has what was put there. The workflow [try.yml](../../.github/workflows/try.yml) runs it for each
-of Renovate's pull requests that changes an app, on the cluster of [deploy/try-runner](../../deploy/try-runner). An app without a
-folder here is not tried, and the run says so.
+looks whether it works and still has what was put there. The maintainers' repository kaas-catalog-try runs it for
+each of Renovate's pull requests that changes an app, on a cluster of its own. It is private, as its runner has all rights on that
+cluster. An app without a folder here is not tried, and the run says so.
 
 | File in `test/upgrade/<app>` | What it is |
 |---|---|

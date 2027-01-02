@@ -21,7 +21,7 @@ make check  # what CI checks: about 5 minutes, and it needs the internet and hel
 
 ## Every text users read is in all five languages
 
-The console offers `en`, `ko`, `zh` (Simplified Chinese), `tc` (Traditional Chinese, Taiwan) and `ja`. The catalog is sold to customers who read each
+The console offers `en`, `ko`, `zh` (Simplified Chinese), `tc` (Traditional Chinese, Taiwan) and `ja`. Its users read each
 of them, so a missing language, an English text in another one and a wrong term are defects, as in ks-console. These texts are the catalog's:
 
 | Text | Where |
