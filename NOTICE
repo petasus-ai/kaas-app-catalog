@@ -4,7 +4,7 @@ Copyright 2026-2027 The Petasus Authors
 
 This repository is licensed under the Apache License, Version 2.0 (LICENSE), but for what this file or a file
 itself names with another license. That license does not cover the software that the charts install, nor the
-names and logos of others and of Petasus.
+names and logos of others and of Petasus (TRADEMARKS.md in the repository).
 
 It includes code from openpitrix-jobs (https://github.com/kubesphere/openpitrix-jobs, as kept at
 https://github.com/petasus-ai/openpitrix-jobs, commit ad585b8), Copyright 2020 The KubeSphere

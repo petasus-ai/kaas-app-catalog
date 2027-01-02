@@ -71,7 +71,8 @@ make check   # all that CI checks: before every commit
 | `release/` | The lists of images, with their digests |
 | `test/` | The checks of the catalog, and the tests on a cluster |
 
-The rules for a change are in [CLAUDE.md](CLAUDE.md), for people and AI alike.
+To send a change from outside the project, read [CONTRIBUTING.md](CONTRIBUTING.md). The rules for every change are in [CLAUDE.md](CLAUDE.md),
+for people and AI alike.
 
 ## Licenses
 
@@ -80,6 +81,8 @@ charts of others that it holds, each under its own license. The apps that the ch
 some ask more of who uses them: [the list of apps](docs/apps.md) names each. The logos in `catalog/icons/apps` are their owners' trademarks, there to
 tell the apps apart. llama.cpp's is from [ggml-org/llama-brand](https://github.com/ggml-org/llama-brand), under its
 `BRAND-USAGE.md`, which asks to be named.
+
+The name Petasus and its logos are not part of the license: [TRADEMARKS.md](TRADEMARKS.md) says how they may be used.
 
 The catalog carries no Bitnami chart: Broadcom's 2026 terms forbid their free use outside
 one's organization. Published charts that bundle some, as Gitea's does, are vendored without them
