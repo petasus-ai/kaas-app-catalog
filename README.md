@@ -3,6 +3,7 @@
 [![CI](https://github.com/petasus-ai/kaas-catalog/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/petasus-ai/kaas-catalog/actions/workflows/ci.yml?query=branch%3Amain)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-green)](LICENSE)
 [![Coverage](https://codecov.io/gh/petasus-ai/kaas-catalog/branch/main/graph/badge.svg)](https://codecov.io/gh/petasus-ai/kaas-catalog)
+[![License scan](https://app.fossa.com/api/projects/git%2Bgithub.com%2Fpetasus-ai%2Fkaas-catalog.svg?type=shield&issueType=license)](https://app.fossa.com/projects/git%2Bgithub.com%2Fpetasus-ai%2Fkaas-catalog?ref=badge_shield&issueType=license)
 
 The App Catalog of Petasus Kubernetes: what the App Store of a cluster has from the start.
 
