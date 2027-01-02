@@ -17,6 +17,10 @@ concurrency:
   group: chart-${{ github.ref }}
   cancel-in-progress: false
 
+# Only to read. The charts go to another repository, with a token of their own.
+permissions:
+  contents: read
+
 jobs:
   dev:
     if: github.ref == 'refs/heads/main'

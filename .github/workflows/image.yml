@@ -21,6 +21,10 @@ concurrency:
   group: image-${{ github.ref }}
   cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
+# Only to read. A job that needs more says so itself.
+permissions:
+  contents: read
+
 env:
   IMAGE_REPO: quay.io/edgestack/kaas-catalog
 
